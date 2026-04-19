@@ -1,3 +1,6 @@
+# Produced by scripts/build-ios-xcframeworks.sh (ship via releases/CI as needed)
+XCFrameworks/*.xcframework/
+
 .DS_Store
 /.build
 /Packages

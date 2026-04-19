@@ -150,6 +150,24 @@ cd platform/android
 
 CMake for the native library is the **repository root** [CMakeLists.txt](CMakeLists.txt); the app module points Gradle `externalNativeBuild` there. Ensure Gluecodium is published to Maven Local as above before building.
 
+### Apple / iOS — Swift package (`platform/ios`)
+
+CortexKernel is a **library** meant to be consumed as a **Swift package**, not a sample app. CMake + Gluecodium build one **`.framework` per native library** (today: **`Greeter`**) the same way as upstream’s [calculator example](https://github.com/heremaps/gluecodium/tree/master/examples/calculator). There is no SwiftUI demo in-tree.
+
+1. Each iOS-eligible CMake target is built with the **Xcode** generator (needs **JDK** / **`JAVA_HOME`** and Gluecodium in Maven Local — see [Gluecodium (Lime / code generation)](#gluecodium-lime--code-generation)).
+2. Run **[`scripts/build-ios-xcframeworks.sh`](scripts/build-ios-xcframeworks.sh)** to produce **`platform/ios/XCFrameworks/<CortexKernel*>.xcframework`** for every **`CMakeTarget:FrameworkBasename`** entry in that script’s `IOS_XCFRAMEWORK` list (simulator + device slices per entry). On disk the Mach-O framework uses a **`CortexKernel` prefix** (e.g. **`CortexKernelGreeter.framework`**) via **`OUTPUT_NAME`** in [CMakeLists.txt](CMakeLists.txt); the CMake target name stays **`Greeter`** for **`CortexKernel::Greeter`**.
+3. **[`platform/ios/Package.swift`](platform/ios/Package.swift)** lists one **`.binaryTarget`** per xcframework and a single **`CortexKernel`** library product that depends on all of them, re-exporting each Gluecodium Swift module via **`Sources/CortexKernel/CortexKernel.swift`** so apps can **`import CortexKernel`** only.
+
+```bash
+./scripts/build-ios-xcframeworks.sh
+cd platform/ios
+swift build   # or add this folder as an SPM dependency in Xcode
+```
+
+**Adding another native library for iOS:** add **`add_library` + `gluecodium_generate`** (and Lime) in the root [CMakeLists.txt](CMakeLists.txt) with the same Xcode/Swift pattern as **`Greeter`**, including **`OUTPUT_NAME CortexKernel<...>`** for the Xcode framework product; append **`YourTarget:CortexKernelYourSuffix`** to **`IOS_XCFRAMEWORK`** in **`scripts/build-ios-xcframeworks.sh`**; append a matching **`.binaryTarget`** (`XCFrameworks/CortexKernelYourSuffix.xcframework`) and dependency in **`Package.swift`**; add **`@_exported import CortexKernelYourSuffix`** in **`Sources/CortexKernel/CortexKernel.swift`** (Swift module name follows the framework **`OUTPUT_NAME`**).
+
+The **`platform/ios/XCFrameworks/*.xcframework`** trees are **gitignored**; CI or release pipelines should run the script (or attach prebuilt binaries) before publishing the package. **`find_package` / PackageProject install rules** apply to **non-Xcode** generators only; Xcode builds produce Mach-O frameworks, which the bundled PackageProject helper does not install.
+
 ### Additional tools
 
 The test and standalone subprojects include the [tools.cmake](cmake/tools.cmake) file which is used to import additional tools on-demand through CMake configuration arguments.

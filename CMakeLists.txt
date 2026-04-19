@@ -17,6 +17,10 @@ if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
   )
 endif()
 
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+  enable_language(Swift)
+endif()
+
 # ---- Add dependencies via CPM ----
 # see https://github.com/TheLartians/CPM.cmake for more info
 
@@ -42,18 +46,25 @@ CPMAddPackage(
 list(INSERT CMAKE_MODULE_PATH 0 "${gluecodium_SOURCE_DIR}/cmake/modules")
 include(gluecodium/Gluecodium)
 
-# ---- Gluecodium + native library target (Greeter) ----
+# ---- Gluecodium + native library targets (Greeter; add more by repeating this block) ----
+# Each iOS framework target must be listed in scripts/build-ios-xcframeworks.sh and platform/ios/Package.swift.
 # Exported as CortexKernel::Greeter (see packageProject NAMESPACE below). project() stays CortexKernel.
 
 set(_gluecodium_generators cpp)
 if(ANDROID)
   list(APPEND _gluecodium_generators android)
 endif()
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+  list(APPEND _gluecodium_generators swift)
+endif()
 
 if(ANDROID)
   add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
   # Keep JNI name libcortexkernel.so / System.loadLibrary("CortexKernel")
   set_target_properties(Greeter PROPERTIES OUTPUT_NAME CortexKernel)
+elseif(CMAKE_GENERATOR STREQUAL "Xcode")
+  # Shared library + Swift generator produce a framework (Gluecodium calculator pattern).
+  add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
 else()
   add_library(Greeter STATIC "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
 endif()
@@ -95,18 +106,33 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>
 )
 
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+  # Mach-O product name (CortexKernel*.framework); CMake target stays Greeter for CortexKernel::Greeter.
+  set_target_properties(
+    Greeter
+    PROPERTIES
+      OUTPUT_NAME CortexKernelGreeter
+      FRAMEWORK TRUE
+      XCODE_ATTRIBUTE_DEFINES_MODULE YES
+  )
+endif()
+
 # ---- Create an installable target ----
 # this allows users to install and find the library via `find_package(Greeter)` → imported target CortexKernel::Greeter.
 
 # PackageProject NAME must match add_library target; NAMESPACE is the CMake package prefix for exports.
-packageProject(
-  NAME Greeter
-  VERSION ${PROJECT_VERSION}
-  NAMESPACE CortexKernel
-  BINARY_DIR ${PROJECT_BINARY_DIR}
-  INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include
-  INCLUDE_DESTINATION include/cortexkernel-${PROJECT_VERSION}
-  VERSION_HEADER "greeter/version.h"
-  COMPATIBILITY SameMajorVersion
-  DEPENDENCIES "fmt 10.2.1"
-)
+# TheLartians/PackageProject.cmake has no FRAMEWORK DESTINATION; Greeter is a Mach-O framework when using
+# the Xcode generator (Swift / iOS), so skip install rules for that configuration.
+if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
+  packageProject(
+    NAME Greeter
+    VERSION ${PROJECT_VERSION}
+    NAMESPACE CortexKernel
+    BINARY_DIR ${PROJECT_BINARY_DIR}
+    INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include
+    INCLUDE_DESTINATION include/cortexkernel-${PROJECT_VERSION}
+    VERSION_HEADER "greeter/version.h"
+    COMPATIBILITY SameMajorVersion
+    DEPENDENCIES "fmt 10.2.1"
+  )
+endif()
