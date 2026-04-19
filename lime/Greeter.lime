@@ -14,7 +14,7 @@ enum LanguageCode {
     FR
 }
 
-// Says hello in multiple languages. C++ implementation lives in `GreeterImpl.cpp`.
+// Says hello in multiple languages. C++ implementation lives in `source/greeter/GreeterImpl.cpp`.
 class Greeter {
     // Creates a greeter for the given [name].
     constructor make(name: String)

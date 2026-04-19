@@ -47,6 +47,7 @@ list(INSERT CMAKE_MODULE_PATH 0 "${gluecodium_SOURCE_DIR}/cmake/modules")
 include(gluecodium/Gluecodium)
 
 # ---- Gluecodium + native library targets (Greeter; add more by repeating this block) ----
+# Put C++ implementations under source/<package>/ (e.g. source/greeter/GreeterImpl.cpp).
 # Each iOS framework target must be listed in scripts/build-ios-xcframeworks.sh and platform/ios/Package.swift.
 # Exported as CortexKernel::Greeter (see packageProject NAMESPACE below). project() stays CortexKernel.
 
@@ -59,14 +60,14 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 if(ANDROID)
-  add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
+  add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/greeter/GreeterImpl.cpp")
   # Keep JNI name libcortexkernel.so / System.loadLibrary("CortexKernel")
   set_target_properties(Greeter PROPERTIES OUTPUT_NAME CortexKernel)
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
   # Shared library + Swift generator produce a framework (Gluecodium calculator pattern).
-  add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
+  add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/greeter/GreeterImpl.cpp")
 else()
-  add_library(Greeter STATIC "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
+  add_library(Greeter STATIC "${CMAKE_CURRENT_SOURCE_DIR}/source/greeter/GreeterImpl.cpp")
 endif()
 
 # Match the CPM tag; Gradle resolves `com.here.gluecodium:gluecodium` from mavenLocal after
