@@ -1,0 +1,56 @@
+# CMake
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+
+# Generated (when exported to source tree)
+compile_commands.json
+
+# User / local CMake presets
+CMakeUserPresets.json
+
+# Compiled artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+
+# Debug / profiling
+*.dSYM/
+*.su
+*.gcda
+*.gcno
+*.gcov
+
+# IDE / editors
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (tools / docs)
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+venv/
+
+# Docs output (local Doxygen)
+html/
+latex/
+
+# External
+external/
