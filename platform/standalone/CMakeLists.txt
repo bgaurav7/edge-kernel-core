@@ -26,4 +26,4 @@ add_executable(${PROJECT_NAME} ${sources})
 
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 OUTPUT_NAME "CortexKernel")
 
-target_link_libraries(${PROJECT_NAME} CortexKernel::CortexKernel cxxopts)
+target_link_libraries(${PROJECT_NAME} CortexKernel::Greeter cxxopts)

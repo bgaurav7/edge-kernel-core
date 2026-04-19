@@ -59,8 +59,8 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/common/android",
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/main/android",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/Greeter/android-cpp/common/android",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/Greeter/android-cpp/main/android",
             )
         }
     }

@@ -1,4 +1,4 @@
-#include "cortexkernel/greeter/Greeter.h"
+#include <cortexkernel/greeter/Greeter.h>
 
 #include <fmt/format.h>
 #include <string>

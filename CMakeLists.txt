@@ -42,7 +42,8 @@ CPMAddPackage(
 list(INSERT CMAKE_MODULE_PATH 0 "${gluecodium_SOURCE_DIR}/cmake/modules")
 include(gluecodium/Gluecodium)
 
-# ---- Gluecodium + native library target (${PROJECT_NAME}) ----
+# ---- Gluecodium + native library target (Greeter) ----
+# Exported as CortexKernel::Greeter (see packageProject NAMESPACE below). project() stays CortexKernel.
 
 set(_gluecodium_generators cpp)
 if(ANDROID)
@@ -50,27 +51,29 @@ if(ANDROID)
 endif()
 
 if(ANDROID)
-  add_library(${PROJECT_NAME} SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
+  add_library(Greeter SHARED "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
+  # Keep JNI name libcortexkernel.so / System.loadLibrary("CortexKernel")
+  set_target_properties(Greeter PROPERTIES OUTPUT_NAME CortexKernel)
 else()
-  add_library(${PROJECT_NAME} STATIC "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
+  add_library(Greeter STATIC "${CMAKE_CURRENT_SOURCE_DIR}/source/GreeterImpl.cpp")
 endif()
 
 # Match the CPM tag; Gradle resolves `com.here.gluecodium:gluecodium` from mavenLocal after
 # running `./gradlew publishToMavenLocal` in `${gluecodium_SOURCE_DIR}` (documented in README).
-set_target_properties(${PROJECT_NAME} PROPERTIES GLUECODIUM_VERSION "14.1.1")
+set_target_properties(Greeter PROPERTIES GLUECODIUM_VERSION "14.1.1")
 
-gluecodium_generate(${PROJECT_NAME} GENERATORS ${_gluecodium_generators})
+gluecodium_generate(Greeter GENERATORS ${_gluecodium_generators})
 
 gluecodium_target_lime_sources(
-  ${PROJECT_NAME}
+  Greeter
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/lime/Greeter.lime"
 )
 
-set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+set_target_properties(Greeter PROPERTIES CXX_STANDARD 17)
 
 if(ANDROID)
   set_target_properties(
-    ${PROJECT_NAME}
+    Greeter
     PROPERTIES
       GLUECODIUM_JAVA_NONNULL_ANNOTATION "androidx.annotation.NonNull"
       GLUECODIUM_JAVA_NULLABLE_ANNOTATION "androidx.annotation.Nullable"
@@ -79,34 +82,31 @@ if(ANDROID)
 endif()
 
 # being a cross-platform target, we enforce standards conformance on MSVC
-target_compile_options(${PROJECT_NAME} PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+target_compile_options(Greeter PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
 # Link dependencies
-target_link_libraries(${PROJECT_NAME} PRIVATE fmt::fmt)
+target_link_libraries(Greeter PRIVATE fmt::fmt)
 
 file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
 target_include_directories(
-  ${PROJECT_NAME}
+  Greeter
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/${PROJECT_NAME}-${PROJECT_VERSION}>
+         $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>
 )
 
 # ---- Create an installable target ----
-# this allows users to install and find the library via `find_package()`.
+# this allows users to install and find the library via `find_package(Greeter)` → imported target CortexKernel::Greeter.
 
-# the location where the project's version header will be placed should match the project's regular
-# header paths
-string(TOLOWER ${PROJECT_NAME}/version.h VERSION_HEADER_LOCATION)
-
+# PackageProject NAME must match add_library target; NAMESPACE is the CMake package prefix for exports.
 packageProject(
-  NAME ${PROJECT_NAME}
+  NAME Greeter
   VERSION ${PROJECT_VERSION}
-  NAMESPACE ${PROJECT_NAME}
+  NAMESPACE CortexKernel
   BINARY_DIR ${PROJECT_BINARY_DIR}
   INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include
-  INCLUDE_DESTINATION include/${PROJECT_NAME}-${PROJECT_VERSION}
-  VERSION_HEADER "${VERSION_HEADER_LOCATION}"
+  INCLUDE_DESTINATION include/cortexkernel-${PROJECT_VERSION}
+  VERSION_HEADER "greeter/version.h"
   COMPATIBILITY SameMajorVersion
   DEPENDENCIES "fmt 10.2.1"
 )
