@@ -104,11 +104,13 @@ cmake --build build/test --target fix-format
 ```
 
 See [Format.cmake](https://github.com/TheLartians/Format.cmake) for details.
-These dependencies can be easily installed using pip.
+Install the Python dependencies (format tools and, for docs, Jinja2 + Pygments) into a **project virtualenv** (`.venv/`) so installs work on **PEP 668**–managed Pythons (e.g. Homebrew):
 
 ```bash
-pip install clang-format==14.0.6 cmake_format==0.6.11 pyyaml
+make install-deps   # creates .venv/ if needed, then pip install -r requirements.txt
 ```
+
+To install manually, create a venv and use its `pip` (do not use `pip install` onto the system Homebrew Python).
 
 ### Build the documentation
 
@@ -116,14 +118,14 @@ The documentation is automatically built and [published](https://thelartians.git
 To manually build documentation, call the following command.
 
 ```bash
-pip install -r documentation/requirements.txt   # Jinja2 + Pygments for m.css
-cmake -S documentation -B build/doc
-cmake --build build/doc --target GenerateDocs
+make docs           # runs install-deps, then configures with .venv/bin/python
 # view the docs
 open build/doc/doxygen/html/index.html
 ```
 
-You also need the **Doxygen** binary on your `PATH` (e.g. `brew install doxygen`). Then **`make docs`** from the [`Makefile`](Makefile).
+The [`Makefile`](Makefile) sets **`Python3_EXECUTABLE`** to **`.venv/bin/python`** so m.css uses the same environment as `pip install -r requirements.txt`. To create the venv with a specific interpreter, use `make install-deps PYTHON=/path/to/python3`. If you configure CMake yourself, point at that venv, e.g. **`-DPython3_EXECUTABLE="$PWD/.venv/bin/python"`**.
+
+You also need the **Doxygen** binary on your `PATH` (e.g. `brew install doxygen`).
 
 ### Build everything at once
 

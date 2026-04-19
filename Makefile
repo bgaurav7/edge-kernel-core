@@ -2,8 +2,12 @@
 # `make lib` uses build/make-lib + Unix Makefiles (avoids clashing with an old Ninja configure in build/lib).
 # Apple iOS targets need Xcode + JDK for Gluecodium (see README).
 
-FORMAT_REQS := requirements.txt
+REQS := requirements.txt
 TEST_BUILD := build/test
+# Python deps go into .venv/ (PEP 668 safe on Homebrew/Linux). Interpreter used to create it: PYTHON=...
+VENV_DIR := .venv
+VENV_PY := $(CURDIR)/$(VENV_DIR)/bin/python
+PYTHON ?= python3
 
 .PHONY: help
 help:
@@ -13,35 +17,36 @@ help:
 	@echo "  make test             test/ + CTest"
 	@echo "  make standalone       platform/standalone CLI"
 	@echo "  make all-build        all/ (combined IDE tree)"
-	@echo "  make docs             Doxygen + m.css (install: pip install -r documentation/requirements.txt)"
+	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make ios              iOS xcframeworks (SwiftPM)"
 	@echo "  make android          Android Greeter AAR (SDK, NDK, Gluecodium in Maven Local)"
-	@echo "  make install-format-tools   pipx install packages from requirements.txt (format/lint)"
+	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make check-format       clang-format + cmake-format check (no writes)"
 	@echo "  make fix-format         apply clang-format + cmake-format"
 	@echo ""
 
-.PHONY: install-format-tools
-install-format-tools:
-	@command -v pipx >/dev/null 2>&1 || { \
-	  echo "pipx not found. Install: python3 -m pip install --user pipx && pipx ensurepath"; \
-	  exit 1; \
-	}
-	@while IFS= read -r line || [ -n "$$line" ]; do \
-	  line=$${line%%#*}; \
-	  line=$$(echo "$$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$$//'); \
-	  [ -z "$$line" ] && continue; \
-	  pipx install "$$line"; \
-	done < $(FORMAT_REQS)
+# One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
+.PHONY: install-deps install-format-tools install-docs-deps install-dev-deps
+install-deps install-format-tools install-docs-deps install-dev-deps:
+	@if [ ! -x "$(VENV_PY)" ]; then \
+	  echo "Creating $(VENV_DIR) with $(PYTHON)..."; \
+	  $(PYTHON) -m venv "$(VENV_DIR)"; \
+	fi
+	"$(VENV_PY)" -m pip install -U pip
+	"$(VENV_PY)" -m pip install -r $(REQS)
 
 .PHONY: check-format
 check-format:
-	cmake -S test -B $(TEST_BUILD)
+	@set -e; \
+	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
+	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target check-format
 
 .PHONY: fix-format
 fix-format:
-	cmake -S test -B $(TEST_BUILD)
+	@set -e; \
+	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
+	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target fix-format
 
 .PHONY: lib
@@ -66,8 +71,9 @@ all-build:
 	cmake --build build
 
 .PHONY: docs
-docs:
-	cmake -S documentation -B build/doc
+docs: install-deps
+	@if [ ! -x "$(VENV_PY)" ]; then echo "Missing $(VENV_PY); install-deps failed?"; exit 1; fi
+	cmake -S documentation -B build/doc -DPython3_EXECUTABLE="$(VENV_PY)"
 	cmake --build build/doc --target GenerateDocs
 
 .PHONY: ios

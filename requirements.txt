@@ -1,5 +1,9 @@
-# Formatting tools for Format.cmake (clang-format + cmake-format).
-# Install: make install-format-tools
+# Dev tooling: Format.cmake (clang-format + cmake-format) and m.css doc generation (Jinja2 + Pygments).
+# Install: make install-deps (creates .venv/ and pip installs; avoids PEP 668 on system Python).
+# Doxygen (for make docs) is separate: brew install doxygen, etc.
 # https://github.com/TheLartians/Format.cmake
 clang-format==14.0.6
 cmake_format==0.6.11
+PyYAML>=6.0
+jinja2>=3.0
+Pygments>=2.14
