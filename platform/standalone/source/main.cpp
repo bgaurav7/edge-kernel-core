@@ -6,13 +6,14 @@
 #include <string>
 #include <unordered_map>
 
-auto main(int argc, char** argv) -> int {
-  const std::unordered_map<std::string, cortexkernel::greeter::LanguageCode> languages{
-      {"en", cortexkernel::greeter::LanguageCode::EN},
-      {"de", cortexkernel::greeter::LanguageCode::DE},
-      {"es", cortexkernel::greeter::LanguageCode::ES},
-      {"fr", cortexkernel::greeter::LanguageCode::FR},
-  };
+auto main(int argc, char **argv) -> int {
+  const std::unordered_map<std::string, cortexkernel::greeter::LanguageCode>
+      languages{
+          {"en", cortexkernel::greeter::LanguageCode::EN},
+          {"de", cortexkernel::greeter::LanguageCode::DE},
+          {"es", cortexkernel::greeter::LanguageCode::ES},
+          {"fr", cortexkernel::greeter::LanguageCode::FR},
+      };
 
   cxxopts::Options options(*argv, "A program to welcome the world!");
 

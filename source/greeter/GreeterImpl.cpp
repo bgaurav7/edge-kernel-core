@@ -14,25 +14,25 @@ public:
 
   std::string greet(const cortexkernel::greeter::LanguageCode lang) override {
     switch (lang) {
-      default:
-      case cortexkernel::greeter::LanguageCode::EN:
-        return fmt::format("Hello, {}!", name_);
-      case cortexkernel::greeter::LanguageCode::DE:
-        return fmt::format("Hallo {}!", name_);
-      case cortexkernel::greeter::LanguageCode::ES:
-        return fmt::format("¡Hola {}!", name_);
-      case cortexkernel::greeter::LanguageCode::FR:
-        return fmt::format("Bonjour {}!", name_);
+    default:
+    case cortexkernel::greeter::LanguageCode::EN:
+      return fmt::format("Hello, {}!", name_);
+    case cortexkernel::greeter::LanguageCode::DE:
+      return fmt::format("Hallo {}!", name_);
+    case cortexkernel::greeter::LanguageCode::ES:
+      return fmt::format("¡Hola {}!", name_);
+    case cortexkernel::greeter::LanguageCode::FR:
+      return fmt::format("Bonjour {}!", name_);
     }
   }
 };
 
-}  // namespace
+} // namespace
 
 namespace cortexkernel::greeter {
 
-std::shared_ptr<Greeter> Greeter::make(const std::string& name) {
+std::shared_ptr<Greeter> Greeter::make(const std::string &name) {
   return std::make_shared<GreeterImpl>(name);
 }
 
-}  // namespace cortexkernel::greeter
+} // namespace cortexkernel::greeter

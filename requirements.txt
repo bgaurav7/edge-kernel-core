@@ -1,0 +1,5 @@
+# Formatting tools for Format.cmake (clang-format + cmake-format).
+# Install: make install-format-tools
+# https://github.com/TheLartians/Format.cmake
+clang-format==14.0.6
+cmake_format==0.6.11
