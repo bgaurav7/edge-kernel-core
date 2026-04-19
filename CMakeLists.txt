@@ -2,9 +2,8 @@ cmake_minimum_required(VERSION 3.14...3.22)
 
 # ---- Project ----
 
-# Note: update this to your new project's name and version
 project(
-  Greeter
+  CortexKernel
   VERSION 1.0
   LANGUAGES CXX
 )
@@ -43,7 +42,7 @@ CPMAddPackage(
 list(INSERT CMAKE_MODULE_PATH 0 "${gluecodium_SOURCE_DIR}/cmake/modules")
 include(gluecodium/Gluecodium)
 
-# ---- Gluecodium + Greeter library ----
+# ---- Gluecodium + native library target (${PROJECT_NAME}) ----
 
 set(_gluecodium_generators cpp)
 if(ANDROID)

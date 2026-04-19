@@ -1,4 +1,4 @@
-package com.cortexswarm.cortexengine.ui.home
+package com.cortexswarm.cortexkernel.ui.home
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import com.cortexswarm.cortexengine.databinding.FragmentHomeBinding
+import com.cortexswarm.cortexkernel.databinding.FragmentHomeBinding
 
 class HomeFragment : Fragment() {
 

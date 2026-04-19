@@ -1,4 +1,4 @@
-package com.cortexswarm.cortexengine
+package com.cortexswarm.cortexkernel
 
 import org.junit.Test
 

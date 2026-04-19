@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "cortexkernel/greeter/Greeter.h"
-#include <greeter/version.h>
+#include <cortexkernel/version.h>
 
 #include <string>
 
@@ -17,6 +17,6 @@ TEST_CASE("Greeter") {
 }
 
 TEST_CASE("Greeter version") {
-  static_assert(std::string_view(GREETER_VERSION) == std::string_view("1.0"));
-  CHECK(std::string(GREETER_VERSION) == std::string("1.0"));
+  static_assert(std::string_view(CORTEXKERNEL_VERSION) == std::string_view("1.0"));
+  CHECK(std::string(CORTEXKERNEL_VERSION) == std::string("1.0"));
 }

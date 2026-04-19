@@ -1,4 +1,4 @@
-package com.cortexswarm.cortexengine
+package com.cortexswarm.cortexkernel
 
 import android.os.Bundle
 import android.view.Menu
@@ -11,7 +11,7 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.appcompat.app.AppCompatActivity
-import com.cortexswarm.cortexengine.databinding.ActivityMainBinding
+import com.cortexswarm.cortexkernel.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
 

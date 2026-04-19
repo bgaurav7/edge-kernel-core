@@ -1,4 +1,4 @@
-package com.cortexswarm.cortexengine.ui.home
+package com.cortexswarm.cortexkernel.ui.home
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData

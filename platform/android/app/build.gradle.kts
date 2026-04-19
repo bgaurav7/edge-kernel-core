@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.cortexswarm.cortexengine"
+    namespace = "com.cortexswarm.cortexkernel"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.cortexswarm.cortexengine"
+        applicationId = "com.cortexswarm.cortexkernel"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
@@ -59,8 +59,8 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/Greeter/android-cpp/common/android",
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/Greeter/android-cpp/main/android",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/common/android",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/main/android",
             )
         }
     }
