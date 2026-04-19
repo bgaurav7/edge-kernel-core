@@ -1,0 +1,24 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.greeter
+
+// Supported greeting languages.
+enum LanguageCode {
+    // English
+    EN,
+    // German
+    DE,
+    // Spanish
+    ES,
+    // French
+    FR
+}
+
+// Says hello in multiple languages. C++ implementation lives in `GreeterImpl.cpp`.
+class Greeter {
+    // Creates a greeter for the given [name].
+    constructor make(name: String)
+
+    // Returns a localized greeting for [lang].
+    fun greet(lang: LanguageCode): String
+}

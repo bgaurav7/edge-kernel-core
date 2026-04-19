@@ -1,18 +1,19 @@
 #include <doctest/doctest.h>
-#include <greeter/greeter.h>
+
+#include "cortexkernel/greeter/Greeter.h"
 #include <greeter/version.h>
 
 #include <string>
 
 TEST_CASE("Greeter") {
-  using namespace greeter;
+  using namespace cortexkernel::greeter;
 
-  Greeter greeter("Tests");
+  const auto greeter = Greeter::make("Tests");
 
-  CHECK(greeter.greet(LanguageCode::EN) == "Hello, Tests!");
-  CHECK(greeter.greet(LanguageCode::DE) == "Hallo Tests!");
-  CHECK(greeter.greet(LanguageCode::ES) == "¡Hola Tests!");
-  CHECK(greeter.greet(LanguageCode::FR) == "Bonjour Tests!");
+  CHECK(greeter->greet(LanguageCode::EN) == "Hello, Tests!");
+  CHECK(greeter->greet(LanguageCode::DE) == "Hallo Tests!");
+  CHECK(greeter->greet(LanguageCode::ES) == "¡Hola Tests!");
+  CHECK(greeter->greet(LanguageCode::FR) == "Bonjour Tests!");
 }
 
 TEST_CASE("Greeter version") {

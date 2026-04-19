@@ -1,4 +1,4 @@
-#include <greeter/greeter.h>
+#include "cortexkernel/greeter/Greeter.h"
 #include <greeter/version.h>
 
 #include <cxxopts.hpp>
@@ -7,11 +7,11 @@
 #include <unordered_map>
 
 auto main(int argc, char** argv) -> int {
-  const std::unordered_map<std::string, greeter::LanguageCode> languages{
-      {"en", greeter::LanguageCode::EN},
-      {"de", greeter::LanguageCode::DE},
-      {"es", greeter::LanguageCode::ES},
-      {"fr", greeter::LanguageCode::FR},
+  const std::unordered_map<std::string, cortexkernel::greeter::LanguageCode> languages{
+      {"en", cortexkernel::greeter::LanguageCode::EN},
+      {"de", cortexkernel::greeter::LanguageCode::DE},
+      {"es", cortexkernel::greeter::LanguageCode::ES},
+      {"fr", cortexkernel::greeter::LanguageCode::FR},
   };
 
   cxxopts::Options options(*argv, "A program to welcome the world!");
@@ -46,8 +46,8 @@ auto main(int argc, char** argv) -> int {
     return 1;
   }
 
-  greeter::Greeter greeter(name);
-  std::cout << greeter.greet(langIt->second) << std::endl;
+  const auto greeter = cortexkernel::greeter::Greeter::make(name);
+  std::cout << greeter->greet(langIt->second) << std::endl;
 
   return 0;
 }
