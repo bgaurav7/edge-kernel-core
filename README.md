@@ -30,6 +30,10 @@ This template is the result of learnings from many previous projects and should 
 
 ## Usage
 
+### Quick commands ([`Makefile`](Makefile))
+
+From the repo root, run **`make help`**. Typical targets: **`make lib`** (writes **`build/make-lib/`** with Unix Makefiles + **`Greeter`** — avoids reusing an old Ninja configure under **`build/lib`**), **`make test`**, **`make standalone`**, **`make all-build`**, **`make docs`**, **`make ios-xcframework`** (iOS **xcframeworks** for SwiftPM). On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
+
 ### Adjust the template to your needs
 
 - Use this repo [as a template](https://help.github.com/en/github/creating-cloning-and-archiving-repositories/creating-a-repository-from-a-template).
@@ -112,13 +116,14 @@ The documentation is automatically built and [published](https://thelartians.git
 To manually build documentation, call the following command.
 
 ```bash
+pip install -r documentation/requirements.txt   # Jinja2 + Pygments for m.css
 cmake -S documentation -B build/doc
 cmake --build build/doc --target GenerateDocs
 # view the docs
 open build/doc/doxygen/html/index.html
 ```
 
-To build the documentation locally, you will need Doxygen, jinja2 and Pygments installed on your system.
+You also need the **Doxygen** binary on your `PATH` (e.g. `brew install doxygen`). Then **`make docs`** from the [`Makefile`](Makefile).
 
 ### Build everything at once
 
