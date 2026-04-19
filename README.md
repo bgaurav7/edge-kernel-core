@@ -144,16 +144,16 @@ cmake --build build --target fix-format
 cmake --build build --target GenerateDocs
 ```
 
-### Android app (`platform/android`)
+### Android library (`platform/android`)
 
 From [platform/android](platform/android), use Android Studio or:
 
 ```bash
 cd platform/android
-./gradlew :app:assembleDebug
+./gradlew :CortexKernelGreeter:assembleRelease
 ```
 
-CMake for the native library is the **repository root** [CMakeLists.txt](CMakeLists.txt); the app module points Gradle `externalNativeBuild` there. Ensure Gluecodium is published to Maven Local as above before building.
+The release **AAR** is under `platform/android/CortexKernelGreeter/build/outputs/aar/`. CMake for the native library is the **repository root** [CMakeLists.txt](CMakeLists.txt); the **`CortexKernelGreeter`** library module configures Gradle `externalNativeBuild` there. Ensure Gluecodium is published to Maven Local as above before building.
 
 ### Apple / iOS — Swift package (`platform/ios`)
 

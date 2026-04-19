@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "CortexKernel"
-include(":app")
+include(":CortexKernelGreeter")

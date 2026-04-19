@@ -1,20 +1,14 @@
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.android.library)
 }
 
 android {
-    namespace = "com.cortexswarm.cortexkernel"
+    namespace = "com.cortexswarm.cortexkernel.greeter"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.cortexswarm.cortexkernel"
         minSdk = 28
-        targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
 
         externalNativeBuild {
             cmake {
@@ -42,12 +36,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
-    }
-    buildFeatures {
-        viewBinding = true
-    }
 
     externalNativeBuild {
         cmake {
@@ -67,26 +55,15 @@ android {
 }
 
 tasks.configureEach {
-    if (name == "javaPreCompileDebug" || name == "compileDebugKotlin") {
+    if (name == "javaPreCompileDebug" || name == "compileDebugJavaWithJavac") {
         dependsOn("externalNativeBuildDebug")
     }
-    if (name == "javaPreCompileRelease" || name == "compileReleaseKotlin") {
+    if (name == "javaPreCompileRelease" || name == "compileReleaseJavaWithJavac") {
         dependsOn("externalNativeBuildRelease")
     }
 }
 
 dependencies {
-
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
-    implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.lifecycle.livedata.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.navigation.fragment.ktx)
-    implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.androidx.annotation)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
 }
