@@ -11,7 +11,8 @@ help:
 	@echo "  make standalone       platform/standalone CLI"
 	@echo "  make all-build        all/ (combined IDE tree)"
 	@echo "  make docs             Doxygen + m.css (install: pip install -r documentation/requirements.txt)"
-	@echo "  make ios-xcframework  scripts/build-ios-xcframeworks.sh"
+	@echo "  make ios              iOS xcframeworks (SwiftPM)"
+	@echo "  make android          Android Greeter AAR (SDK, NDK, Gluecodium in Maven Local)"
 	@echo ""
 
 .PHONY: lib
@@ -40,6 +41,10 @@ docs:
 	cmake -S documentation -B build/doc
 	cmake --build build/doc --target GenerateDocs
 
-.PHONY: ios-xcframework
-ios-xcframework:
+.PHONY: ios
+ios:
 	./scripts/build-ios-xcframeworks.sh
+
+.PHONY: android
+android:
+	cd platform/android && ./gradlew :CortexKernelGreeter:assembleRelease

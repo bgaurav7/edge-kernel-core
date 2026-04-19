@@ -32,7 +32,7 @@ This template is the result of learnings from many previous projects and should 
 
 ### Quick commands ([`Makefile`](Makefile))
 
-From the repo root, run **`make help`**. Typical targets: **`make lib`** (writes **`build/make-lib/`** with Unix Makefiles + **`Greeter`** — avoids reusing an old Ninja configure under **`build/lib`**), **`make test`**, **`make standalone`**, **`make all-build`**, **`make docs`**, **`make ios-xcframework`** (iOS **xcframeworks** for SwiftPM). On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
+From the repo root, run **`make help`**. Typical targets: **`make lib`** (writes **`build/make-lib/`** with Unix Makefiles + **`Greeter`** — avoids reusing an old Ninja configure under **`build/lib`**), **`make test`**, **`make standalone`**, **`make all-build`**, **`make docs`**, **`make ios`**, **`make android`**. On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
 
 ### Adjust the template to your needs
 
@@ -146,12 +146,13 @@ cmake --build build --target GenerateDocs
 
 ### Android library (`platform/android`)
 
-From [platform/android](platform/android), use Android Studio or:
+From the repo root:
 
 ```bash
-cd platform/android
-./gradlew :CortexKernelGreeter:assembleRelease
+make android
 ```
+
+Or from [platform/android](platform/android) with Gradle: `./gradlew :CortexKernelGreeter:assembleRelease`
 
 The release **AAR** is under `platform/android/CortexKernelGreeter/build/outputs/aar/`. CMake for the native library is the **repository root** [CMakeLists.txt](CMakeLists.txt); the **`CortexKernelGreeter`** library module configures Gradle `externalNativeBuild` there. Ensure Gluecodium is published to Maven Local as above before building.
 
@@ -160,11 +161,11 @@ The release **AAR** is under `platform/android/CortexKernelGreeter/build/outputs
 CortexKernel is a **library** meant to be consumed as a **Swift package**, not a sample app. CMake + Gluecodium build one **`.framework` per native library** (today: **`Greeter`**) the same way as upstream’s [calculator example](https://github.com/heremaps/gluecodium/tree/master/examples/calculator). There is no SwiftUI demo in-tree.
 
 1. Each iOS-eligible CMake target is built with the **Xcode** generator (needs **JDK** / **`JAVA_HOME`** and Gluecodium in Maven Local — see [Gluecodium (Lime / code generation)](#gluecodium-lime--code-generation)).
-2. Run **[`scripts/build-ios-xcframeworks.sh`](scripts/build-ios-xcframeworks.sh)** to produce **`platform/ios/XCFrameworks/<CortexKernel*>.xcframework`** for every **`CMakeTarget:FrameworkBasename`** entry in that script’s `IOS_XCFRAMEWORK` list (simulator + device slices per entry). On disk the Mach-O framework uses a **`CortexKernel` prefix** (e.g. **`CortexKernelGreeter.framework`**) via **`OUTPUT_NAME`** in [CMakeLists.txt](CMakeLists.txt); the CMake target name stays **`Greeter`** for **`CortexKernel::Greeter`**.
+2. Run **`make ios`** (see **[`scripts/build-ios-xcframeworks.sh`](scripts/build-ios-xcframeworks.sh)**) to produce **`platform/ios/XCFrameworks/<CortexKernel*>.xcframework`** for every **`CMakeTarget:FrameworkBasename`** entry in that script’s `IOS_XCFRAMEWORK` list (simulator + device slices per entry). On disk the Mach-O framework uses a **`CortexKernel` prefix** (e.g. **`CortexKernelGreeter.framework`**) via **`OUTPUT_NAME`** in [CMakeLists.txt](CMakeLists.txt); the CMake target name stays **`Greeter`** for **`CortexKernel::Greeter`**.
 3. **[`platform/ios/Package.swift`](platform/ios/Package.swift)** lists one **`.binaryTarget`** per xcframework and a single **`CortexKernel`** library product that depends on all of them, re-exporting each Gluecodium Swift module via **`Sources/CortexKernel/CortexKernel.swift`** so apps can **`import CortexKernel`** only.
 
 ```bash
-./scripts/build-ios-xcframeworks.sh
+make ios
 cd platform/ios
 swift build   # or add this folder as an SPM dependency in Xcode
 ```
