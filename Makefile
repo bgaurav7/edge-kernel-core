@@ -4,6 +4,21 @@
 
 REQS := requirements.txt
 TEST_BUILD := build/test
+LIB_BUILD := build/make-lib
+STANDALONE_BUILD := build/standalone
+ALL_BUILD := build
+
+# Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
+# from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).
+define GLUECODIUM_PUBLISH
+	@set -e; \
+	GC="$(1)/_deps/gluecodium-src"; \
+	if [ ! -d "$$GC" ]; then \
+	  echo "Expected Gluecodium at $$GC; run cmake for this build directory first."; exit 1; \
+	fi; \
+	echo "Publishing Gluecodium to Maven Local ($$GC)..."; \
+	(cd "$$GC" && ./gradlew publishToMavenLocal)
+endef
 # Python deps go into .venv/ (PEP 668 safe on Homebrew/Linux). Interpreter used to create it: PYTHON=...
 VENV_DIR := .venv
 VENV_PY := $(CURDIR)/$(VENV_DIR)/bin/python
@@ -14,7 +29,7 @@ help:
 	@echo "CortexKernel — run from repo root"
 	@echo ""
 	@echo "  make lib              Root library: Greeter (CMake + Make)"
-	@echo "  make test             test/ + CTest"
+	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make standalone       platform/standalone CLI"
 	@echo "  make all-build        all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
@@ -49,26 +64,40 @@ fix-format:
 	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target fix-format
 
+.PHONY: gluecodium-maven-local-test gluecodium-maven-local-lib gluecodium-maven-local-standalone gluecodium-maven-local-all
+gluecodium-maven-local-test:
+	$(call GLUECODIUM_PUBLISH,$(TEST_BUILD))
+gluecodium-maven-local-lib:
+	$(call GLUECODIUM_PUBLISH,$(LIB_BUILD))
+gluecodium-maven-local-standalone:
+	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
+gluecodium-maven-local-all:
+	$(call GLUECODIUM_PUBLISH,$(ALL_BUILD))
+
 .PHONY: lib
 lib:
-	cmake -S . -B build/make-lib -G "Unix Makefiles"
-	cmake --build build/make-lib --target Greeter
+	cmake -S . -B $(LIB_BUILD) -G "Unix Makefiles"
+	$(MAKE) gluecodium-maven-local-lib
+	cmake --build $(LIB_BUILD) --target Greeter
 
 .PHONY: test
 test:
 	cmake -S test -B $(TEST_BUILD)
+	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD)
 	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) --target test
 
 .PHONY: standalone
 standalone:
-	cmake -S platform/standalone -B build/standalone
-	cmake --build build/standalone
+	cmake -S platform/standalone -B $(STANDALONE_BUILD)
+	$(MAKE) gluecodium-maven-local-standalone
+	cmake --build $(STANDALONE_BUILD)
 
 .PHONY: all-build
 all-build:
-	cmake -S all -B build
-	cmake --build build
+	cmake -S all -B $(ALL_BUILD)
+	$(MAKE) gluecodium-maven-local-all
+	cmake --build $(ALL_BUILD)
 
 .PHONY: docs
 docs: install-deps
