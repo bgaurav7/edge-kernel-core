@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		2108BAF72F965CBF0000B78A /* CortexKernel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CortexKernel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CortexKernelDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -40,7 +40,7 @@
 		2108BAF82F965CBF0000B78A /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				2108BAF72F965CBF0000B78A /* CortexKernel.app */,
+				2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		2108BAF62F965CBF0000B78A /* CortexKernel */ = {
+		2108BAF62F965CBF0000B78A /* CortexKernelDemo */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 2108BB022F965CC10000B78A /* Build configuration list for PBXNativeTarget "CortexKernel" */;
+			buildConfigurationList = 2108BB022F965CC10000B78A /* Build configuration list for PBXNativeTarget "CortexKernelDemo" */;
 			buildPhases = (
 				2108BAF32F965CBF0000B78A /* Sources */,
 				2108BAF42F965CBF0000B78A /* Frameworks */,
@@ -63,11 +63,12 @@
 			fileSystemSynchronizedGroups = (
 				2108BAF92F965CBF0000B78A /* CortexKernel */,
 			);
-			name = CortexKernel;
+			name = CortexKernelDemo;
 			packageProductDependencies = (
+				2108BB112F965CBF0000B78A /* CortexKernel */,
 			);
-			productName = CortexKernel;
-			productReference = 2108BAF72F965CBF0000B78A /* CortexKernel.app */;
+			productName = CortexKernelDemo;
+			productReference = 2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -97,12 +98,30 @@
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2108BAF82F965CBF0000B78A /* Products */;
 			projectDirPath = "";
+			packageReferences = (
+				2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */,
+			);
 			projectRoot = "";
 			targets = (
-				2108BAF62F965CBF0000B78A /* CortexKernel */,
+				2108BAF62F965CBF0000B78A /* CortexKernelDemo */,
 			);
 		};
 /* End PBXProject section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../platform/ios";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2108BB112F965CBF0000B78A /* CortexKernel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */;
+			productName = CortexKernel;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin PBXResourcesBuildPhase section */
 		2108BAF52F965CBF0000B78A /* Resources */ = {
@@ -128,6 +147,8 @@
 		2108BB002F965CC10000B78A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ARCHS[sdk=iphonesimulator*]" = arm64;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -191,6 +212,8 @@
 		2108BB012F965CC10000B78A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ARCHS[sdk=iphonesimulator*]" = arm64;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -249,6 +272,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -280,6 +304,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -318,7 +343,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		2108BB022F965CC10000B78A /* Build configuration list for PBXNativeTarget "CortexKernel" */ = {
+		2108BB022F965CC10000B78A /* Build configuration list for PBXNativeTarget "CortexKernelDemo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				2108BB032F965CC10000B78A /* Debug */,

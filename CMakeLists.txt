@@ -123,7 +123,12 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   # for CortexKernel::Greeter.
   set_target_properties(
     Greeter PROPERTIES OUTPUT_NAME CortexKernelGreeter FRAMEWORK TRUE
-                       XCODE_ATTRIBUTE_DEFINES_MODULE YES)
+                       XCODE_ATTRIBUTE_DEFINES_MODULE YES
+                       XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
+                       XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
+                       "com.cortexswarm.cortexkernel.CortexKernelGreeter"
+                       MACOSX_FRAMEWORK_INFO_PLIST
+                       "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist")
 endif()
 
 # ---- Create an installable target ----
