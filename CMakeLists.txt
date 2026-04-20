@@ -111,6 +111,12 @@ target_compile_options(Greeter
 # Link dependencies
 target_link_libraries(Greeter PRIVATE fmt::fmt)
 
+# Android 15+ / 16 KB page-size devices (Play requirement): align ELF LOAD segments.
+# See https://developer.android.com/guide/practices/page-sizes
+if(ANDROID)
+  target_link_options(Greeter PRIVATE "LINKER:-z,max-page-size=16384")
+endif()
+
 file(GLOB_RECURSE headers CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
