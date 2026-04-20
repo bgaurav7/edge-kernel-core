@@ -1,18 +1,90 @@
-[![Actions Status](https://github.com/TheLartians/ModernCppStarter/workflows/MacOS/badge.svg)](https://github.com/TheLartians/ModernCppStarter/actions)
-[![Actions Status](https://github.com/TheLartians/ModernCppStarter/workflows/Windows/badge.svg)](https://github.com/TheLartians/ModernCppStarter/actions)
-[![Actions Status](https://github.com/TheLartians/ModernCppStarter/workflows/Ubuntu/badge.svg)](https://github.com/TheLartians/ModernCppStarter/actions)
-[![Actions Status](https://github.com/TheLartians/ModernCppStarter/workflows/Style/badge.svg)](https://github.com/TheLartians/ModernCppStarter/actions)
-[![Actions Status](https://github.com/TheLartians/ModernCppStarter/workflows/Install/badge.svg)](https://github.com/TheLartians/ModernCppStarter/actions)
-[![codecov](https://codecov.io/gh/TheLartians/ModernCppStarter/branch/master/graph/badge.svg)](https://codecov.io/gh/TheLartians/ModernCppStarter)
-
-<p align="center">
-  <img src="https://repository-images.githubusercontent.com/254842585/4dfa7580-7ffb-11ea-99d0-46b8fe2f4170" height="175" width="auto" />
-</p>
-
 # CortexKernel
 
-Setting up a new C++ project usually requires a significant amount of preparation and boilerplate code, even more so for modern C++ projects with tests, executables and continuous integration.
-This template is the result of learnings from many previous projects and should help reduce the work required to setup up a modern C++ project.
+A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/edge/litert), designed with the philosophy of [Semantic Kernel](https://github.com/microsoft/semantic-kernel).
+
+---
+
+## What it is
+
+CortexKernel is a C++ SDK that runs LLM-powered agents entirely on-device. It exposes native interfaces to Android (Kotlin/Java) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets.
+
+The core is written once in C++. Platform bindings are generated from a single LimeIDL contract — no manual glue code, no drift between platforms.
+
+---
+
+## Architecture
+
+```
+┌──────────────────────────────────────────────┐
+│            CortexKernel C++ Core             │
+│  AgentRuntime · SkillRegistry · ModelProvider│
+└──────────────┬───────────────────────────────┘
+               │  LimeIDL contract (.lime files)
+       ┌───────┼────────┬───────────┐
+       ▼       ▼        ▼           ▼
+   Kotlin    Swift    Obj-C     Standalone
+   (Android) (iOS/    (macOS)   C++ library
+             macOS)
+       │
+       ▼
+  LiteRT CompiledModel API
+  CPU · GPU · NPU
+```
+
+---
+
+## Platform targets
+
+| Target | Output | Consumed via |
+|---|---|---|
+| Android | `.aar` | Gradle / Maven Local |
+| iOS / macOS | `.xcframework` | Swift Package |
+| Standalone C++ | `.so` / `.dylib` / `.a` | CMake `find_package` |
+
+---
+
+## Project structure
+
+```
+cortexkernel/
+├── idl/                  # LimeIDL definitions — the versioned API contract
+│   ├── agent_runtime.lime
+│   ├── skill_registry.lime
+│   └── model_provider.lime
+├── src/                  # C++ implementation (never touched by Gluecodium)
+├── include/              # Internal C++ headers
+├── generated/            # Gluecodium output — do not edit by hand
+│   ├── android/
+│   ├── swift/
+│   └── cpp/
+├── platform/
+│   ├── android/          # Gradle project → AAR
+│   └── ios/              # Xcode project → XCFramework
+├── cmake/
+│   └── Gluecodium.cmake  # Gluecodium CMake integration
+├── CMakeLists.txt
+└── CMakePresets.json     # android-arm64, ios, macos, desktop presets
+```
+
+---
+
+## Key design decisions
+
+**LimeIDL is the contract.** All public API is defined in `.lime` files under `idl/`. C++ implementation details are invisible to consumers. Adding a private method or refactoring internals never touches the generated bindings.
+
+**Streaming is first-class.** Agent token output uses Gluecodium's `interface` type, which generates a native `suspend fun` / Flow in Kotlin and an `async`/closure-based protocol in Swift. No manual threading bridging required.
+
+**Versioning is explicit.** `@Deprecated` and `@Skip` annotations in LimeIDL propagate to every platform's generated code simultaneously. Breaking changes require an intentional IDL change — nothing leaks through by accident.
+
+---
+
+## Supported models
+
+Any `.tflite` model compatible with LiteRT — including Gemma, Phi, and LLaMA variants quantised for edge deployment. LiteRT-LM is used for LLM-specific inference (tokenisation, KV-cache, streaming decode).
+
+---
+
+# Base Project
 
 ## Features
 
@@ -202,64 +274,3 @@ Additional arguments can be passed to the analyzers by setting the `CLANG_TIDY_A
 #### Ccache
 
 Ccache can be enabled by configuring with `-DUSE_CCACHE=<ON | OFF>`.
-
-## FAQ
-
-> Can I use this for header-only libraries?
-
-Yes, however you will need to change the library type to an `INTERFACE` library as documented in the [CMakeLists.txt](CMakeLists.txt).
-See [here](https://github.com/TheLartians/StaticTypeInfo) for an example header-only library based on the template.
-
-> I don't need a standalone target / documentation. How can I get rid of it?
-
-Simply remove the standalone / documentation directory and according github workflow file.
-
-> Can I build the standalone and tests at the same time? / How can I tell my IDE about all subprojects?
-
-To keep the template modular, all subprojects derived from the library have been separated into their own CMake modules.
-This approach makes it trivial for third-party projects to re-use the projects library code.
-To allow IDEs to see the full scope of the project, the template includes the `all` directory that will create a single build for all subprojects.
-Use this as the main directory for best IDE support.
-
-> I see you are using `GLOB` to add source files in CMakeLists.txt. Isn't that evil?
-
-Glob is considered bad because any changes to the source file structure [might not be automatically caught](https://cmake.org/cmake/help/latest/command/file.html#filesystem) by CMake's builders and you will need to manually invoke CMake on changes.
-  I personally prefer the `GLOB` solution for its simplicity, but feel free to change it to explicitly listing sources.
-
-> I want create additional targets that depend on my library. Should I modify the main CMakeLists to include them?
-
-Avoid including derived projects from the libraries CMakeLists (even though it is a common sight in the C++ world), as this effectively inverts the dependency tree and makes the build system hard to reason about.
-Instead, create a new directory or project with a CMakeLists that adds the library as a dependency (e.g. like the [standalone](platform/standalone/CMakeLists.txt) directory).
-Depending type it might make sense move these components into a separate repositories and reference a specific commit or version of the library.
-This has the advantage that individual libraries and components can be improved and updated independently.
-
-> You recommend to add external dependencies using CPM.cmake. Will this force users of my library to use CPM.cmake as well?
-
-[CPM.cmake](https://github.com/TheLartians/CPM.cmake) should be invisible to library users as it's a self-contained CMake Script.
-If problems do arise, users can always opt-out by defining the CMake or env variable [`CPM_USE_LOCAL_PACKAGES`](https://github.com/cpm-cmake/CPM.cmake#options), which will override all calls to `CPMAddPackage` with the according `find_package` call.
-This should also enable users to use the project with their favorite external C++ dependency manager, such as vcpkg or Conan.
-
-> Can I configure and build my project offline?
-
-No internet connection is required for building the project, however when using CPM missing dependencies are downloaded at configure time.
-To avoid redundant downloads, it's highly recommended to set a CPM.cmake cache directory, e.g.: `export CPM_SOURCE_CACHE=$HOME/.cache/CPM`.
-This will enable shallow clones and allow offline configurations dependencies are already available in the cache.
-
-> Can I use CPack to create a package installer for my project?
-
-As there are a lot of possible options and configurations, this is not (yet) in the scope of this template. See the [CPack documentation](https://cmake.org/cmake/help/latest/module/CPack.html) for more information on setting up CPack installers.
-
-> This is too much, I just want to play with C++ code and test some libraries.
-
-Perhaps the [MiniCppStarter](https://github.com/TheLartians/MiniCppStarter) is something for you!
-
-## Related projects and alternatives
-
-- [**ModernCppStarter & PVS-Studio Static Code Analyzer**](https://github.com/viva64/pvs-studio-cmake-examples/tree/master/modern-cpp-starter): Official instructions on how to use the ModernCppStarter with the PVS-Studio Static Code Analyzer.
-- [**cpp-best-practices/gui_starter_template**](https://github.com/cpp-best-practices/gui_starter_template/): A popular C++ starter project, created in 2017.
-- [**filipdutescu/modern-cpp-template**](https://github.com/filipdutescu/modern-cpp-template): A recent starter using a more traditional approach for CMake structure and dependency management.
-- [**vector-of-bool/pitchfork**](https://github.com/vector-of-bool/pitchfork/): Pitchfork is a Set of C++ Project Conventions.
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=TheLartians/ModernCppStarter,cpp-best-practices/gui_starter_template,filipdutescu/modern-cpp-template&type=Date)](https://star-history.com/#TheLartians/ModernCppStarter&cpp-best-practices/gui_starter_template&filipdutescu/modern-cpp-template&Date)
