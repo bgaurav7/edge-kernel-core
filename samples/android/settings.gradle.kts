@@ -11,6 +11,14 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+// Build the Greeter AAR from ../../platform/android (debug/release variants) instead of a hardcoded AAR path.
+includeBuild("../../platform/android") {
+    dependencySubstitution {
+        substitute(module("com.cortexswarm.cortexkernel:CortexKernelGreeter")).using(project(":CortexKernelGreeter"))
+    }
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -19,5 +27,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CortexKernel"
+rootProject.name = "CortexKernelDemo"
 include(":app")

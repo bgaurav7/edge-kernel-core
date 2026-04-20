@@ -3,16 +3,29 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+fun cortexKernelVersion(): String =
+    (rootProject.findProperty("cortexKernelVersion") as String?)
+        ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
+
+fun semverToAndroidVersionCode(semver: String): Int {
+    val parts = semver.split(".").map { it.toIntOrNull() ?: 0 }
+    val major = parts.getOrElse(0) { 0 }.coerceIn(0, 999)
+    val minor = parts.getOrElse(1) { 0 }.coerceIn(0, 999)
+    val patch = parts.getOrElse(2) { 0 }.coerceIn(0, 999)
+    return major * 1_000_000 + minor * 1_000 + patch
+}
+
 android {
     namespace = "com.cortexswarm.cortexkernel.demo"
     compileSdk = 36
 
     defaultConfig {
+        val cortexKernelVersion = cortexKernelVersion()
         applicationId = "com.cortexswarm.cortexkernel.demo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = semverToAndroidVersionCode(cortexKernelVersion)
+        versionName = cortexKernelVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,11 +57,8 @@ android {
 }
 
 dependencies {
-    implementation(
-        files(
-            "${rootProject.projectDir}/../../platform/android/CortexKernelGreeter/build/outputs/aar/CortexKernelGreeter-release.aar",
-        ),
-    )
+    val cortexKernelVersion = cortexKernelVersion()
+    implementation("com.cortexswarm.cortexkernel:CortexKernelGreeter:$cortexKernelVersion")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

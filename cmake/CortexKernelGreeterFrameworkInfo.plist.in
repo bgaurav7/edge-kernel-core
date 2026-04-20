@@ -7,15 +7,15 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.cortexswarm.cortexkernel.CortexKernelGreeter</string>
+	<string>@CORTEX_KERNEL_GREETER_BUNDLE_ID@</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundlePackageType</key>
 	<string>FMWK</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>@CORTEX_KERNEL_PROJECT_VERSION@</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>@CORTEX_KERNEL_PROJECT_VERSION@</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 </dict>

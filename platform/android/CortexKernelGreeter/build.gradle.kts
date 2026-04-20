@@ -2,6 +2,11 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+group = "com.cortexswarm.cortexkernel"
+version =
+    (rootProject.findProperty("cortexKernelVersion") as String?)
+        ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
+
 android {
     namespace = "com.cortexswarm.cortexkernel.greeter"
     compileSdk = 36

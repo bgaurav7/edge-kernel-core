@@ -1,10 +1,11 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
 # ---- Project ----
+# Bump everywhere: make set-version VERSION=x.y.z
 
 project(
   CortexKernel
-  VERSION 1.0
+  VERSION 1.0.0
   LANGUAGES CXX)
 
 # ---- Include guards ----
@@ -126,15 +127,21 @@ target_include_directories(
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   # Mach-O product name (CortexKernel*.framework); CMake target stays Greeter
-  # for CortexKernel::Greeter.
+  # for CortexKernel::Greeter. Plist is generated so bundle id / version match
+  # project() (single source of truth with XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER).
+  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "com.cortexswarm.cortexkernel.CortexKernelGreeter")
+  set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist" @ONLY)
   set_target_properties(
     Greeter PROPERTIES OUTPUT_NAME CortexKernelGreeter FRAMEWORK TRUE
                        XCODE_ATTRIBUTE_DEFINES_MODULE YES
                        XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
                        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
-                       "com.cortexswarm.cortexkernel.CortexKernelGreeter"
+                       "${CORTEX_KERNEL_GREETER_BUNDLE_ID}"
                        MACOSX_FRAMEWORK_INFO_PLIST
-                       "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist")
+                       "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist")
 endif()
 
 # ---- Create an installable target ----
