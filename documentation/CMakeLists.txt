@@ -5,7 +5,11 @@ project(CortexKernelDocs)
 # Prefer repo .venv when CMake was not given -DPython3_EXECUTABLE=... so `make all` / `cmake -S all`
 # use the same interpreter as `make install-deps` / `make docs` (jinja2 from requirements.txt).
 if(NOT Python3_EXECUTABLE)
-  set(_CK_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/bin/python")
+  if(WIN32)
+    set(_CK_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/Scripts/python.exe")
+  else()
+    set(_CK_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/bin/python")
+  endif()
   if(EXISTS "${_CK_REPO_VENV_PYTHON}")
     set(Python3_EXECUTABLE "${_CK_REPO_VENV_PYTHON}"
         CACHE FILEPATH "Python for documentation (repo .venv)")

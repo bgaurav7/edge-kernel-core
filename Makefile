@@ -27,6 +27,7 @@ PYTHON ?= python3
 .PHONY: help
 help:
 	@echo "CortexKernel — run from repo root"
+	@echo "(Running \`make\` with no target prints this help; there is no implicit default build.)"
 	@echo ""
 	@echo "  make lib              Root library: Greeter (CMake + Make)"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
@@ -35,6 +36,7 @@ help:
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make ios              iOS xcframeworks (SwiftPM)"
 	@echo "  make android          Android Greeter AAR (SDK, NDK, Gluecodium in Maven Local)"
+	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make check-format       clang-format + cmake-format check (no writes)"
 	@echo "  make fix-format         apply clang-format + cmake-format"
@@ -104,6 +106,11 @@ docs: install-deps
 	@if [ ! -x "$(VENV_PY)" ]; then echo "Missing $(VENV_PY); install-deps failed?"; exit 1; fi
 	cmake -S documentation -B build/doc -DPython3_EXECUTABLE="$(VENV_PY)"
 	cmake --build build/doc --target GenerateDocs
+
+.PHONY: set-version
+set-version:
+	@test -n "$(VERSION)" || (echo "Usage: make set-version VERSION=1.2.3"; exit 1)
+	python3 "$(CURDIR)/scripts/set-version.py" "$(VERSION)"
 
 .PHONY: ios
 ios:
