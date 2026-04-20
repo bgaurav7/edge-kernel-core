@@ -31,7 +31,7 @@ help:
 	@echo "  make lib              Root library: Greeter (CMake + Make)"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make standalone       platform/standalone CLI"
-	@echo "  make all-build        all/ (combined IDE tree)"
+	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make ios              iOS xcframeworks (SwiftPM)"
 	@echo "  make android          Android Greeter AAR (SDK, NDK, Gluecodium in Maven Local)"
@@ -93,8 +93,8 @@ standalone:
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD)
 
-.PHONY: all-build
-all-build:
+.PHONY: all
+all:
 	cmake -S all -B $(ALL_BUILD)
 	$(MAKE) gluecodium-maven-local-all
 	cmake --build $(ALL_BUILD)
