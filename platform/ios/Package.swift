@@ -23,7 +23,8 @@ let package = Package(
     targets: xcframeworkTargets + [
         .target(
             name: "CortexKernel",
-            dependencies: xcframeworkDependencies
+            dependencies: xcframeworkDependencies,
+            path: "Sources/cortexkernel"
         ),
     ]
 )

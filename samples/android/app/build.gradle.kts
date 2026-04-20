@@ -36,9 +36,19 @@ android {
     buildFeatures {
         viewBinding = true
     }
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libc++_shared.so"
+        }
+    }
 }
 
 dependencies {
+    implementation(
+        files(
+            "${rootProject.projectDir}/../../platform/android/CortexKernelGreeter/build/outputs/aar/CortexKernelGreeter-release.aar",
+        ),
+    )
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

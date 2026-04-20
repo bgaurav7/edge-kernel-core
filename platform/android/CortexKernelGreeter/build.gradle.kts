@@ -7,7 +7,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        minSdk = 28
+        minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
 
         externalNativeBuild {

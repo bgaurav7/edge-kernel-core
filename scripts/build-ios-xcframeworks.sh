@@ -19,15 +19,18 @@ IOS_XCFRAMEWORK=(
   "Greeter:CortexKernelGreeter"
 )
 
+# Cross-compiling for iOS: CMake's default Swift try_compile can fail (host vs SDK); skip the probe.
 cmake -S "$ROOT" -B "$SIM" -GXcode \
   -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_SYSROOT=iphonesimulator \
-  -DCMAKE_OSX_ARCHITECTURES=arm64
+  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_Swift_COMPILER_FORCED=ON
 
 cmake -S "$ROOT" -B "$DEV" -GXcode \
   -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_SYSROOT=iphoneos \
-  -DCMAKE_OSX_ARCHITECTURES=arm64
+  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_Swift_COMPILER_FORCED=ON
 
 build_args=()
 for entry in "${IOS_XCFRAMEWORK[@]}"; do
