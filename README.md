@@ -32,7 +32,7 @@ This template is the result of learnings from many previous projects and should 
 
 ### Quick commands ([`Makefile`](Makefile))
 
-From the repo root, run **`make help`**. Typical targets: **`make lib`** (writes **`build/make-lib/`** with Unix Makefiles + **`Greeter`** — avoids reusing an old Ninja configure under **`build/lib`**), **`make test`**, **`make standalone`**, **`make all-build`**, **`make docs`**, **`make ios`**, **`make android`**. On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
+From the repo root, run **`make help`**. Typical targets: **`make lib`** (writes **`build/make-lib/`** with Unix Makefiles + **`Greeter`** — avoids reusing an old Ninja configure under **`build/lib`**), **`make test`**, **`make standalone`**, **`make all`**, **`make docs`**, **`make ios`**, **`make android`**. On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
 
 ### Adjust the template to your needs
 
