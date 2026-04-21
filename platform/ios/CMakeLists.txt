@@ -46,18 +46,18 @@ add_custom_target(
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelGreeter.xcframework"
   COMMAND
     xcodebuild -create-xcframework
-    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/Release-iphonesimulator/CortexKernelGreeter.framework"
-    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/Release-iphoneos/CortexKernelGreeter.framework"
+    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/source/greeter/Release-iphonesimulator/CortexKernelGreeter.framework"
+    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/source/greeter/Release-iphoneos/CortexKernelGreeter.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelGreeter.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
   COMMAND
     xcodebuild -create-xcframework
-    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/Release-iphonesimulator/CortexKernel.framework"
-    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/Release-iphoneos/CortexKernel.framework"
+    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/source/kernel/Release-iphonesimulator/CortexKernel.framework"
+    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/source/kernel/Release-iphoneos/CortexKernel.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelConnectorsLiteRT.xcframework"
   COMMAND
     xcodebuild -create-xcframework
-    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/Release-iphonesimulator/CortexKernelConnectorsLiteRT.framework"
-    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/Release-iphoneos/CortexKernelConnectorsLiteRT.framework"
+    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/source/connectors/litert/Release-iphonesimulator/CortexKernelConnectorsLiteRT.framework"
+    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/source/connectors/litert/Release-iphoneos/CortexKernelConnectorsLiteRT.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelConnectorsLiteRT.xcframework")
