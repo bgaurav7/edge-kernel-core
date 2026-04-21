@@ -5,7 +5,7 @@
 
 #include <string>
 
-TEST_CASE("Greeter") {
+TEST_CASE("CortexKernelGreeter greet") {
   using namespace cortexkernel::greeter;
 
   const auto greeter = Greeter::make("Tests");
@@ -16,7 +16,9 @@ TEST_CASE("Greeter") {
   CHECK(greeter->greet(LanguageCode::FR) == "Bonjour Tests!");
 }
 
-TEST_CASE("Greeter version") {
-  static_assert(std::string_view(GREETER_VERSION) == std::string_view("0.0.1"));
-  CHECK(std::string(GREETER_VERSION) == std::string("0.0.1"));
+TEST_CASE("CortexKernelGreeter version") {
+  // greeter/version.h: macros from PackageProject (NAME CortexKernelGreeter).
+  static_assert(std::string_view(CORTEXKERNELGREETER_VERSION)
+                 == std::string_view("0.0.1"));
+  CHECK(std::string(CORTEXKERNELGREETER_VERSION) == std::string("0.0.1"));
 }

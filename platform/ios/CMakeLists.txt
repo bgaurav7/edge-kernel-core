@@ -32,29 +32,29 @@ add_custom_target(
     ${CMAKE_COMMAND}
     --build "${CORTEXKERNEL_SIM_BUILD_DIR}"
     --config Release
-    --target Greeter
     --target CortexKernel
+    --target CortexKernelGreeter
     --target CortexKernelConnectorsLiteRT
   COMMAND
     ${CMAKE_COMMAND}
     --build "${CORTEXKERNEL_DEV_BUILD_DIR}"
     --config Release
-    --target Greeter
     --target CortexKernel
+    --target CortexKernelGreeter
     --target CortexKernelConnectorsLiteRT
   COMMAND ${CMAKE_COMMAND} -E make_directory "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}"
-  COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelGreeter.xcframework"
-  COMMAND
-    xcodebuild -create-xcframework
-    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/source/greeter/Release-iphonesimulator/CortexKernelGreeter.framework"
-    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/source/greeter/Release-iphoneos/CortexKernelGreeter.framework"
-    -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelGreeter.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
   COMMAND
     xcodebuild -create-xcframework
     -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/source/kernel/Release-iphonesimulator/CortexKernel.framework"
     -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/source/kernel/Release-iphoneos/CortexKernel.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
+  COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelGreeter.xcframework"
+  COMMAND
+    xcodebuild -create-xcframework
+    -framework "${CORTEXKERNEL_SIM_BUILD_DIR}/source/greeter/Release-iphonesimulator/CortexKernelGreeter.framework"
+    -framework "${CORTEXKERNEL_DEV_BUILD_DIR}/source/greeter/Release-iphoneos/CortexKernelGreeter.framework"
+    -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelGreeter.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelConnectorsLiteRT.xcframework"
   COMMAND
     xcodebuild -create-xcframework

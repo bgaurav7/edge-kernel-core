@@ -1,0 +1,10 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.connectors.litert
+
+// LiteRT connector hello-world surface. C++ implementation lives in `source/connectors/litert/LiteRTConnector.cpp`.
+class LiteRTConnector {
+    constructor make()
+
+    fun helloWorld(): String
+}
