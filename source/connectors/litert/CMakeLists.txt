@@ -36,4 +36,4 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 target_compile_options(
-  CortexKernelConnectorsLiteRT PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  CortexKernelConnectorsLiteRT PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

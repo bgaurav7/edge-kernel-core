@@ -26,7 +26,7 @@ gluecodium_target_lime_sources(
   CortexKernelGreeter PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../../idl/greeter/Greeter.lime")
 
 # being a cross-platform target, we enforce standards conformance on MSVC
-target_compile_options(CortexKernelGreeter PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+target_compile_options(CortexKernelGreeter PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
 target_link_libraries(CortexKernelGreeter PRIVATE CortexKernel fmt::fmt)
 

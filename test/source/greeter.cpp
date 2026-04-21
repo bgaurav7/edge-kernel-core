@@ -10,14 +10,12 @@
 #endif
 
 TEST_CASE("CortexKernelGreeter greet") {
-  using namespace cortexkernel::greeter;
+  const auto greeter = cortexkernel::greeter::Greeter::make("Tests");
 
-  const auto greeter = Greeter::make("Tests");
-
-  CHECK(greeter->greet(LanguageCode::EN) == "Hello, Tests!");
-  CHECK(greeter->greet(LanguageCode::DE) == "Hallo Tests!");
-  CHECK(greeter->greet(LanguageCode::ES) == "¡Hola Tests!");
-  CHECK(greeter->greet(LanguageCode::FR) == "Bonjour Tests!");
+  CHECK(greeter->greet(cortexkernel::greeter::LanguageCode::EN) == "Hello, Tests!");
+  CHECK(greeter->greet(cortexkernel::greeter::LanguageCode::DE) == "Hallo Tests!");
+  CHECK(greeter->greet(cortexkernel::greeter::LanguageCode::ES) == "¡Hola Tests!");
+  CHECK(greeter->greet(cortexkernel::greeter::LanguageCode::FR) == "Bonjour Tests!");
 }
 
 TEST_CASE("CortexKernelGreeter version") {

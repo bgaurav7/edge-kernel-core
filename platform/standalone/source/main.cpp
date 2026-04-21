@@ -6,17 +6,36 @@
 #include <cxxopts.hpp>
 #include <iostream>
 #include <string>
-#include <unordered_map>
+#include <string_view>
+
+namespace {
+
+// Maps CLI language codes to LanguageCode without hash-map overhead for four values.
+bool ParseLanguageCode(
+    std::string_view code,
+    cortexkernel::greeter::LanguageCode* lang_out) {
+  if (code == "en") {
+    *lang_out = cortexkernel::greeter::LanguageCode::EN;
+    return true;
+  }
+  if (code == "de") {
+    *lang_out = cortexkernel::greeter::LanguageCode::DE;
+    return true;
+  }
+  if (code == "es") {
+    *lang_out = cortexkernel::greeter::LanguageCode::ES;
+    return true;
+  }
+  if (code == "fr") {
+    *lang_out = cortexkernel::greeter::LanguageCode::FR;
+    return true;
+  }
+  return false;
+}
+
+}  // namespace
 
 int main(int argc, char* argv[]) {
-  const std::unordered_map<std::string, cortexkernel::greeter::LanguageCode>
-      languages{
-          {"en", cortexkernel::greeter::LanguageCode::EN},
-          {"de", cortexkernel::greeter::LanguageCode::DE},
-          {"es", cortexkernel::greeter::LanguageCode::ES},
-          {"fr", cortexkernel::greeter::LanguageCode::FR},
-      };
-
   cxxopts::Options options(*argv, "A program to welcome the world!");
 
   std::string language;
@@ -44,14 +63,14 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  auto langIt = languages.find(language);
-  if (langIt == languages.end()) {
+  cortexkernel::greeter::LanguageCode lang{};
+  if (!ParseLanguageCode(language, &lang)) {
     std::cerr << "unknown language code: " << language << std::endl;
     return 1;
   }
 
   const auto greeter = cortexkernel::greeter::Greeter::make(name);
-  std::cout << greeter->greet(langIt->second) << std::endl;
+  std::cout << greeter->greet(lang) << std::endl;
 
   const auto kernel = cortexkernel::kernel::Kernel::make();
   std::cout << kernel->hello_world() << std::endl;

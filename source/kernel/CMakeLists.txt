@@ -23,4 +23,4 @@ gluecodium_generate(CortexKernel GENERATORS ${_gluecodium_generators})
 gluecodium_target_lime_sources(
   CortexKernel PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../../idl/kernel/Kernel.lime")
 
-target_compile_options(CortexKernel PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+target_compile_options(CortexKernel PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
