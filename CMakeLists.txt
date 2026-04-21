@@ -78,9 +78,6 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/source/kernel")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/source/greeter")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/source/connectors/litert")
 
-file(GLOB_RECURSE headers CONFIGURE_DEPENDS
-     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
-
 target_include_directories(
   CortexKernel PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
                       $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
@@ -101,7 +98,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 
   set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel")
-  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
+  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
@@ -118,7 +115,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
       "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
 
   set(_CK_BUNDLE_GREETER "com.cortexswarm.cortexkernel.greeter")
-  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "${_CK_BUNDLE_GREETER}")
+  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_GREETER}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist" @ONLY)
@@ -134,7 +131,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
       "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist")
 
   set(_CK_BUNDLE_LITERT "com.cortexswarm.cortexkernel.connectors.litert")
-  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "${_CK_BUNDLE_LITERT}")
+  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_LITERT}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist" @ONLY)
@@ -171,9 +168,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     INCLUDE_DESTINATION
     include/cortexkernel-${PROJECT_VERSION}
     COMPATIBILITY
-    SameMajorVersion
-    DEPENDENCIES
-    "fmt 10.2.1")
+    SameMajorVersion)
 
   packageproject(
     NAME
@@ -212,7 +207,6 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "fmt 10.2.1"
     "CortexKernel ${PROJECT_VERSION}")
 endif()
 

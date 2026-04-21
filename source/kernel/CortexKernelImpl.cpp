@@ -6,16 +6,18 @@
 namespace {
 
 class KernelImpl final : public cortexkernel::kernel::Kernel {
-public:
+ public:
   KernelImpl() = default;
 
-  std::string hello_world() override { return std::string("Hello from CortexKernel"); }
+  std::string hello_world() override { return "Hello from CortexKernel"; }
 };
 
-} // namespace
+}  // namespace
 
 namespace cortexkernel::kernel {
 
-std::shared_ptr<Kernel> Kernel::make() { return std::make_shared<KernelImpl>(); }
+std::shared_ptr<Kernel> Kernel::make() {
+  return std::make_shared<KernelImpl>();
+}
 
-} // namespace cortexkernel::kernel
+}  // namespace cortexkernel::kernel

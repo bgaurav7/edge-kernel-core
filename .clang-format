@@ -1,0 +1,6 @@
+---
+# Google C++ Style — https://google.github.io/styleguide/cppguide.html
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++17
+ColumnLimit: 80

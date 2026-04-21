@@ -28,6 +28,16 @@ else()
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
+# Single source of truth for semver: root project(VERSION …) in ../CMakeLists.txt (keep on one line as shown).
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt" _cortexkernel_root_cmakelists)
+if(NOT _cortexkernel_root_cmakelists MATCHES
+   "VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)")
+  message(
+    FATAL_ERROR
+    "Could not parse semantic VERSION from ${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt")
+endif()
+set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
+
 # In-tree native targets (same order as link line: primary → Greeter → LiteRT).
 set(_CK_TEST_LIBS CortexKernel CortexKernelGreeter CortexKernelConnectorsLiteRT)
 
@@ -46,6 +56,10 @@ else()
     PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+
+target_compile_definitions(
+  ${PROJECT_NAME}
+  PRIVATE "CORTEX_KERNEL_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
 
 # Warnings: apply the same flags to every in-tree library (not the test exe).
 if(NOT TEST_INSTALLED_VERSION)

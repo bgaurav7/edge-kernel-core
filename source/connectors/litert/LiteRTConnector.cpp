@@ -5,16 +5,17 @@
 
 namespace {
 
-class LiteRTConnectorImpl final : public cortexkernel::connectors::litert::LiteRTConnector {
-public:
+class LiteRTConnectorImpl final
+    : public cortexkernel::connectors::litert::LiteRTConnector {
+ public:
   LiteRTConnectorImpl() = default;
 
   std::string hello_world() override {
-    return std::string("Hello from CortexKernelConnectorsLiteRT");
+    return "Hello from CortexKernelConnectorsLiteRT";
   }
 };
 
-} // namespace
+}  // namespace
 
 namespace cortexkernel::connectors::litert {
 
@@ -22,4 +23,4 @@ std::shared_ptr<LiteRTConnector> LiteRTConnector::make() {
   return std::make_shared<LiteRTConnectorImpl>();
 }
 
-} // namespace cortexkernel::connectors::litert
+}  // namespace cortexkernel::connectors::litert

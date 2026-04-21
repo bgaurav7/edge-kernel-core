@@ -14,10 +14,13 @@ The core is written once in C++. Platform bindings are generated from a single L
 
 ## Architecture
 
+**Target shape** (roadmap): agent runtime, skills, and model provider surfaces sit on a single C++ core, with LimeIDL as the contract and LiteRT below for on-device inference.
+
 ```
 ┌──────────────────────────────────────────────┐
 │            CortexKernel C++ Core             │
-│  AgentRuntime · SkillRegistry · ModelProvider│
+│  (planned) AgentRuntime · SkillRegistry ·   │
+│            ModelProvider                      │
 └──────────────┬───────────────────────────────┘
                │  LimeIDL contract (.lime files)
        ┌───────┼────────┬───────────┐
@@ -30,6 +33,8 @@ The core is written once in C++. Platform bindings are generated from a single L
   LiteRT CompiledModel API
   CPU · GPU · NPU
 ```
+
+See **Current API surface** below for what is implemented in this repository today.
 
 ---
 
@@ -47,24 +52,35 @@ The core is written once in C++. Platform bindings are generated from a single L
 
 ```
 cortexkernel/
-├── idl/                  # LimeIDL definitions — the versioned API contract
-│   ├── agent_runtime.lime
-│   ├── skill_registry.lime
-│   └── model_provider.lime
-├── src/                  # C++ implementation (never touched by Gluecodium)
-├── include/              # Internal C++ headers
-├── generated/            # Gluecodium output — do not edit by hand
-│   ├── android/
-│   ├── swift/
-│   └── cpp/
+├── idl/                       # LimeIDL — versioned public API
+│   ├── kernel/Kernel.lime
+│   ├── greeter/Greeter.lime
+│   └── connectors/litert/LiteRT.lime
+├── source/                    # C++ implementations (Gluecodium calls into these)
+│   ├── kernel/
+│   ├── greeter/
+│   └── connectors/litert/
+├── include/                   # Public/generated C++ headers (install tree)
+├── test/                      # doctest suite (CMake subproject)
 ├── platform/
-│   ├── android/          # Gradle project → AAR
-│   └── ios/              # Xcode project → XCFramework
-├── cmake/
-│   └── Gluecodium.cmake  # Gluecodium CMake integration
+│   ├── android/               # Gradle → AAR
+│   ├── ios/                   # XCFramework + SwiftPM wrapper
+│   └── standalone/            # CLI demo (cxxopts)
+├── all/                       # Meta-project: standalone + tests + docs
+├── cmake/                     # CPM, presets, plist templates, tools
 ├── CMakeLists.txt
-└── CMakePresets.json     # android-arm64, ios, macos, desktop presets
+└── CMakePresets.json
 ```
+
+Gluecodium output (Kotlin, Swift, generated C++ headers) lives under the **build directory** for a given configure — there is no checked-in `generated/` tree at the repository root.
+
+---
+
+## Current API surface vs roadmap
+
+**In `idl/` today:** `Kernel`, `Greeter` (with `LanguageCode`), and `LiteRTConnector` — minimal hello-world surfaces used to validate the multi-target Gluecodium pipeline.
+
+**Roadmap (not yet in this tree):** broader agent-runtime modules (e.g. agent runtime, skill registry, model provider) and additional `.lime` files as the SDK grows. Documentation elsewhere in this README that describes streaming, full agent pipelines, or extra modules should be read as **directional** until matching files exist under `idl/`.
 
 ---
 
@@ -72,7 +88,7 @@ cortexkernel/
 
 **LimeIDL is the contract.** All public API is defined in `.lime` files under `idl/`. C++ implementation details are invisible to consumers. Adding a private method or refactoring internals never touches the generated bindings.
 
-**Streaming is first-class.** Agent token output uses Gluecodium's `interface` type, which generates a native `suspend fun` / Flow in Kotlin and an `async`/closure-based protocol in Swift. No manual threading bridging required.
+**Streaming (planned).** For streaming agent output, the intended approach is Gluecodium `interface` types so Kotlin/Swift get native async patterns; this repo does not yet expose those interfaces in `idl/`.
 
 **Versioning is explicit.** `@Deprecated` and `@Skip` annotations in LimeIDL propagate to every platform's generated code simultaneously. Breaking changes require an intentional IDL change — nothing leaks through by accident.
 

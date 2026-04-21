@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang-format default-jdk-headless
+
+      - name: Configure and build tests
+        run: |
+          cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/test
+
+      - name: CTest
+        run: ctest --test-dir build/test --output-on-failure
+
+      - name: Clang-format (C++ sources)
+        run: |
+          set -euo pipefail
+          find source test/source platform/standalone/source \
+            \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
+            -exec clang-format --dry-run --Werror {} +
