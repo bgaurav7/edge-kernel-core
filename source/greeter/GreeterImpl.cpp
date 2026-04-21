@@ -7,8 +7,6 @@
 namespace {
 
 class GreeterImpl final : public cortexkernel::greeter::Greeter {
-  std::string name_;
-
  public:
   explicit GreeterImpl(std::string name) : name_(std::move(name)) {}
 
@@ -26,6 +24,9 @@ class GreeterImpl final : public cortexkernel::greeter::Greeter {
         return fmt::format("Hello, {}!", name_);
     }
   }
+
+ private:
+  std::string name_;
 };
 
 }  // namespace

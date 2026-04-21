@@ -1,7 +1,6 @@
 #include <cortexkernel/kernel/Kernel.h>
 
 #include <string>
-#include <utility>
 
 namespace {
 

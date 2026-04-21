@@ -9,10 +9,12 @@ else()
   add_library(CortexKernelGreeter STATIC GreeterImpl.cpp)
 endif()
 
-# Match the CPM tag; Gradle resolves `com.here.gluecodium:gluecodium` from
-# mavenLocal after running `./gradlew publishToMavenLocal` in
-# `${gluecodium_SOURCE_DIR}` (documented in README).
-set_target_properties(CortexKernelGreeter PROPERTIES GLUECODIUM_VERSION "14.1.1" CXX_STANDARD 17)
+# Match CORTEX_KERNEL_GLUECODIUM_VERSION / CPM; Gradle resolves
+# `com.here.gluecodium:gluecodium` from mavenLocal (see README).
+set_target_properties(
+  CortexKernelGreeter
+  PROPERTIES CXX_STANDARD ${CORTEX_KERNEL_CXX_STANDARD} GLUECODIUM_VERSION
+             "${CORTEX_KERNEL_GLUECODIUM_VERSION}")
 
 if(ANDROID)
   set_target_properties(CortexKernelGreeter PROPERTIES GLUECODIUM_KOTLIN_PACKAGE "com.cortexswarm")
