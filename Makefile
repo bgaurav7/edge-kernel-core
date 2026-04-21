@@ -7,6 +7,7 @@ TEST_BUILD := build/test
 LIB_BUILD := build/make-lib
 STANDALONE_BUILD := build/standalone
 ALL_BUILD := build
+IOS_BUILD := build/ios
 
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).
@@ -114,7 +115,8 @@ set-version:
 
 .PHONY: ios
 ios:
-	./scripts/build-ios-xcframeworks.sh
+	cmake -S platform/ios -B $(IOS_BUILD)
+	cmake --build $(IOS_BUILD) --target build_xcframeworks
 
 .PHONY: android
 android:
