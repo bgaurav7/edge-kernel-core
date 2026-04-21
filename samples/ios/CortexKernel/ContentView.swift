@@ -2,8 +2,7 @@
 //  ContentView.swift
 //  CortexKernel
 //
-//  Three SwiftPM products (same as Android): CortexKernel (main / full Gluecodium COMMON),
-//  then Greeter and ConnectorsLiteRT (MAIN_ONLY satellites). Import order: base first.
+//  Three SwiftPM products (same as Android): CortexKernel (COMMON), Greeter and ConnectorsLiteRT (MAIN_ONLY).
 //
 
 import CortexKernel

@@ -33,6 +33,13 @@ gluecodium_target_lime_sources(
 
 target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel fmt::fmt)
 
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+  gluecodium_target_link_frameworks(
+    CortexKernelConnectorsLiteRT
+    COMMON_FRAMEWORK CortexKernel
+    FRAMEWORKS CortexKernel)
+endif()
+
 target_compile_options(
   CortexKernelConnectorsLiteRT PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 

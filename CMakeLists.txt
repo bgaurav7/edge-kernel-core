@@ -57,6 +57,9 @@ cpmaddpackage(
 
 list(INSERT CMAKE_MODULE_PATH 0 "${gluecodium_SOURCE_DIR}/cmake/modules")
 include(gluecodium/Gluecodium)
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+  include(gluecodium/Swift)
+endif()
 
 # ---- Native modules ----
 # Root CMakeLists orchestrates modules; each module owns its own target setup
@@ -93,8 +96,8 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  # Framework order: CortexKernel → CortexKernelGreeter → CortexKernelConnectorsLiteRT (matches
-  # add_subdirectory / install). Plist + bundle ids align with platform/android namespaces.
+  # Framework order: CortexKernel → CortexKernelGreeter → CortexKernelConnectorsLiteRT.
+  # Plist + bundle ids align with platform/android namespaces.
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 
   set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel")
