@@ -1,62 +1,237 @@
-# AGENTS.md — instructions for AI coding assistants
+# Agent Guide
 
-Use this file with **CONVENTIONS.md** (authoritative detail) and **README.md** (architecture and layout).
+## Project Summary
 
----
-
-## Before you change code
-
-1. Read **`CONVENTIONS.md`** for C++, CMake, Lime, tests, and CI rules.
-2. Identify whether the change belongs in **`idl/**/*.lime`**, **`source/**/*.cpp`**, **CMake**, or platform build files (Gradle, Swift, etc.). API surface changes almost always start in **Lime**, then implementations in **`source/`**.
-3. Run or preserve the **test** build path: `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` (adjust build dir as needed).
+CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules (`Kernel`, `Greeter`, `LiteRTConnector`) are validation stubs; the roadmap targets an AgentRuntime + LiteRT on-device inference pipeline.
 
 ---
 
-## Non‑negotiables
+## Repository Map
 
-- **C++17** only unless the whole project moves forward together.
-- **Gluecodium wins** on generated naming (`snake_case` methods, `std::shared_ptr` factories from `make()`, etc.). Do not “Google-style rename” generated APIs in hand-written code alone.
-- **No `using namespace` in headers.** Minimize it in `*.cpp`; prefer qualified names.
-- **Include order** in `source/**/*.cpp`: generated API header first → blank line → standard library → third party (see CONVENTIONS.md).
-- **No raw owning `new`/`delete`** in new code.
-- **CMake:** Do not use in-source builds. Prefer **`PRIVATE`** for implementation-only compile flags on library targets unless consumers must see them (see CONVENTIONS.md §4).
-- **CI:** Changes under `source/`, `test/source/`, `platform/standalone/source/` must remain **`clang-format`**-clean; listed files must pass **`clang-tidy`** when CI runs.
-
----
-
-## Effective habits
-
-- **Small diffs:** Touch only what the task needs; do not refactor unrelated modules.
-- **Enums crossing FFI:** Treat invalid values as a **binding/IDL** concern; in C++, prefer safe comparisons and documented defaults (see `GreeterImpl.cpp`).
-- **Tests:** Use **doctest**; name tests by behavior; link libraries in dependency order (Kernel → Greeter → LiteRT).
-- **Standalone:** Prefer small helpers over heavy maps for tiny fixed lookup tables.
-
----
-
-## Where things live
-
-| Area | Location |
-|------|-----------|
-| Public API contract | `idl/**/*.lime` |
-| C++ implementations | `source/kernel/`, `source/greeter/`, `source/connectors/litert/` |
-| C++ unit tests | `test/source/` |
-| Root CMake / version / deps | `CMakeLists.txt`, `cmake/` |
-| CI | `.github/workflows/ci.yml` |
-
-Generated C++ headers and Kotlin/Swift glue **are not checked in**; they appear under the CMake build directory after configure.
+```
+cortexkernel/
+├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
+│   ├── kernel/Kernel.lime
+│   ├── greeter/Greeter.lime
+│   └── connectors/litert/LiteRT.lime
+├── source/                     # Hand-written C++ implementations; one *Impl.cpp per library.
+│   ├── kernel/                 # CortexKernel library: CortexKernelImpl.cpp
+│   ├── greeter/                # CortexKernelGreeter library: GreeterImpl.cpp (uses fmt)
+│   └── connectors/litert/      # CortexKernelConnectorsLiteRT library: LiteRTConnector.cpp (stub)
+├── platform/
+│   ├── android/                # Gradle multi-module: produces .aar per library
+│   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
+│   └── standalone/             # CMake CLI executable: main.cpp using cxxopts
+├── test/                       # doctest suite — CMake subproject covering all three libraries
+├── cmake/                      # CPM.cmake bootstrap, tools.cmake (sanitizers/ccache), plist template
+├── all/                        # Meta-project: standalone + test + docs in one configure
+├── documentation/              # Doxygen + m.css docs; GenerateDocs CMake target
+├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
+├── samples/
+│   ├── android/                # Kotlin demo app; composite Gradle build pointing to platform/android
+│   └── ios/                    # SwiftUI demo; depends on platform/ios/Package.swift
+├── scripts/set-version.py      # Bumps semver in all four locations atomically
+├── CMakeLists.txt              # Root: defines all three C++ library targets + CPM dependencies
+├── Makefile                    # Convenience wrappers: make test, make ios, make android, etc.
+└── requirements.txt            # Python tooling: clang-format 14.0.6, cmake-format, jinja2, Pygments
+```
 
 ---
 
-## Documentation
+## How to Read This Codebase
 
-- **CONVENTIONS.md** — full engineering rules (Google-aligned + Gluecodium exceptions).
-- **README.md** — product architecture, folder tree, platform consumption.
-- Do not add redundant top-level docs unless the user asks.
+### Entry Points
+
+| Platform | File |
+|---|---|
+| Kernel C++ impl | `source/kernel/CortexKernelImpl.cpp` |
+| Greeter C++ impl | `source/greeter/GreeterImpl.cpp` |
+| LiteRT connector C++ impl | `source/connectors/litert/LiteRTConnector.cpp` |
+| Standalone CLI | `platform/standalone/source/main.cpp` |
+| iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
+| Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
+| Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
+| Tests | `test/source/kernel.cpp`, `greeter.cpp`, `kernel_litert.cpp`, `main.cpp` |
+
+### Key Abstractions
+
+**1. LimeIDL (`.lime` files)** — single source of truth for the public API. Every class, method, enum, and return type is declared here. Gluecodium reads these and generates C++ abstract headers + Kotlin + Swift bindings. Changing behavior or signatures requires changing `.lime` first.
+
+**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `CortexKernel` uses full generation (`COMMON` runtime + `main`); `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` use `MAIN_ONLY` and depend on `CortexKernel`'s COMMON runtime.
+
+**3. Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. This is a Gluecodium requirement for cross-language object lifetime management. Do not change factories to return `unique_ptr` without a coordinated IDL and binding update.
+
+**4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `cortexkernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `source/`.
+
+**5. Module dependency chain** — `CortexKernel` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` link `CortexKernel` PRIVATE. Always build and link in this order: `CortexKernel` → `CortexKernelGreeter` → `CortexKernelConnectorsLiteRT`.
+
+### Data Flow
+
+```
+Caller (Swift / Kotlin / C++)
+  └─▶ Gluecodium-generated binding (Swift module / Kotlin + JNI / C++ generated header)
+        └─▶ C++ abstract base class  (e.g. cortexkernel::greeter::Greeter)
+              └─▶ GreeterImpl::greet()  in source/greeter/GreeterImpl.cpp
+                    └─▶ returns std::string
+                          └─▶ binding marshals to native type (String / String / std::string)
+```
+
+All paths are synchronous in-process calls. No IPC, network, or threading in current implementation.
 
 ---
 
-## If unsure
+## Build Commands
 
-- Prefer matching patterns in existing **`source/*/*Impl.cpp`** files.
-- When Google style conflicts with Gluecodium output, **document the exception** in the PR or follow **CONVENTIONS.md §2**.
-- For Lime syntax or generator options, check **Gluecodium** docs or existing **`idl/`** files rather than inventing constructs.
+### Prerequisites
+
+- CMake ≥ 3.14
+- JDK (any modern version; `JAVA_HOME` must be set) — required for Gluecodium
+- Gluecodium published to Maven Local **once** after CPM first downloads it:
+
+  ```bash
+  cd "$(find "${CPM_SOURCE_CACHE:-$HOME/.cache/CPM}/gluecodium" -mindepth 2 -maxdepth 2 -type d | head -1)"
+  ./gradlew publishToMavenLocal
+  ```
+
+### Core library + tests
+
+```bash
+cmake -S test -B build/test
+cmake --build build/test
+ctest --test-dir build/test --output-on-failure
+```
+
+### Standalone CLI
+
+```bash
+cmake -S platform/standalone -B build/standalone
+cmake --build build/standalone
+./build/standalone/CortexKernel --help
+```
+
+### iOS (xcframeworks + SPM package)
+
+```bash
+cmake -S platform/ios -B build/ios
+cmake --build build/ios --target build_xcframeworks
+# or: make ios
+```
+
+Requires Xcode and `JAVA_HOME`. Produces `platform/ios/XCFrameworks/*.xcframework`.
+
+### Android (AAR)
+
+```bash
+cd platform/android && ./gradlew assembleRelease
+# or: make android
+```
+
+Requires Android SDK with NDK and `JAVA_HOME`.
+
+### All targets at once (standalone + tests + docs)
+
+```bash
+cmake -S all -B build
+cmake --build build
+```
+
+### Running tests
+
+```bash
+ctest --test-dir build/test --output-on-failure
+# or directly:
+./build/test/CortexKernelTests
+```
+
+### Format checks
+
+```bash
+make check-format   # dry-run clang-format + cmake-format
+make fix-format     # apply fixes
+```
+
+---
+
+## Rules for Agents
+
+### Always
+
+- Read the full `.lime` file for the relevant module before touching `source/`
+- Add every new `*.cpp` to its module's `CMakeLists.txt` `target_sources` — CMake does not auto-discover sources
+- Use `snake_case` for all methods overriding Gluecodium-generated abstracts — the generated Kotlin/Swift bindings use this name and cannot be changed independently
+- Keep C++ implementation classes `final` and in an anonymous namespace
+- Use `if`-chain (not `switch`) for `enum class` values that cross FFI boundaries (see `GreeterImpl.cpp` for the pattern)
+- Run `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` before declaring any C++ change complete
+- Verify clang-format: `make check-format` or `clang-format --dry-run --Werror` on changed files
+- When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
+
+### Never
+
+- Add platform-specific code (Android, iOS, JNI, ObjC) to `source/` or `idl/`
+- Introduce a new C++ third-party dependency without adding it via CPM in root `CMakeLists.txt` with a pinned version
+- Use exceptions (`try`/`catch`) in C++ implementation code
+- Write `// TODO:` without a username — use `// TODO(username): description`
+- Modify files under `external/` — they are reference-only, not part of the build
+- Use `#pragma once` in hand-written headers (Google style requires include guards; generated headers follow Gluecodium's scheme)
+- Rename Kotlin package (`com.cortexswarm`) or Swift module names (`CortexKernel*`) without updating `Package.swift` and all consumer imports
+- Check in generated Gluecodium output — it belongs only in the build directory
+
+---
+
+## Platform Boundaries
+
+**Core C++ (`source/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
+
+**Platform layer (`platform/android/`, `platform/ios/`)** — build configuration that packages C++ shared libraries as AARs or xcframeworks. Gluecodium generates all JNI+Kotlin and Swift binding code. No hand-written business logic here.
+
+**Samples (`samples/`)** — consume the libraries via platform-idiomatic APIs. May contain platform UI code. Not shipped as library artifacts.
+
+---
+
+## Common Pitfalls
+
+1. **Gluecodium not in Maven Local** — CMake configure will fail with a Gradle resolution error. Run `./gradlew publishToMavenLocal` in the CPM-fetched Gluecodium directory before building any target.
+
+2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` do not bundle the Gluecodium runtime. Using them without `CortexKernel` linked first causes missing-symbol errors.
+
+3. **SPM product name ≠ Swift module name** — SPM products are `CortexKernelKit`, `CortexKernelGreeterKit`, `CortexKernelLiteRTKit`. Swift `import` uses framework module names: `CortexKernel`, `CortexKernelGreeter`, `CortexKernelConnectorsLiteRT`. Link the `Kit` products; import the non-`Kit` names.
+
+4. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
+
+5. **Android 16 KB page size** — all `.so` targets set `-z,max-page-size=16384`. Required for Android 15+. Do not remove this linker flag.
+
+6. **Version lives in four places** — `CMakeLists.txt`, `platform/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
+
+7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `GreeterImpl.cpp`.
+
+---
+
+## Where Changes Are Safe vs Risky
+
+**Safe to modify freely:**
+- `source/*/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
+- `test/source/` — add or change test cases
+- `platform/standalone/source/main.cpp` — CLI behavior
+- `documentation/` — doc content
+
+**Modify with care:**
+- `idl/**/*.lime` — changing method signatures or class names breaks all platform bindings simultaneously; plan the cascade before editing
+- `CMakeLists.txt` (root) — controls all three library targets, CPM dependency versions, and Gluecodium version; test all build paths after changes
+- `platform/ios/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
+- `platform/android/gradle/libs.versions.toml` — version pins; verify AGP/Kotlin compatibility before bumping
+
+**Do not modify without human review:**
+- `cmake/CPM.cmake` — package manager bootstrap; updates must be tested across all subprojects
+- `.github/workflows/ci.yml` — CI gates; changes affect what is validated on every PR
+- `scripts/set-version.py` — coordinates version across four files; errors desync version strings project-wide
+
+---
+
+## If You Are Unsure
+
+- **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
+- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `source/*/CMakeLists.txt` in this repo; do not invent options
+- **Platform-specific build details** → `platform/ios/CMakeLists.txt`, `platform/android/CortexKernel/build.gradle.kts`
+- **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
+- **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++
+- **When in doubt, stop and ask.** Do not invent Gluecodium CMake API or assume generated header paths — consult existing files or upstream docs.

@@ -1,118 +1,208 @@
-# CortexKernel — engineering conventions
+# CortexKernel — Engineering Conventions
 
-This document defines how we write and build C++ in this repository. It aligns with the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) where that does not conflict with **Gluecodium**, **CMake**, or cross-language bindings.
-
----
-
-## 1. Language and toolchain
-
-- **C++ standard:** **C++17** (`CORTEX_KERNEL_CXX_STANDARD` in root `CMakeLists.txt`). Do not use C++20-only features unless the standard is bumped project-wide.
-- **Build system:** **CMake** (minimum version in root `CMakeLists.txt`). **CPM** fetches dependencies; versions are pinned in CMake (e.g. Gluecodium, fmt, doctest, cxxopts).
-- **No in-tree CMake builds:** Configure in a separate build directory (enforced in root `CMakeLists.txt`).
-- **IDL:** Public API is declared in **`idl/**/*.lime`**. C++ implementations live under `source/**` and implement the generated abstract types. Changing behavior or signatures usually requires **Lime changes** plus regenerated bindings—not only edits to `*.cpp` files.
+This document defines how code is written and built in this repository. It aligns with the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) except where **Gluecodium**, CMake, or cross-language bindings require otherwise.
 
 ---
 
-## 2. Gluecodium vs Google style (explicit exceptions)
+## 1. Language Standards
 
-Gluecodium generates C++ names and patterns. Treat these as **authoritative** unless we change Lime or generator options:
+| Layer | Standard | Enforced via |
+|---|---|---|
+| C++ | **C++17** (`CORTEX_KERNEL_CXX_STANDARD = 17`) | `target_properties(CXX_STANDARD 17)` on every CMake target |
+| Kotlin | **Kotlin 2.0.21** | `libs.versions.toml` in `platform/android/gradle/` |
+| Swift | **Swift 6.0 toolchain minimum** (Swift tools version in `Package.swift`) | `swift-tools-version: 6.0` |
+| iOS deployment target | **iOS 15** | `platform/ios/Package.swift` |
+
+Do not use C++20-only features unless `CORTEX_KERNEL_CXX_STANDARD` is bumped project-wide.
+
+---
+
+## 2. Gluecodium vs Google Style — Explicit Exceptions
+
+Gluecodium generates C++ names and patterns. Treat generated conventions as **authoritative**:
 
 | Topic | Google default | This repo |
-|--------|------------------|-----------|
-| Function names | `PascalCase` | **`snake_case`** for generated and overriding methods (e.g. `hello_world`, `greet`, `make`) |
-| Factory entry points | — | **`static make(...)`** returning **`std::shared_ptr`** for polymorphic Lime classes (cross-language lifetime). Do not switch to `std::unique_ptr` in hand-written code without an IDL and binding update. |
-| Headers | Include guards; no `#pragma once` in hand-written headers | **Generated** headers use Gluecodium’s scheme; **no hand-written public `*.h` in-tree** next to `source/` today—includes are `<cortexkernel/...>` from the build/install tree. |
-| File extension | `.cc` / `.hh` | **`.cpp`** for implementations (CMake and tooling assume this). |
+|---|---|---|
+| Function/method names | `PascalCase` | **`snake_case`** for generated and overriding methods (`hello_world`, `greet`, `make`) |
+| Factory entry points | — | **`static make(...)`** returning **`std::shared_ptr<T>`** for all Lime classes. Do not switch to `unique_ptr` without an IDL and binding update. |
+| Generated headers | Include guards | Gluecodium's scheme applies; **no hand-written public headers** live next to `source/` — includes are `<cortexkernel/...>` from the build/install tree |
+| File extension | `.cc` / `.hh` | **`.cpp`** for implementations (CMake glob and tooling assume this) |
 
-When Google style and Gluecodium conflict, **follow Gluecodium for generated surface** and match existing hand-written code style in `source/`.
+When Google style and Gluecodium conflict, **follow Gluecodium for the generated surface** and match existing hand-written code style in `source/` for implementation internals.
 
 ---
 
-## 3. Hand-written C++ (`source/**/*.cpp`)
+## 3. C++ Code Style (`source/**/*.cpp`)
+
+### Naming
+
+- **Types (classes, structs, enums, aliases):** `PascalCase`
+- **Functions and methods:** `snake_case` (follows Gluecodium output; consistent across all `source/` files)
+- **Variables and parameters:** `snake_case`
+- **Private member variables:** `snake_case_` (trailing underscore)
+- **Constants:** `kPascalCase`
+- **Macros:** `ALL_CAPS` — avoid unless necessary
 
 ### Includes
 
-- Every `*.cpp` should include **its generated API header first** (e.g. `#include <cortexkernel/greeter/Greeter.h>`), then a blank line, then:
-  - C++ standard library headers (`<string>`, `<utility>`, …),
-  - third-party headers (`<fmt/format.h>`, …),
-  - other project includes if any.
-- **Never** `using namespace std` or other namespaces at **file scope** in headers. In `*.cpp`, avoid `using namespace` at file scope; prefer fully qualified names or a **function-local** namespace alias if it improves readability.
-- **Output parameters:** Prefer **non-const pointer** for out-parameters so call sites show `&` explicitly (Google convention).
+Every `*.cpp` must include **its generated API header first**, then a blank line, then:
+1. C++ standard library headers (`<string>`, `<utility>`, …)
+2. Third-party headers (`<fmt/format.h>`, …)
+3. Other project headers if any
 
-### Classes and memory
+Never `using namespace std` or any other namespace at **file scope** in headers. Avoid `using namespace` at file scope in `*.cpp`; prefer qualified names or a function-local alias where readability demands it.
 
-- Implement Lime types with a **private implementation class** in an **anonymous namespace** when appropriate; public factories stay in namespace `cortexkernel::...` matching the IDL.
-- **No raw owning `new`/`delete`** in application code; use smart pointers and RAII.
-- **Rule of Five:** If you add non-trivial ownership, follow the usual rule-of-five/zero discipline.
+### Classes and Memory
 
-### Enums and FFI (`LanguageCode`, etc.)
+- Implement Lime classes with a **`final` private implementation class in an anonymous namespace**; the factory (`make()`) in the `cortexkernel::` namespace returns `std::make_shared<ImplType>(...)`.
+- **No raw owning `new`/`delete`** — use smart pointers and RAII.
+- Output parameters: use **non-const pointer** so call sites show `&` explicitly (Google convention).
+- Rule of five: if you add non-trivial ownership, follow the rule-of-five/zero.
 
-- Prefer **explicit comparisons** to valid enumerators (`if (x == LanguageCode::DE)`) over **`switch`** on `enum class` values that might be invalid if you need a safe default for **unknown** values.
-- **Invalid enumerator values** should ideally be prevented **at JNI/Swift/generated glue**; defensive checks in C++ implementation are not a substitute for correct bindings.
+### Enums and FFI
+
+- For `enum class` values that cross language boundaries (e.g. `LanguageCode`), prefer **explicit `if`-comparisons** over `switch` with a documented default for unknown values. `switch` on a `enum class` that may receive an out-of-range integer from JNI/Swift is unsafe.
+- Invalid enumerator values should be caught at the binding layer; defensive C++ checks are not a substitute for correct bindings, but are acceptable as a secondary safety net.
 
 ### Exceptions
 
-- Google style discourages exceptions in most code paths. This codebase does not use `try`/`catch` in the small hand-written core; prefer clear contracts and (when we adopt them) status types. Do not introduce exceptions without team agreement and binding implications.
+Do not use `try`/`catch` in hand-written core code. This codebase does not use exceptions. Do not introduce them without explicit team agreement and an assessment of binding implications.
 
 ### Formatting
 
-- **`clang-format`** is enforced in CI for paths under `source/`, `test/source/`, and `platform/standalone/source/` (see `.github/workflows/ci.yml`). Match the existing `.clang-format` if present, or default LLVM/Google style consistent with CI.
+- Style: **Google**, `ColumnLimit: 80`, `Standard: c++17` (see `.clang-format`).
+- Enforced by CI via `clang-format --dry-run --Werror` on all files under `source/`, `test/source/`, `platform/standalone/source/`.
+- Run `make check-format` locally before pushing; `make fix-format` to apply corrections.
 
 ---
 
-## 4. CMake
+## 4. CMake Conventions
 
-- **Library targets** (`CortexKernel`, `CortexKernelGreeter`, `CortexKernelConnectorsLiteRT`): put **compiler-specific implementation flags** (e.g. MSVC `/permissive-`) on **`PRIVATE`** unless there is a documented reason to force them on consumers.
-- **Test harness** (`test/CMakeLists.txt`): warning and coverage flags may use `PUBLIC` on static libraries **only** to ensure the same strictness when tests link those targets; if adding new consumers of the same targets, reconsider propagation vs `PRIVATE`.
-- **Dependency order:** Kernel (full Gluecodium) first; Greeter and LiteRT are **MAIN_ONLY** and link `CortexKernel`—keep this order when adding modules.
-- **Version:** Semantic version lives in root `CMakeLists.txt` `project(... VERSION x.y.z)`; bump in one place and keep Android/iOS docs in sync if required by release process.
-
----
-
-## 5. Tests (`test/`)
-
-- Framework: **doctest**.
-- Test names: describe **behavior** (`"CortexKernel hello world"`), not ticket numbers or vague names.
-- Link order and targets mirror production: **`CortexKernel` → `CortexKernelGreeter` → `CortexKernelConnectorsLiteRT`** when all are needed.
-- Run locally: `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test`.
+- **No in-source builds** — enforced by `FATAL_ERROR` in root `CMakeLists.txt`. Always configure with `-B build/<subdir>`.
+- **Compiler flags on library targets:** use `PRIVATE` for implementation-only flags (e.g. MSVC `/permissive-`) unless consumers must see them.
+- **Test-only propagation:** warning flags in `test/CMakeLists.txt` use `PUBLIC` on statically linked library targets so the same strictness applies when tests link them. If adding new consumers of those targets, reconsider propagation vs `PRIVATE`.
+- **Dependency management:** use **CPM.cmake** with pinned versions. Do not add `FetchContent` or git submodules. All CPM calls go in the relevant `CMakeLists.txt` with an explicit `VERSION` or `GIT_TAG`.
+- **Module dependency order:** `CortexKernel` (full Gluecodium, owns COMMON runtime) → `CortexKernelGreeter` (MAIN_ONLY) → `CortexKernelConnectorsLiteRT` (MAIN_ONLY). Maintain this order when adding new modules.
+- **Adding a source file:** add it to `target_sources(LibraryName PRIVATE new_file.cpp)` in the module's `CMakeLists.txt`. CMake does not discover sources automatically.
+- **Adding a dependency:** add via CPM in the correct `CMakeLists.txt` with a pinned version; link `PRIVATE` unless consumers need it.
 
 ---
 
-## 6. Standalone CLI (`platform/standalone/`)
+## 5. Directory Conventions
 
-- Uses **cxxopts**; keep parsing and domain logic easy to follow.
-- Avoid heavy containers for tiny fixed sets (e.g. a handful of language codes); a small helper with **`string_view`** comparisons is preferred over `std::unordered_map` for four entries.
+| File type | Location |
+|---|---|
+| Public API contract | `idl/<module>/<ClassName>.lime` |
+| C++ implementation | `source/<module>/<ClassName>Impl.cpp` |
+| Module CMake build file | `source/<module>/CMakeLists.txt` |
+| C++ unit tests | `test/source/<module>.cpp` |
+| Standalone CLI source | `platform/standalone/source/` |
+| Android library module | `platform/android/CortexKernel<ModuleName>/` |
+| iOS xcframework output | `platform/ios/XCFrameworks/` (gitignored; built by `make ios`) |
+| Python tooling | `requirements.txt` + `.venv/` (gitignored) |
+| CMake helper modules | `cmake/` |
 
----
-
-## 7. CI expectations (see `.github/workflows/ci.yml`)
-
-- Configure and build the **test** subproject, run **CTest**.
-- **`clang-format --dry-run --Werror`** on the C++ paths listed in the workflow.
-- **`clang-tidy`** with `compile_commands.json` from the test build on the listed translation units.
-
-Changes that fail format, tidy, or tests should not merge.
-
----
-
-## 8. Documentation and comments
-
-- **Public API** is primarily the **Lime** files—document behavior there where Gluecodium supports it; C++ implementation comments should explain **non-obvious invariants** or **why** (not restate the code).
-- **TODOs:** `// TODO(username): description` or a tracked issue reference—avoid bare `// TODO: fix`.
+Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium live under the CMake build directory only — never in the repository.
 
 ---
 
-## 9. What not to do
+## 6. File Naming
 
-- Do not add **`using namespace`** in headers.
-- Do not commit **build artifacts** or **local `compile_commands.json`** (see `.gitignore`).
-- Do not change **Gluecodium package / Kotlin package / Swift module** names casually—consumers (Gradle, SPM) depend on them.
-- Do not “fix” **snake_case** generated method names to PascalCase in only one language layer without a coordinated IDL/generator strategy.
+- C++ implementation files: **`PascalCase.cpp`** matching the class name (e.g. `GreeterImpl.cpp`, `LiteRTConnector.cpp`)
+- LimeIDL files: **`PascalCase.lime`** matching the Lime class name (e.g. `Greeter.lime`)
+- CMake files: **`CMakeLists.txt`** (standard) or **`snake_case.cmake`** for helper modules (e.g. `tools.cmake`)
+- Kotlin files: **`PascalCase.kt`** (generated by Gluecodium; do not create by hand)
+- Swift files: **`PascalCase.swift`** (samples and generated; match Swift conventions)
 
 ---
 
-## 10. References
+## 7. iOS Layer (`platform/ios/`, `samples/ios/`)
+
+- All Kotlin/Swift bindings are **generated by Gluecodium** — do not write hand-coded Swift wrappers around the generated classes.
+- SPM **product names** use a `Kit` suffix (`CortexKernelKit`, `CortexKernelGreeterKit`, `CortexKernelLiteRTKit`) to avoid shadowing the xcframework Swift module names (`CortexKernel`, `CortexKernelGreeter`, `CortexKernelConnectorsLiteRT`). Link the `Kit` product in Xcode; `import` the non-`Kit` module name in Swift source.
+- When adding a new native library for iOS: add `add_library` + `gluecodium_generate` (MAIN_ONLY) with `OUTPUT_NAME CortexKernel<Name>` in root `CMakeLists.txt`; extend `build_xcframeworks` in `platform/ios/CMakeLists.txt`; add a `.binaryTarget` and a `.library` product (with `Kit` suffix) in `Package.swift`. The Swift module name is the framework `OUTPUT_NAME`.
+- `platform/ios/XCFrameworks/` is gitignored. CI or release pipelines must run `make ios` before publishing the Swift package.
+
+---
+
+## 8. Android Layer (`platform/android/`, `samples/android/`)
+
+- Each native library corresponds to one Gradle module under `platform/android/` (e.g. `CortexKernel`, `CortexKernelGreeter`, `CortexKernelConnectorsLiteRT`).
+- Kotlin package root: **`com.cortexswarm`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `cortexkernel.greeter`) adds further sub-package nesting.
+- JNI `.so` names: `libCortexKernel.so`, `libCortexKernelGreeter.so`, `libCortexKernelConnectorsLiteRT.so`.
+- All `.so` targets set `-z,max-page-size=16384` (Android 15+/16 requirement). Do not remove.
+- The sample app uses a **composite Gradle build** (`includeBuild("../../platform/android")`); no checked-in AAR is required for development.
+- `cortexKernelVersion` in both `platform/android/gradle.properties` and `samples/android/gradle.properties` must be kept in sync with `project(VERSION ...)` in root `CMakeLists.txt`. Use `make set-version` to update all four locations atomically.
+
+---
+
+## 9. Tests (`test/`)
+
+- Framework: **doctest** 2.5.2.
+- Test names: describe **behavior**, not ticket numbers (e.g. `"CortexKernel hello world"`, `"CortexKernelGreeter greet"`).
+- Link order mirrors production: `CortexKernel` → `CortexKernelGreeter` → `CortexKernelConnectorsLiteRT`.
+- Version test (`test/source/greeter.cpp`): verifies `CORTEXKERNELGREETER_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
+- Run locally:
+  ```bash
+  cmake -S test -B build/test
+  cmake --build build/test
+  ctest --test-dir build/test --output-on-failure
+  ```
+- Coverage: configure with `-DENABLE_TEST_COVERAGE=ON`; flags `-O0 -g -fprofile-arcs -ftest-coverage` are applied automatically.
+
+---
+
+## 10. Versioning
+
+The authoritative version is `project(VERSION x.y.z)` in root `CMakeLists.txt`. It is mirrored in three additional locations:
+
+1. `platform/android/gradle.properties` — `cortexKernelVersion`
+2. `samples/android/gradle.properties` — `cortexKernelVersion`
+3. `samples/ios/CortexKernel.xcodeproj/project.pbxproj` — `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
+
+Always bump with:
+```bash
+make set-version VERSION=x.y.z
+```
+
+Never edit these four locations manually — the version test will catch any mismatch at configure time.
+
+---
+
+## 11. CI Expectations (`.github/workflows/ci.yml`)
+
+Every push to `main`/`master` and every PR must pass:
+
+1. Configure and build the `test` subproject with Ninja on Ubuntu.
+2. Run CTest — all tests must pass.
+3. `clang-format --dry-run --Werror` on all `*.cpp`/`*.h`/`*.hpp` under `source/`, `test/source/`, `platform/standalone/source/`.
+4. `clang-tidy -p build/test` on the same translation units.
+
+Changes that fail format, tidy, or tests must not merge.
+
+---
+
+## 12. Comments and Documentation
+
+- **Public API** is documented in `.lime` files — describe behavior there. C++ implementation comments explain **non-obvious invariants or the why**, not what the code does.
+- **TODOs:** `// TODO(username): description` — bare `// TODO: fix` is not acceptable.
+- Do not add top-level documentation files unless asked. `README.md`, `CONVENTIONS.md`, and `AGENTS.md` are the three authoritative documents.
+
+---
+
+## 13. What Not To Do
+
+- Do not add `using namespace` in headers.
+- Do not commit build artifacts, generated Gluecodium output, or `compile_commands.json`.
+- Do not change Gluecodium Kotlin package names or Swift module names casually — consumers (Gradle, SPM, Xcode) depend on these and changes break all downstream imports simultaneously.
+- Do not "fix" `snake_case` generated method names to `PascalCase` in only one layer — the name is set by Gluecodium and must be consistent across all language bindings.
+- Do not use in-source builds.
+
+---
+
+## References
 
 - [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html)
 - [Gluecodium](https://github.com/heremaps/gluecodium)
-- Repository **README.md** for architecture and platform layout
+- `AGENTS.md` — build commands, repository map, safe/risky files, agent rules
+- `README.md` — architecture, platform layout, prerequisites, build quick-start
