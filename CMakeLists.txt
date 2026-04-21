@@ -80,7 +80,8 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   # Mach-O product name (CortexKernel*.framework); CMake target stays Greeter
   # for CortexKernel::Greeter. Plist is generated so bundle id / version match
   # project() (single source of truth with XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER).
-  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "com.cortexswarm.cortexkernel.CortexKernelGreeter")
+  # Match Android library namespaces (platform/android/*/build.gradle.kts).
+  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "com.cortexswarm.cortexkernel.greeter")
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
@@ -94,7 +95,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                        MACOSX_FRAMEWORK_INFO_PLIST
                        "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist")
 
-  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "com.cortexswarm.cortexkernel.CortexKernel")
+  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "com.cortexswarm.cortexkernel")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
@@ -108,7 +109,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                            "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
 
   set(CORTEX_KERNEL_GREETER_BUNDLE_ID
-      "com.cortexswarm.cortexkernel.CortexKernelConnectorsLiteRT")
+      "com.cortexswarm.cortexkernel.connectors.litert")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist" @ONLY)
