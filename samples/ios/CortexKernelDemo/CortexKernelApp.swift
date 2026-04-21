@@ -1,6 +1,6 @@
 //
 //  CortexKernelApp.swift
-//  CortexKernel
+//  CortexKernelDemo
 //
 //  Created by Gaurav2 Bansal on 20/04/26.
 //
