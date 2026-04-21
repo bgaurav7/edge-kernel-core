@@ -2,7 +2,8 @@
 
 import PackageDescription
 
-// One .binaryTarget per xcframework produced by scripts/build-ios-xcframeworks.sh (names must stay in sync).
+// One .binaryTarget per xcframework produced by platform/ios/CMakeLists.txt
+// target `build_xcframeworks` (names must stay in sync).
 let xcframeworkTargets: [Target] = [
     .binaryTarget(name: "CortexKernelGreeterXC", path: "XCFrameworks/CortexKernelGreeter.xcframework"),
     .binaryTarget(name: "CortexKernelXC", path: "XCFrameworks/CortexKernel.xcframework"),
