@@ -31,7 +31,7 @@ gluecodium_target_lime_sources(
   CortexKernelConnectorsLiteRT PUBLIC
   "${CMAKE_CURRENT_LIST_DIR}/../../../idl/connectors/litert/LiteRT.lime")
 
-target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel fmt::fmt)
+target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   gluecodium_target_link_frameworks(
