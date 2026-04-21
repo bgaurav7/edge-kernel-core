@@ -1,8 +1,9 @@
 #include <cortexkernel/greeter/Greeter.h>
-#include <fmt/format.h>
 
 #include <string>
 #include <utility>
+
+#include <fmt/format.h>
 
 namespace {
 
@@ -11,18 +12,20 @@ class GreeterImpl final : public cortexkernel::greeter::Greeter {
   explicit GreeterImpl(std::string name) : name_(std::move(name)) {}
 
   std::string greet(const cortexkernel::greeter::LanguageCode lang) override {
-    switch (lang) {
-      case cortexkernel::greeter::LanguageCode::DE:
-        return fmt::format("Hallo {}!", name_);
-      case cortexkernel::greeter::LanguageCode::ES:
-        return fmt::format("¡Hola {}!", name_);
-      case cortexkernel::greeter::LanguageCode::FR:
-        return fmt::format("Bonjour {}!", name_);
-      case cortexkernel::greeter::LanguageCode::EN:
-      default:
-        // Unknown or out-of-range LanguageCode values default to English.
-        return fmt::format("Hello, {}!", name_);
+    using cortexkernel::greeter::LanguageCode;
+    // Compare with enumerators (not switch) so invalid LanguageCode values from FFI
+    // do not rely on switching on a non-enumerator value.
+    if (lang == LanguageCode::DE) {
+      return fmt::format("Hallo {}!", name_);
     }
+    if (lang == LanguageCode::ES) {
+      return fmt::format("¡Hola {}!", name_);
+    }
+    if (lang == LanguageCode::FR) {
+      return fmt::format("Bonjour {}!", name_);
+    }
+    // EN or unknown / invalid LanguageCode: default to English.
+    return fmt::format("Hello, {}!", name_);
   }
 
  private:
