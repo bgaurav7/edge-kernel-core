@@ -21,7 +21,7 @@ endif()
 gluecodium_generate(CortexKernelGreeter GENERATORS ${_gluecodium_generators} MAIN_ONLY)
 
 gluecodium_target_lime_sources(
-  CortexKernelGreeter PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../../lime/greeter/Greeter.lime")
+  CortexKernelGreeter PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../../idl/greeter/Greeter.lime")
 
 # being a cross-platform target, we enforce standards conformance on MSVC
 target_compile_options(CortexKernelGreeter PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
