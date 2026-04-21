@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  CortexKernel
+//  CortexKernelDemo
 //
 //  Three SwiftPM products (same as Android): CortexKernel (COMMON), Greeter and ConnectorsLiteRT (MAIN_ONLY).
 //

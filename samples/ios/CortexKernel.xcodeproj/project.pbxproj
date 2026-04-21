@@ -11,9 +11,9 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		2108BAF92F965CBF0000B78A /* CortexKernel */ = {
+		2108BAF92F965CBF0000B78A /* CortexKernelDemo */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CortexKernel;
+			path = CortexKernelDemo;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,7 +32,7 @@
 		2108BAEE2F965CBF0000B78A = {
 			isa = PBXGroup;
 			children = (
-				2108BAF92F965CBF0000B78A /* CortexKernel */,
+				2108BAF92F965CBF0000B78A /* CortexKernelDemo */,
 				2108BAF82F965CBF0000B78A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -61,13 +61,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				2108BAF92F965CBF0000B78A /* CortexKernel */,
+				2108BAF92F965CBF0000B78A /* CortexKernelDemo */,
 			);
 			name = CortexKernelDemo;
 			packageProductDependencies = (
-				2108BB112F965CBF0000B78A /* CortexKernel */,
-				2108BB122F965CBF0000B78A /* CortexKernelConnectorsLiteRT */,
-				2108BB132F965CBF0000B78A /* CortexKernelGreeter */,
+				2108BB112F965CBF0000B78A /* CortexKernelKit */,
+				2108BB122F965CBF0000B78A /* CortexKernelLiteRTKit */,
+				2108BB132F965CBF0000B78A /* CortexKernelGreeterKit */,
 			);
 			productName = CortexKernelDemo;
 			productReference = 2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */;
@@ -118,20 +118,20 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		2108BB112F965CBF0000B78A /* CortexKernel */ = {
+		2108BB112F965CBF0000B78A /* CortexKernelKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */;
-			productName = CortexKernel;
+			productName = CortexKernelKit;
 		};
-		2108BB122F965CBF0000B78A /* CortexKernelConnectorsLiteRT */ = {
+		2108BB122F965CBF0000B78A /* CortexKernelLiteRTKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */;
-			productName = CortexKernelConnectorsLiteRT;
+			productName = CortexKernelLiteRTKit;
 		};
-		2108BB132F965CBF0000B78A /* CortexKernelGreeter */ = {
+		2108BB132F965CBF0000B78A /* CortexKernelGreeterKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */;
-			productName = CortexKernelGreeter;
+			productName = CortexKernelGreeterKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 
@@ -295,12 +295,12 @@
 				);
 				MARKETING_VERSION = "0.0.1";
 				PRODUCT_BUNDLE_IDENTIFIER = com.cortexswarm.cortexkernel.demo;
+				PRODUCT_MODULE_NAME = CortexKernelDemo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -326,12 +326,12 @@
 				);
 				MARKETING_VERSION = "0.0.1";
 				PRODUCT_BUNDLE_IDENTIFIER = com.cortexswarm.cortexkernel.demo;
+				PRODUCT_MODULE_NAME = CortexKernelDemo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

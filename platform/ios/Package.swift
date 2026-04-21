@@ -2,56 +2,30 @@
 
 import PackageDescription
 
-// One .binaryTarget per xcframework produced by platform/ios/CMakeLists.txt
-// target `build_xcframeworks` (names must stay in sync).
-// Order: CortexKernel (full Gluecodium) first — same “main” role as Android :CortexKernel.
-let xcframeworkTargets: [Target] = [
-    .binaryTarget(name: "CortexKernelXC", path: "XCFrameworks/CortexKernel.xcframework"),
-    .binaryTarget(name: "CortexKernelGreeterXC", path: "XCFrameworks/CortexKernelGreeter.xcframework"),
-    .binaryTarget(name: "CortexKernelConnectorsLiteRTXC", path: "XCFrameworks/CortexKernelConnectorsLiteRT.xcframework"),
-]
-
+// SPM **library product** names use a `Kit` suffix so they never match the xcframework **Swift
+// module** names (`CortexKernel`, `CortexKernelGreeter`, …). Matching names produce an empty stub
+// module that shadows the real framework. Add the Kit products in Xcode; in Swift source, **import
+// the framework modules** (`import CortexKernel`, etc.) — those come from the linked binaries.
 let package = Package(
     name: "CortexKernel",
     platforms: [.iOS(.v15)],
     products: [
-        // Kernel first: owns Gluecodium COMMON + Kernel Lime (matches Android artifact ordering).
         .library(
-            name: "CortexKernel",
-            targets: ["CortexKernel"]
+            name: "CortexKernelKit",
+            targets: ["CortexKernelXC"]
         ),
         .library(
-            name: "CortexKernelGreeter",
-            targets: ["CortexKernelGreeter"]
+            name: "CortexKernelGreeterKit",
+            targets: ["CortexKernelGreeterXC"]
         ),
         .library(
-            name: "CortexKernelConnectorsLiteRT",
-            targets: ["CortexKernelConnectorsLiteRT"]
+            name: "CortexKernelLiteRTKit",
+            targets: ["CortexKernelConnectorsLiteRTXC"]
         ),
     ],
-    targets: xcframeworkTargets + [
-        .target(
-            name: "CortexKernel",
-            dependencies: [
-                "CortexKernelXC",
-            ],
-            path: "Sources/CortexKernel"
-        ),
-        .target(
-            name: "CortexKernelGreeter",
-            dependencies: [
-                "CortexKernel",
-                "CortexKernelGreeterXC",
-            ],
-            path: "Sources/CortexKernelGreeter"
-        ),
-        .target(
-            name: "CortexKernelConnectorsLiteRT",
-            dependencies: [
-                "CortexKernel",
-                "CortexKernelConnectorsLiteRTXC",
-            ],
-            path: "Sources/CortexKernelConnectorsLiteRT"
-        ),
+    targets: [
+        .binaryTarget(name: "CortexKernelXC", path: "XCFrameworks/CortexKernel.xcframework"),
+        .binaryTarget(name: "CortexKernelGreeterXC", path: "XCFrameworks/CortexKernelGreeter.xcframework"),
+        .binaryTarget(name: "CortexKernelConnectorsLiteRTXC", path: "XCFrameworks/CortexKernelConnectorsLiteRT.xcframework"),
     ]
 )
