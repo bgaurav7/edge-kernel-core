@@ -1,13 +1,13 @@
 # Shortcuts from the repo root so you do not have to remember long cmake lines.
-# `make lib` uses build/make-lib + Unix Makefiles (avoids clashing with an old Ninja configure in build/lib).
 # Apple iOS targets need Xcode + JDK for Gluecodium (see README).
 
 REQS := requirements.txt
 TEST_BUILD := build/test
-LIB_BUILD := build/make-lib
 STANDALONE_BUILD := build/standalone
 ALL_BUILD := build
 IOS_BUILD := build/ios
+ANDROID_DIR := platform/android
+ANDROID_GRADLE_TASK ?= assembleRelease
 
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).
@@ -30,13 +30,12 @@ help:
 	@echo "CortexKernel — run from repo root"
 	@echo "(Running \`make\` with no target prints this help; there is no implicit default build.)"
 	@echo ""
-	@echo "  make lib              Root library: Greeter (CMake + Make)"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make standalone       platform/standalone CLI"
 	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make ios              iOS xcframeworks (SwiftPM)"
-	@echo "  make android          Android AARs: Greeter + CortexKernel + ConnectorsLiteRT"
+	@echo "  make android          Android AARs for all included Gradle modules"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make check-format       clang-format + cmake-format check (no writes)"
@@ -67,21 +66,13 @@ fix-format:
 	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target fix-format
 
-.PHONY: gluecodium-maven-local-test gluecodium-maven-local-lib gluecodium-maven-local-standalone gluecodium-maven-local-all
+.PHONY: gluecodium-maven-local-test gluecodium-maven-local-standalone gluecodium-maven-local-all
 gluecodium-maven-local-test:
 	$(call GLUECODIUM_PUBLISH,$(TEST_BUILD))
-gluecodium-maven-local-lib:
-	$(call GLUECODIUM_PUBLISH,$(LIB_BUILD))
 gluecodium-maven-local-standalone:
 	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
 gluecodium-maven-local-all:
 	$(call GLUECODIUM_PUBLISH,$(ALL_BUILD))
-
-.PHONY: lib
-lib:
-	cmake -S . -B $(LIB_BUILD) -G "Unix Makefiles"
-	$(MAKE) gluecodium-maven-local-lib
-	cmake --build $(LIB_BUILD) --target Greeter
 
 .PHONY: test
 test:
@@ -120,4 +111,4 @@ ios:
 
 .PHONY: android
 android:
-	cd platform/android && ./gradlew :CortexKernelGreeter:assembleRelease :CortexKernel:assembleRelease :CortexKernelConnectorsLiteRT:assembleRelease
+	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
