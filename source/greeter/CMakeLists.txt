@@ -28,6 +28,14 @@ target_compile_options(CortexKernelGreeter PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,M
 
 target_link_libraries(CortexKernelGreeter PRIVATE CortexKernel fmt::fmt)
 
+# Swift MAIN_ONLY: common types (RefHolder, NativeBase, …) live in CortexKernel’s generated Swift.
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+  gluecodium_target_link_frameworks(
+    CortexKernelGreeter
+    COMMON_FRAMEWORK CortexKernel
+    FRAMEWORKS CortexKernel)
+endif()
+
 # Android 15+ / 16 KB page-size devices (Play requirement): align ELF LOAD segments.
 # See https://developer.android.com/guide/practices/page-sizes
 if(ANDROID)
