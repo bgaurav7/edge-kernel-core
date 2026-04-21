@@ -104,7 +104,7 @@ Any `.tflite` model compatible with LiteRT — including Gemma, Phi, and LLaMA v
 
 ### Quick commands ([`Makefile`](Makefile))
 
-From the repo root, run **`make help`**. Typical targets: **`make lib`** (writes **`build/make-lib/`** with Unix Makefiles + **`Greeter`** — avoids reusing an old Ninja configure under **`build/lib`**), **`make test`**, **`make standalone`**, **`make all`**, **`make docs`**, **`make ios`**, **`make android`**. To bump the library semver everywhere (CMake **`project(VERSION)`**, Android **`cortexKernelVersion`** in both **`gradle.properties`**, iOS sample **`MARKETING_VERSION`** / build number), run **`make set-version VERSION=1.2.3`**. On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
+From the repo root, run **`make help`**. Typical targets: **`make test`**, **`make standalone`**, **`make all`**, **`make docs`**, **`make ios`**, **`make android`**. By default, `make android` runs Gradle `assembleRelease` for all included Android modules (override with `make android ANDROID_GRADLE_TASK=<task>`). To bump the library semver everywhere (CMake **`project(VERSION)`**, Android **`cortexKernelVersion`** in both **`gradle.properties`**, iOS sample **`MARKETING_VERSION`** / build number), run **`make set-version VERSION=1.2.3`**. On Windows without `make`, run the same **`cmake -S … -B …`** lines from the `Makefile` (or use WSL).
 
 ### Adjust the template to your needs
 
@@ -226,7 +226,7 @@ From the repo root:
 make android
 ```
 
-Or from [platform/android](platform/android) with Gradle: `./gradlew :CortexKernelGreeter:assembleRelease`
+Or from [platform/android](platform/android) with Gradle: `./gradlew assembleRelease`
 
 The release **AAR** is under `platform/android/CortexKernelGreeter/build/outputs/aar/`. CMake for the native library is the **repository root** [CMakeLists.txt](CMakeLists.txt); the **`CortexKernelGreeter`** library module configures Gradle `externalNativeBuild` there. Ensure Gluecodium is published to Maven Local as above before building.
 
