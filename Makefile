@@ -8,6 +8,7 @@ ALL_BUILD := build
 IOS_BUILD := build/ios
 ANDROID_DIR := platform/android
 ANDROID_GRADLE_TASK ?= assembleRelease
+CLEAN_PATHS := build platform/ios/XCFrameworks/*.xcframework
 
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).
@@ -36,6 +37,7 @@ help:
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make ios              iOS xcframeworks (SwiftPM)"
 	@echo "  make android          Android AARs for all included Gradle modules"
+	@echo "  make clean            remove generated outputs (CMake/iOS/Android)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make check-format       clang-format + cmake-format check (no writes)"
@@ -112,3 +114,8 @@ ios:
 .PHONY: android
 android:
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
+
+.PHONY: clean
+clean:
+	rm -rf $(CLEAN_PATHS)
+	cd $(ANDROID_DIR) && ./gradlew clean
