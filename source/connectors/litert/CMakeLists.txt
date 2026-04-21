@@ -20,6 +20,11 @@ endif()
 set_target_properties(CortexKernelConnectorsLiteRT PROPERTIES GLUECODIUM_VERSION "14.1.1"
                                                               CXX_STANDARD 17)
 
+if(ANDROID)
+  set_target_properties(CortexKernelConnectorsLiteRT PROPERTIES GLUECODIUM_KOTLIN_PACKAGE
+                                                                     "com.cortexswarm")
+endif()
+
 gluecodium_generate(CortexKernelConnectorsLiteRT GENERATORS ${_gluecodium_generators} MAIN_ONLY)
 
 gluecodium_target_lime_sources(
@@ -27,14 +32,6 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../../lime/connectors/litert/LiteRT.lime")
 
 target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel fmt::fmt)
-
-if(ANDROID)
-  set_target_properties(
-    CortexKernelConnectorsLiteRT
-    PROPERTIES GLUECODIUM_JAVA_NONNULL_ANNOTATION "androidx.annotation.NonNull"
-               GLUECODIUM_JAVA_NULLABLE_ANNOTATION "androidx.annotation.Nullable"
-               GLUECODIUM_JAVA_PACKAGE "com.cortexswarm")
-endif()
 
 target_compile_options(
   CortexKernelConnectorsLiteRT PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

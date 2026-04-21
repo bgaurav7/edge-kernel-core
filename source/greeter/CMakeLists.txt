@@ -14,18 +14,14 @@ endif()
 # `${gluecodium_SOURCE_DIR}` (documented in README).
 set_target_properties(CortexKernelGreeter PROPERTIES GLUECODIUM_VERSION "14.1.1" CXX_STANDARD 17)
 
+if(ANDROID)
+  set_target_properties(CortexKernelGreeter PROPERTIES GLUECODIUM_KOTLIN_PACKAGE "com.cortexswarm")
+endif()
+
 gluecodium_generate(CortexKernelGreeter GENERATORS ${_gluecodium_generators} MAIN_ONLY)
 
 gluecodium_target_lime_sources(
   CortexKernelGreeter PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../../lime/greeter/Greeter.lime")
-
-if(ANDROID)
-  set_target_properties(
-    CortexKernelGreeter
-    PROPERTIES GLUECODIUM_JAVA_NONNULL_ANNOTATION "androidx.annotation.NonNull"
-               GLUECODIUM_JAVA_NULLABLE_ANNOTATION "androidx.annotation.Nullable"
-               GLUECODIUM_JAVA_PACKAGE "com.cortexswarm")
-endif()
 
 # being a cross-platform target, we enforce standards conformance on MSVC
 target_compile_options(CortexKernelGreeter PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

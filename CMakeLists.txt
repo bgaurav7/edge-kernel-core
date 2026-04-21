@@ -64,7 +64,7 @@ include(gluecodium/Gluecodium)
 
 set(_gluecodium_generators cpp)
 if(ANDROID)
-  list(APPEND _gluecodium_generators android)
+  list(APPEND _gluecodium_generators android-kotlin)
 endif()
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   list(APPEND _gluecodium_generators swift)
@@ -100,7 +100,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel")
   set(CORTEX_KERNEL_GREETER_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
   # Swift module `CortexKernel` (Package.swift); Gluecodium `-import-underlying-module`.
   set_target_properties(
@@ -117,7 +117,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   set(_CK_BUNDLE_GREETER "com.cortexswarm.cortexkernel.greeter")
   set(CORTEX_KERNEL_GREETER_BUNDLE_ID "${_CK_BUNDLE_GREETER}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist" @ONLY)
   set_target_properties(
     CortexKernelGreeter
@@ -133,7 +133,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   set(_CK_BUNDLE_LITERT "com.cortexswarm.cortexkernel.connectors.litert")
   set(CORTEX_KERNEL_GREETER_BUNDLE_ID "${_CK_BUNDLE_LITERT}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist" @ONLY)
   set_target_properties(
     CortexKernelConnectorsLiteRT

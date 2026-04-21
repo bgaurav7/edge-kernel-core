@@ -1,5 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
 }
 
 group = "com.cortexswarm.cortexkernel"
@@ -53,9 +56,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            // MAIN_ONLY: Lime “main” Java only; Gluecodium runtime from :CortexKernel (compileOnly).
-            java.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelGreeter/android-cpp/main/android",
+            // MAIN_ONLY: Lime “main” Kotlin only; Gluecodium runtime from :CortexKernel (compileOnly).
+            kotlin.srcDirs(
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelGreeter/android-kotlin-cpp/main/android-kotlin",
             )
         }
     }
@@ -69,11 +72,17 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
 tasks.configureEach {
-    if (name == "javaPreCompileDebug" || name == "compileDebugJavaWithJavac") {
+    if (name == "compileDebugKotlin") {
         dependsOn("externalNativeBuildDebug")
     }
-    if (name == "javaPreCompileRelease" || name == "compileReleaseJavaWithJavac") {
+    if (name == "compileReleaseKotlin") {
         dependsOn("externalNativeBuildRelease")
     }
 }
