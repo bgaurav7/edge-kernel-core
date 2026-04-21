@@ -6,7 +6,7 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 
 ## What it is
 
-CortexKernel is a C++ SDK that runs LLM-powered agents entirely on-device. It exposes native interfaces to Android (Kotlin/Java) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets.
+CortexKernel is a C++ SDK that runs LLM-powered agents entirely on-device. It exposes native interfaces to Android (Kotlin) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets.
 
 The core is written once in C++. Platform bindings are generated from a single LimeIDL contract — no manual glue code, no drift between platforms.
 
@@ -133,7 +133,7 @@ cd ~/.cache/CPM/gluecodium/*/ 2>/dev/null || cd "${CPM_SOURCE_CACHE:-$HOME/.cach
 ./gradlew publishToMavenLocal
 ```
 
-You need a **JDK** and, for some environments, **`JAVA_HOME`** so CMake can run the generator.
+You need a **JDK** and, for some environments, **`JAVA_HOME`** so CMake can run the Gluecodium tool (JVM); Android bindings are generated as **Kotlin**, not Java sources.
 
 ### Build and run the standalone target
 

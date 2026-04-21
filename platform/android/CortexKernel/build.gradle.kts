@@ -1,5 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
     `maven-publish`
 }
 
@@ -54,10 +57,10 @@ android {
 
     sourceSets {
         getByName("main") {
-            // Full Gluecodium Android output: COMMON runtime + Kernel Lime “main” Java.
-            java.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/common/android",
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/main/android",
+            // Full Gluecodium Android output: COMMON runtime + Kernel Lime “main” Kotlin.
+            kotlin.srcDirs(
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-kotlin-cpp/common/android-kotlin",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-kotlin-cpp/main/android-kotlin",
             )
         }
     }
@@ -75,11 +78,17 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
 tasks.configureEach {
-    if (name == "javaPreCompileDebug" || name == "compileDebugJavaWithJavac") {
+    if (name == "compileDebugKotlin") {
         dependsOn("externalNativeBuildDebug")
     }
-    if (name == "javaPreCompileRelease" || name == "compileReleaseJavaWithJavac") {
+    if (name == "compileReleaseKotlin") {
         dependsOn("externalNativeBuildRelease")
     }
 }

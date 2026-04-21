@@ -1,5 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
     `maven-publish`
 }
 
@@ -54,8 +57,8 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelConnectorsLiteRT/android-cpp/main/android",
+            kotlin.srcDirs(
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelConnectorsLiteRT/android-kotlin-cpp/main/android-kotlin",
             )
         }
     }
@@ -73,11 +76,17 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
 tasks.configureEach {
-    if (name == "javaPreCompileDebug" || name == "compileDebugJavaWithJavac") {
+    if (name == "compileDebugKotlin") {
         dependsOn("externalNativeBuildDebug")
     }
-    if (name == "javaPreCompileRelease" || name == "compileReleaseJavaWithJavac") {
+    if (name == "compileReleaseKotlin") {
         dependsOn("externalNativeBuildRelease")
     }
 }
