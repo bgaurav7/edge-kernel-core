@@ -14,11 +14,12 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang-format default-jdk-headless
+          sudo apt-get install -y cmake ninja-build clang-format clang-tidy default-jdk-headless
 
       - name: Configure and build tests
         run: |
-          cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/test
 
       - name: CTest
@@ -30,3 +31,13 @@ jobs:
           find source test/source platform/standalone/source \
             \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
             -exec clang-format --dry-run --Werror {} +
+
+      - name: Clang-tidy (hand-written C++)
+        run: |
+          set -euo pipefail
+          run_tidy() { clang-tidy -p build/test --quiet "$@"; }
+          run_tidy source/kernel/CortexKernelImpl.cpp
+          run_tidy source/greeter/GreeterImpl.cpp
+          run_tidy source/connectors/litert/LiteRTConnector.cpp
+          run_tidy test/source/greeter.cpp test/source/kernel.cpp test/source/kernel_litert.cpp test/source/main.cpp
+          run_tidy platform/standalone/source/main.cpp

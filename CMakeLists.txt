@@ -45,13 +45,17 @@ cpmaddpackage(
   "FMT_INSTALL YES" # create an installable target
 )
 
+# Single source of truth (also GLUECODIUM_VERSION on native targets).
+set(CORTEX_KERNEL_GLUECODIUM_VERSION "14.1.1")
+set(CORTEX_KERNEL_CXX_STANDARD 17)
+
 cpmaddpackage(
   NAME
   gluecodium
   GITHUB_REPOSITORY
   heremaps/gluecodium
   GIT_TAG
-  14.1.1
+  ${CORTEX_KERNEL_GLUECODIUM_VERSION}
   DOWNLOAD_ONLY
   YES)
 

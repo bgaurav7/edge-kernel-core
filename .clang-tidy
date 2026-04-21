@@ -1,0 +1,14 @@
+---
+# Aligns with Google-ish checks; CI runs clang-tidy on hand-written sources only.
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -readability-magic-numbers,
+  -readability-identifier-length,
+  -bugprone-easily-swappable-parameters
+WarningsAsErrors: ''
+HeaderFilterRegex: '.*/(source|test/source|platform/standalone/source)/.*'
+FormatStyle: file

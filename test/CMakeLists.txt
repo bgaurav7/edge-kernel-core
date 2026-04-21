@@ -43,8 +43,12 @@ set(_CK_TEST_LIBS CortexKernel CortexKernelGreeter CortexKernelConnectorsLiteRT)
 
 # ---- Create binary ----
 
-file(GLOB sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp)
-add_executable(${PROJECT_NAME} ${sources})
+add_executable(
+  ${PROJECT_NAME}
+  ${CMAKE_CURRENT_SOURCE_DIR}/source/greeter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/source/kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/source/kernel_litert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/source/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
@@ -61,16 +65,18 @@ target_compile_definitions(
   ${PROJECT_NAME}
   PRIVATE "CORTEX_KERNEL_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
 
-# Warnings: apply the same flags to every in-tree library (not the test exe).
+# Warnings: same bar on in-tree libraries and the test executable.
 if(NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     foreach(_lib IN LISTS _CK_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC -Wall -Wpedantic -Wextra -Werror)
     endforeach()
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wpedantic -Wextra -Werror)
   elseif(MSVC)
     foreach(_lib IN LISTS _CK_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC /W4 /WX)
     endforeach()
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
     target_compile_definitions(${PROJECT_NAME}
                                PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
   endif()
@@ -83,10 +89,13 @@ enable_testing()
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 doctest_discover_tests(${PROJECT_NAME})
 
-# Code coverage: same instrumentation on all three in-tree libraries.
+# Code coverage: instrument libraries and the test driver.
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
   foreach(_lib IN LISTS _CK_TEST_LIBS)
     target_compile_options(${_lib} PUBLIC -O0 -g -fprofile-arcs -ftest-coverage)
     target_link_options(${_lib} PUBLIC -fprofile-arcs -ftest-coverage)
   endforeach()
+  target_compile_options(${PROJECT_NAME} PRIVATE -O0 -g -fprofile-arcs
+                                                 -ftest-coverage)
+  target_link_options(${PROJECT_NAME} PRIVATE -fprofile-arcs -ftest-coverage)
 endif()

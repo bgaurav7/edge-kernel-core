@@ -8,7 +8,7 @@
 #include <string>
 #include <unordered_map>
 
-auto main(int argc, char **argv) -> int {
+int main(int argc, char* argv[]) {
   const std::unordered_map<std::string, cortexkernel::greeter::LanguageCode>
       languages{
           {"en", cortexkernel::greeter::LanguageCode::EN},

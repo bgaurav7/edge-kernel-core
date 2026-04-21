@@ -1,9 +1,10 @@
 #include <cortexkernel/connectors/litert/LiteRTConnector.h>
 
 #include <string>
-#include <utility>
 
 namespace {
+
+// Pipeline placeholder: real LiteRT / CompiledModel integration belongs here.
 
 class LiteRTConnectorImpl final
     : public cortexkernel::connectors::litert::LiteRTConnector {
