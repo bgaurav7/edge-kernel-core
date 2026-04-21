@@ -1,0 +1,20 @@
+if(ANDROID)
+  add_library(CortexKernelConnectorsLiteRT SHARED LiteRTConnector.cpp)
+  set_target_properties(CortexKernelConnectorsLiteRT PROPERTIES CXX_STANDARD 17)
+  target_compile_options(CortexKernelConnectorsLiteRT PUBLIC
+                         "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
+  target_link_options(CortexKernelConnectorsLiteRT PRIVATE "LINKER:-z,max-page-size=16384")
+elseif(CMAKE_GENERATOR STREQUAL "Xcode")
+  add_library(CortexKernelConnectorsLiteRT SHARED LiteRTConnector.cpp)
+  set_target_properties(CortexKernelConnectorsLiteRT PROPERTIES CXX_STANDARD 17)
+  target_compile_options(CortexKernelConnectorsLiteRT PUBLIC
+                         "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
+else()
+  add_library(CortexKernelConnectorsLiteRT STATIC LiteRTConnector.cpp)
+  set_target_properties(CortexKernelConnectorsLiteRT PROPERTIES CXX_STANDARD 17)
+  target_compile_options(CortexKernelConnectorsLiteRT PUBLIC
+                         "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
+endif()
