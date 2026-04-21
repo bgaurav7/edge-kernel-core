@@ -29,7 +29,7 @@ gluecodium_generate(CortexKernelConnectorsLiteRT GENERATORS ${_gluecodium_genera
 
 gluecodium_target_lime_sources(
   CortexKernelConnectorsLiteRT PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../lime/connectors/litert/LiteRT.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/connectors/litert/LiteRT.lime")
 
 target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel fmt::fmt)
 
