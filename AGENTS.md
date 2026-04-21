@@ -31,8 +31,10 @@ cortexkernel/
 │   ├── android/                # Kotlin demo app; composite Gradle build pointing to platform/android
 │   └── ios/                    # SwiftUI demo; depends on platform/ios/Package.swift
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
+├── scripts/run-sample-android.sh
+├── scripts/run-sample-ios.sh   # Invoked by make dev a / make dev i (after make platform)
 ├── CMakeLists.txt              # Root: defines all three C++ library targets + CPM dependencies
-├── Makefile                    # Convenience wrappers: make test, make ios, make android, etc.
+├── Makefile                    # dev, platform (short a/i), format (short c/f), test, docs, …
 └── requirements.txt            # Python tooling: clang-format 14.0.6, cmake-format, jinja2, Pygments
 ```
 
@@ -104,6 +106,13 @@ ctest --test-dir build/test --output-on-failure
 ### Standalone CLI
 
 ```bash
+make dev
+# optional: make dev DEV_ARGS='--help'
+```
+
+Or configure manually:
+
+```bash
 cmake -S platform/standalone -B build/standalone
 cmake --build build/standalone
 ./build/standalone/CortexKernel --help
@@ -112,9 +121,15 @@ cmake --build build/standalone
 ### iOS (xcframeworks + SPM package)
 
 ```bash
+make platform i
+# or: make ios   (forwards to platform i)
+```
+
+Or with CMake:
+
+```bash
 cmake -S platform/ios -B build/ios
 cmake --build build/ios --target build_xcframeworks
-# or: make ios
 ```
 
 Requires Xcode and `JAVA_HOME`. Produces `platform/ios/XCFrameworks/*.xcframework`.
@@ -122,11 +137,18 @@ Requires Xcode and `JAVA_HOME`. Produces `platform/ios/XCFrameworks/*.xcframewor
 ### Android (AAR)
 
 ```bash
-cd platform/android && ./gradlew assembleRelease
-# or: make android
+make platform a
+# or: make android   (forwards to platform a)
 ```
 
-Requires Android SDK with NDK and `JAVA_HOME`.
+Or `cd platform/android && ./gradlew assembleRelease`. Requires Android SDK with NDK and `JAVA_HOME`.
+
+### Mobile samples (Simulator / emulator)
+
+```bash
+make dev i   # iOS: platform i, then xcodebuild + Simulator + foreground logs
+make dev a   # Android: platform a, then Gradle install + foreground logcat
+```
 
 ### All targets at once (standalone + tests + docs)
 
@@ -146,9 +168,12 @@ ctest --test-dir build/test --output-on-failure
 ### Format checks
 
 ```bash
-make check-format   # dry-run clang-format + cmake-format
-make fix-format     # apply fixes
+make format         # check then fix
+make format c       # check only
+make format f       # apply fixes
 ```
+
+(`make check-format` / `make fix-format` call the same CMake targets as `format c` / `format f`.)
 
 ---
 
@@ -162,7 +187,7 @@ make fix-format     # apply fixes
 - Keep C++ implementation classes `final` and in an anonymous namespace
 - Use `if`-chain (not `switch`) for `enum class` values that cross FFI boundaries (see `GreeterImpl.cpp` for the pattern)
 - Run `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` before declaring any C++ change complete
-- Verify clang-format: `make check-format` or `clang-format --dry-run --Werror` on changed files
+- Verify formatting: `make format c` or `clang-format --dry-run --Werror` on changed files
 - When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
 
 ### Never

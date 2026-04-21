@@ -10,6 +10,9 @@ ANDROID_DIR := platform/android
 ANDROID_GRADLE_TASK ?= assembleRelease
 CLEAN_PATHS := build platform/ios/XCFrameworks/*.xcframework
 
+# Default args for `make dev` (standalone CLI run)
+DEV_ARGS ?= --name World --lang en
+
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).
 define GLUECODIUM_PUBLISH
@@ -31,17 +34,21 @@ help:
 	@echo "CortexKernel — run from repo root"
 	@echo "(Running \`make\` with no target prints this help; there is no implicit default build.)"
 	@echo ""
+	@echo "  make dev              build + run standalone CLI ($(DEV_ARGS))"
+	@echo "  make dev a            Android sample (make platform a, then install + logs)"
+	@echo "  make dev i            iOS sample (make platform i, then build + Simulator + logs)"
+	@echo "  make platform         iOS xcframeworks + Android AARs"
+	@echo "  make platform a       Android AARs only"
+	@echo "  make platform i       iOS xcframeworks only"
+	@echo "  make format           clang-format + cmake-format: check then fix"
+	@echo "  make format c         check only (no writes)"
+	@echo "  make format f         apply fixes"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
-	@echo "  make standalone       platform/standalone CLI"
 	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
-	@echo "  make ios              iOS xcframeworks (SwiftPM)"
-	@echo "  make android          Android AARs for all included Gradle modules"
 	@echo "  make clean            remove generated outputs (CMake/iOS/Android)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
-	@echo "  make check-format       clang-format + cmake-format check (no writes)"
-	@echo "  make fix-format         apply clang-format + cmake-format"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -54,19 +61,35 @@ install-deps install-format-tools install-docs-deps install-dev-deps:
 	"$(VENV_PY)" -m pip install -U pip
 	"$(VENV_PY)" -m pip install -r $(REQS)
 
-.PHONY: check-format
+.PHONY: check-format fix-format
 check-format:
 	@set -e; \
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target check-format
 
-.PHONY: fix-format
 fix-format:
 	@set -e; \
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target fix-format
+
+.PHONY: format c f
+# Short goals c / f: use with `make format c` or `make format f`
+c:
+	@if [ "$(MAKECMDGOALS)" = "c" ]; then \
+	  printf '%s\n' "Use: make format c (check) or make format f (fix)" >&2; exit 1; fi
+
+f:
+	@if [ "$(MAKECMDGOALS)" = "f" ]; then \
+	  printf '%s\n' "Use: make format c (check) or make format f (fix)" >&2; exit 1; fi
+
+format:
+	@if [ -n "$(filter c,$(MAKECMDGOALS))" ] && [ -n "$(filter f,$(MAKECMDGOALS))" ]; then \
+	  printf '%s\n' "Specify only one of c or f" >&2; exit 1; fi
+	@if [ -n "$(filter c,$(MAKECMDGOALS))" ]; then $(MAKE) check-format; \
+	elif [ -n "$(filter f,$(MAKECMDGOALS))" ]; then $(MAKE) fix-format; \
+	else $(MAKE) check-format && $(MAKE) fix-format; fi
 
 .PHONY: gluecodium-maven-local-test gluecodium-maven-local-standalone gluecodium-maven-local-all
 gluecodium-maven-local-test:
@@ -83,11 +106,43 @@ test:
 	cmake --build $(TEST_BUILD)
 	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) --target test
 
-.PHONY: standalone
-standalone:
+.PHONY: dev a i _dev-cli
+# Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
+a:
+	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
+	  printf '%s\n' "Use: make dev a or make platform a" >&2; exit 1; fi
+
+i:
+	@if [ "$(MAKECMDGOALS)" = "i" ]; then \
+	  printf '%s\n' "Use: make dev i or make platform i" >&2; exit 1; fi
+
+dev:
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
+	if [ -n "$$_a" ]; then $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
+	elif [ -n "$$_i" ]; then $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
+	else $(MAKE) _dev-cli; fi
+
+_dev-cli:
 	cmake -S platform/standalone -B $(STANDALONE_BUILD)
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD)
+	"$(STANDALONE_BUILD)/CortexKernel" $(DEV_ARGS)
+
+.PHONY: platform _platform-android _platform-ios
+platform:
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
+	if [ -n "$$_a" ]; then $(MAKE) _platform-android; \
+	elif [ -n "$$_i" ]; then $(MAKE) _platform-ios; \
+	else $(MAKE) _platform-ios && $(MAKE) _platform-android; fi
+
+_platform-android:
+	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
+
+_platform-ios:
+	cmake -S platform/ios -B $(IOS_BUILD)
+	cmake --build $(IOS_BUILD) --target build_xcframeworks
 
 .PHONY: all
 all:
@@ -106,14 +161,12 @@ set-version:
 	@test -n "$(VERSION)" || (echo "Usage: make set-version VERSION=1.2.3"; exit 1)
 	python3 "$(CURDIR)/scripts/set-version.py" "$(VERSION)"
 
-.PHONY: ios
+.PHONY: ios android
 ios:
-	cmake -S platform/ios -B $(IOS_BUILD)
-	cmake --build $(IOS_BUILD) --target build_xcframeworks
+	@$(MAKE) platform i
 
-.PHONY: android
 android:
-	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
+	@$(MAKE) platform a
 
 .PHONY: clean
 clean:
