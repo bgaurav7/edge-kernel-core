@@ -1,2 +1,2 @@
-// Re-exports Gluecodium-generated Swift bindings for CortexKernelGreeter
+// Mirrors Android `com.cortexswarm.cortexkernel:CortexKernelGreeter` / package `...greeter`.
 @_exported import CortexKernelGreeter

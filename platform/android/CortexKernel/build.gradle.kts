@@ -21,6 +21,7 @@ android {
                 arguments(
                     "-DANDROID_STL=c++_shared",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
                 )
                 targets("CortexKernel")
             }
@@ -51,8 +52,35 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main") {
+            // Full Gluecodium Android output: COMMON runtime + Kernel Lime “main” Java.
+            java.srcDirs(
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/common/android",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-cpp/main/android",
+            )
+        }
+    }
+
     publishing {
         singleVariant("release")
+    }
+
+    packaging {
+        jniLibs {
+            // CMake output dir can contain other targets’ .so; ship only this module’s library.
+            excludes += "**/libCortexKernelGreeter.so"
+            excludes += "**/libCortexKernelConnectorsLiteRT.so"
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "javaPreCompileDebug" || name == "compileDebugJavaWithJavac") {
+        dependsOn("externalNativeBuildDebug")
+    }
+    if (name == "javaPreCompileRelease" || name == "compileReleaseJavaWithJavac") {
+        dependsOn("externalNativeBuildRelease")
     }
 }
 
@@ -67,4 +95,8 @@ afterEvaluate {
             }
         }
     }
+}
+
+dependencies {
+    implementation(libs.androidx.annotation)
 }

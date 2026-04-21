@@ -22,7 +22,7 @@ android {
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
                 )
-                targets("Greeter")
+                targets("CortexKernelGreeter")
             }
         }
         ndk {
@@ -53,10 +53,18 @@ android {
 
     sourceSets {
         getByName("main") {
+            // MAIN_ONLY: Lime “main” Java only; Gluecodium runtime from :CortexKernel (compileOnly).
             java.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/Greeter/android-cpp/common/android",
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/Greeter/android-cpp/main/android",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelGreeter/android-cpp/main/android",
             )
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Greeter links libCortexKernel.so; ship it only from :CortexKernel.
+            excludes += "**/libCortexKernel.so"
+            excludes += "**/libCortexKernelConnectorsLiteRT.so"
         }
     }
 }
@@ -71,6 +79,7 @@ tasks.configureEach {
 }
 
 dependencies {
+    compileOnly(project(":CortexKernel"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.annotation)
 }

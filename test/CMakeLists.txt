@@ -19,25 +19,44 @@ cpmaddpackage("gh:doctest/doctest@2.5.2")
 cpmaddpackage("gh:TheLartians/Format.cmake@1.7.3")
 
 if(TEST_INSTALLED_VERSION)
-  find_package(Greeter REQUIRED)
+  # Same install prefix for all three (cmake --install …). Order matches dependency chain.
+  find_package(CortexKernel REQUIRED)
+  find_package(CortexKernelGreeter REQUIRED)
+  find_package(CortexKernelConnectorsLiteRT REQUIRED)
 else()
+  # CortexKernel: full Gluecodium; CortexKernelGreeter + CortexKernelConnectorsLiteRT: MAIN_ONLY, link CortexKernel.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
+
+# In-tree native targets (same order as link line: primary → Greeter → LiteRT).
+set(_CK_TEST_LIBS CortexKernel CortexKernelGreeter CortexKernelConnectorsLiteRT)
 
 # ---- Create binary ----
 
 file(GLOB sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp)
 add_executable(${PROJECT_NAME} ${sources})
-target_link_libraries(${PROJECT_NAME} doctest::doctest CortexKernel::Greeter)
+if(TEST_INSTALLED_VERSION)
+  target_link_libraries(
+    ${PROJECT_NAME}
+    PRIVATE doctest::doctest CortexKernel::CortexKernel
+            CortexKernel::CortexKernelGreeter CortexKernel::CortexKernelConnectorsLiteRT)
+else()
+  target_link_libraries(
+    ${PROJECT_NAME}
+    PRIVATE doctest::doctest ${_CK_TEST_LIBS})
+endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 
-# enable compiler warnings
+# Warnings: apply the same flags to every in-tree library (not the test exe).
 if(NOT TEST_INSTALLED_VERSION)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
-                                              "GNU")
-    target_compile_options(Greeter PUBLIC -Wall -Wpedantic -Wextra -Werror)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    foreach(_lib IN LISTS _CK_TEST_LIBS)
+      target_compile_options(${_lib} PUBLIC -Wall -Wpedantic -Wextra -Werror)
+    endforeach()
   elseif(MSVC)
-    target_compile_options(Greeter PUBLIC /W4 /WX)
+    foreach(_lib IN LISTS _CK_TEST_LIBS)
+      target_compile_options(${_lib} PUBLIC /W4 /WX)
+    endforeach()
     target_compile_definitions(${PROJECT_NAME}
                                PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
   endif()
@@ -47,16 +66,13 @@ endif()
 
 enable_testing()
 
-# Note: doctest and similar testing frameworks can automatically configure CMake
-# tests. For other testing frameworks add the tests target instead:
-# add_test(NAME ${PROJECT_NAME} COMMAND ${PROJECT_NAME})
-
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 doctest_discover_tests(${PROJECT_NAME})
 
-# ---- code coverage ----
-
-if(ENABLE_TEST_COVERAGE)
-  target_compile_options(Greeter PUBLIC -O0 -g -fprofile-arcs -ftest-coverage)
-  target_link_options(Greeter PUBLIC -fprofile-arcs -ftest-coverage)
+# Code coverage: same instrumentation on all three in-tree libraries.
+if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
+  foreach(_lib IN LISTS _CK_TEST_LIBS)
+    target_compile_options(${_lib} PUBLIC -O0 -g -fprofile-arcs -ftest-coverage)
+    target_link_options(${_lib} PUBLIC -fprofile-arcs -ftest-coverage)
+  endforeach()
 endif()

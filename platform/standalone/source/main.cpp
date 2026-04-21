@@ -1,4 +1,6 @@
+#include <cortexkernel/connectors/litert/LiteRTConnector.h>
 #include <cortexkernel/greeter/Greeter.h>
+#include <cortexkernel/kernel/Kernel.h>
 #include <greeter/version.h>
 
 #include <cxxopts.hpp>
@@ -37,7 +39,7 @@ auto main(int argc, char **argv) -> int {
   }
 
   if (result["version"].as<bool>()) {
-    std::cout << "CortexKernel, version " << GREETER_VERSION << std::endl;
+    std::cout << "CortexKernel, version " << CORTEXKERNELGREETER_VERSION << std::endl;
     return 0;
   }
 
@@ -49,6 +51,12 @@ auto main(int argc, char **argv) -> int {
 
   const auto greeter = cortexkernel::greeter::Greeter::make(name);
   std::cout << greeter->greet(langIt->second) << std::endl;
+
+  const auto kernel = cortexkernel::kernel::Kernel::make();
+  std::cout << kernel->hello_world() << std::endl;
+
+  const auto litert = cortexkernel::connectors::litert::LiteRTConnector::make();
+  std::cout << litert->hello_world() << std::endl;
 
   return 0;
 }
