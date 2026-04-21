@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Install/run the Android sample (platform AARs must already be built: make platform a).
+# Starts an emulator if none is connected, launches the app, then foreground adb logcat.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+APP_ID="com.cortexswarm.cortexkernel.demo"
+MAIN_ACTIVITY="${APP_ID}/.MainActivity"
+SAMPLE_ANDROID="${ROOT}/samples/android"
+
+usage() {
+  printf '%s\n' "Usage: $(basename "$0")" >&2
+  printf '%s\n' "  Builds :app:assembleDebug, installs with adb -s \$ANDROID_SERIAL, launches, logcat." >&2
+  printf '%s\n' "  Prerequisites: Gluecodium in Maven Local, ANDROID_HOME, emulator + platform tools on PATH." >&2
+  printf '%s\n' "  Uninstalls the app first (avoids INSTALL_FAILED_VERSION_DOWNGRADE). CORTEX_SAMPLE_KEEP_APP_DATA=1 skips uninstall." >&2
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+if [[ ! -x "${SAMPLE_ANDROID}/gradlew" ]]; then
+  printf '%s\n' "Missing ${SAMPLE_ANDROID}/gradlew" >&2
+  exit 1
+fi
+
+if ! command -v adb >/dev/null 2>&1; then
+  printf '%s\n' "adb not found; install Android SDK platform-tools." >&2
+  exit 1
+fi
+
+adb start-server >/dev/null 2>&1 || true
+
+android_home() {
+  if [[ -n "${ANDROID_HOME:-}" ]]; then
+    printf '%s' "${ANDROID_HOME}"
+  elif [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then
+    printf '%s' "${ANDROID_SDK_ROOT}"
+  else
+    printf '%s\n' "Set ANDROID_HOME or ANDROID_SDK_ROOT." >&2
+    exit 1
+  fi
+}
+
+has_ready_device() {
+  adb devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && NF>=2 && $2=="device"{found=1} END{exit found?0:1}'
+}
+
+# Prefer emulator-* when multiple devices are connected.
+resolve_adb_serial() {
+  local line
+  line="$(adb devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && NF>=2 && $2=="device" && $1 ~ /^emulator-/{print $1; exit}')"
+  if [[ -n "$line" ]]; then
+    printf '%s' "$line"
+    return 0
+  fi
+  line="$(adb devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && NF>=2 && $2=="device"{print $1; exit}')"
+  if [[ -n "$line" ]]; then
+    printf '%s' "$line"
+    return 0
+  fi
+  return 1
+}
+
+export_android_serial() {
+  local s
+  if ! s="$(resolve_adb_serial)"; then
+    return 1
+  fi
+  export ANDROID_SERIAL="$s"
+}
+
+# Poll until adb lists at least one device in "device" state (max attempts, 1s apart).
+wait_for_android_serial() {
+  local max="$1"
+  local _
+  for _ in $(seq 1 "${max}"); do
+    export_android_serial && return 0
+    sleep 1
+  done
+  return 1
+}
+
+wait_for_boot_completed() {
+  if [[ -z "${ANDROID_SERIAL:-}" ]]; then
+    return 1
+  fi
+  # shellcheck disable=SC2016
+  adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done' >/dev/null 2>&1 || true
+}
+
+start_emulator_if_needed() {
+  if has_ready_device; then
+    return 0
+  fi
+  local home emu first
+  home="$(android_home)"
+  emu="${home}/emulator/emulator"
+  if [[ ! -x "$emu" ]]; then
+    printf '%s\n' "No device/emulator connected and no emulator at ${emu}" >&2
+    exit 1
+  fi
+  first="$("$emu" -list-avds 2>/dev/null | head -1)"
+  if [[ -z "$first" ]]; then
+    printf '%s\n' "No AVDs found; create one in Android Studio (AVD Manager)." >&2
+    exit 1
+  fi
+  printf '%s\n' "Starting emulator AVD: ${first}"
+  "$emu" -avd "$first" >/dev/null 2>&1 &
+}
+
+# After Gradle, adb may briefly omit "device" for a still-running AVD — wait before spawning another emulator.
+ensure_adb_target() {
+  local max_reconnect="${CORTEX_SAMPLE_ADB_RECONNECT_SEC:-90}"
+  export_android_serial && return 0
+  printf '%s\n' "No adb device after build; waiting up to ${max_reconnect}s for reconnect (CORTEX_SAMPLE_ADB_RECONNECT_SEC overrides)..." >&2
+  if wait_for_android_serial "${max_reconnect}"; then
+    return 0
+  fi
+  printf '%s\n' "Starting emulator if none connected..." >&2
+  start_emulator_if_needed
+  if wait_for_android_serial 120; then
+    wait_for_boot_completed || true
+    return 0
+  fi
+  printf '%s\n' "No device ready. Run: adb devices" >&2
+  return 1
+}
+
+install_apk_retry() {
+  local apk="$1" attempt
+  for attempt in $(seq 1 10); do
+    if adb -s "${ANDROID_SERIAL}" install -r "$apk"; then
+      return 0
+    fi
+    [[ "${attempt}" -eq 10 ]] && break
+    sleep 1
+  done
+  printf '%s\n' "adb install failed after retries." >&2
+  adb -s "${ANDROID_SERIAL}" install -r "$apk" || return 1
+}
+
+start_emulator_if_needed
+adb wait-for-device
+
+wait_for_android_serial 60 || {
+  printf '%s\n' "No Android device in \"device\" state after wait (try: adb devices)." >&2
+  exit 1
+}
+
+wait_for_boot_completed || exit 1
+
+cd "${SAMPLE_ANDROID}" || exit 1
+./gradlew ':app:assembleDebug'
+
+APK="${SAMPLE_ANDROID}/app/build/outputs/apk/debug/app-debug.apk"
+if [[ ! -f "$APK" ]]; then
+  printf '%s\n' "Expected APK at ${APK}" >&2
+  exit 1
+fi
+
+ensure_adb_target || exit 1
+
+if [[ -z "${CORTEX_SAMPLE_KEEP_APP_DATA:-}" ]]; then
+  adb -s "${ANDROID_SERIAL}" uninstall "${APP_ID}" 2>/dev/null || true
+fi
+
+install_apk_retry "$APK"
+
+adb -s "${ANDROID_SERIAL}" shell am start -n "${MAIN_ACTIVITY}" >/dev/null
+
+pid=""
+for _ in $(seq 1 30); do
+  pid="$(adb -s "${ANDROID_SERIAL}" shell pidof -s "${APP_ID}" 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "${pid}" ]]; then
+    break
+  fi
+  sleep 0.3
+done
+
+if [[ -n "${pid}" ]]; then
+  exec adb -s "${ANDROID_SERIAL}" logcat --pid="${pid}" -v time
+fi
+
+printf '%s\n' "Could not resolve app PID; streaming full logcat (Ctrl+C to stop)." >&2
+exec adb -s "${ANDROID_SERIAL}" logcat -v time

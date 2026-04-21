@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.14...3.22)
 
 project(CortexKerneliOS LANGUAGES NONE)
 
-# iOS xcframework assembly lives in CMake so `make ios` can stay script-free.
+# iOS xcframework assembly lives in CMake so `make platform i` / `make ios` can stay script-free.
 set(CORTEXKERNEL_ROOT_DIR "${CMAKE_CURRENT_LIST_DIR}/../..")
 set(CORTEXKERNEL_SIM_BUILD_DIR "${CORTEXKERNEL_ROOT_DIR}/build/xcframework/sim")
 set(CORTEXKERNEL_DEV_BUILD_DIR "${CORTEXKERNEL_ROOT_DIR}/build/xcframework/device")

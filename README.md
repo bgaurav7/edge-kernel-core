@@ -29,8 +29,10 @@ cortexkernel/
 ├── documentation/             # Doxygen + m.css docs
 ├── external/                  # Reference only — not built
 ├── scripts/set-version.py     # Bumps semver in all four locations
+├── scripts/run-sample-android.sh
+├── scripts/run-sample-ios.sh  # Used by make dev a / make dev i
 ├── CMakeLists.txt             # Root: all three C++ library targets + CPM deps
-├── Makefile                   # Convenience wrappers for all build targets
+├── Makefile                   # dev, platform, format (short a/i/c/f goals), test, docs, …
 └── requirements.txt           # Python tooling (clang-format, cmake-format, jinja2)
 ```
 
@@ -86,6 +88,15 @@ ctest --test-dir build/test --output-on-failure
 
 ### Standalone CLI
 
+From the repo root:
+
+```bash
+make dev
+# optional: make dev DEV_ARGS='--help'
+```
+
+Or configure/build manually:
+
 ```bash
 cmake -S platform/standalone -B build/standalone
 cmake --build build/standalone
@@ -95,9 +106,15 @@ cmake --build build/standalone
 ### iOS (xcframeworks)
 
 ```bash
+make platform i
+# or: make ios   (forwards to platform i)
+```
+
+Or with CMake directly:
+
+```bash
 cmake -S platform/ios -B build/ios
 cmake --build build/ios --target build_xcframeworks
-# or: make ios
 ```
 
 Produces `platform/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
@@ -105,9 +122,17 @@ Produces `platform/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm
 ### Android (AAR)
 
 ```bash
-cd platform/android && ./gradlew assembleRelease
-# or: make android
+make platform a
+# or: make android   (forwards to platform a)
 ```
+
+Or:
+
+```bash
+cd platform/android && ./gradlew assembleRelease
+```
+
+Build **both** mobile stacks: `make platform` (xcframeworks + AARs).
 
 AAR output: `platform/android/CortexKernel*/build/outputs/aar/`.
 
@@ -122,9 +147,12 @@ cmake --build build
 
 ```bash
 make install-deps   # create .venv/ and install Python tooling (one-time)
-make check-format   # dry-run
-make fix-format     # apply
+make format         # check then fix (clang-format + cmake-format via CMake)
+make format c       # check only (no writes)
+make format f       # apply fixes
 ```
+
+(`make check-format` and `make fix-format` invoke the same CMake targets as `make format c` and `make format f`.)
 
 ---
 
@@ -133,27 +161,31 @@ make fix-format     # apply
 ### Standalone CLI
 
 ```bash
-cmake -S platform/standalone -B build/standalone && cmake --build build/standalone
-./build/standalone/CortexKernel --name World --lang en
-./build/standalone/CortexKernel --help
+make dev
+# optional: make dev DEV_ARGS='--name World --lang en'
 ```
 
-### iOS Sample
+### iOS Sample (Simulator, CLI)
 
-1. Run `make ios` to build the xcframeworks.
-2. Open `samples/ios/CortexKernel.xcodeproj` in Xcode.
-3. The project references `platform/ios` as a local Swift Package — xcframeworks must exist in `platform/ios/XCFrameworks/` before building.
-4. Build and run on a simulator or device.
-
-### Android Sample
-
-1. Publish Gluecodium to Maven Local (see Prerequisites).
+1. Publish Gluecodium to Maven Local (see Prerequisites) and ensure Xcode is installed.
 2. From repo root:
    ```bash
-   cd samples/android && ./gradlew :app:assembleDebug
+   make dev i
    ```
-   The sample uses a composite build (`includeBuild("../../platform/android")`) — no checked-in AAR required.
-3. Install the APK or run via Android Studio.
+   This runs `make platform i`, builds the sample with `xcodebuild`, installs on the booted Simulator, launches the app, then streams **foreground logs in the same terminal** (stop with Ctrl+C).
+
+3. Alternatively, open `samples/ios/CortexKernel.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platform/ios/XCFrameworks/`).
+
+### Android Sample (emulator/device, CLI)
+
+1. Publish Gluecodium to Maven Local (see Prerequisites). Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`).
+2. From repo root:
+   ```bash
+   make dev a
+   ```
+   This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
+
+3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. The sample uses a composite build (`includeBuild("../../platform/android")`) — no checked-in AAR required.
 
 ---
 
