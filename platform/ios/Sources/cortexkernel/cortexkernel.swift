@@ -1,4 +1,3 @@
-// Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
-
-// One @_exported import per Gluecodium Swift module (matches Xcode framework / PRODUCT_NAME, e.g. CortexKernelGreeter).
+// Re-exports Gluecodium-generated Swift bindings for CortexKernel
+// Populated after Gluecodium runs against idl/kernel/
 @_exported import CortexKernelGreeter

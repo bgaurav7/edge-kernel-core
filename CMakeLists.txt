@@ -147,7 +147,22 @@ if(ANDROID)
   target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
   target_link_options(CortexKernelConnectorsLiteRT PRIVATE
                       "LINKER:-z,max-page-size=16384")
-elseif(NOT ANDROID)
+elseif(CMAKE_GENERATOR STREQUAL "Xcode")
+  add_library(CortexKernel SHARED
+              "${CMAKE_CURRENT_SOURCE_DIR}/source/kernel/CortexKernelImpl.cpp")
+  add_library(CortexKernelConnectorsLiteRT SHARED
+              "${CMAKE_CURRENT_SOURCE_DIR}/source/connectors/litert/LiteRTConnector.cpp")
+  set_target_properties(
+    CortexKernel CortexKernelConnectorsLiteRT
+    PROPERTIES CXX_STANDARD 17)
+  target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
+  target_compile_options(
+    CortexKernel
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_compile_options(
+    CortexKernelConnectorsLiteRT
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+else()
   add_library(CortexKernel STATIC
               "${CMAKE_CURRENT_SOURCE_DIR}/source/kernel/CortexKernelImpl.cpp")
   add_library(CortexKernelConnectorsLiteRT STATIC
@@ -188,6 +203,33 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                        "${CORTEX_KERNEL_GREETER_BUNDLE_ID}"
                        MACOSX_FRAMEWORK_INFO_PLIST
                        "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist")
+
+  set(CORTEX_KERNEL_GREETER_BUNDLE_ID "com.cortexswarm.cortexkernel.CortexKernel")
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
+  set_target_properties(
+    CortexKernel PROPERTIES OUTPUT_NAME CortexKernel FRAMEWORK TRUE
+                           XCODE_ATTRIBUTE_DEFINES_MODULE YES
+                           XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
+                           XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
+                           "${CORTEX_KERNEL_GREETER_BUNDLE_ID}"
+                           MACOSX_FRAMEWORK_INFO_PLIST
+                           "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
+
+  set(CORTEX_KERNEL_GREETER_BUNDLE_ID
+      "com.cortexswarm.cortexkernel.CortexKernelConnectorsLiteRT")
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelGreeterFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist" @ONLY)
+  set_target_properties(
+    CortexKernelConnectorsLiteRT
+    PROPERTIES OUTPUT_NAME CortexKernelConnectorsLiteRT FRAMEWORK TRUE
+               XCODE_ATTRIBUTE_DEFINES_MODULE YES
+               XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
+               "${CORTEX_KERNEL_GREETER_BUNDLE_ID}" MACOSX_FRAMEWORK_INFO_PLIST
+               "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist")
 endif()
 
 # ---- Create an installable target ----
