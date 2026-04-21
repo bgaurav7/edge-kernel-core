@@ -17,6 +17,8 @@ OUT_DIR="${ROOT}/platform/ios/XCFrameworks"
 
 IOS_XCFRAMEWORK=(
   "Greeter:CortexKernelGreeter"
+  "CortexKernel:CortexKernel"
+  "CortexKernelConnectorsLiteRT:CortexKernelConnectorsLiteRT"
 )
 
 # Cross-compiling for iOS: CMake's default Swift try_compile can fail (host vs SDK); skip the probe.

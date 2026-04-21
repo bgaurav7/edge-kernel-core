@@ -5,10 +5,17 @@ import PackageDescription
 // One .binaryTarget per xcframework produced by scripts/build-ios-xcframeworks.sh (names must stay in sync).
 let xcframeworkTargets: [Target] = [
     .binaryTarget(name: "CortexKernelGreeterXC", path: "XCFrameworks/CortexKernelGreeter.xcframework"),
+    .binaryTarget(name: "CortexKernelXC", path: "XCFrameworks/CortexKernel.xcframework"),
+    .binaryTarget(name: "CortexKernelConnectorsLiteRTXC", path: "XCFrameworks/CortexKernelConnectorsLiteRT.xcframework"),
 ]
 
-let xcframeworkDependencies: [Target.Dependency] = [
+let greeterDependencies: [Target.Dependency] = [
     "CortexKernelGreeterXC",
+]
+
+let cortexKernelDependencies: [Target.Dependency] = [
+    "CortexKernelGreeterXC",
+    "CortexKernelXC",
 ]
 
 let package = Package(
@@ -16,15 +23,36 @@ let package = Package(
     platforms: [.iOS(.v15)],
     products: [
         .library(
+            name: "CortexKernelGreeter",
+            targets: ["CortexKernelGreeter"]
+        ),
+        .library(
             name: "CortexKernel",
             targets: ["CortexKernel"]
+        ),
+        .library(
+            name: "CortexKernelConnectorsLiteRT",
+            targets: ["CortexKernelConnectorsLiteRT"]
         ),
     ],
     targets: xcframeworkTargets + [
         .target(
+            name: "CortexKernelGreeter",
+            dependencies: greeterDependencies,
+            path: "Sources/CortexKernelGreeter"
+        ),
+        .target(
             name: "CortexKernel",
-            dependencies: xcframeworkDependencies,
-            path: "Sources/cortexkernel"
+            dependencies: cortexKernelDependencies,
+            path: "Sources/CortexKernel"
+        ),
+        .target(
+            name: "CortexKernelConnectorsLiteRT",
+            dependencies: [
+                "CortexKernelConnectorsLiteRTXC",
+                "CortexKernel",
+            ],
+            path: "Sources/CortexKernelConnectorsLiteRT"
         ),
     ]
 )
