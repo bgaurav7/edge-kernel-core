@@ -35,7 +35,7 @@ help:
 	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make ios              iOS xcframeworks (SwiftPM)"
-	@echo "  make android          Android Greeter AAR (SDK, NDK, Gluecodium in Maven Local)"
+	@echo "  make android          Android AARs: Greeter + CortexKernel + ConnectorsLiteRT"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make check-format       clang-format + cmake-format check (no writes)"
@@ -118,4 +118,4 @@ ios:
 
 .PHONY: android
 android:
-	cd platform/android && ./gradlew :CortexKernelGreeter:assembleRelease
+	cd platform/android && ./gradlew :CortexKernelGreeter:assembleRelease :CortexKernel:assembleRelease :CortexKernelConnectorsLiteRT:assembleRelease

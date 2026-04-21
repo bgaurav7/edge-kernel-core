@@ -16,6 +16,10 @@ pluginManagement {
 includeBuild("../../platform/android") {
     dependencySubstitution {
         substitute(module("com.cortexswarm.cortexkernel:CortexKernelGreeter")).using(project(":CortexKernelGreeter"))
+        substitute(module("com.cortexswarm:CortexKernel")).using(project(":CortexKernel"))
+        substitute(module("com.cortexswarm:CortexKernel.Connectors.LiteRT")).using(
+            project(":CortexKernelConnectorsLiteRT"),
+        )
     }
 }
 

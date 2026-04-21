@@ -118,6 +118,52 @@ if(ANDROID)
   target_link_options(Greeter PRIVATE "LINKER:-z,max-page-size=16384")
 endif()
 
+# ---- Stub targets: CortexKernel runtime + LiteRT connector ----
+# Android: SHARED JNI for platform/android/CortexKernel and
+# CortexKernelConnectorsLiteRT (same root CMakeLists.txt path as Greeter; AGP
+# builds one target per module via cmake.targets). OUTPUT_NAME avoids clashing
+# with Greeter's libcortexkernel.so (Greeter target OUTPUT_NAME CortexKernel).
+# Host: STATIC libraries for desktop/test CMake builds.
+#
+# Future: gluecodium_generate(CortexKernel …) and Lime under lime/kernel/
+# Future: LiteRT — find_package / FetchContent / AAR — not linked yet.
+
+if(ANDROID)
+  add_library(CortexKernel SHARED
+              "${CMAKE_CURRENT_SOURCE_DIR}/source/kernel/CortexKernelImpl.cpp")
+  set_target_properties(CortexKernel PROPERTIES OUTPUT_NAME CortexKernelNative
+                                                CXX_STANDARD 17)
+  target_compile_options(
+    CortexKernel
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_link_options(CortexKernel PRIVATE "LINKER:-z,max-page-size=16384")
+
+  add_library(CortexKernelConnectorsLiteRT SHARED
+              "${CMAKE_CURRENT_SOURCE_DIR}/source/connectors/litert/LiteRTConnector.cpp")
+  set_target_properties(CortexKernelConnectorsLiteRT PROPERTIES CXX_STANDARD 17)
+  target_compile_options(
+    CortexKernelConnectorsLiteRT
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
+  target_link_options(CortexKernelConnectorsLiteRT PRIVATE
+                      "LINKER:-z,max-page-size=16384")
+elseif(NOT ANDROID)
+  add_library(CortexKernel STATIC
+              "${CMAKE_CURRENT_SOURCE_DIR}/source/kernel/CortexKernelImpl.cpp")
+  add_library(CortexKernelConnectorsLiteRT STATIC
+              "${CMAKE_CURRENT_SOURCE_DIR}/source/connectors/litert/LiteRTConnector.cpp")
+  set_target_properties(
+    CortexKernel CortexKernelConnectorsLiteRT
+    PROPERTIES CXX_STANDARD 17)
+  target_link_libraries(CortexKernelConnectorsLiteRT PRIVATE CortexKernel)
+  target_compile_options(
+    CortexKernel
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  target_compile_options(
+    CortexKernelConnectorsLiteRT
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+endif()
+
 file(GLOB_RECURSE headers CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
