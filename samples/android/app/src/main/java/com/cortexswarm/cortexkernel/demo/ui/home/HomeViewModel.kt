@@ -1,6 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.ui.home
 
-// Three dependencies (Memory / CortexKernel / Connectors.AI.LiteRT) match iOS SwiftPM products and imports.
+// Three dependencies (Memory / Kernel / CortexKernelAILiteRT) match iOS SwiftPM products and imports.
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData

@@ -6,7 +6,7 @@ plugins {
     `maven-publish`
 }
 
-group = "com.cortexswarm"
+group = "com.cortexswarm.cortexkernel"
 version =
     (rootProject.findProperty("cortexKernelVersion") as String?)
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
@@ -95,8 +95,8 @@ afterEvaluate {
     publishing {
         publications {
             register<MavenPublication>("mavenCortexKernelAILiteRT") {
-                groupId = "com.cortexswarm"
-                artifactId = "CortexKernel.Connectors.AI.LiteRT"
+                groupId = "com.cortexswarm.cortexkernel"
+                artifactId = "CortexKernelAILiteRT"
                 version = project.version.toString()
                 from(components["release"])
             }
