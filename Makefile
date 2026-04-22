@@ -7,6 +7,7 @@ STANDALONE_BUILD := build/standalone
 ALL_BUILD := build
 IOS_BUILD := build/ios
 ANDROID_DIR := platform/android
+SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
 CLEAN_PATHS := build platform/ios/XCFrameworks/*.xcframework
 
@@ -46,7 +47,7 @@ help:
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
-	@echo "  make clean            remove generated outputs (CMake/iOS/Android)"
+	@echo "  make clean            remove generated outputs (CMake/iOS/Android + samples)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo ""
@@ -171,4 +172,6 @@ android:
 .PHONY: clean
 clean:
 	rm -rf $(CLEAN_PATHS)
+	@cd "$(CURDIR)" && find . -maxdepth 1 -type d -name 'cmake-build-*' -exec rm -rf {} +
 	cd $(ANDROID_DIR) && ./gradlew clean
+	cd $(SAMPLE_ANDROID_DIR) && ./gradlew clean
