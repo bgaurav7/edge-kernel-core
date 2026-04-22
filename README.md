@@ -12,21 +12,21 @@ cortexkernel/
 │   ├── kernel/Kernel.lime
 │   ├── greeter/Greeter.lime
 │   └── connectors/litert/LiteRT.lime
-├── source/                    # Hand-written C++ implementations
+├── src/                       # Hand-written C++ implementations
 │   ├── kernel/
 │   ├── greeter/
 │   └── connectors/litert/
 ├── platform/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper
-│   └── standalone/            # CMake CLI executable (cxxopts)
+│   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
 ├── test/                      # doctest suite — CMake subproject
 ├── samples/
 │   ├── android/               # Kotlin demo app (composite Gradle build)
 │   └── ios/                   # SwiftUI demo app
 ├── cmake/                     # CPM.cmake, tools.cmake (sanitizers/ccache), plist template
 ├── all/                       # Meta-project: standalone + tests + docs in one configure
-├── documentation/             # Doxygen + m.css docs
+├── docs/                      # Doxygen + m.css docs
 ├── external/                  # Reference only — not built
 ├── scripts/set-version.py     # Bumps semver in all four locations
 ├── scripts/run-sample-android.sh

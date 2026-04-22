@@ -14,18 +14,18 @@ cortexkernel/
 │   ├── kernel/Kernel.lime
 │   ├── greeter/Greeter.lime
 │   └── connectors/litert/LiteRT.lime
-├── source/                     # Hand-written C++ implementations; one *Impl.cpp per library.
+├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
 │   ├── kernel/                 # CortexKernel library: CortexKernelImpl.cpp
 │   ├── greeter/                # CortexKernelGreeter library: GreeterImpl.cpp (uses fmt)
 │   └── connectors/litert/      # CortexKernelConnectorsLiteRT library: LiteRTConnector.cpp (stub)
 ├── platform/
 │   ├── android/                # Gradle multi-module: produces .aar per library
 │   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
-│   └── standalone/             # CMake CLI executable: main.cpp using cxxopts
+│   └── standalone/             # CMake CLI: src/main.cpp using cxxopts
 ├── test/                       # doctest suite — CMake subproject covering all three libraries
 ├── cmake/                      # CPM.cmake bootstrap, tools.cmake (sanitizers/ccache), plist template
 ├── all/                        # Meta-project: standalone + test + docs in one configure
-├── documentation/              # Doxygen + m.css docs; GenerateDocs CMake target
+├── docs/                       # Doxygen + m.css docs; GenerateDocs CMake target
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
 │   ├── android/                # Kotlin demo app; composite Gradle build pointing to platform/android
@@ -46,10 +46,10 @@ cortexkernel/
 
 | Platform | File |
 |---|---|
-| Kernel C++ impl | `source/kernel/CortexKernelImpl.cpp` |
-| Greeter C++ impl | `source/greeter/GreeterImpl.cpp` |
-| LiteRT connector C++ impl | `source/connectors/litert/LiteRTConnector.cpp` |
-| Standalone CLI | `platform/standalone/source/main.cpp` |
+| Kernel C++ impl | `src/kernel/CortexKernelImpl.cpp` |
+| Greeter C++ impl | `src/greeter/GreeterImpl.cpp` |
+| LiteRT connector C++ impl | `src/connectors/litert/LiteRTConnector.cpp` |
+| Standalone CLI | `platform/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
@@ -63,7 +63,7 @@ cortexkernel/
 
 **3. Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. This is a Gluecodium requirement for cross-language object lifetime management. Do not change factories to return `unique_ptr` without a coordinated IDL and binding update.
 
-**4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `cortexkernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `source/`.
+**4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `cortexkernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `src/`.
 
 **5. Module dependency chain** — `CortexKernel` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` link `CortexKernel` PRIVATE. Always build and link in this order: `CortexKernel` → `CortexKernelGreeter` → `CortexKernelConnectorsLiteRT`.
 
@@ -73,7 +73,7 @@ cortexkernel/
 Caller (Swift / Kotlin / C++)
   └─▶ Gluecodium-generated binding (Swift module / Kotlin + JNI / C++ generated header)
         └─▶ C++ abstract base class  (e.g. cortexkernel::greeter::Greeter)
-              └─▶ GreeterImpl::greet()  in source/greeter/GreeterImpl.cpp
+              └─▶ GreeterImpl::greet()  in src/greeter/GreeterImpl.cpp
                     └─▶ returns std::string
                           └─▶ binding marshals to native type (String / String / std::string)
 ```
@@ -181,7 +181,7 @@ make format f       # apply fixes
 
 ### Always
 
-- Read the full `.lime` file for the relevant module before touching `source/`
+- Read the full `.lime` file for the relevant module before touching `src/`
 - Add every new `*.cpp` to its module's `CMakeLists.txt` `target_sources` — CMake does not auto-discover sources
 - Use `snake_case` for all methods overriding Gluecodium-generated abstracts — the generated Kotlin/Swift bindings use this name and cannot be changed independently
 - Keep C++ implementation classes `final` and in an anonymous namespace
@@ -192,7 +192,7 @@ make format f       # apply fixes
 
 ### Never
 
-- Add platform-specific code (Android, iOS, JNI, ObjC) to `source/` or `idl/`
+- Add platform-specific code (Android, iOS, JNI, ObjC) to `src/` or `idl/`
 - Introduce a new C++ third-party dependency without adding it via CPM in root `CMakeLists.txt` with a pinned version
 - Use exceptions (`try`/`catch`) in C++ implementation code
 - Write `// TODO:` without a username — use `// TODO(username): description`
@@ -205,7 +205,7 @@ make format f       # apply fixes
 
 ## Platform Boundaries
 
-**Core C++ (`source/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
+**Core C++ (`src/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
 
 **Platform layer (`platform/android/`, `platform/ios/`)** — build configuration that packages C++ shared libraries as AARs or xcframeworks. Gluecodium generates all JNI+Kotlin and Swift binding code. No hand-written business logic here.
 
@@ -234,10 +234,10 @@ make format f       # apply fixes
 ## Where Changes Are Safe vs Risky
 
 **Safe to modify freely:**
-- `source/*/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
+- `src/*/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
 - `test/source/` — add or change test cases
-- `platform/standalone/source/main.cpp` — CLI behavior
-- `documentation/` — doc content
+- `platform/standalone/src/main.cpp` — CLI behavior
+- `docs/` — doc content
 
 **Modify with care:**
 - `idl/**/*.lime` — changing method signatures or class names breaks all platform bindings simultaneously; plan the cascade before editing
@@ -255,7 +255,7 @@ make format f       # apply fixes
 ## If You Are Unsure
 
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
-- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `source/*/CMakeLists.txt` in this repo; do not invent options
+- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/*/CMakeLists.txt` in this repo; do not invent options
 - **Platform-specific build details** → `platform/ios/CMakeLists.txt`, `platform/android/CortexKernel/build.gradle.kts`
 - **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++

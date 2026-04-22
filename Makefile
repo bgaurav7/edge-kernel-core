@@ -154,7 +154,7 @@ all:
 .PHONY: docs
 docs: install-deps
 	@if [ ! -x "$(VENV_PY)" ]; then echo "Missing $(VENV_PY); install-deps failed?"; exit 1; fi
-	cmake -S documentation -B build/doc -DPython3_EXECUTABLE="$(VENV_PY)"
+	cmake -S docs -B build/doc -DPython3_EXECUTABLE="$(VENV_PY)"
 	cmake --build build/doc --target GenerateDocs
 
 .PHONY: set-version
