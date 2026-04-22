@@ -12,6 +12,8 @@ set(CORTEXKERNEL_XCFRAMEWORK_OUT_DIR "${CMAKE_CURRENT_LIST_DIR}/XCFrameworks")
 
 add_custom_target(
   build_xcframeworks
+  COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_SIM_BUILD_DIR}"
+  COMMAND ${CMAKE_COMMAND} -E rm -rf "${CORTEXKERNEL_DEV_BUILD_DIR}"
   COMMAND
     ${CMAKE_COMMAND} -S "${CORTEXKERNEL_ROOT_DIR}" -B
     "${CORTEXKERNEL_SIM_BUILD_DIR}" -GXcode -DCMAKE_SYSTEM_NAME=iOS
@@ -36,9 +38,9 @@ add_custom_target(
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/kernel/Release-iphonesimulator/CortexKernel.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/Release-iphonesimulator/CortexKernel.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/kernel/Release-iphoneos/CortexKernel.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/Release-iphoneos/CortexKernel.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"

@@ -257,7 +257,7 @@ make format f       # apply fixes
 ## If You Are Unsure
 
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
-- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/kernel/CMakeLists.txt`, `connectors/memory/inmemory/CMakeLists.txt`, and `connectors/ai/litert/CMakeLists.txt` in this repo; do not invent options
+- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/CMakeLists.txt`, `connectors/memory/inmemory/CMakeLists.txt`, and `connectors/ai/litert/CMakeLists.txt` in this repo; do not invent options
 - **Platform-specific build details** → `platform/ios/CMakeLists.txt`, `platform/android/CortexKernel/build.gradle.kts`
 - **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++

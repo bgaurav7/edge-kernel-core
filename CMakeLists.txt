@@ -67,8 +67,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # ---- Native modules ----
-# Root CMakeLists orchestrates modules; each module owns its own target setup in
-# its local src/<module>/CMakeLists.txt.
+# Root CMakeLists orchestrates modules; src/CMakeLists owns src/* modules.
 
 set(_gluecodium_generators cpp)
 if(ANDROID)
@@ -80,7 +79,7 @@ endif()
 
 # Kernel first: full Gluecodium generation; CortexKernelMemory and LiteRT use
 # MAIN_ONLY and link CortexKernel (Android DEX).
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/kernel")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/memory/inmemory")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert")
 
