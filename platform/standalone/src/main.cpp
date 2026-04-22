@@ -1,6 +1,6 @@
 #include <cortexkernel/connectors/ai/litert/LiteRTConnector.h>
+#include <cortexkernel/connectors/memory/inmemory/Memory.h>
 #include <cortexkernel/kernel/Kernel.h>
-#include <cortexkernel/memory/Memory.h>
 #include <memory/version.h>
 
 #include <cxxopts.hpp>
@@ -10,24 +10,25 @@
 
 namespace {
 
+using cortexkernel::connectors::memory::inmemory::LanguageCode;
+
 // Maps CLI language codes to LanguageCode without hash-map overhead for four
 // values.
-bool ParseLanguageCode(std::string_view code,
-                       cortexkernel::memory::LanguageCode* lang_out) {
+bool ParseLanguageCode(std::string_view code, LanguageCode* lang_out) {
   if (code == "en") {
-    *lang_out = cortexkernel::memory::LanguageCode::EN;
+    *lang_out = LanguageCode::EN;
     return true;
   }
   if (code == "de") {
-    *lang_out = cortexkernel::memory::LanguageCode::DE;
+    *lang_out = LanguageCode::DE;
     return true;
   }
   if (code == "es") {
-    *lang_out = cortexkernel::memory::LanguageCode::ES;
+    *lang_out = LanguageCode::ES;
     return true;
   }
   if (code == "fr") {
-    *lang_out = cortexkernel::memory::LanguageCode::FR;
+    *lang_out = LanguageCode::FR;
     return true;
   }
   return false;
@@ -63,19 +64,21 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  cortexkernel::memory::LanguageCode lang{};
+  LanguageCode lang{};
   if (!ParseLanguageCode(language, &lang)) {
     std::cerr << "unknown language code: " << language << std::endl;
     return 1;
   }
 
-  const auto memory = cortexkernel::memory::Memory::make(name);
+  const auto memory =
+      cortexkernel::connectors::memory::inmemory::Memory::make(name);
   std::cout << memory->greet(lang) << std::endl;
 
   const auto kernel = cortexkernel::kernel::Kernel::make();
   std::cout << kernel->hello_world() << std::endl;
 
-  const auto litert = cortexkernel::connectors::ai::litert::LiteRTConnector::make();
+  const auto litert =
+      cortexkernel::connectors::ai::litert::LiteRTConnector::make();
   std::cout << litert->hello_world() << std::endl;
 
   return 0;

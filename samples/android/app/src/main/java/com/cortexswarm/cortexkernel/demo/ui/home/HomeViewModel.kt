@@ -6,8 +6,8 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.cortexswarm.cortexkernel.connectors.ai.litert.LiteRTConnector
-import com.cortexswarm.cortexkernel.memory.Memory
-import com.cortexswarm.cortexkernel.memory.LanguageCode
+import com.cortexswarm.cortexkernel.connectors.memory.inmemory.LanguageCode
+import com.cortexswarm.cortexkernel.connectors.memory.inmemory.Memory
 import com.cortexswarm.cortexkernel.kernel.Kernel
 
 class HomeViewModel : ViewModel() {

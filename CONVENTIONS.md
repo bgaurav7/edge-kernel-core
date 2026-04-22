@@ -93,8 +93,8 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | File type | Location |
 |---|---|
 | Public API contract | `idl/<module>/<ClassName>.lime` |
-| C++ implementation | `src/<module>/<ClassName>Impl.cpp` (AI LiteRT: `connectors/ai/litert/<ClassName>.cpp`) |
-| Module CMake build file | `src/<module>/CMakeLists.txt` (AI LiteRT: `connectors/ai/litert/CMakeLists.txt`) |
+| C++ implementation | `src/<module>/<ClassName>Impl.cpp` (connectors: `connectors/<area>/<name>/<ClassName>Impl.cpp` or `.cpp`) |
+| Module CMake build file | `src/<module>/CMakeLists.txt` (connectors: `connectors/<area>/<name>/CMakeLists.txt`) |
 | C++ unit tests | `test/src/<module>.cpp` |
 | Standalone CLI source | `platform/standalone/src/` |
 | Android library module | `platform/android/CortexKernel<ModuleName>/` |
@@ -128,7 +128,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 ## 8. Android Layer (`platform/android/`, `samples/android/`)
 
 - Each native library corresponds to one Gradle module under `platform/android/` (e.g. `CortexKernel`, `CortexKernelMemory`, `CortexKernelAILiteRT`).
-- Kotlin package root: **`com.cortexswarm`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `cortexkernel.memory`) adds further sub-package nesting.
+- Kotlin package root: **`com.cortexswarm`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `cortexkernel.connectors.memory.inmemory`) adds further sub-package nesting.
 - JNI `.so` names: `libCortexKernel.so`, `libCortexKernelMemory.so`, `libCortexKernelAILiteRT.so`.
 - All `.so` targets set `-z,max-page-size=16384` (Android 15+/16 requirement). Do not remove.
 - The sample app uses a **composite Gradle build** (`includeBuild("../../platform/android")`); no checked-in AAR is required for development.

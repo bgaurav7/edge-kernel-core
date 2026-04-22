@@ -81,7 +81,7 @@ endif()
 # Kernel first: full Gluecodium generation; CortexKernelMemory and LiteRT use
 # MAIN_ONLY and link CortexKernel (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/kernel")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/memory/inmemory")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert")
 
 target_include_directories(
@@ -122,7 +122,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_MEMORY "com.cortexswarm.cortexkernel.memory")
+  set(_CK_BUNDLE_MEMORY "com.cortexswarm.cortexkernel.connectors.memory.inmemory")
   set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"

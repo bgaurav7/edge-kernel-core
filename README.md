@@ -10,12 +10,14 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 cortexkernel/
 ├── idl/                       # LimeIDL — versioned public API contract
 │   ├── kernel/Kernel.lime
-│   ├── memory/Memory.lime
-│   └── connectors/ai/litert/LiteRT.lime
+│   └── connectors/
+│       ├── memory/inmemory/Memory.lime
+│       └── ai/litert/LiteRT.lime
 ├── src/                       # Hand-written C++ implementations
-│   ├── kernel/
-│   └── memory/
-├── connectors/ai/litert/      # CortexKernelAILiteRT (LiteRTConnector.cpp)
+│   └── kernel/
+├── connectors/
+│   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
+│   └── ai/litert/             # CortexKernelAILiteRT (LiteRTConnector.cpp)
 ├── platform/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper
@@ -211,7 +213,7 @@ make dev
 
 ## Current API Surface vs Roadmap
 
-**In `idl/` today:** `Kernel` (`helloWorld()`), `Memory` (`greet(LanguageCode)`), `LiteRTConnector` (`helloWorld()`) — minimal stubs that validate the full Gluecodium multi-target pipeline end-to-end.
+**In `idl/` today:** `Kernel` (`helloWorld()`), in-memory `Memory` under `idl/connectors/memory/inmemory/` (`greet(LanguageCode)`), `LiteRTConnector` (`helloWorld()`) — minimal stubs that validate the full Gluecodium multi-target pipeline end-to-end.
 
 **Roadmap (not yet in this tree):** `AgentRuntime`, `SkillRegistry`, `ModelProvider`, and the full LiteRT inference pipeline. Architecture references to these should be read as directional until matching `.lime` files exist under `idl/`.
 
