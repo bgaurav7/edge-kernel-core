@@ -9,7 +9,7 @@ project(
   LANGUAGES CXX)
 
 # Main line: CMake project name and primary library target are both CortexKernel
-# (src/kernel/, full Gluecodium COMMON + Kernel Lime). CortexKernelGreeter
+# (src/kernel/, full Gluecodium COMMON + Kernel Lime). CortexKernelMemory
 # and CortexKernelConnectorsLiteRT are MAIN_ONLY and link CortexKernel.
 # Non-Xcode: three PackageProject installs in that dependency order
 # (find_package / CortexKernel::* imported targets).
@@ -78,10 +78,10 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   list(APPEND _gluecodium_generators swift)
 endif()
 
-# Kernel first: full Gluecodium generation; CortexKernelGreeter and LiteRT use
+# Kernel first: full Gluecodium generation; CortexKernelMemory and LiteRT use
 # MAIN_ONLY and link CortexKernel (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/kernel")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/greeter")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/connectors/litert")
 
 target_include_directories(
@@ -90,7 +90,7 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  CortexKernelGreeter
+  CortexKernelMemory
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
@@ -100,7 +100,7 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  # Framework order: CortexKernel → CortexKernelGreeter →
+  # Framework order: CortexKernel → CortexKernelMemory →
   # CortexKernelConnectorsLiteRT. Plist + bundle ids align with platform/android
   # namespaces.
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
@@ -122,20 +122,20 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_GREETER "com.cortexswarm.cortexkernel.greeter")
-  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_GREETER}")
+  set(_CK_BUNDLE_MEMORY "com.cortexswarm.cortexkernel.memory")
+  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist" @ONLY)
+    "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    CortexKernelGreeter
-    PROPERTIES OUTPUT_NAME CortexKernelGreeter
+    CortexKernelMemory
+    PROPERTIES OUTPUT_NAME CortexKernelMemory
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_GREETER}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_MEMORY}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/CortexKernelGreeterFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist")
 
   set(_CK_BUNDLE_LITERT "com.cortexswarm.cortexkernel.connectors.litert")
   set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_LITERT}")
@@ -155,7 +155,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
-# Order: CortexKernel → CortexKernelGreeter → CortexKernelConnectorsLiteRT. Each
+# Order: CortexKernel → CortexKernelMemory → CortexKernelConnectorsLiteRT. Each
 # produces <Name>Config.cmake and CortexKernel::<Name> imported targets;
 # satellites declare a dependency on the CortexKernel package. Mach-O frameworks
 # use the Xcode branch above instead.
@@ -180,7 +180,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
 
   packageproject(
     NAME
-    CortexKernelGreeter
+    CortexKernelMemory
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
@@ -192,7 +192,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     INCLUDE_DESTINATION
     include/cortexkernel-${PROJECT_VERSION}
     VERSION_HEADER
-    "greeter/version.h"
+    "memory/version.h"
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
@@ -218,6 +218,6 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     "CortexKernel ${PROJECT_VERSION}")
 endif()
 
-# Unit tests (doctest): primary target CortexKernel; Greeter and LiteRT included
+# Unit tests (doctest): primary target CortexKernel; Memory and LiteRT included
 # in the same test binary. Configure with `cmake -S test -B build/test` or add
 # `test/` via `all/CMakeLists.txt`.

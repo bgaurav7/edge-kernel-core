@@ -18,7 +18,7 @@ if(ANDROID)
                                                      "com.cortexswarm")
 endif()
 
-# Full generation: Gluecodium COMMON + Kernel Lime. CortexKernelGreeter / LiteRT
+# Full generation: Gluecodium COMMON + Kernel Lime. CortexKernelMemory / LiteRT
 # use MAIN_ONLY and link this target.
 gluecodium_generate(CortexKernel GENERATORS ${_gluecodium_generators})
 

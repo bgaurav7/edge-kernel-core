@@ -2,7 +2,7 @@
 
 ## Project Summary
 
-CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules (`Kernel`, `Greeter`, `LiteRTConnector`) are validation stubs; the roadmap targets an AgentRuntime + LiteRT on-device inference pipeline.
+CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules (`Kernel`, `Memory`, `LiteRTConnector`) are validation stubs; the roadmap targets an AgentRuntime + LiteRT on-device inference pipeline.
 
 ---
 
@@ -12,11 +12,11 @@ CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/
 cortexkernel/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
 │   ├── kernel/Kernel.lime
-│   ├── greeter/Greeter.lime
+│   ├── memory/Memory.lime
 │   └── connectors/litert/LiteRT.lime
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
 │   ├── kernel/                 # CortexKernel library: CortexKernelImpl.cpp
-│   ├── greeter/                # CortexKernelGreeter library: GreeterImpl.cpp (uses fmt)
+│   ├── memory/                 # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
 │   └── connectors/litert/      # CortexKernelConnectorsLiteRT library: LiteRTConnector.cpp (stub)
 ├── platform/
 │   ├── android/                # Gradle multi-module: produces .aar per library
@@ -47,33 +47,33 @@ cortexkernel/
 | Platform | File |
 |---|---|
 | Kernel C++ impl | `src/kernel/CortexKernelImpl.cpp` |
-| Greeter C++ impl | `src/greeter/GreeterImpl.cpp` |
+| Memory C++ impl | `src/memory/MemoryImpl.cpp` |
 | LiteRT connector C++ impl | `src/connectors/litert/LiteRTConnector.cpp` |
 | Standalone CLI | `platform/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
-| Tests | `test/src/kernel.cpp`, `greeter.cpp`, `kernel_litert.cpp`, `main.cpp` |
+| Tests | `test/src/kernel.cpp`, `memory.cpp`, `kernel_litert.cpp`, `main.cpp` |
 
 ### Key Abstractions
 
 **1. LimeIDL (`.lime` files)** — single source of truth for the public API. Every class, method, enum, and return type is declared here. Gluecodium reads these and generates C++ abstract headers + Kotlin + Swift bindings. Changing behavior or signatures requires changing `.lime` first.
 
-**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `CortexKernel` uses full generation (`COMMON` runtime + `main`); `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` use `MAIN_ONLY` and depend on `CortexKernel`'s COMMON runtime.
+**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `CortexKernel` uses full generation (`COMMON` runtime + `main`); `CortexKernelMemory` and `CortexKernelConnectorsLiteRT` use `MAIN_ONLY` and depend on `CortexKernel`'s COMMON runtime.
 
 **3. Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. This is a Gluecodium requirement for cross-language object lifetime management. Do not change factories to return `unique_ptr` without a coordinated IDL and binding update.
 
 **4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `cortexkernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `src/`.
 
-**5. Module dependency chain** — `CortexKernel` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` link `CortexKernel` PRIVATE. Always build and link in this order: `CortexKernel` → `CortexKernelGreeter` → `CortexKernelConnectorsLiteRT`.
+**5. Module dependency chain** — `CortexKernel` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelConnectorsLiteRT` link `CortexKernel` PRIVATE. Always build and link in this order: `CortexKernel` → `CortexKernelMemory` → `CortexKernelConnectorsLiteRT`.
 
 ### Data Flow
 
 ```
 Caller (Swift / Kotlin / C++)
   └─▶ Gluecodium-generated binding (Swift module / Kotlin + JNI / C++ generated header)
-        └─▶ C++ abstract base class  (e.g. cortexkernel::greeter::Greeter)
-              └─▶ GreeterImpl::greet()  in src/greeter/GreeterImpl.cpp
+        └─▶ C++ abstract base class  (e.g. cortexkernel::memory::Memory)
+              └─▶ MemoryImpl::greet()  in src/memory/MemoryImpl.cpp
                     └─▶ returns std::string
                           └─▶ binding marshals to native type (String / String / std::string)
 ```
@@ -185,7 +185,7 @@ make format f       # apply fixes
 - Add every new `*.cpp` to its module's `CMakeLists.txt` `target_sources` — CMake does not auto-discover sources
 - Use `snake_case` for all methods overriding Gluecodium-generated abstracts — the generated Kotlin/Swift bindings use this name and cannot be changed independently
 - Keep C++ implementation classes `final` and in an anonymous namespace
-- Use `if`-chain (not `switch`) for `enum class` values that cross FFI boundaries (see `GreeterImpl.cpp` for the pattern)
+- Use `if`-chain (not `switch`) for `enum class` values that cross FFI boundaries (see `MemoryImpl.cpp` for the pattern)
 - Run `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` before declaring any C++ change complete
 - Verify formatting: `make format c` or `clang-format --dry-run --Werror` on changed files
 - When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
@@ -217,9 +217,9 @@ make format f       # apply fixes
 
 1. **Gluecodium not in Maven Local** — CMake configure will fail with a Gradle resolution error. Run `./gradlew publishToMavenLocal` in the CPM-fetched Gluecodium directory before building any target.
 
-2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` do not bundle the Gluecodium runtime. Using them without `CortexKernel` linked first causes missing-symbol errors.
+2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelMemory` and `CortexKernelConnectorsLiteRT` do not bundle the Gluecodium runtime. Using them without `CortexKernel` linked first causes missing-symbol errors.
 
-3. **SPM product name ≠ Swift module name** — SPM products are `CortexKernelKit`, `CortexKernelGreeterKit`, `CortexKernelLiteRTKit`. Swift `import` uses framework module names: `CortexKernel`, `CortexKernelGreeter`, `CortexKernelConnectorsLiteRT`. Link the `Kit` products; import the non-`Kit` names.
+3. **SPM product name ≠ Swift module name** — SPM products are `CortexKernelKit`, `CortexKernelMemoryKit`, `CortexKernelLiteRTKit`. Swift `import` uses framework module names: `CortexKernel`, `CortexKernelMemory`, `CortexKernelConnectorsLiteRT`. Link the `Kit` products; import the non-`Kit` names.
 
 4. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
 
@@ -227,7 +227,7 @@ make format f       # apply fixes
 
 6. **Version lives in four places** — `CMakeLists.txt`, `platform/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
 
-7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `GreeterImpl.cpp`.
+7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 
 ---
 

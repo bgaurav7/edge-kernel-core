@@ -21,7 +21,7 @@ cpmaddpackage(
   "CXXOPTS_ENABLE_INSTALL YES")
 
 # Pulls in the repo root CMakeLists: three targets (CortexKernel full gen,
-# CortexKernelGreeter + LiteRT MAIN_ONLY) linked below.
+# CortexKernelMemory + LiteRT MAIN_ONLY) linked below.
 cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../..)
 
 # ---- Create standalone executable ----
@@ -36,5 +36,5 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 OUTPUT_NAME
 # Same names as root CMake add_library targets (not PackageProject import
 # names).
 target_link_libraries(
-  ${PROJECT_NAME} PRIVATE CortexKernel CortexKernelGreeter
+  ${PROJECT_NAME} PRIVATE CortexKernel CortexKernelMemory
                           CortexKernelConnectorsLiteRT cxxopts)

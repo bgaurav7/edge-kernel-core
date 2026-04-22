@@ -11,7 +11,7 @@ version =
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.greeter"
+    namespace = "com.cortexswarm.cortexkernel.memory"
     compileSdk = 36
 
     defaultConfig {
@@ -25,7 +25,7 @@ android {
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
                 )
-                targets("CortexKernelGreeter")
+                targets("CortexKernelMemory")
             }
         }
         ndk {
@@ -58,14 +58,14 @@ android {
         getByName("main") {
             // MAIN_ONLY: Lime “main” Kotlin only; Gluecodium runtime from :CortexKernel (compileOnly).
             kotlin.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelGreeter/android-kotlin-cpp/main/android-kotlin",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelMemory/android-kotlin-cpp/main/android-kotlin",
             )
         }
     }
 
     packaging {
         jniLibs {
-            // Greeter links libCortexKernel.so; ship it only from :CortexKernel.
+            // Memory links libCortexKernel.so; ship it only from :CortexKernel.
             excludes += "**/libCortexKernel.so"
             excludes += "**/libCortexKernelConnectorsLiteRT.so"
         }

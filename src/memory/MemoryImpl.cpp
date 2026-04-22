@@ -1,4 +1,4 @@
-#include <cortexkernel/greeter/Greeter.h>
+#include <cortexkernel/memory/Memory.h>
 #include <fmt/format.h>
 
 #include <string>
@@ -6,12 +6,12 @@
 
 namespace {
 
-class GreeterImpl final : public cortexkernel::greeter::Greeter {
+class MemoryImpl final : public cortexkernel::memory::Memory {
  public:
-  explicit GreeterImpl(std::string name) : name_(std::move(name)) {}
+  explicit MemoryImpl(std::string name) : name_(std::move(name)) {}
 
-  std::string greet(const cortexkernel::greeter::LanguageCode lang) override {
-    using cortexkernel::greeter::LanguageCode;
+  std::string greet(const cortexkernel::memory::LanguageCode lang) override {
+    using cortexkernel::memory::LanguageCode;
     // Compare with enumerators (not switch) so invalid LanguageCode values from
     // FFI do not rely on switching on a non-enumerator value.
     if (lang == LanguageCode::DE) {
@@ -33,10 +33,10 @@ class GreeterImpl final : public cortexkernel::greeter::Greeter {
 
 }  // namespace
 
-namespace cortexkernel::greeter {
+namespace cortexkernel::memory {
 
-std::shared_ptr<Greeter> Greeter::make(const std::string &name) {
-  return std::make_shared<GreeterImpl>(name);
+std::shared_ptr<Memory> Memory::make(const std::string &name) {
+  return std::make_shared<MemoryImpl>(name);
 }
 
-}  // namespace cortexkernel::greeter
+}  // namespace cortexkernel::memory
