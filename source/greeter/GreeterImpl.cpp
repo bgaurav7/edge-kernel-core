@@ -1,9 +1,8 @@
 #include <cortexkernel/greeter/Greeter.h>
+#include <fmt/format.h>
 
 #include <string>
 #include <utility>
-
-#include <fmt/format.h>
 
 namespace {
 
@@ -13,8 +12,8 @@ class GreeterImpl final : public cortexkernel::greeter::Greeter {
 
   std::string greet(const cortexkernel::greeter::LanguageCode lang) override {
     using cortexkernel::greeter::LanguageCode;
-    // Compare with enumerators (not switch) so invalid LanguageCode values from FFI
-    // do not rely on switching on a non-enumerator value.
+    // Compare with enumerators (not switch) so invalid LanguageCode values from
+    // FFI do not rely on switching on a non-enumerator value.
     if (lang == LanguageCode::DE) {
       return fmt::format("Hallo {}!", name_);
     }

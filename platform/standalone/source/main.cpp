@@ -10,10 +10,10 @@
 
 namespace {
 
-// Maps CLI language codes to LanguageCode without hash-map overhead for four values.
-bool ParseLanguageCode(
-    std::string_view code,
-    cortexkernel::greeter::LanguageCode* lang_out) {
+// Maps CLI language codes to LanguageCode without hash-map overhead for four
+// values.
+bool ParseLanguageCode(std::string_view code,
+                       cortexkernel::greeter::LanguageCode* lang_out) {
   if (code == "en") {
     *lang_out = cortexkernel::greeter::LanguageCode::EN;
     return true;

@@ -2,28 +2,30 @@ cmake_minimum_required(VERSION 3.14...3.22)
 
 project(CortexKernelDocs)
 
-# Prefer repo .venv when CMake was not given -DPython3_EXECUTABLE=... so `make all` / `cmake -S all`
-# use the same interpreter as `make install-deps` / `make docs` (jinja2 from requirements.txt).
+# Prefer repo .venv when CMake was not given -DPython3_EXECUTABLE=... so `make
+# all` / `cmake -S all` use the same interpreter as `make install-deps` / `make
+# docs` (jinja2 from requirements.txt).
 if(NOT Python3_EXECUTABLE)
   if(WIN32)
-    set(_CK_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/Scripts/python.exe")
+    set(_CK_REPO_VENV_PYTHON
+        "${CMAKE_CURRENT_LIST_DIR}/../.venv/Scripts/python.exe")
   else()
     set(_CK_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/bin/python")
   endif()
   if(EXISTS "${_CK_REPO_VENV_PYTHON}")
-    set(Python3_EXECUTABLE "${_CK_REPO_VENV_PYTHON}"
+    set(Python3_EXECUTABLE
+        "${_CK_REPO_VENV_PYTHON}"
         CACHE FILEPATH "Python for documentation (repo .venv)")
   endif()
 endif()
 
-# Use one Python for m.css (doxygen.py): same interpreter that should have jinja2/Pygments from `pip install -r requirements.txt`.
+# Use one Python for m.css (doxygen.py): same interpreter that should have
+# jinja2/Pygments from `pip install -r requirements.txt`.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" -c "import jinja2"
   RESULT_VARIABLE _CK_JINJA_IMPORT
-  ERROR_QUIET
-  OUTPUT_QUIET
-)
+  ERROR_QUIET OUTPUT_QUIET)
 if(NOT _CK_JINJA_IMPORT EQUAL 0)
   message(
     FATAL_ERROR
