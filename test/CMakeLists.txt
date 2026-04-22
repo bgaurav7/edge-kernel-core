@@ -50,10 +50,10 @@ set(_CK_TEST_LIBS CortexKernel CortexKernelGreeter CortexKernelConnectorsLiteRT)
 
 add_executable(
   ${PROJECT_NAME}
-  ${CMAKE_CURRENT_SOURCE_DIR}/source/greeter.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/source/kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/source/kernel_litert.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/source/main.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/greeter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel_litert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}

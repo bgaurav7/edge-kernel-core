@@ -53,7 +53,7 @@ cortexkernel/
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
-| Tests | `test/source/kernel.cpp`, `greeter.cpp`, `kernel_litert.cpp`, `main.cpp` |
+| Tests | `test/src/kernel.cpp`, `greeter.cpp`, `kernel_litert.cpp`, `main.cpp` |
 
 ### Key Abstractions
 
@@ -235,7 +235,7 @@ make format f       # apply fixes
 
 **Safe to modify freely:**
 - `src/*/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
-- `test/source/` — add or change test cases
+- `test/src/` — add or change test cases
 - `platform/standalone/src/main.cpp` — CLI behavior
 - `docs/` — doc content
 
