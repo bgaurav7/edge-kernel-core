@@ -1,7 +1,7 @@
 #include <cortexkernel/connectors/litert/LiteRTConnector.h>
-#include <cortexkernel/greeter/Greeter.h>
 #include <cortexkernel/kernel/Kernel.h>
-#include <greeter/version.h>
+#include <cortexkernel/memory/Memory.h>
+#include <memory/version.h>
 
 #include <cxxopts.hpp>
 #include <iostream>
@@ -13,21 +13,21 @@ namespace {
 // Maps CLI language codes to LanguageCode without hash-map overhead for four
 // values.
 bool ParseLanguageCode(std::string_view code,
-                       cortexkernel::greeter::LanguageCode* lang_out) {
+                       cortexkernel::memory::LanguageCode* lang_out) {
   if (code == "en") {
-    *lang_out = cortexkernel::greeter::LanguageCode::EN;
+    *lang_out = cortexkernel::memory::LanguageCode::EN;
     return true;
   }
   if (code == "de") {
-    *lang_out = cortexkernel::greeter::LanguageCode::DE;
+    *lang_out = cortexkernel::memory::LanguageCode::DE;
     return true;
   }
   if (code == "es") {
-    *lang_out = cortexkernel::greeter::LanguageCode::ES;
+    *lang_out = cortexkernel::memory::LanguageCode::ES;
     return true;
   }
   if (code == "fr") {
-    *lang_out = cortexkernel::greeter::LanguageCode::FR;
+    *lang_out = cortexkernel::memory::LanguageCode::FR;
     return true;
   }
   return false;
@@ -58,19 +58,19 @@ int main(int argc, char* argv[]) {
   }
 
   if (result["version"].as<bool>()) {
-    std::cout << "CortexKernel, version " << CORTEXKERNELGREETER_VERSION
+    std::cout << "CortexKernel, version " << CORTEXKERNELMEMORY_VERSION
               << std::endl;
     return 0;
   }
 
-  cortexkernel::greeter::LanguageCode lang{};
+  cortexkernel::memory::LanguageCode lang{};
   if (!ParseLanguageCode(language, &lang)) {
     std::cerr << "unknown language code: " << language << std::endl;
     return 1;
   }
 
-  const auto greeter = cortexkernel::greeter::Greeter::make(name);
-  std::cout << greeter->greet(lang) << std::endl;
+  const auto memory = cortexkernel::memory::Memory::make(name);
+  std::cout << memory->greet(lang) << std::endl;
 
   const auto kernel = cortexkernel::kernel::Kernel::make();
   std::cout << kernel->hello_world() << std::endl;

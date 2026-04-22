@@ -12,10 +12,10 @@ pluginManagement {
     }
 }
 
-// Build the Greeter AAR from ../../platform/android (debug/release variants) instead of a hardcoded AAR path.
+// Build the Memory AAR from ../../platform/android (debug/release variants) instead of a hardcoded AAR path.
 includeBuild("../../platform/android") {
     dependencySubstitution {
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelGreeter")).using(project(":CortexKernelGreeter"))
+        substitute(module("com.cortexswarm.cortexkernel:CortexKernelMemory")).using(project(":CortexKernelMemory"))
         substitute(module("com.cortexswarm:CortexKernel")).using(project(":CortexKernel"))
         substitute(module("com.cortexswarm:CortexKernel.Connectors.LiteRT")).using(
             project(":CortexKernelConnectorsLiteRT"),

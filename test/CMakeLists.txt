@@ -22,10 +22,10 @@ if(TEST_INSTALLED_VERSION)
   # Same install prefix for all three (cmake --install …). Order matches
   # dependency chain.
   find_package(CortexKernel REQUIRED)
-  find_package(CortexKernelGreeter REQUIRED)
+  find_package(CortexKernelMemory REQUIRED)
   find_package(CortexKernelConnectorsLiteRT REQUIRED)
 else()
-  # CortexKernel: full Gluecodium; CortexKernelGreeter +
+  # CortexKernel: full Gluecodium; CortexKernelMemory +
   # CortexKernelConnectorsLiteRT: MAIN_ONLY, link CortexKernel.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
@@ -43,14 +43,14 @@ if(NOT _cortexkernel_root_cmakelists MATCHES
 endif()
 set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
-# In-tree native targets (same order as link line: primary → Greeter → LiteRT).
-set(_CK_TEST_LIBS CortexKernel CortexKernelGreeter CortexKernelConnectorsLiteRT)
+# In-tree native targets (same order as link line: primary → Memory → LiteRT).
+set(_CK_TEST_LIBS CortexKernel CortexKernelMemory CortexKernelConnectorsLiteRT)
 
 # ---- Create binary ----
 
 add_executable(
   ${PROJECT_NAME}
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/greeter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/memory.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel_litert.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
@@ -58,7 +58,7 @@ if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE doctest::doctest CortexKernel::CortexKernel
-            CortexKernel::CortexKernelGreeter
+            CortexKernel::CortexKernelMemory
             CortexKernel::CortexKernelConnectorsLiteRT)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest

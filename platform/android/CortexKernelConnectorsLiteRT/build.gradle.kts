@@ -71,7 +71,7 @@ android {
         jniLibs {
             // Connector links libCortexKernel.so; ship it only from :CortexKernel.
             excludes += "**/libCortexKernel.so"
-            excludes += "**/libCortexKernelGreeter.so"
+            excludes += "**/libCortexKernelMemory.so"
         }
     }
 }

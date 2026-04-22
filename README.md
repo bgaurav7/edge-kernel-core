@@ -10,11 +10,11 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 cortexkernel/
 ├── idl/                       # LimeIDL — versioned public API contract
 │   ├── kernel/Kernel.lime
-│   ├── greeter/Greeter.lime
+│   ├── memory/Memory.lime
 │   └── connectors/litert/LiteRT.lime
 ├── src/                       # Hand-written C++ implementations
 │   ├── kernel/
-│   ├── greeter/
+│   ├── memory/
 │   └── connectors/litert/
 ├── platform/
 │   ├── android/               # Gradle multi-module → .aar per library
@@ -202,7 +202,7 @@ make dev
 ## Key Concepts
 
 - **Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. Gluecodium requires this for cross-language object lifetime management. All three current modules follow it.
-- **Module dependency chain** — `CortexKernel` owns the Gluecodium COMMON runtime. `CortexKernelGreeter` and `CortexKernelConnectorsLiteRT` are `MAIN_ONLY` and link `CortexKernel` privately. Build and link in this order.
+- **Module dependency chain** — `CortexKernel` owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelConnectorsLiteRT` are `MAIN_ONLY` and link `CortexKernel` privately. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
 - **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`hello_world`, `greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
 - **SPM Kit suffix** — Swift Package products are named `CortexKernelKit` etc. to avoid shadowing the xcframework Swift module names. In Swift source, use `import CortexKernel` (the module name), not the product name.
@@ -211,7 +211,7 @@ make dev
 
 ## Current API Surface vs Roadmap
 
-**In `idl/` today:** `Kernel` (`helloWorld()`), `Greeter` (`greet(LanguageCode)`), `LiteRTConnector` (`helloWorld()`) — minimal stubs that validate the full Gluecodium multi-target pipeline end-to-end.
+**In `idl/` today:** `Kernel` (`helloWorld()`), `Memory` (`greet(LanguageCode)`), `LiteRTConnector` (`helloWorld()`) — minimal stubs that validate the full Gluecodium multi-target pipeline end-to-end.
 
 **Roadmap (not yet in this tree):** `AgentRuntime`, `SkillRegistry`, `ModelProvider`, and the full LiteRT inference pipeline. Architecture references to these should be read as directional until matching `.lime` files exist under `idl/`.
 

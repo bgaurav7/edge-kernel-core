@@ -67,7 +67,7 @@
 			packageProductDependencies = (
 				2108BB112F965CBF0000B78A /* CortexKernelKit */,
 				2108BB122F965CBF0000B78A /* CortexKernelLiteRTKit */,
-				2108BB132F965CBF0000B78A /* CortexKernelGreeterKit */,
+				2108BB132F965CBF0000B78A /* CortexKernelMemoryKit */,
 			);
 			productName = CortexKernelDemo;
 			productReference = 2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */;
@@ -128,10 +128,10 @@
 			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */;
 			productName = CortexKernelLiteRTKit;
 		};
-		2108BB132F965CBF0000B78A /* CortexKernelGreeterKit */ = {
+		2108BB132F965CBF0000B78A /* CortexKernelMemoryKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platform/ios" */;
-			productName = CortexKernelGreeterKit;
+			productName = CortexKernelMemoryKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 

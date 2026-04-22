@@ -20,6 +20,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "CortexKernel"
-include(":CortexKernelGreeter")
+include(":CortexKernelMemory")
 include(":CortexKernel")
 include(":CortexKernelConnectorsLiteRT")
