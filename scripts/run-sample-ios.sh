@@ -16,7 +16,7 @@ SIM_NAME="${IOS_SIMULATOR_NAME:-}"
 
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
-  printf '%s\n' "  Build sample, install on iOS Simulator, launch, stream logs. xcframeworks must exist under platform/ios/XCFrameworks/." >&2
+  printf '%s\n' "  Build sample, install on iOS Simulator, launch, stream logs. xcframeworks must exist under platforms/ios/XCFrameworks/." >&2
   printf '%s\n' "  Optional: IOS_SIMULATOR_NAME (e.g. iPhone 17). Default: first iPhone Simulator destination from xcodebuild -showdestinations." >&2
 }
 
@@ -30,7 +30,7 @@ if ! command -v xcodebuild >/dev/null 2>&1; then
   exit 1
 fi
 
-xcframeworks="${ROOT}/platform/ios/XCFrameworks"
+xcframeworks="${ROOT}/platforms/ios/XCFrameworks"
 if [[ ! -d "$xcframeworks" ]] || [[ -z "$(find "$xcframeworks" -maxdepth 1 -name "*.xcframework" 2>/dev/null | head -1)" ]]; then
   printf '%s\n' "Missing xcframeworks under ${xcframeworks}; run: make platform i" >&2
   exit 1

@@ -100,7 +100,7 @@ target_include_directories(
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   # Framework order: CortexKernel → CortexKernelMemory →
-  # CortexKernelAILiteRT. Plist + bundle ids align with platform/android
+  # CortexKernelAILiteRT. Plist + bundle ids align with platforms/android
   # namespaces.
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 

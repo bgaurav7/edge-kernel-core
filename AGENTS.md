@@ -20,7 +20,7 @@ cortexkernel/
 ├── connectors/
 │   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
 │   └── ai/litert/              # CortexKernelAILiteRT library: LiteRTConnector.cpp (stub)
-├── platform/
+├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
 │   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
 │   └── standalone/             # CMake CLI: src/main.cpp using cxxopts
@@ -30,8 +30,8 @@ cortexkernel/
 ├── docs/                       # Doxygen + m.css docs; GenerateDocs CMake target
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
-│   ├── android/                # Kotlin demo app; composite Gradle build pointing to platform/android
-│   └── ios/                    # SwiftUI demo; depends on platform/ios/Package.swift
+│   ├── android/                # Kotlin demo app; composite Gradle build pointing to platforms/android
+│   └── ios/                    # SwiftUI demo; depends on platforms/ios/Package.swift
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
 ├── scripts/run-sample-android.sh
 ├── scripts/run-sample-ios.sh   # Invoked by make dev a / make dev i (after make platform)
@@ -51,7 +51,7 @@ cortexkernel/
 | Kernel C++ impl | `src/kernel/CortexKernelImpl.cpp` |
 | Memory C++ impl | `connectors/memory/inmemory/MemoryImpl.cpp` |
 | LiteRT connector C++ impl | `connectors/ai/litert/LiteRTConnector.cpp` |
-| Standalone CLI | `platform/standalone/src/main.cpp` |
+| Standalone CLI | `platforms/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
@@ -115,7 +115,7 @@ make dev
 Or configure manually:
 
 ```bash
-cmake -S platform/standalone -B build/standalone
+cmake -S platforms/standalone -B build/standalone
 cmake --build build/standalone
 ./build/standalone/CortexKernel --help
 ```
@@ -130,11 +130,11 @@ make platform i
 Or with CMake:
 
 ```bash
-cmake -S platform/ios -B build/ios
+cmake -S platforms/ios -B build/ios
 cmake --build build/ios --target build_xcframeworks
 ```
 
-Requires Xcode and `JAVA_HOME`. Produces `platform/ios/XCFrameworks/*.xcframework`.
+Requires Xcode and `JAVA_HOME`. Produces `platforms/ios/XCFrameworks/*.xcframework`.
 
 ### Android (AAR)
 
@@ -143,7 +143,7 @@ make platform a
 # or: make android   (forwards to platform a)
 ```
 
-Or `cd platform/android && ./gradlew assembleRelease`. Requires Android SDK with NDK and `JAVA_HOME`.
+Or `cd platforms/android && ./gradlew assembleRelease`. Requires Android SDK with NDK and `JAVA_HOME`.
 
 ### Mobile samples (Simulator / emulator)
 
@@ -209,7 +209,7 @@ make format f       # apply fixes
 
 **Core C++ (`src/`, `connectors/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
 
-**Platform layer (`platform/android/`, `platform/ios/`)** — build configuration that packages C++ shared libraries as AARs or xcframeworks. Gluecodium generates all JNI+Kotlin and Swift binding code. No hand-written business logic here.
+**Platform layer (`platforms/android/`, `platforms/ios/`)** — build configuration that packages C++ shared libraries as AARs or xcframeworks. Gluecodium generates all JNI+Kotlin and Swift binding code. No hand-written business logic here.
 
 **Samples (`samples/`)** — consume the libraries via platform-idiomatic APIs. May contain platform UI code. Not shipped as library artifacts.
 
@@ -227,7 +227,7 @@ make format f       # apply fixes
 
 5. **Android 16 KB page size** — all `.so` targets set `-z,max-page-size=16384`. Required for Android 15+. Do not remove this linker flag.
 
-6. **Version lives in four places** — `CMakeLists.txt`, `platform/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
+6. **Version lives in four places** — `CMakeLists.txt`, `platforms/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
 
 7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 
@@ -238,14 +238,14 @@ make format f       # apply fixes
 **Safe to modify freely:**
 - `src/*/` and `connectors/**/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
 - `test/src/` — add or change test cases
-- `platform/standalone/src/main.cpp` — CLI behavior
+- `platforms/standalone/src/main.cpp` — CLI behavior
 - `docs/` — doc content
 
 **Modify with care:**
 - `idl/**/*.lime` — changing method signatures or class names breaks all platform bindings simultaneously; plan the cascade before editing
 - `CMakeLists.txt` (root) — controls all three library targets, CPM dependency versions, and Gluecodium version; test all build paths after changes
-- `platform/ios/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
-- `platform/android/gradle/libs.versions.toml` — version pins; verify AGP/Kotlin compatibility before bumping
+- `platforms/ios/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
+- `platforms/android/gradle/libs.versions.toml` — version pins; verify AGP/Kotlin compatibility before bumping
 
 **Do not modify without human review:**
 - `cmake/CPM.cmake` — package manager bootstrap; updates must be tested across all subprojects
@@ -258,7 +258,7 @@ make format f       # apply fixes
 
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
 - **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/CMakeLists.txt`, `connectors/memory/inmemory/CMakeLists.txt`, and `connectors/ai/litert/CMakeLists.txt` in this repo; do not invent options
-- **Platform-specific build details** → `platform/ios/CMakeLists.txt`, `platform/android/CortexKernel/build.gradle.kts`
+- **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/CortexKernel/build.gradle.kts`
 - **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++
 - **When in doubt, stop and ask.** Do not invent Gluecodium CMake API or assume generated header paths — consult existing files or upstream docs.

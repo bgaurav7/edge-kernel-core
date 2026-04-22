@@ -18,7 +18,7 @@ cortexkernel/
 ├── connectors/
 │   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
 │   └── ai/litert/             # CortexKernelAILiteRT (LiteRTConnector.cpp)
-├── platform/
+├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper
 │   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
@@ -61,7 +61,7 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 
 ### Android
 - Android SDK with NDK
-- Gradle (wrapper provided at `platform/android/gradle/wrapper/`)
+- Gradle (wrapper provided at `platforms/android/gradle/wrapper/`)
 
 ### iOS
 - macOS with Xcode installed
@@ -100,7 +100,7 @@ make dev
 Or configure/build manually:
 
 ```bash
-cmake -S platform/standalone -B build/standalone
+cmake -S platforms/standalone -B build/standalone
 cmake --build build/standalone
 ./build/standalone/CortexKernel --help
 ```
@@ -115,11 +115,11 @@ make platform i
 Or with CMake directly:
 
 ```bash
-cmake -S platform/ios -B build/ios
+cmake -S platforms/ios -B build/ios
 cmake --build build/ios --target build_xcframeworks
 ```
 
-Produces `platform/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
+Produces `platforms/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
 
 ### Android (AAR)
 
@@ -131,12 +131,12 @@ make platform a
 Or:
 
 ```bash
-cd platform/android && ./gradlew assembleRelease
+cd platforms/android && ./gradlew assembleRelease
 ```
 
 Build **both** mobile stacks: `make platform` (xcframeworks + AARs).
 
-AAR output: `platform/android/CortexKernel*/build/outputs/aar/`.
+AAR output: `platforms/android/CortexKernel*/build/outputs/aar/`.
 
 ### All targets at once
 
@@ -176,7 +176,7 @@ make dev
    ```
    This runs `make platform i`, builds the sample with `xcodebuild`, installs on the booted Simulator, launches the app, then streams **foreground logs in the same terminal** (stop with Ctrl+C).
 
-3. Alternatively, open `samples/ios/CortexKernel.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platform/ios/XCFrameworks/`).
+3. Alternatively, open `samples/ios/CortexKernel.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
 
 ### Android Sample (emulator/device, CLI)
 
@@ -187,7 +187,7 @@ make dev
    ```
    This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
 
-3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. The sample uses a composite build (`includeBuild("../../platform/android")`) — no checked-in AAR required.
+3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. The sample uses a composite build (`includeBuild("../../platforms/android")`) — no checked-in AAR required.
 
 ---
 
@@ -197,7 +197,7 @@ make dev
 
 **LimeIDL is the API contract.** Every class, method, enum, and return type consumed by callers is declared in `.lime` files under `idl/`. Gluecodium reads these and generates C++ abstract base classes, Kotlin+JNI code for Android, and Swift modules for iOS. Hand-written C++ `*Impl` classes inherit the generated abstracts. Changing the public API always starts in Lime — editing only a `.cpp` will not propagate to Kotlin or Swift.
 
-**Platform layers are packaging only.** `platform/android/` and `platform/ios/` contain build configuration that wraps the C++ shared libraries as AARs and xcframeworks respectively. All bridging code is generated. Samples under `samples/` consume the libraries via normal Kotlin and Swift idioms.
+**Platform layers are packaging only.** `platforms/android/` and `platforms/ios/` contain build configuration that wraps the C++ shared libraries as AARs and xcframeworks respectively. All bridging code is generated. Samples under `samples/` consume the libraries via normal Kotlin and Swift idioms.
 
 ---
 
