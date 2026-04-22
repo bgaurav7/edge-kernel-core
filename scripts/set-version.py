@@ -63,8 +63,8 @@ def patch_gradle_props(project_root: pathlib.Path, semver: str) -> None:
 
 
 def patch_test_greeter_version(project_root: pathlib.Path, semver: str) -> None:
-    """Keep test/source/greeter.cpp in sync with root CMake project(VERSION …)."""
-    path = project_root / "test/source/greeter.cpp"
+    """Keep test/src/greeter.cpp in sync with root CMake project(VERSION …)."""
+    path = project_root / "test/src/greeter.cpp"
     text = path.read_text(encoding="utf-8")
     text, n_view = re.subn(
         r'std::string_view\("[0-9]+\.[0-9]+\.[0-9]+"\)',
@@ -80,7 +80,7 @@ def patch_test_greeter_version(project_root: pathlib.Path, semver: str) -> None:
     )
     if n_view != 1 or n_str != 1:
         print(
-            f"test/source/greeter.cpp: expected one std::string_view and one std::string "
+            f"test/src/greeter.cpp: expected one std::string_view and one std::string "
             f"version literal (got {n_view}, {n_str})",
             file=sys.stderr,
         )

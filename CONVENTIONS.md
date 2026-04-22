@@ -71,7 +71,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 ### Formatting
 
 - Style: **Google**, `ColumnLimit: 80`, `Standard: c++17` (see `.clang-format`).
-- Enforced by CI via `clang-format --dry-run --Werror` on all files under `src/`, `test/source/`, `platform/standalone/src/`.
+- Enforced by CI via `clang-format --dry-run --Werror` on all files under `src/`, `test/src/`, `platform/standalone/src/`.
 - Run `make format c` locally before pushing; `make format f` to apply corrections (`make format` runs check then fix).
 
 ---
@@ -95,7 +95,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | Public API contract | `idl/<module>/<ClassName>.lime` |
 | C++ implementation | `src/<module>/<ClassName>Impl.cpp` |
 | Module CMake build file | `src/<module>/CMakeLists.txt` |
-| C++ unit tests | `test/source/<module>.cpp` |
+| C++ unit tests | `test/src/<module>.cpp` |
 | Standalone CLI source | `platform/standalone/src/` |
 | Android library module | `platform/android/CortexKernel<ModuleName>/` |
 | iOS xcframework output | `platform/ios/XCFrameworks/` (gitignored; built by `make platform i` or `make ios`) |
@@ -141,7 +141,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 - Framework: **doctest** 2.5.2.
 - Test names: describe **behavior**, not ticket numbers (e.g. `"CortexKernel hello world"`, `"CortexKernelGreeter greet"`).
 - Link order mirrors production: `CortexKernel` → `CortexKernelGreeter` → `CortexKernelConnectorsLiteRT`.
-- Version test (`test/source/greeter.cpp`): verifies `CORTEXKERNELGREETER_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
+- Version test (`test/src/greeter.cpp`): verifies `CORTEXKERNELGREETER_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
 - Run locally:
   ```bash
   cmake -S test -B build/test
@@ -175,7 +175,7 @@ Every push to `main`/`master` and every PR must pass:
 
 1. Configure and build the `test` subproject with Ninja on Ubuntu.
 2. Run CTest — all tests must pass.
-3. `clang-format --dry-run --Werror` on all `*.cpp`/`*.h`/`*.hpp` under `src/`, `test/source/`, `platform/standalone/src/` (same scope as `make format c`).
+3. `clang-format --dry-run --Werror` on all `*.cpp`/`*.h`/`*.hpp` under `src/`, `test/src/`, `platform/standalone/src/` (same scope as `make format c`).
 4. `clang-tidy -p build/test` on the same translation units.
 
 Changes that fail format, tidy, or tests must not merge.
