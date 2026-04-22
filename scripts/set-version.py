@@ -53,7 +53,7 @@ def patch_cmake(project_root: pathlib.Path, semver: str) -> None:
 def patch_gradle_props(project_root: pathlib.Path, semver: str) -> None:
     key = "cortexKernelVersion"
     for rel in (
-        "platform/android/gradle.properties",
+        "platforms/android/gradle.properties",
         "samples/android/gradle.properties",
     ):
         path = project_root / rel

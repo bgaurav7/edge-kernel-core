@@ -6,10 +6,10 @@ TEST_BUILD := build/test
 STANDALONE_BUILD := build/standalone
 ALL_BUILD := build
 IOS_BUILD := build/ios
-ANDROID_DIR := platform/android
+ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
-CLEAN_PATHS := build platform/ios/XCFrameworks/*.xcframework
+CLEAN_PATHS := build platforms/ios/XCFrameworks/*.xcframework
 
 # Default args for `make dev` (standalone CLI run)
 DEV_ARGS ?= --name World --lang en
@@ -125,7 +125,7 @@ dev:
 	else $(MAKE) _dev-cli; fi
 
 _dev-cli:
-	cmake -S platform/standalone -B $(STANDALONE_BUILD)
+	cmake -S platforms/standalone -B $(STANDALONE_BUILD)
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD)
 	"$(STANDALONE_BUILD)/CortexKernel" $(DEV_ARGS)
@@ -142,7 +142,7 @@ _platform-android:
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
 
 _platform-ios:
-	cmake -S platform/ios -B $(IOS_BUILD)
+	cmake -S platforms/ios -B $(IOS_BUILD)
 	cmake --build $(IOS_BUILD) --target build_xcframeworks
 
 .PHONY: all
