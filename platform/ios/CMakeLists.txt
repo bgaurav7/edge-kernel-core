@@ -44,9 +44,9 @@ add_custom_target(
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/memory/Release-iphonesimulator/CortexKernelMemory.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/connectors/memory/inmemory/Release-iphonesimulator/CortexKernelMemory.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/memory/Release-iphoneos/CortexKernelMemory.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/connectors/memory/inmemory/Release-iphoneos/CortexKernelMemory.framework"
     -output
     "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND

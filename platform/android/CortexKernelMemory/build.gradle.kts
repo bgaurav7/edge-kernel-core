@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    `maven-publish`
 }
 
 group = "com.cortexswarm.cortexkernel"
@@ -11,7 +12,7 @@ version =
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.memory"
+    namespace = "com.cortexswarm.cortexkernel.connectors.memory.inmemory"
     compileSdk = 36
 
     defaultConfig {
@@ -63,6 +64,10 @@ android {
         }
     }
 
+    publishing {
+        singleVariant("release")
+    }
+
     packaging {
         jniLibs {
             // Memory links libCortexKernel.so; ship it only from :CortexKernel.
@@ -84,6 +89,19 @@ tasks.configureEach {
     }
     if (name == "compileReleaseKotlin") {
         dependsOn("externalNativeBuildRelease")
+    }
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            register<MavenPublication>("mavenCortexKernelMemory") {
+                groupId = "com.cortexswarm.cortexkernel"
+                artifactId = "CortexKernelMemory"
+                version = project.version.toString()
+                from(components["release"])
+            }
+        }
     }
 }
 
