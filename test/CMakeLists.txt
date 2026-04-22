@@ -19,22 +19,27 @@ cpmaddpackage("gh:doctest/doctest@2.5.2")
 cpmaddpackage("gh:TheLartians/Format.cmake@1.7.3")
 
 if(TEST_INSTALLED_VERSION)
-  # Same install prefix for all three (cmake --install …). Order matches dependency chain.
+  # Same install prefix for all three (cmake --install …). Order matches
+  # dependency chain.
   find_package(CortexKernel REQUIRED)
   find_package(CortexKernelGreeter REQUIRED)
   find_package(CortexKernelConnectorsLiteRT REQUIRED)
 else()
-  # CortexKernel: full Gluecodium; CortexKernelGreeter + CortexKernelConnectorsLiteRT: MAIN_ONLY, link CortexKernel.
+  # CortexKernel: full Gluecodium; CortexKernelGreeter +
+  # CortexKernelConnectorsLiteRT: MAIN_ONLY, link CortexKernel.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
-# Single source of truth for semver: root project(VERSION …) in ../CMakeLists.txt (keep on one line as shown).
-file(READ "${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt" _cortexkernel_root_cmakelists)
+# Single source of truth for semver: root project(VERSION …) in
+# ../CMakeLists.txt (keep on one line as shown).
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
+     _cortexkernel_root_cmakelists)
 if(NOT _cortexkernel_root_cmakelists MATCHES
    "VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)")
   message(
     FATAL_ERROR
-    "Could not parse semantic VERSION from ${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt")
+      "Could not parse semantic VERSION from ${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
+  )
 endif()
 set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
@@ -53,11 +58,11 @@ if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE doctest::doctest CortexKernel::CortexKernel
-            CortexKernel::CortexKernelGreeter CortexKernel::CortexKernelConnectorsLiteRT)
+            CortexKernel::CortexKernelGreeter
+            CortexKernel::CortexKernelConnectorsLiteRT)
 else()
-  target_link_libraries(
-    ${PROJECT_NAME}
-    PRIVATE doctest::doctest ${_CK_TEST_LIBS})
+  target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
+                                                ${_CK_TEST_LIBS})
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 
@@ -67,11 +72,13 @@ target_compile_definitions(
 
 # Warnings: same bar on in-tree libraries and the test executable.
 if(NOT TEST_INSTALLED_VERSION)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
+                                              "GNU")
     foreach(_lib IN LISTS _CK_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC -Wall -Wpedantic -Wextra -Werror)
     endforeach()
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wpedantic -Wextra -Werror)
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wpedantic -Wextra
+                                                   -Werror)
   elseif(MSVC)
     foreach(_lib IN LISTS _CK_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC /W4 /WX)
