@@ -73,7 +73,7 @@ android {
         jniLibs {
             // CMake output dir can contain other targets’ .so; ship only this module’s library.
             excludes += "**/libCortexKernelMemory.so"
-            excludes += "**/libCortexKernelConnectorsLiteRT.so"
+            excludes += "**/libCortexKernelAILiteRT.so"
         }
     }
 }

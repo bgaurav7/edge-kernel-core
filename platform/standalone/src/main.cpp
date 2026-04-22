@@ -1,4 +1,4 @@
-#include <cortexkernel/connectors/litert/LiteRTConnector.h>
+#include <cortexkernel/connectors/ai/litert/LiteRTConnector.h>
 #include <cortexkernel/kernel/Kernel.h>
 #include <cortexkernel/memory/Memory.h>
 #include <memory/version.h>
@@ -75,7 +75,7 @@ int main(int argc, char* argv[]) {
   const auto kernel = cortexkernel::kernel::Kernel::make();
   std::cout << kernel->hello_world() << std::endl;
 
-  const auto litert = cortexkernel::connectors::litert::LiteRTConnector::make();
+  const auto litert = cortexkernel::connectors::ai::litert::LiteRTConnector::make();
   std::cout << litert->hello_world() << std::endl;
 
   return 0;

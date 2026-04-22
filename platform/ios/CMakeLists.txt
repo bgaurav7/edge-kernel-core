@@ -25,11 +25,11 @@ add_custom_target(
   COMMAND
     ${CMAKE_COMMAND} --build "${CORTEXKERNEL_SIM_BUILD_DIR}" --config Release
     --target CortexKernel --target CortexKernelMemory --target
-    CortexKernelConnectorsLiteRT
+    CortexKernelAILiteRT
   COMMAND
     ${CMAKE_COMMAND} --build "${CORTEXKERNEL_DEV_BUILD_DIR}" --config Release
     --target CortexKernel --target CortexKernelMemory --target
-    CortexKernelConnectorsLiteRT
+    CortexKernelAILiteRT
   COMMAND ${CMAKE_COMMAND} -E make_directory
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
@@ -51,12 +51,12 @@ add_custom_target(
     "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND
     ${CMAKE_COMMAND} -E rm -rf
-    "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelConnectorsLiteRT.xcframework"
+    "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAILiteRT.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/connectors/litert/Release-iphonesimulator/CortexKernelConnectorsLiteRT.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/connectors/ai/litert/Release-iphonesimulator/CortexKernelAILiteRT.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/connectors/litert/Release-iphoneos/CortexKernelConnectorsLiteRT.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/connectors/ai/litert/Release-iphoneos/CortexKernelAILiteRT.framework"
     -output
-    "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelConnectorsLiteRT.xcframework"
+    "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAILiteRT.xcframework"
 )

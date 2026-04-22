@@ -19,13 +19,13 @@ let package = Package(
             targets: ["CortexKernelMemoryXC"]
         ),
         .library(
-            name: "CortexKernelLiteRTKit",
-            targets: ["CortexKernelConnectorsLiteRTXC"]
+            name: "CortexKernelAILiteRTKit",
+            targets: ["CortexKernelAILiteRTXC"]
         ),
     ],
     targets: [
         .binaryTarget(name: "CortexKernelXC", path: "XCFrameworks/CortexKernel.xcframework"),
         .binaryTarget(name: "CortexKernelMemoryXC", path: "XCFrameworks/CortexKernelMemory.xcframework"),
-        .binaryTarget(name: "CortexKernelConnectorsLiteRTXC", path: "XCFrameworks/CortexKernelConnectorsLiteRT.xcframework"),
+        .binaryTarget(name: "CortexKernelAILiteRTXC", path: "XCFrameworks/CortexKernelAILiteRT.xcframework"),
     ]
 )

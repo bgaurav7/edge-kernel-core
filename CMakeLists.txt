@@ -10,7 +10,7 @@ project(
 
 # Main line: CMake project name and primary library target are both CortexKernel
 # (src/kernel/, full Gluecodium COMMON + Kernel Lime). CortexKernelMemory
-# and CortexKernelConnectorsLiteRT are MAIN_ONLY and link CortexKernel.
+# and CortexKernelAILiteRT are MAIN_ONLY and link CortexKernel.
 # Non-Xcode: three PackageProject installs in that dependency order
 # (find_package / CortexKernel::* imported targets).
 
@@ -82,7 +82,7 @@ endif()
 # MAIN_ONLY and link CortexKernel (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/kernel")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/connectors/litert")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert")
 
 target_include_directories(
   CortexKernel
@@ -95,13 +95,13 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  CortexKernelConnectorsLiteRT
+  CortexKernelAILiteRT
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   # Framework order: CortexKernel → CortexKernelMemory →
-  # CortexKernelConnectorsLiteRT. Plist + bundle ids align with platform/android
+  # CortexKernelAILiteRT. Plist + bundle ids align with platform/android
   # namespaces.
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 
@@ -137,25 +137,25 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_LITERT "com.cortexswarm.cortexkernel.connectors.litert")
+  set(_CK_BUNDLE_LITERT "com.cortexswarm.cortexkernel.connectors.ai.litert")
   set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_LITERT}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist" @ONLY)
+    "${CMAKE_BINARY_DIR}/CortexKernelAILiteRTFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    CortexKernelConnectorsLiteRT
+    CortexKernelAILiteRT
     PROPERTIES
-      OUTPUT_NAME CortexKernelConnectorsLiteRT
+      OUTPUT_NAME CortexKernelAILiteRT
       FRAMEWORK TRUE
       XCODE_ATTRIBUTE_DEFINES_MODULE YES
       XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
       XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_LITERT}"
       MACOSX_FRAMEWORK_INFO_PLIST
-      "${CMAKE_BINARY_DIR}/CortexKernelConnectorsLiteRTFrameworkInfo.plist")
+      "${CMAKE_BINARY_DIR}/CortexKernelAILiteRTFrameworkInfo.plist")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
-# Order: CortexKernel → CortexKernelMemory → CortexKernelConnectorsLiteRT. Each
+# Order: CortexKernel → CortexKernelMemory → CortexKernelAILiteRT. Each
 # produces <Name>Config.cmake and CortexKernel::<Name> imported targets;
 # satellites declare a dependency on the CortexKernel package. Mach-O frameworks
 # use the Xcode branch above instead.
@@ -201,7 +201,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
 
   packageproject(
     NAME
-    CortexKernelConnectorsLiteRT
+    CortexKernelAILiteRT
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
