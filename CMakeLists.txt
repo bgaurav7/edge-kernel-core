@@ -9,7 +9,7 @@ project(
   LANGUAGES CXX)
 
 # Main line: CMake project name and primary library target are both CortexKernel
-# (source/kernel/, full Gluecodium COMMON + Kernel Lime). CortexKernelGreeter
+# (src/kernel/, full Gluecodium COMMON + Kernel Lime). CortexKernelGreeter
 # and CortexKernelConnectorsLiteRT are MAIN_ONLY and link CortexKernel.
 # Non-Xcode: three PackageProject installs in that dependency order
 # (find_package / CortexKernel::* imported targets).
@@ -68,7 +68,7 @@ endif()
 
 # ---- Native modules ----
 # Root CMakeLists orchestrates modules; each module owns its own target setup in
-# its local source/<module>/CMakeLists.txt.
+# its local src/<module>/CMakeLists.txt.
 
 set(_gluecodium_generators cpp)
 if(ANDROID)
@@ -80,9 +80,9 @@ endif()
 
 # Kernel first: full Gluecodium generation; CortexKernelGreeter and LiteRT use
 # MAIN_ONLY and link CortexKernel (Android DEX).
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/source/kernel")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/source/greeter")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/source/connectors/litert")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/kernel")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/greeter")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/connectors/litert")
 
 target_include_directories(
   CortexKernel

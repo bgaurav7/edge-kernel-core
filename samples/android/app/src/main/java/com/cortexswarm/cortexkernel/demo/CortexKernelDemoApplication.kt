@@ -4,7 +4,7 @@ import android.app.Application
 
 /**
  * Loads native libraries before JNI. Names match CMake `OUTPUT_NAME` for Android
- * (`source/greeter`, `source/kernel`, `source/connectors/litert`).
+ * (`src/greeter`, `src/kernel`, `src/connectors/litert`).
  */
 class CortexKernelDemoApplication : Application() {
     override fun onCreate() {

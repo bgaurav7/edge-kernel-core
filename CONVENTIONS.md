@@ -25,19 +25,19 @@ Gluecodium generates C++ names and patterns. Treat generated conventions as **au
 |---|---|---|
 | Function/method names | `PascalCase` | **`snake_case`** for generated and overriding methods (`hello_world`, `greet`, `make`) |
 | Factory entry points | — | **`static make(...)`** returning **`std::shared_ptr<T>`** for all Lime classes. Do not switch to `unique_ptr` without an IDL and binding update. |
-| Generated headers | Include guards | Gluecodium's scheme applies; **no hand-written public headers** live next to `source/` — includes are `<cortexkernel/...>` from the build/install tree |
+| Generated headers | Include guards | Gluecodium's scheme applies; **no hand-written public headers** live next to `src/` — includes are `<cortexkernel/...>` from the build/install tree |
 | File extension | `.cc` / `.hh` | **`.cpp`** for implementations (CMake glob and tooling assume this) |
 
-When Google style and Gluecodium conflict, **follow Gluecodium for the generated surface** and match existing hand-written code style in `source/` for implementation internals.
+When Google style and Gluecodium conflict, **follow Gluecodium for the generated surface** and match existing hand-written code style in `src/` for implementation internals.
 
 ---
 
-## 3. C++ Code Style (`source/**/*.cpp`)
+## 3. C++ Code Style (`src/**/*.cpp`)
 
 ### Naming
 
 - **Types (classes, structs, enums, aliases):** `PascalCase`
-- **Functions and methods:** `snake_case` (follows Gluecodium output; consistent across all `source/` files)
+- **Functions and methods:** `snake_case` (follows Gluecodium output; consistent across all `src/` files)
 - **Variables and parameters:** `snake_case`
 - **Private member variables:** `snake_case_` (trailing underscore)
 - **Constants:** `kPascalCase`
@@ -71,7 +71,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 ### Formatting
 
 - Style: **Google**, `ColumnLimit: 80`, `Standard: c++17` (see `.clang-format`).
-- Enforced by CI via `clang-format --dry-run --Werror` on all files under `source/`, `test/source/`, `platform/standalone/source/`.
+- Enforced by CI via `clang-format --dry-run --Werror` on all files under `src/`, `test/source/`, `platform/standalone/src/`.
 - Run `make format c` locally before pushing; `make format f` to apply corrections (`make format` runs check then fix).
 
 ---
@@ -93,10 +93,10 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | File type | Location |
 |---|---|
 | Public API contract | `idl/<module>/<ClassName>.lime` |
-| C++ implementation | `source/<module>/<ClassName>Impl.cpp` |
-| Module CMake build file | `source/<module>/CMakeLists.txt` |
+| C++ implementation | `src/<module>/<ClassName>Impl.cpp` |
+| Module CMake build file | `src/<module>/CMakeLists.txt` |
 | C++ unit tests | `test/source/<module>.cpp` |
-| Standalone CLI source | `platform/standalone/source/` |
+| Standalone CLI source | `platform/standalone/src/` |
 | Android library module | `platform/android/CortexKernel<ModuleName>/` |
 | iOS xcframework output | `platform/ios/XCFrameworks/` (gitignored; built by `make platform i` or `make ios`) |
 | Python tooling | `requirements.txt` + `.venv/` (gitignored) |
@@ -175,7 +175,7 @@ Every push to `main`/`master` and every PR must pass:
 
 1. Configure and build the `test` subproject with Ninja on Ubuntu.
 2. Run CTest — all tests must pass.
-3. `clang-format --dry-run --Werror` on all `*.cpp`/`*.h`/`*.hpp` under `source/`, `test/source/`, `platform/standalone/source/` (same scope as `make format c`).
+3. `clang-format --dry-run --Werror` on all `*.cpp`/`*.h`/`*.hpp` under `src/`, `test/source/`, `platform/standalone/src/` (same scope as `make format c`).
 4. `clang-tidy -p build/test` on the same translation units.
 
 Changes that fail format, tidy, or tests must not merge.

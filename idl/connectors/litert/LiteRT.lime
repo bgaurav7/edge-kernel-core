@@ -2,7 +2,7 @@
 
 package cortexkernel.connectors.litert
 
-// LiteRT connector hello-world surface. C++ implementation lives in `source/connectors/litert/LiteRTConnector.cpp`.
+// LiteRT connector hello-world surface. C++ implementation lives in `src/connectors/litert/LiteRTConnector.cpp`.
 class LiteRTConnector {
     constructor make()
 

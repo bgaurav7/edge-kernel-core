@@ -28,7 +28,7 @@ jobs:
       - name: Clang-format (C++ sources)
         run: |
           set -euo pipefail
-          find source test/source platform/standalone/source \
+          find src test/source platform/standalone/src \
             \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
             -exec clang-format --dry-run --Werror {} +
 
@@ -36,8 +36,8 @@ jobs:
         run: |
           set -euo pipefail
           run_tidy() { clang-tidy -p build/test --quiet "$@"; }
-          run_tidy source/kernel/CortexKernelImpl.cpp
-          run_tidy source/greeter/GreeterImpl.cpp
-          run_tidy source/connectors/litert/LiteRTConnector.cpp
+          run_tidy src/kernel/CortexKernelImpl.cpp
+          run_tidy src/greeter/GreeterImpl.cpp
+          run_tidy src/connectors/litert/LiteRTConnector.cpp
           run_tidy test/source/greeter.cpp test/source/kernel.cpp test/source/kernel_litert.cpp test/source/main.cpp
-          run_tidy platform/standalone/source/main.cpp
+          run_tidy platform/standalone/src/main.cpp
