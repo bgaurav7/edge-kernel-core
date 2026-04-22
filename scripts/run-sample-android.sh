@@ -14,7 +14,7 @@ usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Builds :app:assembleDebug, installs with adb -s \$ANDROID_SERIAL, launches, logcat." >&2
   printf '%s\n' "  Prerequisites: Gluecodium in Maven Local, ANDROID_HOME, emulator + platform tools on PATH." >&2
-  printf '%s\n' "  Uninstalls the app first (avoids INSTALL_FAILED_VERSION_DOWNGRADE). CORTEX_SAMPLE_KEEP_APP_DATA=1 skips uninstall." >&2
+  printf '%s\n' "  Installs in place by default; auto-uninstalls only for install errors that require it." >&2
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -45,8 +45,37 @@ android_home() {
   fi
 }
 
+first_avd_name() {
+  local home emu first
+  home="$(android_home)"
+  emu="${home}/emulator/emulator"
+  if [[ ! -x "$emu" ]]; then
+    printf '%s\n' "No emulator binary at ${emu}" >&2
+    exit 1
+  fi
+  first="$("$emu" -list-avds 2>/dev/null | head -1)"
+  if [[ -z "$first" ]]; then
+    printf '%s\n' "No AVDs found; create one in Android Studio (AVD Manager)." >&2
+    exit 1
+  fi
+  printf '%s' "$first"
+}
+
 has_ready_device() {
   adb devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && NF>=2 && $2=="device"{found=1} END{exit found?0:1}'
+}
+
+has_any_emulator_entry() {
+  adb devices 2>/dev/null | tr -d '\r' | awk 'NR>1 && NF>=1 && $1 ~ /^emulator-/{found=1} END{exit found?0:1}'
+}
+
+is_avd_running() {
+  local avd="$1"
+  if command -v pgrep >/dev/null 2>&1; then
+    pgrep -f "emulator.*-avd[[:space:]]+${avd}(\\b|$)" >/dev/null 2>&1
+  else
+    return 1
+  fi
 }
 
 # Prefer emulator-* when multiple devices are connected.
@@ -99,26 +128,27 @@ start_emulator_if_needed() {
   local home emu first
   home="$(android_home)"
   emu="${home}/emulator/emulator"
-  if [[ ! -x "$emu" ]]; then
-    printf '%s\n' "No device/emulator connected and no emulator at ${emu}" >&2
-    exit 1
-  fi
-  first="$("$emu" -list-avds 2>/dev/null | head -1)"
-  if [[ -z "$first" ]]; then
-    printf '%s\n' "No AVDs found; create one in Android Studio (AVD Manager)." >&2
-    exit 1
+  first="$(first_avd_name)"
+  # Avoid restarting a live emulator when adb is temporarily disconnected/offline.
+  if is_avd_running "$first"; then
+    return 0
   fi
   printf '%s\n' "Starting emulator AVD: ${first}"
-  "$emu" -avd "$first" >/dev/null 2>&1 &
+  nohup "$emu" -avd "$first" >/dev/null 2>&1 < /dev/null &
 }
 
 # After Gradle, adb may briefly omit "device" for a still-running AVD — wait before spawning another emulator.
 ensure_adb_target() {
-  local max_reconnect="${CORTEX_SAMPLE_ADB_RECONNECT_SEC:-90}"
+  local max_reconnect="${CORTEX_SAMPLE_ADB_RECONNECT_SEC:-25}"
+  local avd
+  avd="$(first_avd_name)"
   export_android_serial && return 0
-  printf '%s\n' "No adb device after build; waiting up to ${max_reconnect}s for reconnect (CORTEX_SAMPLE_ADB_RECONNECT_SEC overrides)..." >&2
-  if wait_for_android_serial "${max_reconnect}"; then
-    return 0
+  # If emulator process exists (or adb still lists emulator rows), wait for adb to recover first.
+  if has_any_emulator_entry || is_avd_running "$avd"; then
+    printf '%s\n' "No adb device after build; waiting up to ${max_reconnect}s for reconnect (CORTEX_SAMPLE_ADB_RECONNECT_SEC overrides)..." >&2
+    if wait_for_android_serial "${max_reconnect}"; then
+      return 0
+    fi
   fi
   printf '%s\n' "Starting emulator if none connected..." >&2
   start_emulator_if_needed
@@ -131,11 +161,21 @@ ensure_adb_target() {
 }
 
 install_apk_retry() {
-  local apk="$1" attempt
+  local apk="$1" attempt out
   for attempt in $(seq 1 10); do
-    if adb -s "${ANDROID_SERIAL}" install -r "$apk"; then
+    if out="$(adb -s "${ANDROID_SERIAL}" install -r "$apk" 2>&1)"; then
+      printf '%s\n' "$out"
       return 0
     fi
+    if [[ "$out" == *"INSTALL_FAILED_VERSION_DOWNGRADE"* || "$out" == *"INSTALL_FAILED_UPDATE_INCOMPATIBLE"* ]]; then
+      printf '%s\n' "Install requires uninstall (${APP_ID}); removing old app and retrying..." >&2
+      adb -s "${ANDROID_SERIAL}" uninstall "${APP_ID}" >/dev/null 2>&1 || true
+      if out="$(adb -s "${ANDROID_SERIAL}" install -r "$apk" 2>&1)"; then
+        printf '%s\n' "$out"
+        return 0
+      fi
+    fi
+    printf '%s\n' "$out" >&2
     [[ "${attempt}" -eq 10 ]] && break
     sleep 1
   done
@@ -163,10 +203,6 @@ if [[ ! -f "$APK" ]]; then
 fi
 
 ensure_adb_target || exit 1
-
-if [[ -z "${CORTEX_SAMPLE_KEEP_APP_DATA:-}" ]]; then
-  adb -s "${ANDROID_SERIAL}" uninstall "${APP_ID}" 2>/dev/null || true
-fi
 
 install_apk_retry "$APK"
 
