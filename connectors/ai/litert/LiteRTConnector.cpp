@@ -1,4 +1,4 @@
-#include <cortexkernel/connectors/litert/LiteRTConnector.h>
+#include <cortexkernel/connectors/ai/litert/LiteRTConnector.h>
 
 #include <string>
 
@@ -7,21 +7,21 @@ namespace {
 // Pipeline placeholder: real LiteRT / CompiledModel integration belongs here.
 
 class LiteRTConnectorImpl final
-    : public cortexkernel::connectors::litert::LiteRTConnector {
+    : public cortexkernel::connectors::ai::litert::LiteRTConnector {
  public:
   LiteRTConnectorImpl() = default;
 
   std::string hello_world() override {
-    return "Hello from CortexKernelConnectorsLiteRT";
+    return "Hello from CortexKernelAILiteRT";
   }
 };
 
 }  // namespace
 
-namespace cortexkernel::connectors::litert {
+namespace cortexkernel::connectors::ai::litert {
 
 std::shared_ptr<LiteRTConnector> LiteRTConnector::make() {
   return std::make_shared<LiteRTConnectorImpl>();
 }
 
-}  // namespace cortexkernel::connectors::litert
+}  // namespace cortexkernel::connectors::ai::litert

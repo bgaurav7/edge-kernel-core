@@ -23,10 +23,10 @@ if(TEST_INSTALLED_VERSION)
   # dependency chain.
   find_package(CortexKernel REQUIRED)
   find_package(CortexKernelMemory REQUIRED)
-  find_package(CortexKernelConnectorsLiteRT REQUIRED)
+  find_package(CortexKernelAILiteRT REQUIRED)
 else()
   # CortexKernel: full Gluecodium; CortexKernelMemory +
-  # CortexKernelConnectorsLiteRT: MAIN_ONLY, link CortexKernel.
+  # CortexKernelAILiteRT: MAIN_ONLY, link CortexKernel.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
@@ -44,7 +44,7 @@ endif()
 set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
 # In-tree native targets (same order as link line: primary → Memory → LiteRT).
-set(_CK_TEST_LIBS CortexKernel CortexKernelMemory CortexKernelConnectorsLiteRT)
+set(_CK_TEST_LIBS CortexKernel CortexKernelMemory CortexKernelAILiteRT)
 
 # ---- Create binary ----
 
@@ -59,7 +59,7 @@ if(TEST_INSTALLED_VERSION)
     ${PROJECT_NAME}
     PRIVATE doctest::doctest CortexKernel::CortexKernel
             CortexKernel::CortexKernelMemory
-            CortexKernel::CortexKernelConnectorsLiteRT)
+            CortexKernel::CortexKernelAILiteRT)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
                                                 ${_CK_TEST_LIBS})
