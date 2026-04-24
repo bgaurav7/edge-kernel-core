@@ -26,22 +26,22 @@ add_custom_target(
     -DCMAKE_Swift_COMPILER_FORCED=ON
   COMMAND
     ${CMAKE_COMMAND} --build "${CORTEXKERNEL_SIM_BUILD_DIR}" --config Release
-    --target CortexKernel --target CortexKernelMemory --target
+    --target CortexKernelCore --target CortexKernelMemory --target
     CortexKernelAILiteRT
   COMMAND
     ${CMAKE_COMMAND} --build "${CORTEXKERNEL_DEV_BUILD_DIR}" --config Release
-    --target CortexKernel --target CortexKernelMemory --target
+    --target CortexKernelCore --target CortexKernelMemory --target
     CortexKernelAILiteRT
   COMMAND ${CMAKE_COMMAND} -E make_directory
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
-          "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
+          "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelCore.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/Release-iphonesimulator/CortexKernel.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/core/Release-iphonesimulator/CortexKernelCore.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/Release-iphoneos/CortexKernel.framework"
-    -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernel.xcframework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/core/Release-iphoneos/CortexKernelCore.framework"
+    -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelCore.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND

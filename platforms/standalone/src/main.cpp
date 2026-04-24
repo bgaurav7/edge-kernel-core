@@ -1,6 +1,6 @@
 #include <cortexkernel/connectors/ai/litert/LiteRTConnector.h>
 #include <cortexkernel/connectors/memory/inmemory/Memory.h>
-#include <cortexkernel/kernel/Kernel.h>
+#include <cortexkernel/core/kernel/Kernel.h>
 #include <memory/version.h>
 
 #include <cxxopts.hpp>
@@ -74,7 +74,7 @@ int main(int argc, char* argv[]) {
       cortexkernel::connectors::memory::inmemory::Memory::make(name);
   std::cout << memory->greet(lang) << std::endl;
 
-  const auto kernel = cortexkernel::kernel::Kernel::make();
+  const auto kernel = cortexkernel::core::kernel::Kernel::make();
   std::cout << kernel->hello_world() << std::endl;
 
   const auto litert =

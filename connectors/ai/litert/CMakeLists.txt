@@ -27,11 +27,12 @@ gluecodium_target_lime_sources(
   CortexKernelAILiteRT PUBLIC
   "${CMAKE_CURRENT_LIST_DIR}/../../../idl/connectors/ai/litert/LiteRT.lime")
 
-target_link_libraries(CortexKernelAILiteRT PRIVATE CortexKernel)
+target_link_libraries(CortexKernelAILiteRT PRIVATE CortexKernelCore)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   gluecodium_target_link_frameworks(
-    CortexKernelAILiteRT COMMON_FRAMEWORK CortexKernel FRAMEWORKS CortexKernel)
+    CortexKernelAILiteRT COMMON_FRAMEWORK CortexKernelCore FRAMEWORKS
+    CortexKernelCore)
 endif()
 
 target_compile_options(

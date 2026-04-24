@@ -69,8 +69,8 @@ android {
 
     packaging {
         jniLibs {
-            // Connector links libCortexKernel.so; ship it only from :CortexKernel.
-            excludes += "**/libCortexKernel.so"
+            // Connector links libCortexKernelCore.so; ship it only from :CortexKernelCore.
+            excludes += "**/libCortexKernelCore.so"
             excludes += "**/libCortexKernelMemory.so"
         }
     }
@@ -105,6 +105,6 @@ afterEvaluate {
 }
 
 dependencies {
-    compileOnly(project(":CortexKernel"))
+    compileOnly(project(":CortexKernelCore"))
     implementation(libs.androidx.annotation)
 }

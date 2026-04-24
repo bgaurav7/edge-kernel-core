@@ -57,7 +57,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            // MAIN_ONLY: Lime “main” Kotlin only; Gluecodium runtime from :CortexKernel (compileOnly).
+            // MAIN_ONLY: Lime “main” Kotlin only; Gluecodium runtime from :CortexKernelCore (compileOnly).
             kotlin.srcDirs(
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelMemory/android-kotlin-cpp/main/android-kotlin",
             )
@@ -70,8 +70,8 @@ android {
 
     packaging {
         jniLibs {
-            // Memory links libCortexKernel.so; ship it only from :CortexKernel.
-            excludes += "**/libCortexKernel.so"
+            // Memory links libCortexKernelCore.so; ship it only from :CortexKernelCore.
+            excludes += "**/libCortexKernelCore.so"
             excludes += "**/libCortexKernelAILiteRT.so"
         }
     }
@@ -106,7 +106,7 @@ afterEvaluate {
 }
 
 dependencies {
-    compileOnly(project(":CortexKernel"))
+    compileOnly(project(":CortexKernelCore"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.annotation)
 }

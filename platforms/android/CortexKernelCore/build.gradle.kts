@@ -12,7 +12,7 @@ version =
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 android {
-    namespace = "com.cortexswarm.cortexkernel"
+    namespace = "com.cortexswarm.cortexkernel.core"
     compileSdk = 36
 
     defaultConfig {
@@ -26,7 +26,7 @@ android {
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
                 )
-                targets("CortexKernel")
+                targets("CortexKernelCore")
             }
         }
         ndk {
@@ -59,8 +59,8 @@ android {
         getByName("main") {
             // Full Gluecodium Android output: COMMON runtime + Kernel Lime “main” Kotlin.
             kotlin.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-kotlin-cpp/common/android-kotlin",
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernel/android-kotlin-cpp/main/android-kotlin",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelCore/android-kotlin-cpp/common/android-kotlin",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelCore/android-kotlin-cpp/main/android-kotlin",
             )
         }
     }
@@ -96,9 +96,9 @@ tasks.configureEach {
 afterEvaluate {
     publishing {
         publications {
-            register<MavenPublication>("mavenCortexKernel") {
+            register<MavenPublication>("mavenCortexKernelCore") {
                 groupId = "com.cortexswarm.cortexkernel"
-                artifactId = "CortexKernel"
+                artifactId = "CortexKernelCore"
                 version = project.version.toString()
                 from(components["release"])
             }

@@ -34,13 +34,14 @@ gluecodium_target_lime_sources(
 target_compile_options(
   CortexKernelMemory PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
-target_link_libraries(CortexKernelMemory PRIVATE CortexKernel fmt::fmt)
+target_link_libraries(CortexKernelMemory PRIVATE CortexKernelCore fmt::fmt)
 
 # Swift MAIN_ONLY: common types (RefHolder, NativeBase, …) live in
-# CortexKernel’s generated Swift.
+# CortexKernelCore’s generated Swift.
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  gluecodium_target_link_frameworks(CortexKernelMemory COMMON_FRAMEWORK
-                                    CortexKernel FRAMEWORKS CortexKernel)
+  gluecodium_target_link_frameworks(
+    CortexKernelMemory COMMON_FRAMEWORK CortexKernelCore FRAMEWORKS
+    CortexKernelCore)
 endif()
 
 # Android 15+ / 16 KB page-size devices (Play requirement): align ELF LOAD

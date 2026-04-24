@@ -2,10 +2,10 @@
 //  ContentView.swift
 //  CortexKernelDemo
 //
-//  Three SwiftPM products (same as Android): CortexKernel (COMMON), Memory and AILiteRT (MAIN_ONLY).
+//  Three SwiftPM products (same as Android): CortexKernelCore (COMMON), Memory and AILiteRT (MAIN_ONLY).
 //
 
-import CortexKernel
+import CortexKernelCore
 import CortexKernelAILiteRT
 import CortexKernelMemory
 import SwiftUI

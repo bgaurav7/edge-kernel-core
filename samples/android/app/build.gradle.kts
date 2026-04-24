@@ -58,8 +58,8 @@ android {
 
 dependencies {
     val cortexKernelVersion = cortexKernelVersion()
+    implementation("com.cortexswarm.cortexkernel:CortexKernelCore:$cortexKernelVersion")
     implementation("com.cortexswarm.cortexkernel:CortexKernelMemory:$cortexKernelVersion")
-    implementation("com.cortexswarm.cortexkernel:CortexKernel:$cortexKernelVersion")
     implementation("com.cortexswarm.cortexkernel:CortexKernelAILiteRT:$cortexKernelVersion")
 
     implementation(libs.androidx.core.ktx)
