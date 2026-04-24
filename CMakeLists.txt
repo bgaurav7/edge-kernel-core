@@ -80,9 +80,9 @@ endif()
 
 # Kernel first: full Gluecodium generation; CortexKernelMemory and LiteRT use
 # MAIN_ONLY and link CortexKernelCore (Android DEX).
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/core")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/memory/inmemory")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/core")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/connectors/memory/inmemory")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/connectors/ai/litert")
 
 target_include_directories(
   CortexKernelCore

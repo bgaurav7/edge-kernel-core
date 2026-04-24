@@ -38,17 +38,17 @@ add_custom_target(
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelCore.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/core/Release-iphonesimulator/CortexKernelCore.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/core/Release-iphonesimulator/CortexKernelCore.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/core/Release-iphoneos/CortexKernelCore.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/core/Release-iphoneos/CortexKernelCore.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelCore.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/connectors/memory/inmemory/Release-iphonesimulator/CortexKernelMemory.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/connectors/memory/inmemory/Release-iphonesimulator/CortexKernelMemory.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/connectors/memory/inmemory/Release-iphoneos/CortexKernelMemory.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/connectors/memory/inmemory/Release-iphoneos/CortexKernelMemory.framework"
     -output
     "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND
@@ -56,9 +56,9 @@ add_custom_target(
     "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAILiteRT.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/connectors/ai/litert/Release-iphonesimulator/CortexKernelAILiteRT.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/connectors/ai/litert/Release-iphonesimulator/CortexKernelAILiteRT.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/connectors/ai/litert/Release-iphoneos/CortexKernelAILiteRT.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/connectors/ai/litert/Release-iphoneos/CortexKernelAILiteRT.framework"
     -output
     "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAILiteRT.xcframework"
 )
