@@ -44,6 +44,7 @@ help:
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format c         check only (no writes)"
 	@echo "  make format f         apply fixes"
+	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
@@ -74,6 +75,19 @@ fix-format:
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) --target fix-format
+
+.PHONY: tidy
+tidy:
+	@command -v clang-tidy >/dev/null 2>&1 || { \
+	  echo "clang-tidy not found in PATH."; \
+	  echo "Install it, then retry 'make tidy'."; \
+	  echo "macOS (Homebrew): brew install llvm"; \
+	  echo "If needed, add LLVM bin to PATH (example):"; \
+	  echo '  export PATH="/opt/homebrew/opt/llvm/bin:$$PATH"'; \
+	  exit 1; \
+	}
+	cmake -S test -B $(TEST_BUILD) -DUSE_STATIC_ANALYZER=clang-tidy
+	cmake --build $(TEST_BUILD)
 
 .PHONY: format c f
 # Short goals c / f: use with `make format c` or `make format f`
