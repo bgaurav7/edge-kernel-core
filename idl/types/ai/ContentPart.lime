@@ -1,0 +1,26 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Single content piece in a message. Discriminator type; populate exactly one payload group.
+struct ContentPart {
+    // Discriminator — determines which optional fields are populated.
+    type: ContentPartType
+
+    // --- TEXT (type = TEXT) ---
+    text: String?
+
+    // --- IMAGE (type = IMAGE); exactly one of imageBytes or imageUrl ---
+    imageBytes: List<Byte>?
+    imageUrl: String?
+    // Required when imageBytes is set; ignored for imageUrl
+    imageMimeType: String?
+    imageDetail: ImageDetail?
+
+    // --- BINARY (type = BINARY) ---
+    binaryBytes: List<Byte>?
+    binaryMimeType: String?
+
+    // --- Shared ---
+    metadata: Map<String, String>
+}

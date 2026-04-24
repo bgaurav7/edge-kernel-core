@@ -1,0 +1,15 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Single memory entry: flattened record + metadata (no separate metadata type).
+struct MemoryRecord {
+    // Upsert key within the collection
+    key: String
+    // Original embedded text
+    text: String
+    // Embedding vector; empty when store does not use vectors; length fixed per collection
+    embedding: List<Float>
+    description: String?
+    metadata: Map<String, String>
+}

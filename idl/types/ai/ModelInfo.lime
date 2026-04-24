@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Model identity and capability metadata (attribute escape hatch for connector-specific keys).
+struct ModelInfo {
+    // Canonical model identifier (e.g. "llama-3-8b-instruct")
+    modelId: String
+    // Human-readable name for UI display
+    displayName: String?
+    // Backend-specific capabilities (e.g. context_length, streaming_capability, supports_vision)
+    attributes: Map<String, String>
+}

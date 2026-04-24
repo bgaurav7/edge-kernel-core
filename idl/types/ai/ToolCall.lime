@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Tool invocation from the model; caller executes and returns ToolResult on a TOOL message.
+struct ToolCall {
+    // Model-generated id; echo in ToolResult.callId; may be empty locally
+    id: String
+    // Matches ToolDefinition.name
+    name: String
+    // Argument map; OBJECT/ARRAY parameter values are JSON strings
+    arguments: Map<String, String>
+}

@@ -1,0 +1,15 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Speaker role in chat history.
+enum ChatRole {
+    // System instructions — often first message
+    SYSTEM,
+    // Human user turn
+    USER,
+    // Model-generated turn
+    ASSISTANT,
+    // Tool results back to the model; toolResults must be non-empty
+    TOOL
+}

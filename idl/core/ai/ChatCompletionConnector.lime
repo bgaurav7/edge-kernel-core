@@ -1,0 +1,19 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Chat-formatted completion over message history.
+interface ChatCompletionConnector: AIConnector {
+    // Blocking completion until generation finishes
+    fun runCompletion(history: List<ChatMessage>, settings: ExecutionSettings): InferenceResult
+
+    // Returns immediately; delivers chunks on listener. Non-streaming backends MUST call
+    // onChunk once with full text then onComplete (fallback contract).
+    fun runCompletionStreaming(
+        history: List<ChatMessage>,
+        settings: ExecutionSettings,
+        listener: StreamingListener
+    )
+
+    fun fetchModelInfo(): ModelInfo
+}

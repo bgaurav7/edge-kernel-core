@@ -1,0 +1,19 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// How the model may select tools when tools are provided.
+enum ToolChoiceMode {
+    // Model chooses tool vs text; default when tools non-empty and toolChoice absent
+    AUTO,
+    // Model must call at least one tool before responding
+    REQUIRED,
+    // Model must not call tools even if tools are listed
+    NONE
+}
+
+struct ToolChoice {
+    mode: ToolChoiceMode
+    // When mode is REQUIRED, optionally force a specific tool; ignored for AUTO/NONE
+    forcedToolName: String?
+}

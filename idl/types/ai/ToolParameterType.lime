@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// JSON scalar kinds for tool parameters; OBJECT/ARRAY values in ToolCall.arguments are JSON strings.
+enum ToolParameterType {
+    STRING,
+    INTEGER,
+    FLOAT,
+    BOOLEAN,
+    OBJECT,
+    ARRAY
+}

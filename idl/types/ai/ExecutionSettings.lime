@@ -1,0 +1,21 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Sampling and tool configuration for one inference call (no model-specific penalties here).
+struct ExecutionSettings {
+    // Typical range 0.0–2.0; higher is more random
+    temperature: Float
+    // Max completion tokens; 0 means backend default
+    maxTokens: Int
+    // Nucleus sampling 0.0–1.0; 1.0 often means disabled
+    topP: Float
+    // Stop when any sequence is generated; sequences excluded from output
+    stopSequences: List<String>
+    // Completion candidates; default 1; many on-device backends only support 1
+    candidateCount: Int
+    // Available tools; empty means text-only
+    tools: List<ToolDefinition>
+    // When absent with non-empty tools, behaves as AUTO
+    toolChoice: ToolChoice?
+}

@@ -1,0 +1,12 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Base type for AI connectors in the kernel registry.
+interface AIConnector {
+    // Canonical model id for this instance (e.g. "llama-3-8b-instruct")
+    fun fetchModelId(): String
+
+    // Capability map (streaming_capability, context_length, supports_vision, …)
+    fun fetchAttributes(): Map<String, String>
+}

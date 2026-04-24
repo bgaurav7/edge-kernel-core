@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Discriminator for ContentPart optional-field groups.
+enum ContentPartType {
+    // Plain text content
+    TEXT,
+    // Image provided as raw bytes or URL
+    IMAGE,
+    // Raw binary data (audio, documents, etc.)
+    BINARY
+}

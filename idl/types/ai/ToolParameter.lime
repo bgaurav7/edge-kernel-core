@@ -1,0 +1,16 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// One parameter in a tool schema sent to the model.
+struct ToolParameter {
+    // Parameter name for model arguments (prefer snake_case)
+    name: String
+    // Human-readable description for the model context
+    description: String
+    type: ToolParameterType
+    // If true, the model must supply this parameter on every call
+    required: Boolean
+    // When non-empty and type is STRING, value must be one of these strings
+    enumValues: List<String>
+}

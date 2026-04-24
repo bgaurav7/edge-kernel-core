@@ -1,0 +1,17 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// One message in conversation history (multi-part content; no top-level content string).
+struct ChatMessage {
+    role: ChatRole
+    // Ordered content parts — at least one required; TOOL often uses empty TEXT + toolResults
+    parts: List<ContentPart>
+    // Optional speaker label for multi-agent scenarios
+    name: String?
+    // Populated when role is TOOL; all results for one model turn in a single message
+    toolResults: List<ToolResult>
+    // Some APIs require ToolCall.id for TOOL role; use first id when multiple results
+    toolCallId: String?
+    metadata: Map<String, String>
+}

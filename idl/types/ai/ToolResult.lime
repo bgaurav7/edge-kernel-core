@@ -1,0 +1,15 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Result of executing a tool; carried on ChatMessage when role is TOOL.
+struct ToolResult {
+    // Must match ToolCall.id; may be empty for local backends
+    callId: String
+    // Must match ToolCall.name
+    name: String
+    // Tool output as string; serialize complex values as JSON
+    result: String
+    // True when execution failed; result should describe the error
+    isError: Boolean
+}
