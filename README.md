@@ -58,6 +58,8 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 - CMake ≥ 3.14
 - JDK (any modern version; `JAVA_HOME` must be set) — Gluecodium is a JVM tool
 - Python 3 + virtualenv — for format tooling and docs (`make install-deps` handles this)
+- Doxygen (for `make docs`) and clang-tidy (for `make tidy`) must be installed
+  and available on `PATH` (macOS/Homebrew example: `brew install doxygen llvm`)
 
 ### Android
 - Android SDK with NDK
@@ -152,6 +154,7 @@ make install-deps   # create .venv/ and install Python tooling (one-time)
 make format         # check then fix (clang-format + cmake-format via CMake)
 make format c       # check only (no writes)
 make format f       # apply fixes
+make tidy           # run clang-tidy via CMake static analyzer integration
 ```
 
 (`make check-format` and `make fix-format` invoke the same CMake targets as `make format c` and `make format f`.)
