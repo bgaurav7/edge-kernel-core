@@ -1,0 +1,17 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Raw prompt completion without chat formatting.
+interface TextGenerationConnector: AIConnector {
+    fun runGeneration(prompt: String, settings: ExecutionSettings): InferenceResult
+
+    // Same streaming contract as ChatCompletionConnector.runCompletionStreaming.
+    fun runGenerationStreaming(
+        prompt: String,
+        settings: ExecutionSettings,
+        listener: StreamingListener
+    )
+
+    fun fetchModelInfo(): ModelInfo
+}

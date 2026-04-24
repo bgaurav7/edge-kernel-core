@@ -1,0 +1,14 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Blocking completion result: text and/or tool calls plus finish reason.
+struct InferenceResult {
+    // Full generated text; empty when the model issues toolCalls without preamble
+    text: String
+    finishReason: FinishReason
+    usage: TokenUsage?
+    // Non-empty when finishReason is TOOL_CALL
+    toolCalls: List<ToolCall>
+    metadata: Map<String, String>
+}

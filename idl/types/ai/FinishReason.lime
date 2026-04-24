@@ -1,0 +1,17 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Why generation stopped. TOOL_CALL distinguishes tool requests from plain text in InferenceResult.
+enum FinishReason {
+    // Model reached a natural stopping point or stop sequence
+    STOP,
+    // Maximum token limit reached before natural completion
+    LENGTH,
+    // Generation halted by a content safety system
+    CONTENT_FILTER,
+    // Model is requesting tool invocation instead of generating text
+    TOOL_CALL,
+    // Backend-specific reason not covered above
+    OTHER
+}

@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Token counts from the backend. Carried as TokenUsage? on result types when unavailable.
+struct TokenUsage {
+    // Tokens consumed by the input (history + system prompt)
+    promptTokens: Int
+    // Tokens generated in the response
+    completionTokens: Int
+    // Sum of promptTokens + completionTokens
+    totalTokens: Int
+}

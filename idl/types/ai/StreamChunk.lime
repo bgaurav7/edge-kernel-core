@@ -1,0 +1,16 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// One streaming unit for StreamingListener.onChunk. text is the DELTA for this chunk only.
+struct StreamChunk {
+    // New tokens in this chunk only — callers concatenate for full response
+    text: String
+    // Zero-based sequence number for this stream
+    index: Int
+    // Present only on the final chunk; absence means more chunks follow
+    finishReason: FinishReason?
+    // Partial tool-call fragment; text often empty when set
+    toolCallChunk: ToolCallChunk?
+    metadata: Map<String, String>
+}

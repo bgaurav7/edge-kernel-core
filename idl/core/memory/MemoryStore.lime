@@ -1,0 +1,29 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Vector-capable key-value memory; method names use two-word verbs to avoid reserved words.
+interface MemoryStore {
+    // Upsert by record.key; collection must exist; returns written key
+    fun writeRecord(collection: String, record: MemoryRecord): String
+
+    fun readRecord(collection: String, key: String): MemoryRecord?
+
+    fun removeRecord(collection: String, key: String)
+
+    // Up to limit nearest neighbors by embedding similarity, minRelevanceScore in 0..1 cosine
+    fun findNearest(
+        collection: String,
+        embedding: List<Float>,
+        limit: Int,
+        minRelevanceScore: Float
+    ): List<MemoryRecord>
+
+    fun createCollection(collection: String)
+
+    fun removeCollection(collection: String)
+
+    fun collectionExists(collection: String): Boolean
+
+    fun listCollections(): List<String>
+}

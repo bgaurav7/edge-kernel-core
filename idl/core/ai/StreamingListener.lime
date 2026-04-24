@@ -1,0 +1,16 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Callbacks for streaming generation. C++ connector must call exactly one of onComplete or onError.
+@Swift(Weak)
+interface StreamingListener {
+    // Called per chunk from the inference thread; ordering not guaranteed across platforms
+    fun onChunk(chunk: StreamChunk)
+
+    // Called exactly once on success; usage absent when backend has no token counts
+    fun onComplete(usage: TokenUsage?)
+
+    // Called exactly once on failure; never mixed with onComplete
+    fun onError(message: String)
+}

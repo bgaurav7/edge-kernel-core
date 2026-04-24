@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Resolution hint for image parts; backends may ignore.
+enum ImageDetail {
+    // Let the backend choose. Default when absent.
+    AUTO,
+    // Compressed or downscaled; faster, fewer tokens
+    LOW,
+    // Full resolution for detailed visual analysis
+    HIGH
+}

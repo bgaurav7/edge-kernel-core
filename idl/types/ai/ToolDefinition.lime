@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Tool (function) available to the model; passed via ExecutionSettings.tools.
+struct ToolDefinition {
+    // Unique function name within one inference call (prefer snake_case)
+    name: String
+    // When and how to use this tool — critical for model selection
+    description: String
+    parameters: List<ToolParameter>
+    returnDescription: String?
+}

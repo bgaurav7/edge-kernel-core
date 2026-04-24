@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+// Documented values for ModelInfo.attributes["streaming_capability"]; informational for callers.
+enum StreamingCapability {
+    // No incremental tokens; streaming API invokes onChunk once with full text then onComplete
+    NONE,
+    // Per-token delivery typical of local engines
+    TOKEN,
+    // Multi-token chunks typical of HTTP remote APIs
+    CHUNK
+}
