@@ -15,8 +15,8 @@ pluginManagement {
 // Build the Memory AAR from ../../platforms/android (debug/release variants) instead of a hardcoded AAR path.
 includeBuild("../../platforms/android") {
     dependencySubstitution {
+        substitute(module("com.cortexswarm.cortexkernel:CortexKernelCore")).using(project(":CortexKernelCore"))
         substitute(module("com.cortexswarm.cortexkernel:CortexKernelMemory")).using(project(":CortexKernelMemory"))
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernel")).using(project(":CortexKernel"))
         substitute(module("com.cortexswarm.cortexkernel:CortexKernelAILiteRT")).using(
             project(":CortexKernelAILiteRT"),
         )

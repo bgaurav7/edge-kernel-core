@@ -3,16 +3,16 @@
 import PackageDescription
 
 // SPM **library product** names use a `Kit` suffix so they never match the xcframework **Swift
-// module** names (`CortexKernel`, `CortexKernelMemory`, …). Matching names produce an empty stub
+// module** names (`CortexKernelCore`, `CortexKernelMemory`, …). Matching names produce an empty stub
 // module that shadows the real framework. Add the Kit products in Xcode; in Swift source, **import
-// the framework modules** (`import CortexKernel`, etc.) — those come from the linked binaries.
+// the framework modules** (`import CortexKernelCore`, etc.) — those come from the linked binaries.
 let package = Package(
     name: "CortexKernel",
     platforms: [.iOS(.v15)],
     products: [
         .library(
-            name: "CortexKernelKit",
-            targets: ["CortexKernelXC"]
+            name: "CortexKernelCoreKit",
+            targets: ["CortexKernelCoreXC"]
         ),
         .library(
             name: "CortexKernelMemoryKit",
@@ -24,7 +24,7 @@ let package = Package(
         ),
     ],
     targets: [
-        .binaryTarget(name: "CortexKernelXC", path: "XCFrameworks/CortexKernel.xcframework"),
+        .binaryTarget(name: "CortexKernelCoreXC", path: "XCFrameworks/CortexKernelCore.xcframework"),
         .binaryTarget(name: "CortexKernelMemoryXC", path: "XCFrameworks/CortexKernelMemory.xcframework"),
         .binaryTarget(name: "CortexKernelAILiteRTXC", path: "XCFrameworks/CortexKernelAILiteRT.xcframework"),
     ]

@@ -21,12 +21,12 @@ cpmaddpackage("gh:TheLartians/Format.cmake@1.7.3")
 if(TEST_INSTALLED_VERSION)
   # Same install prefix for all three (cmake --install …). Order matches
   # dependency chain.
-  find_package(CortexKernel REQUIRED)
+  find_package(CortexKernelCore REQUIRED)
   find_package(CortexKernelMemory REQUIRED)
   find_package(CortexKernelAILiteRT REQUIRED)
 else()
-  # CortexKernel: full Gluecodium; CortexKernelMemory +
-  # CortexKernelAILiteRT: MAIN_ONLY, link CortexKernel.
+  # CortexKernelCore: full Gluecodium; CortexKernelMemory +
+  # CortexKernelAILiteRT: MAIN_ONLY, link CortexKernelCore.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
@@ -44,7 +44,7 @@ endif()
 set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
 # In-tree native targets (same order as link line: primary → Memory → LiteRT).
-set(_CK_TEST_LIBS CortexKernel CortexKernelMemory CortexKernelAILiteRT)
+set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAILiteRT)
 
 # ---- Create binary ----
 
@@ -57,7 +57,7 @@ add_executable(
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
-    PRIVATE doctest::doctest CortexKernel::CortexKernel
+    PRIVATE doctest::doctest CortexKernel::CortexKernelCore
             CortexKernel::CortexKernelMemory
             CortexKernel::CortexKernelAILiteRT)
 else()

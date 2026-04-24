@@ -8,9 +8,10 @@ project(
   VERSION 0.0.1
   LANGUAGES CXX)
 
-# Main line: CMake project name and primary library target are both CortexKernel
-# (src/kernel/, full Gluecodium COMMON + Kernel Lime). CortexKernelMemory
-# and CortexKernelAILiteRT are MAIN_ONLY and link CortexKernel.
+# Main line: CMake project name is CortexKernel; primary library target is
+# CortexKernelCore (core/kernel/, full Gluecodium COMMON + Kernel Lime).
+# CortexKernelMemory and CortexKernelAILiteRT are MAIN_ONLY and link
+# CortexKernelCore.
 # Non-Xcode: three PackageProject installs in that dependency order
 # (find_package / CortexKernel::* imported targets).
 
@@ -67,7 +68,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # ---- Native modules ----
-# Root CMakeLists orchestrates modules; src/CMakeLists owns src/* modules.
+# Root CMakeLists orchestrates modules; core/CMakeLists owns the kernel module.
 
 set(_gluecodium_generators cpp)
 if(ANDROID)
@@ -78,13 +79,13 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # Kernel first: full Gluecodium generation; CortexKernelMemory and LiteRT use
-# MAIN_ONLY and link CortexKernel (Android DEX).
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src")
+# MAIN_ONLY and link CortexKernelCore (Android DEX).
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/core")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/memory/inmemory")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert")
 
 target_include_directories(
-  CortexKernel
+  CortexKernelCore
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
@@ -99,21 +100,21 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  # Framework order: CortexKernel → CortexKernelMemory →
+  # Framework order: CortexKernelCore → CortexKernelMemory →
   # CortexKernelAILiteRT. Plist + bundle ids align with platforms/android
   # namespaces.
   set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 
-  set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel")
+  set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel.core")
   set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
-  # Swift module `CortexKernel` (Package.swift); Gluecodium
+  # Swift module `CortexKernelCore` (Package.swift); Gluecodium
   # `-import-underlying-module`.
   set_target_properties(
-    CortexKernel
-    PROPERTIES OUTPUT_NAME CortexKernel
+    CortexKernelCore
+    PROPERTIES OUTPUT_NAME CortexKernelCore
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
@@ -154,16 +155,16 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
-# Order: CortexKernel → CortexKernelMemory → CortexKernelAILiteRT. Each
+# Order: CortexKernelCore → CortexKernelMemory → CortexKernelAILiteRT. Each
 # produces <Name>Config.cmake and CortexKernel::<Name> imported targets;
-# satellites declare a dependency on the CortexKernel package. Mach-O frameworks
-# use the Xcode branch above instead.
+# satellites declare a dependency on the CortexKernelCore package. Mach-O
+# frameworks use the Xcode branch above instead.
 if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
   include(GNUInstallDirs)
 
   packageproject(
     NAME
-    CortexKernel
+    CortexKernelCore
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
@@ -196,7 +197,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     SameMajorVersion
     DEPENDENCIES
     "fmt 10.2.1"
-    "CortexKernel ${PROJECT_VERSION}")
+    "CortexKernelCore ${PROJECT_VERSION}")
 
   packageproject(
     NAME
@@ -214,9 +215,9 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "CortexKernel ${PROJECT_VERSION}")
+    "CortexKernelCore ${PROJECT_VERSION}")
 endif()
 
-# Unit tests (doctest): primary target CortexKernel; Memory and LiteRT included
+# Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT included
 # in the same test binary. Configure with `cmake -S test -B build/test` or add
 # `test/` via `all/CMakeLists.txt`.

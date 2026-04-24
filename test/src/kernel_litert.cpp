@@ -3,7 +3,7 @@
 
 #include <string>
 
-// CortexKernelAILiteRT (MAIN_ONLY + links CortexKernel). See kernel.cpp
+// CortexKernelAILiteRT (MAIN_ONLY + links CortexKernelCore). See kernel.cpp
 // for Kernel-only tests.
 TEST_CASE("CortexKernelAILiteRT hello world") {
   const auto c = cortexkernel::connectors::ai::litert::LiteRTConnector::make();

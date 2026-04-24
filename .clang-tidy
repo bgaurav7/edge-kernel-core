@@ -10,5 +10,5 @@ Checks: >
   -readability-identifier-length,
   -bugprone-easily-swappable-parameters
 WarningsAsErrors: ''
-HeaderFilterRegex: '.*/(src|test/src|platforms/standalone/src)/.*'
+HeaderFilterRegex: '.*/(core|test/src|platforms/standalone/src)/.*'
 FormatStyle: file
