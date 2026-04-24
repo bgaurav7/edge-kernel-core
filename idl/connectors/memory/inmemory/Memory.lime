@@ -14,7 +14,7 @@ enum LanguageCode {
     FR
 }
 
-// Says hello in multiple languages. C++ implementation lives in `connectors/memory/inmemory/MemoryImpl.cpp`.
+// Says hello in multiple languages. C++ implementation lives in `src/connectors/memory/inmemory/MemoryImpl.cpp`.
 class Memory {
     // Creates a memory client for the given [name].
     constructor make(name: String)

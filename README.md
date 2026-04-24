@@ -14,10 +14,10 @@ cortexkernel/
 │       ├── memory/inmemory/Memory.lime
 │       └── ai/litert/LiteRT.lime
 ├── src/                       # Hand-written C++ implementations
-│   └── kernel/
-├── connectors/
-│   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
-│   └── ai/litert/             # CortexKernelAILiteRT (LiteRTConnector.cpp)
+│   ├── core/kernel/
+│   └── connectors/
+│       ├── memory/inmemory/   # CortexKernelMemory (MemoryImpl.cpp)
+│       └── ai/litert/         # CortexKernelAILiteRT (LiteRTConnector.cpp)
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper

@@ -16,10 +16,10 @@ cortexkernel/
 │       ├── memory/inmemory/Memory.lime
 │       └── ai/litert/LiteRT.lime
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
-│   └── kernel/                 # CortexKernel library: CortexKernelImpl.cpp
-├── connectors/
-│   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
-│   └── ai/litert/              # CortexKernelAILiteRT library: LiteRTConnector.cpp (stub)
+│   ├── core/kernel/            # CortexKernel library: CortexKernelImpl.cpp
+│   └── connectors/
+│       ├── memory/inmemory/    # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
+│       └── ai/litert/          # CortexKernelAILiteRT library: LiteRTConnector.cpp (stub)
 ├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
 │   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
@@ -48,9 +48,9 @@ cortexkernel/
 
 | Platform | File |
 |---|---|
-| Kernel C++ impl | `src/kernel/CortexKernelImpl.cpp` |
-| Memory C++ impl | `connectors/memory/inmemory/MemoryImpl.cpp` |
-| LiteRT connector C++ impl | `connectors/ai/litert/LiteRTConnector.cpp` |
+| Kernel C++ impl | `src/core/kernel/CortexKernelImpl.cpp` |
+| Memory C++ impl | `src/connectors/memory/inmemory/MemoryImpl.cpp` |
+| LiteRT connector C++ impl | `src/connectors/ai/litert/LiteRTConnector.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
@@ -75,7 +75,7 @@ cortexkernel/
 Caller (Swift / Kotlin / C++)
   └─▶ Gluecodium-generated binding (Swift module / Kotlin + JNI / C++ generated header)
         └─▶ C++ abstract base class  (e.g. cortexkernel::connectors::memory::inmemory::Memory)
-              └─▶ MemoryImpl::greet()  in connectors/memory/inmemory/MemoryImpl.cpp
+              └─▶ MemoryImpl::greet()  in src/connectors/memory/inmemory/MemoryImpl.cpp
                     └─▶ returns std::string
                           └─▶ binding marshals to native type (String / String / std::string)
 ```
@@ -207,7 +207,7 @@ make format f       # apply fixes
 
 ## Platform Boundaries
 
-**Core C++ (`src/`, `connectors/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
+**Core C++ (`src/core/`, `src/connectors/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
 
 **Platform layer (`platforms/android/`, `platforms/ios/`)** — build configuration that packages C++ shared libraries as AARs or xcframeworks. Gluecodium generates all JNI+Kotlin and Swift binding code. No hand-written business logic here.
 
@@ -236,7 +236,7 @@ make format f       # apply fixes
 ## Where Changes Are Safe vs Risky
 
 **Safe to modify freely:**
-- `src/*/` and `connectors/**/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
+- `src/core/` and `src/connectors/**/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
 - `test/src/` — add or change test cases
 - `platforms/standalone/src/main.cpp` — CLI behavior
 - `docs/` — doc content
@@ -257,7 +257,7 @@ make format f       # apply fixes
 ## If You Are Unsure
 
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
-- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/CMakeLists.txt`, `connectors/memory/inmemory/CMakeLists.txt`, and `connectors/ai/litert/CMakeLists.txt` in this repo; do not invent options
+- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/core/CMakeLists.txt`, `src/connectors/memory/inmemory/CMakeLists.txt`, and `src/connectors/ai/litert/CMakeLists.txt` in this repo; do not invent options
 - **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/CortexKernel/build.gradle.kts`
 - **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++
