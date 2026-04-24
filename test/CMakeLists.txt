@@ -50,10 +50,10 @@ set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAILiteRT)
 
 add_executable(
   ${PROJECT_NAME}
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/memory.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel_litert.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/connectors/memory/inmemory/memory.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert/litert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
