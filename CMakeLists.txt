@@ -11,9 +11,8 @@ project(
 # Main line: CMake project name is CortexKernel; primary library target is
 # CortexKernelCore (core/kernel/, full Gluecodium COMMON + Kernel Lime).
 # CortexKernelMemory and CortexKernelAILiteRT are MAIN_ONLY and link
-# CortexKernelCore.
-# Non-Xcode: three PackageProject installs in that dependency order
-# (find_package / CortexKernel::* imported targets).
+# CortexKernelCore. Non-Xcode: three PackageProject installs in that dependency
+# order (find_package / CortexKernel::* imported targets).
 
 # ---- Include guards ----
 
@@ -122,7 +121,8 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_MEMORY "com.cortexswarm.cortexkernel.connectors.memory.inmemory")
+  set(_CK_BUNDLE_MEMORY
+      "com.cortexswarm.cortexkernel.connectors.memory.inmemory")
   set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
@@ -144,14 +144,13 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
     "${CMAKE_BINARY_DIR}/CortexKernelAILiteRTFrameworkInfo.plist" @ONLY)
   set_target_properties(
     CortexKernelAILiteRT
-    PROPERTIES
-      OUTPUT_NAME CortexKernelAILiteRT
-      FRAMEWORK TRUE
-      XCODE_ATTRIBUTE_DEFINES_MODULE YES
-      XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_LITERT}"
-      MACOSX_FRAMEWORK_INFO_PLIST
-      "${CMAKE_BINARY_DIR}/CortexKernelAILiteRTFrameworkInfo.plist")
+    PROPERTIES OUTPUT_NAME CortexKernelAILiteRT
+               FRAMEWORK TRUE
+               XCODE_ATTRIBUTE_DEFINES_MODULE YES
+               XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_LITERT}"
+               MACOSX_FRAMEWORK_INFO_PLIST
+               "${CMAKE_BINARY_DIR}/CortexKernelAILiteRTFrameworkInfo.plist")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
@@ -218,6 +217,6 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     "CortexKernelCore ${PROJECT_VERSION}")
 endif()
 
-# Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT included
-# in the same test binary. Configure with `cmake -S test -B build/test` or add
-# `test/` via `all/CMakeLists.txt`.
+# Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT
+# included in the same test binary. Configure with `cmake -S test -B build/test`
+# or add `test/` via `all/CMakeLists.txt`.

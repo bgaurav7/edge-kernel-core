@@ -2,7 +2,7 @@ if(ANDROID)
   add_library(CortexKernelMemory SHARED MemoryImpl.cpp)
   # JNI: libCortexKernelMemory.so / System.loadLibrary("CortexKernelMemory")
   set_target_properties(CortexKernelMemory PROPERTIES OUTPUT_NAME
-                                                       CortexKernelMemory)
+                                                      CortexKernelMemory)
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
   # Shared library + Swift generator produce a framework (Gluecodium calculator
   # pattern).
@@ -20,15 +20,17 @@ set_target_properties(
 
 if(ANDROID)
   set_target_properties(CortexKernelMemory PROPERTIES GLUECODIUM_KOTLIN_PACKAGE
-                                                       "com.cortexswarm")
+                                                      "com.cortexswarm")
 endif()
 
 gluecodium_generate(CortexKernelMemory GENERATORS ${_gluecodium_generators}
                     MAIN_ONLY)
 
 gluecodium_target_lime_sources(
-  CortexKernelMemory PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../../idl/connectors/memory/inmemory/Memory.lime")
+  CortexKernelMemory
+  PUBLIC
+  "${CMAKE_CURRENT_LIST_DIR}/../../../../idl/connectors/memory/inmemory/Memory.lime"
+)
 
 # being a cross-platform target, we enforce standards conformance on MSVC
 target_compile_options(
