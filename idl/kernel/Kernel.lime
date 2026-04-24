@@ -2,7 +2,7 @@
 
 package cortexkernel.core.kernel
 
-// Kernel hello-world surface. C++ implementation lives in `core/kernel/CortexKernelImpl.cpp`.
+// Kernel hello-world surface. C++ implementation lives in `src/core/kernel/CortexKernelImpl.cpp`.
 class Kernel {
     constructor make()
 

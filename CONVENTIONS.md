@@ -93,8 +93,8 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | File type | Location |
 |---|---|
 | Public API contract | `idl/<module>/<ClassName>.lime` |
-| C++ implementation | `src/<module>/<ClassName>Impl.cpp` (connectors: `connectors/<area>/<name>/<ClassName>Impl.cpp` or `.cpp`) |
-| Module CMake build file | `src/<module>/CMakeLists.txt` (connectors: `connectors/<area>/<name>/CMakeLists.txt`) |
+| C++ implementation | `src/core/<module>/<ClassName>Impl.cpp` (connectors: `src/connectors/<area>/<name>/<ClassName>Impl.cpp` or `.cpp`) |
+| Module CMake build file | `src/core/CMakeLists.txt` (connectors: `src/connectors/<area>/<name>/CMakeLists.txt`) |
 | C++ unit tests | `test/src/<module>.cpp` |
 | Standalone CLI source | `platforms/standalone/src/` |
 | Android library module | `platforms/android/CortexKernel<ModuleName>/` |
