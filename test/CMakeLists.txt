@@ -58,8 +58,7 @@ if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE doctest::doctest CortexKernel::CortexKernelCore
-            CortexKernel::CortexKernelMemory
-            CortexKernel::CortexKernelAILiteRT)
+            CortexKernel::CortexKernelMemory CortexKernel::CortexKernelAILiteRT)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
                                                 ${_CK_TEST_LIBS})

@@ -1,7 +1,7 @@
 if(ANDROID)
   add_library(CortexKernelAILiteRT SHARED LiteRTConnector.cpp)
   set_target_properties(CortexKernelAILiteRT PROPERTIES OUTPUT_NAME
-                                                       CortexKernelAILiteRT)
+                                                        CortexKernelAILiteRT)
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
   add_library(CortexKernelAILiteRT SHARED LiteRTConnector.cpp)
 else()
@@ -14,8 +14,8 @@ set_target_properties(
              GLUECODIUM_VERSION "${CORTEX_KERNEL_GLUECODIUM_VERSION}")
 
 if(ANDROID)
-  set_target_properties(CortexKernelAILiteRT PROPERTIES GLUECODIUM_KOTLIN_PACKAGE
-                                                       "com.cortexswarm")
+  set_target_properties(CortexKernelAILiteRT
+                        PROPERTIES GLUECODIUM_KOTLIN_PACKAGE "com.cortexswarm")
   target_link_options(CortexKernelAILiteRT PRIVATE
                       "LINKER:-z,max-page-size=16384")
 endif()
