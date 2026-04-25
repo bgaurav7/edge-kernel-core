@@ -4,9 +4,8 @@
 REQS := requirements.txt
 TEST_BUILD := build/test
 STANDALONE_BUILD := build/standalone
-ALL_BUILD := build
 IOS_BUILD := build/ios
-PARALLEL_JOBS ?= 4
+PARALLEL_JOBS ?= 8
 CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
 ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
@@ -54,7 +53,6 @@ help:
 	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
-	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make clean            remove generated outputs (CMake/iOS/Android + samples)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
@@ -116,14 +114,11 @@ format:
 	elif [ -n "$(filter f,$(MAKECMDGOALS))" ]; then $(MAKE) fix-format; \
 	else $(MAKE) check-format && $(MAKE) fix-format; fi
 
-.PHONY: gluecodium-maven-local-test gluecodium-maven-local-standalone gluecodium-maven-local-all
+.PHONY: gluecodium-maven-local-test gluecodium-maven-local-standalone
 gluecodium-maven-local-test:
 	$(call GLUECODIUM_PUBLISH,$(TEST_BUILD))
 gluecodium-maven-local-standalone:
 	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
-gluecodium-maven-local-all:
-	$(call GLUECODIUM_PUBLISH,$(ALL_BUILD))
-
 .PHONY: test
 test:
 	cmake -S test -B $(TEST_BUILD)
@@ -202,12 +197,6 @@ setup-litert-macos:
 
 setup-litert-android:
 	@cp third_party/litert/$(ANDROID_ABI)/libLiteRt.so third_party/litert/litert_cc_sdk/litert_cc_sdk/libLiteRt.so
-
-.PHONY: all
-all:
-	cmake -S all -B $(ALL_BUILD)
-	$(MAKE) gluecodium-maven-local-all
-	cmake --build $(ALL_BUILD) $(CMAKE_BUILD_PARALLEL)
 
 .PHONY: docs
 docs: install-deps
