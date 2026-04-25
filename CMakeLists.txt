@@ -218,5 +218,4 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT
-# included in the same test binary. Configure with `cmake -S test -B build/test`
-# or add `test/` via `all/CMakeLists.txt`.
+# included in the same test binary. Configure with `cmake -S test -B build/test`.
