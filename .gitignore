@@ -54,3 +54,6 @@ latex/
 
 # External
 external/
+
+# Third party dependencies
+third_party/
