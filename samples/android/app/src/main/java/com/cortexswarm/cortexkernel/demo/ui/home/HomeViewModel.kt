@@ -1,13 +1,13 @@
 package com.cortexswarm.cortexkernel.demo.ui.home
 
-// Three dependencies (Memory / Kernel / CortexKernelAILiteRT) match iOS SwiftPM products and imports.
+// Three dependencies (Memory / Kernel / CortexKernelAiLiteRt) match iOS SwiftPM products and imports.
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.cortexswarm.cortexkernel.connectors.ai.litert.LiteRTConnector
-import com.cortexswarm.cortexkernel.connectors.memory.inmemory.LanguageCode
-import com.cortexswarm.cortexkernel.connectors.memory.inmemory.Memory
+import com.cortexswarm.cortexkernel.ai.litert.LiteRtChatCompletion
+import com.cortexswarm.cortexkernel.memory.inmemory.LanguageCode
+import com.cortexswarm.cortexkernel.memory.inmemory.Memory
 import com.cortexswarm.cortexkernel.core.kernel.Kernel
 
 class HomeViewModel : ViewModel() {
@@ -23,7 +23,7 @@ class HomeViewModel : ViewModel() {
                 )
                 .joinToString("\n\n") { lang -> memory.greet(lang) }
         val kernel = Kernel()
-        val litert = LiteRTConnector()
+        val litert = LiteRtChatCompletion()
         value =
             listOf(memoryBlock, kernel.helloWorld(), litert.helloWorld())
                 .joinToString("\n\n")

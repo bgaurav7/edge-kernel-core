@@ -1,5 +1,5 @@
-#include <cortexkernel/connectors/ai/litert/LiteRTConnector.h>
-#include <cortexkernel/connectors/memory/inmemory/Memory.h>
+#include <cortexkernel/ai/litert/LiteRtChatCompletion.h>
+#include <cortexkernel/memory/inmemory/Memory.h>
 #include <cortexkernel/core/kernel/Kernel.h>
 #include <memory/version.h>
 
@@ -10,7 +10,7 @@
 
 namespace {
 
-using cortexkernel::connectors::memory::inmemory::LanguageCode;
+using cortexkernel::memory::inmemory::LanguageCode;
 
 // Maps CLI language codes to LanguageCode without hash-map overhead for four
 // values.
@@ -71,14 +71,14 @@ int main(int argc, char* argv[]) {
   }
 
   const auto memory =
-      cortexkernel::connectors::memory::inmemory::Memory::make(name);
+      cortexkernel::memory::inmemory::Memory::make(name);
   std::cout << memory->greet(lang) << std::endl;
 
   const auto kernel = cortexkernel::core::kernel::Kernel::make();
   std::cout << kernel->hello_world() << std::endl;
 
   const auto litert =
-      cortexkernel::connectors::ai::litert::LiteRTConnector::make();
+      cortexkernel::ai::litert::LiteRtChatCompletion::make();
   std::cout << litert->hello_world() << std::endl;
 
   return 0;

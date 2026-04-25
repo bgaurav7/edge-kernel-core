@@ -27,11 +27,11 @@ add_custom_target(
   COMMAND
     ${CMAKE_COMMAND} --build "${CORTEXKERNEL_SIM_BUILD_DIR}" --config Release
     --target CortexKernelCore --target CortexKernelMemory --target
-    CortexKernelAILiteRT
+    CortexKernelAiLiteRt
   COMMAND
     ${CMAKE_COMMAND} --build "${CORTEXKERNEL_DEV_BUILD_DIR}" --config Release
     --target CortexKernelCore --target CortexKernelMemory --target
-    CortexKernelAILiteRT
+    CortexKernelAiLiteRt
   COMMAND ${CMAKE_COMMAND} -E make_directory
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
@@ -46,16 +46,16 @@ add_custom_target(
           "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/connectors/memory/inmemory/Release-iphonesimulator/CortexKernelMemory.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/memory/inmemory/Release-iphonesimulator/CortexKernelMemory.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/connectors/memory/inmemory/Release-iphoneos/CortexKernelMemory.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/memory/inmemory/Release-iphoneos/CortexKernelMemory.framework"
     -output "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
   COMMAND ${CMAKE_COMMAND} -E rm -rf
-          "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAILiteRT.xcframework"
+          "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAiLiteRt.xcframework"
   COMMAND
     xcodebuild -create-xcframework -framework
-    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/connectors/ai/litert/Release-iphonesimulator/CortexKernelAILiteRT.framework"
+    "${CORTEXKERNEL_SIM_BUILD_DIR}/src/ai/litert/Release-iphonesimulator/CortexKernelAiLiteRt.framework"
     -framework
-    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/connectors/ai/litert/Release-iphoneos/CortexKernelAILiteRT.framework"
+    "${CORTEXKERNEL_DEV_BUILD_DIR}/src/ai/litert/Release-iphoneos/CortexKernelAiLiteRt.framework"
     -output
-    "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAILiteRT.xcframework")
+    "${CORTEXKERNEL_XCFRAMEWORK_OUT_DIR}/CortexKernelAiLiteRt.xcframework")

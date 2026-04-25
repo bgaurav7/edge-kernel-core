@@ -11,6 +11,6 @@ class CortexKernelDemoApplication : Application() {
         super.onCreate()
         System.loadLibrary("CortexKernelCore")
         System.loadLibrary("CortexKernelMemory")
-        System.loadLibrary("CortexKernelAILiteRT")
+        System.loadLibrary("CortexKernelAiLiteRt")
     }
 }

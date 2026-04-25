@@ -23,10 +23,10 @@ if(TEST_INSTALLED_VERSION)
   # dependency chain.
   find_package(CortexKernelCore REQUIRED)
   find_package(CortexKernelMemory REQUIRED)
-  find_package(CortexKernelAILiteRT REQUIRED)
+  find_package(CortexKernelAiLiteRt REQUIRED)
 else()
   # CortexKernelCore: full Gluecodium; CortexKernelMemory +
-  # CortexKernelAILiteRT: MAIN_ONLY, link CortexKernelCore.
+  # CortexKernelAiLiteRt: MAIN_ONLY, link CortexKernelCore.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
@@ -44,21 +44,21 @@ endif()
 set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
 # In-tree native targets (same order as link line: primary → Memory → LiteRT).
-set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAILiteRT)
+set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAiLiteRt)
 
 # ---- Create binary ----
 
 add_executable(
   ${PROJECT_NAME}
-  ${CMAKE_CURRENT_SOURCE_DIR}/connectors/memory/inmemory/memory.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/connectors/ai/litert/litert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litert/litert.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE doctest::doctest CortexKernel::CortexKernelCore
-            CortexKernel::CortexKernelMemory CortexKernel::CortexKernelAILiteRT)
+            CortexKernel::CortexKernelMemory CortexKernel::CortexKernelAiLiteRt)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
                                                 ${_CK_TEST_LIBS})

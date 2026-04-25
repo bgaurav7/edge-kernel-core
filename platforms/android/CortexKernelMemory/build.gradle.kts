@@ -12,7 +12,7 @@ version =
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.connectors.memory.inmemory"
+    namespace = "com.cortexswarm.cortexkernel.memory.inmemory"
     compileSdk = 36
 
     defaultConfig {
@@ -72,7 +72,7 @@ android {
         jniLibs {
             // Memory links libCortexKernelCore.so; ship it only from :CortexKernelCore.
             excludes += "**/libCortexKernelCore.so"
-            excludes += "**/libCortexKernelAILiteRT.so"
+            excludes += "**/libCortexKernelAiLiteRt.so"
         }
     }
 }

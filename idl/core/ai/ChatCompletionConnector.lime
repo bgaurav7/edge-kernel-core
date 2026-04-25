@@ -3,7 +3,7 @@
 package com.cortexswarm.cortexkernel.core
 
 // Chat-formatted completion over message history.
-interface ChatCompletionConnector: AIConnector {
+interface ChatCompletionConnector: AiConnector {
     // Blocking completion until generation finishes
     fun runCompletion(history: List<ChatMessage>, settings: ExecutionSettings): InferenceResult
 

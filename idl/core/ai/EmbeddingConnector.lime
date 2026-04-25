@@ -3,7 +3,7 @@
 package com.cortexswarm.cortexkernel.core
 
 // Text embedding backend; dimension from fetchAttributes()["embedding_dimensions"].
-interface EmbeddingConnector: AIConnector {
+interface EmbeddingConnector: AiConnector {
     fun generateEmbedding(text: String): List<Float>
 
     // Outer list length matches texts; inner lists are embeddings of uniform dimension
