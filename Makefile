@@ -6,6 +6,8 @@ TEST_BUILD := build/test
 STANDALONE_BUILD := build/standalone
 ALL_BUILD := build
 IOS_BUILD := build/ios
+PARALLEL_JOBS ?= 4
+CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
 ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
@@ -49,6 +51,7 @@ help:
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format c         check only (no writes)"
 	@echo "  make format f         apply fixes"
+	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make all              all/ (combined IDE tree)"
@@ -75,13 +78,13 @@ check-format:
 	@set -e; \
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
-	cmake --build $(TEST_BUILD) --target check-format
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target check-format
 
 fix-format:
 	@set -e; \
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
-	cmake --build $(TEST_BUILD) --target fix-format
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target fix-format
 
 .PHONY: tidy
 tidy:
@@ -94,7 +97,7 @@ tidy:
 	  exit 1; \
 	}
 	cmake -S test -B $(TEST_BUILD) -DUSE_STATIC_ANALYZER=clang-tidy
-	cmake --build $(TEST_BUILD)
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
 
 .PHONY: format c f
 # Short goals c / f: use with `make format c` or `make format f`
@@ -125,8 +128,8 @@ gluecodium-maven-local-all:
 test:
 	cmake -S test -B $(TEST_BUILD)
 	$(MAKE) gluecodium-maven-local-test
-	cmake --build $(TEST_BUILD)
-	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) --target test
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
+	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
 
 .PHONY: dev a i litert _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
@@ -151,7 +154,7 @@ _dev-cli:
 	$(MAKE) setup-litert-macos
 	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
 	$(MAKE) gluecodium-maven-local-standalone
-	cmake --build $(STANDALONE_BUILD)
+	cmake --build $(STANDALONE_BUILD) $(CMAKE_BUILD_PARALLEL)
 	"$(STANDALONE_BUILD)/CortexKernel" $(DEV_ARGS)
 
 .PHONY: platform _platform-android _platform-ios
@@ -171,7 +174,7 @@ _platform-ios:
 	$(MAKE) setup-deps ai litert
 	$(MAKE) setup-litert-macos
 	cmake -S platforms/ios -B $(IOS_BUILD)
-	cmake --build $(IOS_BUILD) --target build_xcframeworks
+	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
 .PHONY: setup-deps ai download-model setup-litert-model setup-litert-macos setup-litert-android
 ai:
@@ -204,13 +207,13 @@ setup-litert-android:
 all:
 	cmake -S all -B $(ALL_BUILD)
 	$(MAKE) gluecodium-maven-local-all
-	cmake --build $(ALL_BUILD)
+	cmake --build $(ALL_BUILD) $(CMAKE_BUILD_PARALLEL)
 
 .PHONY: docs
 docs: install-deps
 	@if [ ! -x "$(VENV_PY)" ]; then echo "Missing $(VENV_PY); install-deps failed?"; exit 1; fi
 	cmake -S docs -B build/doc -DPython3_EXECUTABLE="$(VENV_PY)"
-	cmake --build build/doc --target GenerateDocs
+	cmake --build build/doc $(CMAKE_BUILD_PARALLEL) --target GenerateDocs
 
 .PHONY: set-version
 set-version:
