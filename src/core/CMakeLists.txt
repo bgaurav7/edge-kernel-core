@@ -24,7 +24,31 @@ gluecodium_generate(CortexKernelCore GENERATORS ${_gluecodium_generators})
 
 gluecodium_target_lime_sources(
   CortexKernelCore PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/kernel/Kernel.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/kernel/Kernel.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/ai/AiConnector.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/ai/ChatCompletionConnector.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/ai/TextGenerationConnector.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/ai/EmbeddingConnector.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/ai/StreamingListener.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ChatMessage.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ChatRole.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ContentPart.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ContentPartType.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ExecutionSettings.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/InferenceResult.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/FinishReason.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ModelInfo.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/StreamChunk.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/TokenUsage.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolCall.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolCallChunk.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolChoice.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolDefinition.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolParameter.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolParameterType.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolResult.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ImageDetail.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/StreamingCapability.lime")
 
 target_compile_options(
   CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

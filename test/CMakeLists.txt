@@ -64,6 +64,8 @@ else()
                                                 ${_CK_TEST_LIBS})
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+target_include_directories(${PROJECT_NAME}
+                           PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litert")
 
 target_compile_definitions(
   ${PROJECT_NAME}

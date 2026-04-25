@@ -1,11 +1,59 @@
-#include <cortexkernel/ai/litert/LiteRtChatCompletion.h>
 #include <doctest/doctest.h>
 
-#include <string>
+#include "LiteRtChatCompletion.h"
+#include "LiteRtEmbedding.h"
+#include "LiteRtTextGeneration.h"
 
-// CortexKernelAiLiteRt (MAIN_ONLY + links CortexKernelCore). See kernel.cpp
-// for Kernel-only tests.
-TEST_CASE("CortexKernelAiLiteRt hello world") {
-  const auto c = cortexkernel::ai::litert::LiteRtChatCompletion::make();
-  CHECK(c->hello_world() == "Hello from CortexKernelAiLiteRt");
+#include <cmath>
+#include <cstdlib>
+
+TEST_CASE("LiteRt integration tests are env gated") {
+  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
+  if (modelPath == nullptr) {
+    CHECK(true);
+    return;
+  }
+
+  SUBCASE("LiteRtChatCompletion_smoke") {
+    cortexkernel::litert::LiteRtChatCompletion::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.engineConfig.modelPath = modelPath;
+    auto connector = std::make_shared<cortexkernel::litert::LiteRtChatCompletion>(cfg);
+
+    com::cortexswarm::cortexkernel::core::ChatMessage userMsg;
+    userMsg.role = com::cortexswarm::cortexkernel::core::ChatRole::USER;
+    com::cortexswarm::cortexkernel::core::ContentPart part;
+    part.type = com::cortexswarm::cortexkernel::core::ContentPartType::TEXT;
+    part.text = "Hello";
+    userMsg.parts = {part};
+    com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
+    const auto result = connector->run_completion({userMsg}, settings);
+    CHECK_FALSE(result.text.empty());
+  }
+
+  SUBCASE("LiteRtTextGeneration_smoke") {
+    cortexkernel::litert::LiteRtTextGeneration::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.engineConfig.modelPath = modelPath;
+    auto connector = std::make_shared<cortexkernel::litert::LiteRtTextGeneration>(cfg);
+    com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
+    const auto result = connector->run_generation("Hello", settings);
+    CHECK_FALSE(result.text.empty());
+  }
+
+  SUBCASE("LiteRtEmbedding_dimension_and_norm") {
+    cortexkernel::litert::LiteRtEmbedding::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.sessionConfig.modelPath = modelPath;
+    cfg.sessionConfig.embeddingDimension = 256;
+    cfg.normalizeOutput = true;
+    auto connector = std::make_shared<cortexkernel::litert::LiteRtEmbedding>(cfg);
+    const auto out = connector->generate_embedding("Hello");
+    CHECK(out.size() == 256);
+    float sq = 0.0f;
+    for (float x : out) {
+      sq += x * x;
+    }
+    CHECK(std::fabs(std::sqrt(sq) - 1.0f) < 0.2f);
+  }
 }

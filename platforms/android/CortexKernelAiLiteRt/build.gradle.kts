@@ -25,6 +25,7 @@ android {
                     "-DANDROID_STL=c++_shared",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
+                    "-DCORTEX_KERNEL_WITH_LITERT_LM=ON",
                 )
                 targets("CortexKernelAiLiteRt")
             }
@@ -59,6 +60,10 @@ android {
         getByName("main") {
             kotlin.srcDirs(
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelAiLiteRt/android-kotlin-cpp/main/android-kotlin",
+            )
+            jniLibs.srcDirs(
+                "${rootProject.projectDir}/third_party/litert/android_arm64",
+                "${rootProject.projectDir}/third_party/litert/android_x86_64",
             )
         }
     }
