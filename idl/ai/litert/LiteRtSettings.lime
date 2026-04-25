@@ -1,0 +1,23 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.ai.litert
+
+enum LiteRtAccelerator {
+    CPU,
+    GPU,
+    NPU,
+    AUTO
+}
+
+struct LiteRtSettings {
+    accelerator: LiteRtAccelerator = LiteRtAccelerator.AUTO
+    numThreads: Int = 4
+    enableVision: Boolean = false
+    enableAudio: Boolean = false
+    visionAccelerator: LiteRtAccelerator = LiteRtAccelerator.GPU
+    audioAccelerator: LiteRtAccelerator = LiteRtAccelerator.CPU
+    allowFallback: Boolean = true
+    waitTimeoutSeconds: Int = 30
+    maxBatchSize: Int = 1
+    normalizeEmbeddings: Boolean = true
+}

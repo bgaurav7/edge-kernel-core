@@ -38,3 +38,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 OUTPUT_NAME
 target_link_libraries(
   ${PROJECT_NAME} PRIVATE CortexKernelCore CortexKernelMemory
                           CortexKernelAiLiteRt cxxopts)
+
+target_include_directories(
+  ${PROJECT_NAME}
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litert")
