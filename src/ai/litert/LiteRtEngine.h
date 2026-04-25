@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#ifdef CORTEX_WITH_LITERT_LM
+#ifdef CK_WITH_LITERT
 #include "runtime/engine/engine.h"
 #endif
 
@@ -24,7 +24,7 @@ struct EngineConfig {
   int waitTimeoutSeconds = 30;
 };
 
-#ifdef CORTEX_WITH_LITERT_LM
+#ifdef CK_WITH_LITERT
 class LiteRtEngine {
  public:
   explicit LiteRtEngine(const EngineConfig& config);

@@ -10,6 +10,11 @@ ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
 CLEAN_PATHS := build platforms/ios/XCFrameworks/*.xcframework
+MODEL_REPO ?= litert-community/gemma-4-E2B-it-litert-lm
+MODEL_FILES ?= gemma-4-E2B-it.litertlm
+MODEL_REF ?= main
+MODELS_ROOT ?= third_party/models
+MODEL_DIR_NAME ?= $(subst /,__,$(MODEL_REPO))
 
 # Default args for `make dev` (standalone CLI run)
 DEV_ARGS ?= --name World --lang en
@@ -51,8 +56,8 @@ help:
 	@echo "  make clean            remove generated outputs (CMake/iOS/Android + samples)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
-	@echo "  make setup-deps         download LiteRT + LiteRT-LM prerequisites"
-	@echo "  make setup-litert-model download Gemma LiteRT-LM model"
+	@echo "  make setup-deps [ai [litert]] download dependency groups (scalable scoped setup)"
+	@echo "  make download-model      download Hugging Face model files into third_party/models/<model-dir>"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -123,7 +128,7 @@ test:
 	cmake --build $(TEST_BUILD)
 	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) --target test
 
-.PHONY: dev a i _dev-cli
+.PHONY: dev a i litert _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
@@ -136,15 +141,15 @@ i:
 dev:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
-	if [ -n "$$_a" ]; then $(MAKE) setup-deps && $(MAKE) setup-litert-model && $(MAKE) setup-litert-android ANDROID_ABI=android_arm64 && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
-	elif [ -n "$$_i" ]; then $(MAKE) setup-deps && $(MAKE) setup-litert-model && $(MAKE) setup-litert-macos && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
+	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) setup-litert-android ANDROID_ABI=android_arm64 && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
+	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) setup-litert-macos && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
 	else $(MAKE) _dev-cli; fi
 
 _dev-cli:
-	$(MAKE) setup-deps
-	$(MAKE) setup-litert-model
+	$(MAKE) setup-deps ai litert
+	$(MAKE) download-model
 	$(MAKE) setup-litert-macos
-	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCORTEX_KERNEL_WITH_LITERT_LM=ON
+	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD)
 	"$(STANDALONE_BUILD)/CortexKernel" $(DEV_ARGS)
@@ -158,22 +163,35 @@ platform:
 	else $(MAKE) _platform-ios && $(MAKE) _platform-android; fi
 
 _platform-android:
-	$(MAKE) setup-deps
+	$(MAKE) setup-deps ai litert
 	$(MAKE) setup-litert-android ANDROID_ABI=android_arm64
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
 
 _platform-ios:
-	$(MAKE) setup-deps
+	$(MAKE) setup-deps ai litert
 	$(MAKE) setup-litert-macos
 	cmake -S platforms/ios -B $(IOS_BUILD)
 	cmake --build $(IOS_BUILD) --target build_xcframeworks
 
-.PHONY: setup-deps setup-litert-model setup-litert-macos setup-litert-android
+.PHONY: setup-deps ai download-model setup-litert-model setup-litert-macos setup-litert-android
+ai:
+	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
+	  printf '%s\n' "Use: make setup-deps ai [litert]" >&2; exit 1; fi
+
+litert:
+	@if [ "$(MAKECMDGOALS)" = "litert" ]; then \
+	  printf '%s\n' "Use: make setup-deps ai litert" >&2; exit 1; fi
+
 setup-deps:
-	@bash scripts/setup-deps.sh
+	@scope="$(filter-out setup-deps,$(MAKECMDGOALS))"; \
+	bash scripts/setup-deps.sh $$scope
+
+download-model:
+	@MODEL_REPO="$(MODEL_REPO)" MODEL_FILES="$(MODEL_FILES)" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" MODEL_DIR_NAME="$(MODEL_DIR_NAME)" bash scripts/download-model.sh
 
 setup-litert-model:
-	@bash scripts/setup-model.sh
+	@echo "WARNING: setup-litert-model is deprecated. Use download-model."
+	@$(MAKE) download-model
 
 setup-litert-macos:
 	@cp third_party/litert/macos_arm64/libLiteRt.dylib third_party/litert/litert_cc_sdk/litert_cc_sdk/libLiteRt.dylib

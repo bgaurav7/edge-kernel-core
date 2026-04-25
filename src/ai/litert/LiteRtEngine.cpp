@@ -1,6 +1,6 @@
 #include "LiteRtEngine.h"
 
-#ifdef CORTEX_WITH_LITERT_LM
+#ifdef CK_WITH_LITERT
 #include "LiteRtUtils.h"
 
 #include <stdexcept>

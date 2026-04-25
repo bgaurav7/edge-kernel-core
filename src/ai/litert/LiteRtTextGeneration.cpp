@@ -4,14 +4,14 @@
 
 #include <iostream>
 
-#ifdef CORTEX_WITH_LITERT_LM
+#ifdef CK_WITH_LITERT
 #include "runtime/conversation/conversation.h"
 #endif
 
 namespace cortexkernel::litert {
 
 LiteRtTextGeneration::LiteRtTextGeneration(const Config& config) : config_(config) {
-#ifdef CORTEX_WITH_LITERT_LM
+#ifdef CK_WITH_LITERT
   engine_ = std::make_shared<LiteRtEngine>(config.engineConfig);
 #endif
 }
@@ -26,7 +26,7 @@ std::unordered_map<std::string, std::string> LiteRtTextGeneration::fetch_attribu
 
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::run_generation(
     const std::string& prompt, const com::cortexswarm::cortexkernel::core::ExecutionSettings&) {
-#ifndef CORTEX_WITH_LITERT_LM
+#ifndef CK_WITH_LITERT
   (void)prompt;
   return errorResult("LiteRT-LM not compiled in");
 #else

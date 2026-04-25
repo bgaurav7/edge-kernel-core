@@ -59,29 +59,59 @@ download_first_available() {
 
 mkdir -p "${THIRD_PARTY_DIR}/litert" "${THIRD_PARTY_DIR}/litert_lm" "${DOWNLOAD_DIR}"
 
-echo "==> Downloading LiteRT cc_sdk ${LITERT_VERSION}..."
-if [ -d "${LITERT_SDK_EXTRACT_DIR}" ]; then
-  echo "==> Reusing ${LITERT_SDK_EXTRACT_DIR}"
-else
-  download_first_available "${DOWNLOAD_DIR}/litert_cc_sdk.zip" \
-    "https://github.com/google-ai-edge/LiteRT/releases/download/v${LITERT_VERSION}/litert_cc_sdk.zip"
-  unzip -q "${DOWNLOAD_DIR}/litert_cc_sdk.zip" -d "${THIRD_PARTY_DIR}/litert/litert_cc_sdk"
-fi
+setup_ai_litert() {
+  echo "==> Downloading LiteRT cc_sdk ${LITERT_VERSION}..."
+  if [ -d "${LITERT_SDK_EXTRACT_DIR}" ]; then
+    echo "==> Reusing ${LITERT_SDK_EXTRACT_DIR}"
+  else
+    download_first_available "${DOWNLOAD_DIR}/litert_cc_sdk.zip" \
+      "https://github.com/google-ai-edge/LiteRT/releases/download/v${LITERT_VERSION}/litert_cc_sdk.zip"
+    unzip -q "${DOWNLOAD_DIR}/litert_cc_sdk.zip" -d "${THIRD_PARTY_DIR}/litert/litert_cc_sdk"
+  fi
 
-echo "==> Downloading LiteRT binaries..."
-mkdir -p "${THIRD_PARTY_DIR}/litert/android_arm64" "${THIRD_PARTY_DIR}/litert/android_x86_64" "${THIRD_PARTY_DIR}/litert/macos_arm64"
-download_if_missing "${THIRD_PARTY_DIR}/litert/android_arm64/libLiteRt.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_arm64/libLiteRt.so"
-download_if_missing "${THIRD_PARTY_DIR}/litert/android_arm64/libLiteRtClGlAccelerator.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_arm64/libLiteRtClGlAccelerator.so"
-download_if_missing "${THIRD_PARTY_DIR}/litert/android_x86_64/libLiteRt.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_x86_64/libLiteRt.so"
-download_if_missing "${THIRD_PARTY_DIR}/litert/macos_arm64/libLiteRt.dylib" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/macos_arm64/libLiteRt.dylib"
-download_if_missing "${THIRD_PARTY_DIR}/litert/macos_arm64/libLiteRtMetalAccelerator.dylib" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/macos_arm64/libLiteRtMetalAccelerator.dylib"
+  echo "==> Downloading LiteRT binaries..."
+  mkdir -p "${THIRD_PARTY_DIR}/litert/android_arm64" "${THIRD_PARTY_DIR}/litert/android_x86_64" "${THIRD_PARTY_DIR}/litert/macos_arm64"
+  download_if_missing "${THIRD_PARTY_DIR}/litert/android_arm64/libLiteRt.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_arm64/libLiteRt.so"
+  download_if_missing "${THIRD_PARTY_DIR}/litert/android_arm64/libLiteRtClGlAccelerator.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_arm64/libLiteRtClGlAccelerator.so"
+  download_if_missing "${THIRD_PARTY_DIR}/litert/android_x86_64/libLiteRt.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_x86_64/libLiteRt.so"
+  download_if_missing "${THIRD_PARTY_DIR}/litert/macos_arm64/libLiteRt.dylib" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/macos_arm64/libLiteRt.dylib"
+  download_if_missing "${THIRD_PARTY_DIR}/litert/macos_arm64/libLiteRtMetalAccelerator.dylib" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/macos_arm64/libLiteRtMetalAccelerator.dylib"
 
-echo "==> Downloading LiteRT-LM ${LITERT_LM_VERSION}..."
-download_if_missing "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "https://github.com/google-ai-edge/LiteRT-LM/archive/refs/tags/v${LITERT_LM_VERSION}.zip"
-if [ -d "${LITERT_LM_EXTRACT_DIR}" ]; then
-  echo "==> Reusing ${LITERT_LM_EXTRACT_DIR}"
-else
-  unzip -q "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" -d "${THIRD_PARTY_DIR}/litert_lm"
-fi
+  echo "==> Downloading LiteRT-LM ${LITERT_LM_VERSION}..."
+  download_if_missing "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "https://github.com/google-ai-edge/LiteRT-LM/archive/refs/tags/v${LITERT_LM_VERSION}.zip"
+  if [ -d "${LITERT_LM_EXTRACT_DIR}" ]; then
+    echo "==> Reusing ${LITERT_LM_EXTRACT_DIR}"
+  else
+    unzip -q "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" -d "${THIRD_PARTY_DIR}/litert_lm"
+  fi
+}
 
-echo "==> Done. Run 'scripts/setup-model.sh' to download the model."
+main() {
+  if [ "$#" -eq 0 ] || [ "$1" = "all" ]; then
+    setup_ai_litert
+    echo "==> Done. Run 'make download-model' to download models."
+    return
+  fi
+
+  if [ "$1" = "ai" ] && [ "$#" -eq 1 ]; then
+    setup_ai_litert
+    echo "==> Done. Run 'make download-model' to download models."
+    return
+  fi
+
+  if [ "$1" = "ai" ] && [ "$#" -eq 2 ] && [ "$2" = "litert" ]; then
+    setup_ai_litert
+    echo "==> Done. Run 'make download-model' to download models."
+    return
+  fi
+
+  echo "ERROR: unsupported setup-deps scope: $*"
+  echo "Usage:"
+  echo "  make setup-deps"
+  echo "  make setup-deps all"
+  echo "  make setup-deps ai"
+  echo "  make setup-deps ai litert"
+  exit 1
+}
+
+main "$@"
