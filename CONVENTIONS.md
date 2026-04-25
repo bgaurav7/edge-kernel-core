@@ -79,6 +79,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 ## 4. CMake Conventions
 
 - **No in-source builds** — enforced by `FATAL_ERROR` in root `CMakeLists.txt`. Always configure with `-B build/<subdir>`.
+- **Feature flag prefix:** use `CK_*` for project feature toggles (for example `CK_WITH_LITERT`).
 - **Compiler flags on library targets:** use `PRIVATE` for implementation-only flags (e.g. MSVC `/permissive-`) unless consumers must see them.
 - **Test-only propagation:** warning flags in `test/CMakeLists.txt` use `PUBLIC` on statically linked library targets so the same strictness applies when tests link them. If adding new consumers of those targets, reconsider propagation vs `PRIVATE`.
 - **Dependency management:** use **CPM.cmake** with pinned versions. Do not add `FetchContent` or git submodules. All CPM calls go in the relevant `CMakeLists.txt` with an explicit `VERSION` or `GIT_TAG`.

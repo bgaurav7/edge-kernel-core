@@ -1,11 +1,11 @@
-option(CORTEX_KERNEL_WITH_LITERT_LM "Enable LiteRT-LM text generation" ON)
+option(CK_WITH_LITERT "Enable LiteRT-LM text generation" ON)
 
-if(CORTEX_KERNEL_WITH_LITERT_LM)
+if(CK_WITH_LITERT)
   find_program(RUSTC_EXECUTABLE rustc)
   if(NOT RUSTC_EXECUTABLE)
     message(
       FATAL_ERROR
-        "rustc not found. LiteRT-LM requires Rust.\nInstall rustc or disable with -DCORTEX_KERNEL_WITH_LITERT_LM=OFF")
+        "rustc not found. LiteRT-LM requires Rust.\nInstall rustc or disable with -DCK_WITH_LITERT=OFF")
   endif()
 endif()
 
@@ -18,7 +18,7 @@ else()
   message(WARNING "LiteRT cc_sdk not found at ${LITERT_SDK_DIR}; embedding backend will be unavailable.")
 endif()
 
-if(CORTEX_KERNEL_WITH_LITERT_LM)
+if(CK_WITH_LITERT)
   set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.10.2")
   set(LITERT_LM_BUILD_DIR "${CMAKE_BINARY_DIR}/litert_lm_build")
   foreach(STALE_SYMLINK protoc protoc-gen-upb protoc-gen-upbdefs)
@@ -50,7 +50,7 @@ if(CORTEX_KERNEL_WITH_LITERT_LM)
 endif()
 
 set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
-if(CORTEX_KERNEL_WITH_LITERT_LM)
+if(CK_WITH_LITERT)
   list(APPEND LITERT_SOURCES LiteRtEngine.cpp LiteRtChatCompletion.cpp
        LiteRtTextGeneration.cpp)
 endif()
@@ -86,7 +86,7 @@ target_include_directories(CortexKernelAiLiteRt PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}"
                            "${LITERT_SDK_DIR}/include"
                            "${LITERT_SDK_BUILD_DIR}")
-if(CORTEX_KERNEL_WITH_LITERT_LM)
+if(CK_WITH_LITERT)
   target_include_directories(CortexKernelAiLiteRt PRIVATE "${LITERT_LM_DIR}")
 endif()
 
@@ -95,13 +95,13 @@ target_link_libraries(CortexKernelAiLiteRt PRIVATE CortexKernelCore)
 if(TARGET litert_cc_api)
   target_link_libraries(CortexKernelAiLiteRt PRIVATE $<BUILD_INTERFACE:litert_cc_api>)
 endif()
-if(CORTEX_KERNEL_WITH_LITERT_LM)
+if(CK_WITH_LITERT)
   if(NOT TARGET litert_lm)
     message(FATAL_ERROR
-            "CORTEX_KERNEL_WITH_LITERT_LM=ON but LiteRT-LM target 'litert_lm' was not created.")
+            "CK_WITH_LITERT=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
   add_dependencies(CortexKernelAiLiteRt litert_lm)
-  target_compile_definitions(CortexKernelAiLiteRt PRIVATE CORTEX_WITH_LITERT_LM=1)
+  target_compile_definitions(CortexKernelAiLiteRt PRIVATE CK_WITH_LITERT=1)
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
