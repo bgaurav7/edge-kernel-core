@@ -3,7 +3,7 @@
 package com.cortexswarm.cortexkernel.core
 
 // Raw prompt completion without chat formatting.
-interface TextGenerationConnector: AIConnector {
+interface TextGenerationConnector: AiConnector {
     fun runGeneration(prompt: String, settings: ExecutionSettings): InferenceResult
 
     // Same streaming contract as ChatCompletionConnector.runCompletionStreaming.

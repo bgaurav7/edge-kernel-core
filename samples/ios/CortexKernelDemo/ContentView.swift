@@ -6,7 +6,7 @@
 //
 
 import CortexKernelCore
-import CortexKernelAILiteRT
+import CortexKernelAiLiteRt
 import CortexKernelMemory
 import SwiftUI
 
@@ -15,7 +15,7 @@ struct ContentView: View {
         let memoryClient = CortexKernelMemory.Memory(name: "Demo")
         let memoryLines = LanguageCode.allCases.map { memoryClient.greet(lang: $0) }.joined(separator: "\n")
         let kernelLine = Kernel().helloWorld()
-        let litertLine = LiteRTConnector().helloWorld()
+        let litertLine = LiteRtChatCompletion().helloWorld()
         return [memoryLines, kernelLine, litertLine].joined(separator: "\n\n")
     }()
 

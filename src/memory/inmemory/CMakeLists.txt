@@ -29,7 +29,7 @@ gluecodium_generate(CortexKernelMemory GENERATORS ${_gluecodium_generators}
 gluecodium_target_lime_sources(
   CortexKernelMemory
   PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../../idl/connectors/memory/inmemory/Memory.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/memory/inmemory/Memory.lime"
 )
 
 # being a cross-platform target, we enforce standards conformance on MSVC

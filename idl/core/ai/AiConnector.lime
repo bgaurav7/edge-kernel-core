@@ -2,8 +2,8 @@
 
 package com.cortexswarm.cortexkernel.core
 
-// Base type for AI connectors in the kernel registry.
-interface AIConnector {
+// Base type for Ai connectors in the kernel registry.
+interface AiConnector {
     // Canonical model id for this instance (e.g. "llama-3-8b-instruct")
     fun fetchModelId(): String
 

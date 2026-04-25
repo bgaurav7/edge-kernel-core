@@ -17,8 +17,8 @@ includeBuild("../../platforms/android") {
     dependencySubstitution {
         substitute(module("com.cortexswarm.cortexkernel:CortexKernelCore")).using(project(":CortexKernelCore"))
         substitute(module("com.cortexswarm.cortexkernel:CortexKernelMemory")).using(project(":CortexKernelMemory"))
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelAILiteRT")).using(
-            project(":CortexKernelAILiteRT"),
+        substitute(module("com.cortexswarm.cortexkernel:CortexKernelAiLiteRt")).using(
+            project(":CortexKernelAiLiteRt"),
         )
     }
 }

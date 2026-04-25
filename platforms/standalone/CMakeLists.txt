@@ -37,4 +37,4 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 OUTPUT_NAME
 # names).
 target_link_libraries(
   ${PROJECT_NAME} PRIVATE CortexKernelCore CortexKernelMemory
-                          CortexKernelAILiteRT cxxopts)
+                          CortexKernelAiLiteRt cxxopts)

@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.connectors.memory.inmemory
+package cortexkernel.memory.inmemory
 
 // Supported greeting languages.
 enum LanguageCode {
@@ -14,7 +14,7 @@ enum LanguageCode {
     FR
 }
 
-// Says hello in multiple languages. C++ implementation lives in `src/connectors/memory/inmemory/MemoryImpl.cpp`.
+// Says hello in multiple languages. C++ implementation lives in `src/memory/inmemory/MemoryImpl.cpp`.
 class Memory {
     // Creates a memory client for the given [name].
     constructor make(name: String)
