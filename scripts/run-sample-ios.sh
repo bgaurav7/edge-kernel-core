@@ -14,6 +14,18 @@ DERIVED="${ROOT}/build/ios-sample"
 # Optional: exact simulator name as shown by Xcode, e.g. iPhone 17. If unset, first iPhone Simulator from xcodebuild.
 SIM_NAME="${IOS_SIMULATOR_NAME:-}"
 
+# Match Makefile defaults for `make download-model` / `make dev i`
+MODEL_REPO="${MODEL_REPO:-litert-community/gemma-4-E2B-it-litert-lm}"
+MODEL_FILES="${MODEL_FILES:-gemma-4-E2B-it.litertlm}"
+MODELS_ROOT="${MODELS_ROOT:-${ROOT}/third_party/models}"
+if [[ -z "${MODEL_DIR_NAME:-}" ]]; then
+  MODEL_DIR_NAME="$(printf '%s' "${MODEL_REPO}" | sed 's|/|__|g')"
+fi
+SOURCE_MODEL="${MODELS_ROOT}/${MODEL_DIR_NAME}/${MODEL_FILES}"
+MODEL_BASENAME="$(basename "${MODEL_FILES}")"
+# App reads: Documents/litertlm/<MODEL_BASENAME>
+IOS_MODEL_SUBDIR="Documents/litertlm"
+
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Build sample, install on iOS Simulator, launch, stream logs. xcframeworks must exist under platforms/ios/XCFrameworks/." >&2
@@ -95,7 +107,24 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 
+if [[ ! -f "${SOURCE_MODEL}" ]]; then
+  printf '%s\n' "ERROR: LiteRT model not found at ${SOURCE_MODEL}" >&2
+  printf '%s\n' "Download it on the host, then re-run. Example: make download-model" >&2
+  exit 1
+fi
+
 xcrun simctl install booted "${APP}"
+
+CONTAINER="$(xcrun simctl get_app_container booted "${BUNDLE_ID}" data)"
+if [[ -z "${CONTAINER}" || ! -d "${CONTAINER}" ]]; then
+  printf '%s\n' "ERROR: could not resolve Simulator app data container for ${BUNDLE_ID}" >&2
+  exit 1
+fi
+
+mkdir -p "${CONTAINER}/${IOS_MODEL_SUBDIR}"
+cp "${SOURCE_MODEL}" "${CONTAINER}/${IOS_MODEL_SUBDIR}/${MODEL_BASENAME}"
+printf '%s\n' "Model staged OK: ${CONTAINER}/${IOS_MODEL_SUBDIR}/${MODEL_BASENAME}"
+
 xcrun simctl launch booted "${BUNDLE_ID}" >/dev/null
 
 exec log stream --style compact --predicate 'process == "CortexKernelDemo"' --level debug

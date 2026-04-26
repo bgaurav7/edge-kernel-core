@@ -408,6 +408,12 @@ def main() -> None:
                 items.append(resolve(src_root, arg, expected_cfg))
             i += 1
             continue
+        if arg.startswith("-Wl,-exported_symbol,") or arg.startswith("-Wl,-exported_symbols_list,"):
+            # Do not propagate Bazel's export restrictions from litert_lm_main into
+            # CortexKernel frameworks; those flags hide Gluecodium Swift symbols and
+            # break downstream app linkage.
+            i += 1
+            continue
         if arg.startswith("-Wl,"):
             # Keep linker directives in link-item order so paired directives
             # like --start-lib/--end-lib wrap the intended archive group.
@@ -449,31 +455,30 @@ if __name__ == "__main__":
   if(NOT TARGET litert_lm_link_interface)
     add_custom_target(litert_lm_link_interface DEPENDS "${_litert_lm_link_frag}")
   endif()
-  # Bootstrap for first configure; subsequent refreshes run in build graph.
-  if(NOT EXISTS "${_litert_lm_link_frag}")
-    execute_process(
-      COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" aquery --output=jsonproto
-              "mnemonic(\"CppLink\", //runtime/engine:litert_lm_main)" ${_litert_lm_aquery_extra_args}
-      WORKING_DIRECTORY "${_litert_lm_src_dir}"
-      RESULT_VARIABLE _litert_lm_aquery_rc
-      OUTPUT_VARIABLE _litert_lm_aquery_out
-      ERROR_VARIABLE _litert_lm_aquery_err)
-    if(NOT _litert_lm_aquery_rc EQUAL 0)
-      message(FATAL_ERROR "LiteRT-LM: bazel aquery failed:\n${_litert_lm_aquery_err}")
-    endif()
-    file(WRITE "${_litert_lm_aquery_json}" "${_litert_lm_aquery_out}")
-    execute_process(
-      COMMAND "${_LITERT_LM_PYTHON3}" "${_litert_lm_extract_py}" "${_litert_lm_src_dir}"
-              "${_litert_lm_aquery_json}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
-              "${_litert_lm_bazel_workspace}"
-      RESULT_VARIABLE _litert_lm_extract_rc
-      OUTPUT_VARIABLE _litert_lm_extract_out
-      ERROR_VARIABLE _litert_lm_extract_err)
-    if(NOT _litert_lm_extract_rc EQUAL 0)
-      message(
-        FATAL_ERROR
-          "LiteRT-LM: failed to extract Bazel link line for litert_lm_main.\n${_litert_lm_extract_err}")
-    endif()
+  # Refresh at configure time so generated projects (Xcode/Ninja) always snapshot
+  # the filtered link surface, even when stale fragments already exist.
+  execute_process(
+    COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" aquery --output=jsonproto
+            "mnemonic(\"CppLink\", //runtime/engine:litert_lm_main)" ${_litert_lm_aquery_extra_args}
+    WORKING_DIRECTORY "${_litert_lm_src_dir}"
+    RESULT_VARIABLE _litert_lm_aquery_rc
+    OUTPUT_VARIABLE _litert_lm_aquery_out
+    ERROR_VARIABLE _litert_lm_aquery_err)
+  if(NOT _litert_lm_aquery_rc EQUAL 0)
+    message(FATAL_ERROR "LiteRT-LM: bazel aquery failed:\n${_litert_lm_aquery_err}")
+  endif()
+  file(WRITE "${_litert_lm_aquery_json}" "${_litert_lm_aquery_out}")
+  execute_process(
+    COMMAND "${_LITERT_LM_PYTHON3}" "${_litert_lm_extract_py}" "${_litert_lm_src_dir}"
+            "${_litert_lm_aquery_json}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
+            "${_litert_lm_bazel_workspace}"
+    RESULT_VARIABLE _litert_lm_extract_rc
+    OUTPUT_VARIABLE _litert_lm_extract_out
+    ERROR_VARIABLE _litert_lm_extract_err)
+  if(NOT _litert_lm_extract_rc EQUAL 0)
+    message(
+      FATAL_ERROR
+        "LiteRT-LM: failed to extract Bazel link line for litert_lm_main.\n${_litert_lm_extract_err}")
   endif()
   if(CK_LITERTLM_DEBUG)
     message(STATUS "LiteRT-LM debug: aquery json => ${_litert_lm_aquery_json}")

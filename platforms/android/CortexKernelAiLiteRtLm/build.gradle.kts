@@ -61,6 +61,7 @@ android {
             kotlin.srcDirs(
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelAiLiteRtLm/android-kotlin-cpp/main/android-kotlin",
             )
+            jniLibs.srcDir(layout.buildDirectory.dir("litert-jni-libs"))
         }
     }
 
@@ -75,6 +76,56 @@ android {
             excludes += "**/libCortexKernelMemory.so"
         }
     }
+}
+
+val syncLiteRtRuntimeDeps by tasks.registering(Sync::class) {
+    val liteRtLmRoot = rootProject.file("../../third_party/litert_lm/LiteRT-LM-0.10.2")
+    val outRoot = layout.buildDirectory.dir("litert-jni-libs")
+    into(outRoot)
+
+    from(
+        liteRtLmRoot.resolve(
+            "bazel-out/arm64-v8a-opt/bin/_solib_arm64-v8a/" +
+                "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Uarm64/" +
+                "libGemmaModelConstraintProvider.so",
+        ),
+    ) {
+        into("arm64-v8a")
+    }
+    from(
+        liteRtLmRoot.resolve(
+            "bazel-out/x86_64-opt/bin/_solib_x86_64/" +
+                "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Ux86_U64/" +
+                "libGemmaModelConstraintProvider.so",
+        ),
+    ) {
+        into("x86_64")
+    }
+
+    doFirst {
+        val arm64Lib =
+            liteRtLmRoot.resolve(
+                "bazel-out/arm64-v8a-opt/bin/_solib_arm64-v8a/" +
+                    "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Uarm64/" +
+                    "libGemmaModelConstraintProvider.so",
+            )
+        val x86Lib =
+            liteRtLmRoot.resolve(
+                "bazel-out/x86_64-opt/bin/_solib_x86_64/" +
+                    "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Ux86_U64/" +
+                    "libGemmaModelConstraintProvider.so",
+            )
+        check(arm64Lib.isFile) {
+            "Missing LiteRT runtime dependency: ${arm64Lib}. Run: make setup-deps ai litertlm"
+        }
+        check(x86Lib.isFile) {
+            "Missing LiteRT runtime dependency: ${x86Lib}. Run: make setup-deps ai litertlm"
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(syncLiteRtRuntimeDeps)
 }
 
 kotlin {

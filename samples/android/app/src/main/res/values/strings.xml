@@ -10,4 +10,10 @@
     <string name="menu_home">Home</string>
     <string name="menu_gallery">Gallery</string>
     <string name="menu_slideshow">Slideshow</string>
+
+    <string name="chat_input_hint">Message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_status_ready">Ready. Model path: %1$s</string>
+    <string name="chat_status_thinking">Running on-device inference…</string>
+    <string name="chat_error_no_model">Model missing at %1$s. Run `make dev a` (stages model) or copy the .litertlm file there.</string>
 </resources>
