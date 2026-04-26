@@ -36,7 +36,7 @@ int main(int argc, char* argv[]) {
   std::string modelPath =
       "third_party/models/litert-community__gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm";
   std::string prompt = "What is 2 + 2? Answer in one word.";
-  std::string accelerator = "auto";
+  std::string accelerator = "cpu";
 
   // clang-format off
   options.add_options()
@@ -44,7 +44,7 @@ int main(int argc, char* argv[]) {
     ("v,version", "Print the current version number")
     ("mode", "Mode: chat|generate|embed", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
-    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (auto tries GPU -> NPU -> CPU; gpu path is enabled only for macOS LiteRT-LM Metal builds)", cxxopts::value(accelerator)->default_value("auto"))
+    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (default cpu for stable local smoke runs; auto tries GPU -> NPU -> CPU, gpu path is enabled only for macOS LiteRT-LM Metal builds)", cxxopts::value(accelerator)->default_value("cpu"))
     ("prompt", "Prompt/text for generate/embed modes", cxxopts::value(prompt)->default_value(prompt))
   ;
   // clang-format on
