@@ -68,7 +68,8 @@ if(CK_LITERT_MACOS_METAL_GPU)
   endif()
 endif()
 
-set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
+set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp
+                   LiteRtFactories.cpp)
 if(CK_WITH_LITERT)
   list(APPEND LITERT_SOURCES LiteRtEngine.cpp LiteRtChatMapping.cpp
        LiteRtChatCompletion.cpp LiteRtTextGeneration.cpp)

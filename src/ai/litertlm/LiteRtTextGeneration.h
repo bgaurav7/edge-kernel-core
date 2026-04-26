@@ -2,12 +2,12 @@
 
 #include "LiteRtEngine.h"
 
-#include <com/cortexswarm/cortexkernel/core/TextGenerationConnector.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtTextGeneration.h>
 
 namespace cortexkernel::litertlm {
 
 class LiteRtTextGeneration final
-    : public com::cortexswarm::cortexkernel::core::TextGenerationConnector {
+    : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtTextGeneration {
  public:
   struct Config {
     std::string modelId;

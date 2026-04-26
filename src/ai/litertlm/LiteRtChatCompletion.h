@@ -2,14 +2,14 @@
 
 #include "LiteRtEngine.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatCompletionConnector.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtChatCompletion.h>
 
 #include <memory>
 
 namespace cortexkernel::litertlm {
 
 class LiteRtChatCompletion final
-    : public com::cortexswarm::cortexkernel::core::ChatCompletionConnector {
+    : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtChatCompletion {
  public:
   struct Config {
     std::string modelId;

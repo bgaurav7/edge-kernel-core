@@ -2,11 +2,11 @@
 
 #include "LiteRtEmbeddingSession.h"
 
-#include <com/cortexswarm/cortexkernel/core/EmbeddingConnector.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtEmbedding.h>
 
 namespace cortexkernel::litertlm {
 
-class LiteRtEmbedding final : public com::cortexswarm::cortexkernel::core::EmbeddingConnector {
+class LiteRtEmbedding final : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtEmbedding {
  public:
   struct Config {
     std::string modelId;
