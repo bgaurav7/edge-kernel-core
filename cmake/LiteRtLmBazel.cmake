@@ -116,10 +116,9 @@ function(setup_litert_lm PLATFORM)
                     RESULT_VARIABLE _litert_lm_bazel_out_symlink_rc)
     if(NOT _litert_lm_bazel_out_symlink_rc EQUAL 0)
       message(
-        FATAL_ERROR
-          "LiteRT-LM: '${_litert_lm_src_dir}/bazel-out' exists but is not a symlink (often from a stale CMake-created tree). "
-          "Remove it and reconfigure:\n"
-          "  rm -rf \"${_litert_lm_src_dir}/bazel-out\"")
+        STATUS
+          "LiteRT-LM: removing stale non-symlink '${_litert_lm_src_dir}/bazel-out' so Bazel can recreate it.")
+      file(REMOVE_RECURSE "${_litert_lm_src_dir}/bazel-out")
     endif()
   endif()
   set_source_files_properties("${_litert_lm_build_config_h}" PROPERTIES GENERATED TRUE)
