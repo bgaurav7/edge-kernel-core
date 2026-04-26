@@ -7,10 +7,19 @@ STANDALONE_BUILD := build/standalone
 IOS_BUILD := build/ios
 PARALLEL_JOBS ?= 8
 CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
+# iOS xcframework: incremental inner trees when OFF (default ON = rm sim/device before configure)
+XCFRAMEWORK_CLEAN ?= ON
+XCFRAMEWORK_VERBOSE ?= OFF
+XCFRAMEWORK_LTO ?= OFF
+XCFRAMEWORK_SERIALIZE_INNER_BUILDS ?= ON
+XCFRAMEWORK_SIM_ARCHS ?= arm64
+XCFRAMEWORK_DEVICE_ARCHS ?= arm64
+# Optional: pin Xcode (CI), semver output dir under XCFrameworks/<ver>/
+XCFRAMEWORK_VERSION ?=
+XCODE_DEVELOPER_DIR ?=
 ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
-CLEAN_PATHS := build platforms/ios/XCFrameworks/*.xcframework
 MODEL_REPO ?= litert-community/gemma-4-E2B-it-litert-lm
 MODEL_FILES ?= gemma-4-E2B-it.litertlm
 MODEL_REF ?= main
@@ -52,11 +61,13 @@ help:
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format c         check only (no writes)"
 	@echo "  make format f         apply fixes"
-	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (override: make PARALLEL_JOBS=12 <target>)"
+	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (standalone/test/format + inner iOS Xcode builds; override: make PARALLEL_JOBS=12 <target>)"
+	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
-	@echo "  make clean            remove generated outputs (CMake/iOS/Android + samples)"
+	@echo "  make clean            full cleanup (rm -rf build/, xcframeworks, cmake-build-*, Gradle clean)"
+	@echo "  make clean <a|i|s>    scoped: Android Gradle / iOS artifacts / standalone build dir only"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make setup-deps [ai [litertlm]] download dependency groups (scalable scoped setup)"
@@ -138,6 +149,14 @@ i:
 	@if [ "$(MAKECMDGOALS)" = "i" ]; then \
 	  printf '%s\n' "Use: make dev i or make platform i" >&2; exit 1; fi
 
+s:
+	@if [ "$(MAKECMDGOALS)" = "s" ]; then \
+	  printf '%s\n' "Use: make clean s (remove $(STANDALONE_BUILD))" >&2; exit 1; fi
+
+full:
+	@if [ "$(MAKECMDGOALS)" = "full" ]; then \
+	  printf '%s\n' "Use: make clean (full cleanup)" >&2; exit 1; fi
+
 dev:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
@@ -167,7 +186,15 @@ _platform-android:
 
 _platform-ios:
 	$(MAKE) setup-deps ai litertlm
-	cmake -S platforms/ios -B $(IOS_BUILD)
+	cmake -S platforms/ios -B $(IOS_BUILD) -DCK_XCFRAMEWORK_JOBS=$(PARALLEL_JOBS) \
+		-DCK_XCFRAMEWORK_CLEAN=$(XCFRAMEWORK_CLEAN) \
+		-DCK_XCFRAMEWORK_VERBOSE=$(XCFRAMEWORK_VERBOSE) \
+		-DCK_XCFRAMEWORK_LTO=$(XCFRAMEWORK_LTO) \
+		-DCK_XCFRAMEWORK_SERIALIZE_INNER_BUILDS=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) \
+		-DCK_XCFRAMEWORK_SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) \
+		-DCK_XCFRAMEWORK_DEVICE_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) \
+		$(if $(strip $(XCFRAMEWORK_VERSION)),-DCK_XCFRAMEWORK_VERSION=$(XCFRAMEWORK_VERSION)) \
+		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DCK_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
 .PHONY: setup-deps ai download-model
@@ -208,9 +235,36 @@ ios:
 android:
 	@$(MAKE) platform a
 
-.PHONY: clean
+.PHONY: clean _clean-android _clean-ios _clean-standalone _clean-full
 clean:
-	rm -rf $(CLEAN_PATHS)
-	@cd "$(CURDIR)" && find . -maxdepth 1 -type d -name 'cmake-build-*' -exec rm -rf {} +
+	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
+	_s="$(filter s,$(MAKECMDGOALS))"; \
+	_n=0; [ -n "$$_a" ] && _n=$$((_n+1)); [ -n "$$_i" ] && _n=$$((_n+1)); \
+	[ -n "$$_s" ] && _n=$$((_n+1)); \
+	if [ $$_n -gt 1 ]; then \
+	  printf '%s\n' "Specify only one of a, i, s after clean (plain \`make clean\` is full cleanup)." >&2; exit 1; \
+	fi; \
+	if [ $$_n -eq 1 ]; then \
+	  if [ -n "$$_a" ]; then $(MAKE) _clean-android; \
+	  elif [ -n "$$_i" ]; then $(MAKE) _clean-ios; \
+	  else $(MAKE) _clean-standalone; fi; \
+	else \
+	  $(MAKE) _clean-full; \
+	fi
+
+_clean-android:
 	cd $(ANDROID_DIR) && ./gradlew clean
 	cd $(SAMPLE_ANDROID_DIR) && ./gradlew clean
+
+_clean-ios:
+	rm -rf "$(CURDIR)/$(IOS_BUILD)" "$(CURDIR)/build/xcframework"
+	@find "$(CURDIR)/platforms/ios/XCFrameworks" -name '*.xcframework' -exec rm -rf {} + 2>/dev/null || true
+
+_clean-standalone:
+	rm -rf "$(CURDIR)/$(STANDALONE_BUILD)"
+
+_clean-full:
+	rm -rf "$(CURDIR)/build"
+	@cd "$(CURDIR)" && find . -maxdepth 1 -type d -name 'cmake-build-*' -exec rm -rf {} +
+	@find "$(CURDIR)/platforms/ios/XCFrameworks" -name '*.xcframework' -exec rm -rf {} + 2>/dev/null || true
+	$(MAKE) _clean-android
