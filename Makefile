@@ -29,7 +29,7 @@ MODEL_DIR_NAME ?= $(subst /,__,$(MODEL_REPO))
 DEV_MODEL_PATH ?= $(MODELS_ROOT)/$(MODEL_DIR_NAME)/$(MODEL_FILES)
 
 # Default args for `make dev` (standalone CLI run; see platforms/standalone/src/main.cpp / cxxopts)
-DEV_ARGS ?= --mode chat --model-path $(DEV_MODEL_PATH) --accelerator cpu
+DEV_ARGS ?= --mode chat --model-path $(DEV_MODEL_PATH) --accelerator auto
 
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).

@@ -42,18 +42,10 @@ LiteRtEngine::LiteRtEngine(const EngineConfig& config) : config_(config) {
     return ::litert::lm::EngineFactory::CreateDefault(std::move(*settings));
   };
 
-  const bool is_auto =
-      config.accelerator ==
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::AUTO;
-
   std::vector<::litert::lm::Backend> backend_attempts;
-  if (is_auto) {
-    // AUTO policy: prefer fastest accelerators first and gracefully fall back.
-    backend_attempts = {::litert::lm::Backend::GPU, ::litert::lm::Backend::NPU,
-                        ::litert::lm::Backend::CPU};
-  } else {
-    backend_attempts = {toBackend(config.accelerator)};
-  }
+  // AUTO currently resolves via toBackend() to a conservative backend (CPU),
+  // so it follows the same deterministic path as explicit CPU.
+  backend_attempts = {toBackend(config.accelerator)};
 
   absl::Status last_error = absl::UnknownError("No backend attempt made.");
   for (const auto backend : backend_attempts) {
@@ -64,7 +56,8 @@ LiteRtEngine::LiteRtEngine(const EngineConfig& config) : config_(config) {
       return;
     }
     last_error = engine.status();
-    if (!is_auto) {
+    if (config.accelerator !=
+        com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::AUTO) {
 #if defined(__APPLE__) && !TARGET_OS_IPHONE
       const bool gpu_requested = backend == ::litert::lm::Backend::GPU;
       if (gpu_requested && config.allowFallback) {
