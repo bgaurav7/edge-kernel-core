@@ -4,7 +4,7 @@ import android.app.Application
 
 /**
  * Loads native libraries before JNI. Names match CMake `OUTPUT_NAME` for Android
- * (`connectors/memory/inmemory`, `core/kernel`, `connectors/ai/litert`).
+ * (`CortexKernelMemory`, `CortexKernelCore`, `CortexKernelAiLiteRt` from CMake).
  */
 class CortexKernelDemoApplication : Application() {
     override fun onCreate() {

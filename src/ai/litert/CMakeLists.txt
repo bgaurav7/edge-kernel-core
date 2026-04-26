@@ -1,11 +1,84 @@
-if(ANDROID)
-  add_library(CortexKernelAiLiteRt SHARED LiteRtChatCompletion.cpp)
-  set_target_properties(CortexKernelAiLiteRt PROPERTIES OUTPUT_NAME
-                                                        CortexKernelAiLiteRt)
-elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(CortexKernelAiLiteRt SHARED LiteRtChatCompletion.cpp)
+option(CK_WITH_LITERT "Enable LiteRT-LM text generation" ON)
+
+if(CK_WITH_LITERT)
+  find_program(RUSTC_EXECUTABLE rustc)
+  if(NOT RUSTC_EXECUTABLE)
+    message(
+      FATAL_ERROR
+        "rustc not found. LiteRT-LM requires Rust.\nInstall rustc or disable with -DCK_WITH_LITERT=OFF")
+  endif()
+endif()
+
+set(LITERT_THIRD_PARTY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../third_party")
+
+if(CK_WITH_LITERT)
+  set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.10.2")
+  if(NOT EXISTS "${LITERT_LM_DIR}/WORKSPACE")
+    message(FATAL_ERROR
+            "LiteRT-LM source not found at ${LITERT_LM_DIR}. Run: make setup-deps")
+  endif()
+
+  # Removed legacy litert_cc_sdk + add_subdirectory wiring: LiteRT-LM now builds through Bazel.
+  # Removed LITERTLM_TOOLCHAIN_ARGS/CORTEXKERNEL_LITERTLM_HOST_PREBUILD host prebuild shortcut; Bazel-only build.
+  include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/LiteRtLmBazel.cmake")
+
+  set(_ck_litert_lm_detected_platform "MACOS")
+  if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+    set(_ck_litert_lm_detected_platform "ANDROID")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    if(CMAKE_OSX_SYSROOT MATCHES "iphonesimulator")
+      set(_ck_litert_lm_detected_platform "IOS_SIM")
+    else()
+      set(_ck_litert_lm_detected_platform "IOS_DEVICE")
+    endif()
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(_ck_litert_lm_detected_platform "MACOS")
+  endif()
+
+  # Override for CI/troubleshooting. Valid values: MACOS, ANDROID, IOS_DEVICE, IOS_SIM.
+  set(CK_LITERT_LM_PLATFORM
+      "${_ck_litert_lm_detected_platform}"
+      CACHE STRING "LiteRT-LM build platform override (MACOS, ANDROID, IOS_DEVICE, IOS_SIM).")
+  set(_ck_litert_lm_valid_platforms MACOS ANDROID IOS_DEVICE IOS_SIM)
+  list(FIND _ck_litert_lm_valid_platforms "${CK_LITERT_LM_PLATFORM}" _ck_litert_lm_platform_index)
+  if(_ck_litert_lm_platform_index EQUAL -1)
+    message(FATAL_ERROR
+            "Invalid CK_LITERT_LM_PLATFORM='${CK_LITERT_LM_PLATFORM}'. "
+            "Expected one of: MACOS, ANDROID, IOS_DEVICE, IOS_SIM.")
+  endif()
+
+  setup_litert_lm("${CK_LITERT_LM_PLATFORM}")
+  # Abseil objects come from the LiteRT-LM Bazel link surface (lts_20260107), not a second CMake package.
+  set(absl_FOUND TRUE)
+  set(ABSL_FOUND TRUE)
+endif()
+
+if(CK_LITERT_MACOS_METAL_GPU)
+  if(NOT CK_WITH_LITERT)
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON requires CK_WITH_LITERT=ON.")
+  endif()
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON is supported only on macOS hosts.")
+  endif()
+  if(NOT CK_LITERT_LM_PLATFORM STREQUAL "MACOS")
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON requires CK_LITERT_LM_PLATFORM=MACOS.")
+  endif()
+endif()
+
+set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
+if(CK_WITH_LITERT)
+  list(APPEND LITERT_SOURCES LiteRtEngine.cpp LiteRtChatMapping.cpp
+       LiteRtChatCompletion.cpp LiteRtTextGeneration.cpp)
+endif()
+
+if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
+  add_library(CortexKernelAiLiteRt SHARED ${LITERT_SOURCES})
+  set_target_properties(CortexKernelAiLiteRt PROPERTIES OUTPUT_NAME CortexKernelAiLiteRt)
 else()
-  add_library(CortexKernelAiLiteRt STATIC LiteRtChatCompletion.cpp)
+  add_library(CortexKernelAiLiteRt STATIC ${LITERT_SOURCES})
 endif()
 
 set_target_properties(
@@ -25,9 +98,40 @@ gluecodium_generate(CortexKernelAiLiteRt GENERATORS ${_gluecodium_generators}
 
 gluecodium_target_lime_sources(
   CortexKernelAiLiteRt PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litert/LiteRt.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litert/LiteRt.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litert/LiteRtSettings.lime")
+
+target_include_directories(CortexKernelAiLiteRt PRIVATE
+                           "${CMAKE_CURRENT_LIST_DIR}")
+if(CK_WITH_LITERT)
+  target_include_directories(CortexKernelAiLiteRt PRIVATE "${LITERT_LM_DIR}")
+endif()
 
 target_link_libraries(CortexKernelAiLiteRt PRIVATE CortexKernelCore)
+
+if(CK_WITH_LITERT)
+  if(NOT TARGET litert_lm)
+    message(FATAL_ERROR
+            "CK_WITH_LITERT=ON but LiteRT-LM target 'litert_lm' was not created.")
+  endif()
+  # Order: Bazel must populate bazel-out/... and workspace bazel-* includes before compiling.
+  add_dependencies(CortexKernelAiLiteRt litert_lm_bazel_build litert_lm)
+  target_link_libraries(CortexKernelAiLiteRt PRIVATE litert_lm)
+  target_compile_definitions(CortexKernelAiLiteRt PRIVATE CK_WITH_LITERT=1)
+endif()
+
+if(CK_LITERT_MACOS_METAL_GPU)
+  find_library(METAL_FRAMEWORK Metal)
+  find_library(FOUNDATION_FRAMEWORK Foundation)
+  if(NOT METAL_FRAMEWORK OR NOT FOUNDATION_FRAMEWORK)
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON requires Metal and Foundation frameworks.")
+  endif()
+  target_link_libraries(CortexKernelAiLiteRt PRIVATE ${METAL_FRAMEWORK}
+                                                    ${FOUNDATION_FRAMEWORK})
+  target_compile_definitions(CortexKernelAiLiteRt
+                             PRIVATE CK_LITERT_MACOS_METAL_GPU=1)
+endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   gluecodium_target_link_frameworks(

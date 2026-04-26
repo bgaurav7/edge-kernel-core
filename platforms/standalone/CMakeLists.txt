@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 project(CortexKernelStandalone LANGUAGES CXX)
 
 # --- Import tools ----
@@ -36,5 +39,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 OUTPUT_NAME
 # Same names as root CMake add_library targets (not PackageProject import
 # names).
 target_link_libraries(
-  ${PROJECT_NAME} PRIVATE CortexKernelCore CortexKernelMemory
-                          CortexKernelAiLiteRt cxxopts)
+  ${PROJECT_NAME}
+  PRIVATE CortexKernelCore
+          CortexKernelMemory
+          CortexKernelAiLiteRt
+          cxxopts)
+
+target_include_directories(
+  ${PROJECT_NAME}
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litert")

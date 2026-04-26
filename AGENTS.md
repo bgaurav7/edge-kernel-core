@@ -24,7 +24,6 @@ cortexkernel/
 │   └── standalone/             # CMake CLI: src/main.cpp using cxxopts
 ├── test/                       # doctest suite — CMake subproject covering all three libraries
 ├── cmake/                      # CPM.cmake bootstrap, tools.cmake (sanitizers/ccache), plist template
-├── all/                        # Meta-project: standalone + test + docs in one configure
 ├── docs/                       # Doxygen + m.css docs; GenerateDocs CMake target
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
@@ -148,13 +147,6 @@ Or `cd platforms/android && ./gradlew assembleRelease`. Requires Android SDK wit
 ```bash
 make dev i   # iOS: platform i, then xcodebuild + Simulator + foreground logs
 make dev a   # Android: platform a, then Gradle install + foreground logcat
-```
-
-### All targets at once (standalone + tests + docs)
-
-```bash
-cmake -S all -B build
-cmake --build build
 ```
 
 ### Running tests
