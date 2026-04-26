@@ -1,10 +1,13 @@
 #include "LiteRtChatCompletion.h"
 
+#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 
 #include <iostream>
 
 #ifdef CK_WITH_LITERT
+#include "LiteRtChatMapping.h"
+
 #include "runtime/conversation/conversation.h"
 #endif
 
@@ -26,38 +29,49 @@ std::unordered_map<std::string, std::string> LiteRtChatCompletion::fetch_attribu
 
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_completion(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings&) {
+    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
 #ifndef CK_WITH_LITERT
   (void)history;
+  (void)settings;
   return errorResult("LiteRT-LM not compiled in");
 #else
   if (history.empty()) {
     return errorResult("history must not be empty");
   }
-  auto config = ::litert::lm::ConversationConfig::CreateDefault(engine_->engine());
-  if (!config.ok()) {
-    return errorResult(std::string(config.status().message()));
+  try {
+    const auto preface = BuildLiteRtPreface(history, settings);
+    auto session_config = ::litert::lm::SessionConfig::CreateDefault();
+    auto builder = ::litert::lm::ConversationConfig::Builder()
+                       .SetSessionConfig(session_config)
+                       .SetPreface(preface);
+    auto cfg = builder.Build(engine_->engine());
+    if (!cfg.ok()) {
+      return errorResult(std::string(cfg.status().message()));
+    }
+    auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *cfg);
+    if (!conv.ok()) {
+      return errorResult(std::string(conv.status().message()));
+    }
+    const int last_idx = static_cast<int>(history.size()) - 1;
+    for (int i = 0; i < last_idx; ++i) {
+      if (history[static_cast<size_t>(i)].role ==
+          com::cortexswarm::cortexkernel::core::ChatRole::SYSTEM) {
+        continue;
+      }
+      auto resp = (*conv)->SendMessage(ToLiteRtMessage(history[static_cast<size_t>(i)]));
+      if (!resp.ok()) {
+        return errorResult(std::string(resp.status().message()));
+      }
+    }
+    auto response = (*conv)->SendMessage(
+        ToLiteRtMessage(history[static_cast<size_t>(last_idx)]));
+    if (!response.ok()) {
+      return errorResult(std::string(response.status().message()));
+    }
+    return MessageToInferenceResult(*response);
+  } catch (const std::exception& e) {
+    return errorResult(e.what());
   }
-  auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *config);
-  if (!conv.ok()) {
-    return errorResult(std::string(conv.status().message()));
-  }
-
-  ::litert::lm::Message user_msg;
-  user_msg["role"] = "user";
-  user_msg["content"] = "TODO: map ChatMessage.parts to LiteRT-LM Message";
-
-  auto response = (*conv)->SendMessage(user_msg);
-  if (!response.ok()) {
-    return errorResult(std::string(response.status().message()));
-  }
-
-  com::cortexswarm::cortexkernel::core::InferenceResult result;
-  result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::STOP;
-  if ((*response).contains("content") && (*response)["content"].is_string()) {
-    result.text = (*response)["content"].get<std::string>();
-  }
-  return result;
 #endif
 }
 
