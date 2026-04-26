@@ -52,16 +52,16 @@ std::string urlToPath(const std::string& url) {
 }
 
 #ifdef CK_WITH_LITERT
-litert::lm::Backend toBackend(
+::litert::lm::Backend toBackend(
     com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator accelerator) {
   using com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator;
   if (accelerator == LiteRtAccelerator::CPU) {
-    return litert::lm::Backend::CPU;
+    return ::litert::lm::Backend::CPU;
   }
   if (accelerator == LiteRtAccelerator::NPU) {
-    return litert::lm::Backend::NPU;
+    return ::litert::lm::Backend::NPU;
   }
-  return litert::lm::Backend::GPU;
+  return ::litert::lm::Backend::GPU;
 }
 #endif
 

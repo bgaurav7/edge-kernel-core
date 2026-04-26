@@ -12,7 +12,8 @@
 int main(int argc, char* argv[]) {
   cxxopts::Options options(*argv, "CortexKernel LiteRt smoke utility");
   std::string mode = "chat";
-  std::string modelPath = "third_party/models/gemma-4-E2B-it.litertlm";
+  std::string modelPath =
+      "third_party/models/litert-community__gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm";
   std::string prompt = "What is 2 + 2? Answer in one word.";
 
   // clang-format off

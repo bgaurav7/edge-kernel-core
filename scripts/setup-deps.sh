@@ -3,6 +3,8 @@ set -euo pipefail
 
 LITERT_LM_VERSION=0.10.2
 LITERT_LM_ZIP_SHA256="070057a9805fc15485628f56808eff0b0da618563c5985a96b234c98ac27f3c8"
+LITERT_CC_SDK_VERSION=v2.1.4
+LITERT_CC_SDK_SHA256="7bbacd6cd119742267125656a3d0b2b9a23e501608e35856e0171968b6b0b507"
 THIRD_PARTY_DIR="third_party"
 DOWNLOAD_DIR="${THIRD_PARTY_DIR}/.downloads"
 LITERT_LM_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-${LITERT_LM_VERSION}"
@@ -72,7 +74,22 @@ maybe_git_lfs_pull() {
 
 mkdir -p "${THIRD_PARTY_DIR}/litert_lm" "${DOWNLOAD_DIR}"
 
+setup_litert_cc_sdk_headers() {
+  # Release zip is cached next to other third-party archives (e.g. v0.10.2.zip).
+  mkdir -p "${DOWNLOAD_DIR}"
+  local zip_path="${DOWNLOAD_DIR}/litert_cc_sdk_${LITERT_CC_SDK_VERSION}.zip"
+  download_if_missing "$zip_path" \
+    "https://github.com/google-ai-edge/LiteRT/releases/download/${LITERT_CC_SDK_VERSION}/litert_cc_sdk.zip"
+  verify_sha256 "$zip_path" "${LITERT_CC_SDK_SHA256}"
+  rm -rf "${THIRD_PARTY_DIR}/litert_cc_sdk"
+  unzip -q "$zip_path" -d "${THIRD_PARTY_DIR}/litert_cc_sdk"
+  find "${THIRD_PARTY_DIR}/litert_cc_sdk" \
+    \( -name "*.so" -o -name "*.a" -o -name "*.dylib" \) -delete
+}
+
 setup_ai_litert() {
+  echo "==> Downloading LiteRT cc SDK headers (${LITERT_CC_SDK_VERSION})..."
+  setup_litert_cc_sdk_headers
   echo "==> Downloading LiteRT-LM ${LITERT_LM_VERSION}..."
   download_if_missing "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "https://github.com/google-ai-edge/LiteRT-LM/archive/refs/tags/v${LITERT_LM_VERSION}.zip"
   verify_sha256 "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "${LITERT_LM_ZIP_SHA256}"

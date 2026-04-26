@@ -19,23 +19,38 @@ if(CK_WITH_LITERT)
   endif()
 
   # Removed legacy litert_cc_sdk + add_subdirectory wiring: LiteRT-LM now builds through Bazel.
-  # Removed LITERTLM_TOOLCHAIN_ARGS/CORTEXKERNEL_LITERTLM_HOST_PREBUILD hack: no patch-based prebuild path.
+  # Removed LITERTLM_TOOLCHAIN_ARGS/CORTEXKERNEL_LITERTLM_HOST_PREBUILD host prebuild shortcut; Bazel-only build.
   include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/LiteRtLmBazel.cmake")
 
-  set(CK_LITERT_LM_PLATFORM "MACOS")
+  set(_ck_litert_lm_detected_platform "MACOS")
   if(CMAKE_SYSTEM_NAME STREQUAL "Android")
-    set(CK_LITERT_LM_PLATFORM "ANDROID")
+    set(_ck_litert_lm_detected_platform "ANDROID")
   elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     if(CMAKE_OSX_SYSROOT MATCHES "iphonesimulator")
-      set(CK_LITERT_LM_PLATFORM "IOS_SIM")
+      set(_ck_litert_lm_detected_platform "IOS_SIM")
     else()
-      set(CK_LITERT_LM_PLATFORM "IOS_DEVICE")
+      set(_ck_litert_lm_detected_platform "IOS_DEVICE")
     endif()
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    set(CK_LITERT_LM_PLATFORM "MACOS")
+    set(_ck_litert_lm_detected_platform "MACOS")
+  endif()
+
+  # Override for CI/troubleshooting. Valid values: MACOS, ANDROID, IOS_DEVICE, IOS_SIM.
+  set(CK_LITERT_LM_PLATFORM
+      "${_ck_litert_lm_detected_platform}"
+      CACHE STRING "LiteRT-LM build platform override (MACOS, ANDROID, IOS_DEVICE, IOS_SIM).")
+  set(_ck_litert_lm_valid_platforms MACOS ANDROID IOS_DEVICE IOS_SIM)
+  list(FIND _ck_litert_lm_valid_platforms "${CK_LITERT_LM_PLATFORM}" _ck_litert_lm_platform_index)
+  if(_ck_litert_lm_platform_index EQUAL -1)
+    message(FATAL_ERROR
+            "Invalid CK_LITERT_LM_PLATFORM='${CK_LITERT_LM_PLATFORM}'. "
+            "Expected one of: MACOS, ANDROID, IOS_DEVICE, IOS_SIM.")
   endif()
 
   setup_litert_lm("${CK_LITERT_LM_PLATFORM}")
+  # Abseil objects come from the LiteRT-LM Bazel link surface (lts_20260107), not a second CMake package.
+  set(absl_FOUND TRUE)
+  set(ABSL_FOUND TRUE)
 endif()
 
 set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
@@ -84,7 +99,8 @@ if(CK_WITH_LITERT)
     message(FATAL_ERROR
             "CK_WITH_LITERT=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
-  add_dependencies(CortexKernelAiLiteRt litert_lm)
+  # Order: Bazel must populate bazel-out/... and workspace bazel-* includes before compiling.
+  add_dependencies(CortexKernelAiLiteRt litert_lm_bazel_build litert_lm)
   target_link_libraries(CortexKernelAiLiteRt PRIVATE litert_lm)
   target_compile_definitions(CortexKernelAiLiteRt PRIVATE CK_WITH_LITERT=1)
 endif()

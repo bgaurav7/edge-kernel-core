@@ -30,23 +30,26 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::run_
   (void)prompt;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  auto config = litert::lm::ConversationConfig::CreateDefault(engine_->engine());
+  auto config = ::litert::lm::ConversationConfig::CreateDefault(engine_->engine());
   if (!config.ok()) {
     return errorResult(std::string(config.status().message()));
   }
-  auto conv = litert::lm::Conversation::Create(engine_->engine(), **config);
+  auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *config);
   if (!conv.ok()) {
     return errorResult(std::string(conv.status().message()));
   }
-  auto response =
-      (*conv)->SendMessage(litert::lm::JsonMessage{{"role", "user"}, {"content", prompt}});
+  ::litert::lm::Message user_msg;
+  user_msg["role"] = "user";
+  user_msg["content"] = prompt;
+  auto response = (*conv)->SendMessage(user_msg);
   if (!response.ok()) {
     return errorResult(std::string(response.status().message()));
   }
   com::cortexswarm::cortexkernel::core::InferenceResult result;
   result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::STOP;
-  result.text = (*std::get_if<litert::lm::JsonMessage>(&(*response)))["content"]
-                    .template get<std::string>();
+  if ((*response).contains("content") && (*response)["content"].is_string()) {
+    result.text = (*response)["content"].get<std::string>();
+  }
   return result;
 #endif
 }
