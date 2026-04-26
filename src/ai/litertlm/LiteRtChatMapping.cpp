@@ -1,6 +1,6 @@
 #include "LiteRtChatMapping.h"
 
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
 
 #include "LiteRtUtils.h"
 
@@ -262,4 +262,4 @@ InferenceResult MessageToInferenceResult(const Message& Json) {
 
 }  // namespace cortexkernel::litertlm
 
-#endif  // CK_WITH_LITERT
+#endif  // CK_WITH_LITERTLM

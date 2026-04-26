@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
 #include "runtime/engine/engine.h"  // ::litert::lm::Engine
 #endif
 
@@ -27,7 +27,7 @@ struct EngineConfig {
   int waitTimeoutSeconds = 30;
 };
 
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
 class LiteRtEngine {
  public:
   explicit LiteRtEngine(const EngineConfig& config);

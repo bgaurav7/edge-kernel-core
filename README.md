@@ -58,7 +58,7 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 - Bazel toolchain on `PATH` (**Bazelisk preferred**) — LiteRT-LM is built via Bazel
   and iOS xcframework packaging invokes `bazel` directly, so ensure a `bazel`
   command exists (native Bazel install or Bazelisk shim/symlink)
-- `rustc` on `PATH` — required when `CK_WITH_LITERT=ON` (default)
+- `rustc` on `PATH` — required when `CK_WITH_LITERTLM=ON` (default)
 - `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` / `scripts/download-model.sh`
 - Doxygen (for `make docs`) and clang-tidy (for `make tidy`) must be installed
   and available on `PATH` (macOS/Homebrew example: `brew install doxygen llvm`)

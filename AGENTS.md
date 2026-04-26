@@ -90,7 +90,7 @@ All paths are synchronous in-process calls. No IPC, network, or threading in cur
 - Bazel toolchain on `PATH` (**Bazelisk preferred**) — required for LiteRT-LM builds.
   Ensure a `bazel` command exists as well (iOS xcframework packaging currently
   invokes `bazel` directly).
-- `rustc` on `PATH` — required when `CK_WITH_LITERT=ON` (default)
+- `rustc` on `PATH` — required when `CK_WITH_LITERTLM=ON` (default)
 - `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` and model download scripts
 - Gluecodium published to Maven Local **once** after CPM first downloads it:
 
@@ -239,7 +239,7 @@ make format f       # apply fixes
 
 7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 
-8. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `CK_WITH_LITERT=ON` builds.
+8. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `CK_WITH_LITERTLM=ON` builds.
 
 9. **Android LiteRT-LM requires `ANDROID_NDK_HOME`** — the Bazel bridge validates NDK location/version and fails early if unset or invalid.
 

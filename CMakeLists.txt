@@ -16,7 +16,7 @@ project(
 
 # macOS-only LiteRT-LM GPU path (Metal-backed through LiteRT-LM/Bazel). Keep
 # OFF by default to preserve CPU-first behavior across all platforms.
-option(CK_LITERT_MACOS_METAL_GPU
+option(CK_LITERTLM_MACOS_METAL_GPU
        "Enable macOS LiteRT-LM GPU acceleration via Metal delegate" OFF)
 
 # ---- Include guards ----
@@ -35,7 +35,7 @@ endif()
 # Only enable Objective-C/Objective-C++ when explicitly opting into macOS
 # LiteRT-LM GPU support. This avoids expanding language/toolchain surfaces on
 # non-macOS and CPU-only builds.
-if(CK_LITERT_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+if(CK_LITERTLM_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
   enable_language(OBJC OBJCXX)
 endif()
 

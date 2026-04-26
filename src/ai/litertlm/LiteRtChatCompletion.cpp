@@ -5,7 +5,7 @@
 
 #include <iostream>
 
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
 #include "LiteRtChatMapping.h"
 
 #include "runtime/conversation/conversation.h"
@@ -14,7 +14,7 @@
 namespace cortexkernel::litertlm {
 
 LiteRtChatCompletion::LiteRtChatCompletion(const Config& config) : config_(config) {
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
   engine_ = std::make_shared<LiteRtEngine>(config.engineConfig);
 #endif
 }
@@ -30,7 +30,7 @@ std::unordered_map<std::string, std::string> LiteRtChatCompletion::fetch_attribu
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_completion(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
-#ifndef CK_WITH_LITERT
+#ifndef CK_WITH_LITERTLM
   (void)history;
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");

@@ -79,8 +79,8 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 ## 4. CMake Conventions
 
 - **No in-source builds** — enforced by `FATAL_ERROR` in root `CMakeLists.txt`. Always configure with `-B build/<subdir>`.
-- **Feature flag prefix:** use `CK_*` for project feature toggles (for example `CK_WITH_LITERT`).
-- **LiteRT-LM toolchain expectations:** with `CK_WITH_LITERT=ON` (default), builds require `rustc` plus Bazel tooling (`bazelisk` preferred) on `PATH`; ensure a `bazel` command is available because iOS packaging currently invokes `bazel` directly.
+- **Feature flag prefix:** use `CK_*` for project feature toggles (for example `CK_WITH_LITERTLM`).
+- **LiteRT-LM toolchain expectations:** with `CK_WITH_LITERTLM=ON` (default), builds require `rustc` plus Bazel tooling (`bazelisk` preferred) on `PATH`; ensure a `bazel` command is available because iOS packaging currently invokes `bazel` directly.
 - **LiteRT-LM dependency bootstrap:** run `make setup-deps ai litertlm` before LiteRT-enabled builds; this repo expects pinned LiteRT-LM sources under `third_party/litert_lm/`.
 - **Compiler flags on library targets:** use `PRIVATE` for implementation-only flags (e.g. MSVC `/permissive-`) unless consumers must see them.
 - **Test-only propagation:** warning flags in `test/CMakeLists.txt` use `PUBLIC` on statically linked library targets so the same strictness applies when tests link them. If adding new consumers of those targets, reconsider propagation vs `PRIVATE`.
