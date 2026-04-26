@@ -253,6 +253,7 @@ clean:
 	fi
 
 _clean-android:
+	@find "$(CURDIR)/third_party/litert_lm" -mindepth 1 -maxdepth 1 -type d -name 'LiteRT-LM-*' -exec rm -rf "{}/bazel-out" + 2>/dev/null || true
 	cd $(ANDROID_DIR) && ./gradlew clean
 	cd $(SAMPLE_ANDROID_DIR) && ./gradlew clean
 
