@@ -18,7 +18,9 @@ add_custom_target(
     -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64
     -DCMAKE_Swift_COMPILER_FORCED=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=OFF
     -DCMAKE_SUPPRESS_REGENERATION=ON
-    -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO)
+    -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO
+    -DCMAKE_XCODE_ATTRIBUTE_ENABLE_PARALLEL_BUILD=YES
+    -DCMAKE_XCODE_ATTRIBUTE_PARALLELIZE_TARGETS=YES)
 
 add_custom_target(
   configure_xcframework_device
@@ -28,19 +30,45 @@ add_custom_target(
     -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64
     -DCMAKE_Swift_COMPILER_FORCED=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=OFF
     -DCMAKE_SUPPRESS_REGENERATION=ON
-    -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO)
+    -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO
+    -DCMAKE_XCODE_ATTRIBUTE_ENABLE_PARALLEL_BUILD=YES
+    -DCMAKE_XCODE_ATTRIBUTE_PARALLELIZE_TARGETS=YES)
 
 add_custom_target(
-  build_xcframework_sim
+  build_core_sim
   COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_SIM_BUILD_DIR}" --config
-          Release --parallel
+          Release --parallel --target CortexKernelCore
   DEPENDS configure_xcframework_sim)
 
 add_custom_target(
-  build_xcframework_device
+  build_memory_sim
+  COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_SIM_BUILD_DIR}" --config
+          Release --parallel --target CortexKernelMemory
+  DEPENDS configure_xcframework_sim build_core_sim)
+
+add_custom_target(
+  build_ai_sim
+  COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_SIM_BUILD_DIR}" --config
+          Release --parallel --target CortexKernelAiLiteRtLm
+  DEPENDS configure_xcframework_sim build_memory_sim)
+
+add_custom_target(
+  build_core_device
   COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_DEV_BUILD_DIR}" --config
-          Release --parallel
+          Release --parallel --target CortexKernelCore
   DEPENDS configure_xcframework_device)
+
+add_custom_target(
+  build_memory_device
+  COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_DEV_BUILD_DIR}" --config
+          Release --parallel --target CortexKernelMemory
+  DEPENDS configure_xcframework_device build_core_device)
+
+add_custom_target(
+  build_ai_device
+  COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_DEV_BUILD_DIR}" --config
+          Release --parallel --target CortexKernelAiLiteRtLm
+  DEPENDS configure_xcframework_device build_memory_device)
 
 add_custom_target(
   package_cortexkernel_core_xcframework
@@ -53,7 +81,7 @@ add_custom_target(
     -framework
     "${CK_XCFRAMEWORK_DEV_BUILD_DIR}/src/core/Release-iphoneos/CortexKernelCore.framework"
     -output "${CK_XCFRAMEWORK_OUT_DIR}/CortexKernelCore.xcframework"
-  DEPENDS build_xcframework_sim build_xcframework_device)
+  DEPENDS build_core_sim build_core_device)
 
 add_custom_target(
   package_cortexkernel_memory_xcframework
@@ -66,7 +94,7 @@ add_custom_target(
     -framework
     "${CK_XCFRAMEWORK_DEV_BUILD_DIR}/src/memory/inmemory/Release-iphoneos/CortexKernelMemory.framework"
     -output "${CK_XCFRAMEWORK_OUT_DIR}/CortexKernelMemory.xcframework"
-  DEPENDS build_xcframework_sim build_xcframework_device)
+  DEPENDS build_memory_sim build_memory_device)
 
 add_custom_target(
   package_cortexkernel_ai_litertlm_xcframework
@@ -80,14 +108,11 @@ add_custom_target(
     "${CK_XCFRAMEWORK_DEV_BUILD_DIR}/src/ai/litertlm/Release-iphoneos/CortexKernelAiLiteRtLm.framework"
     -output
     "${CK_XCFRAMEWORK_OUT_DIR}/CortexKernelAiLiteRtLm.xcframework"
-  DEPENDS build_xcframework_sim build_xcframework_device)
+  DEPENDS build_ai_sim build_ai_device)
 
 add_custom_target(
-  package_xcframeworks
-  DEPENDS package_cortexkernel_core_xcframework
-          package_cortexkernel_memory_xcframework
-          package_cortexkernel_ai_litertlm_xcframework)
-
-add_custom_target(
-  build_xcframeworks
-  DEPENDS package_xcframeworks)
+  build_xcframeworks)
+add_dependencies(
+  build_xcframeworks package_cortexkernel_core_xcframework
+  package_cortexkernel_memory_xcframework
+  package_cortexkernel_ai_litertlm_xcframework)
