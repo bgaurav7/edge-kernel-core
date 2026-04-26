@@ -36,7 +36,7 @@ function(setup_litert_lm PLATFORM)
     message(FATAL_ERROR "python3 not found; required to parse Bazel aquery link line.")
   endif()
 
-  set(_bazel_targets "//runtime/engine:litert_lm_lib")
+  set(_bazel_targets "//runtime/engine:litert_lm_lib" "//runtime/engine:litert_lm_main")
   set(_bazel_args
       build
       --compilation_mode=opt
@@ -81,8 +81,36 @@ function(setup_litert_lm PLATFORM)
               "LiteRT-LM requires Android NDK r28b or newer. Found: ${_android_ndk_version}. "
               "Set ANDROID_NDK_HOME correctly.")
     endif()
-    list(APPEND _bazel_args --config=android_arm64)
-    set(_bazel_out_prefix "bazel-out/arm64-v8a-opt/bin")
+    if(DEFINED CMAKE_ANDROID_ARCH_ABI)
+      set(_ck_android_abi "${CMAKE_ANDROID_ARCH_ABI}")
+    else()
+      set(_ck_android_abi "arm64-v8a")
+    endif()
+    if(_ck_android_abi STREQUAL "arm64-v8a")
+      set(_ck_android_bazel_config "android_arm64")
+      set(_bazel_out_prefix "bazel-out/arm64-v8a-opt/bin")
+      set(_ck_android_target_arch "aarch64")
+    elseif(_ck_android_abi STREQUAL "x86_64")
+      set(_ck_android_bazel_config "android_x86_64")
+      set(_bazel_out_prefix "bazel-out/x86_64-opt/bin")
+      set(_ck_android_target_arch "x86_64")
+    else()
+      message(FATAL_ERROR
+              "Unsupported CMAKE_ANDROID_ARCH_ABI='${_ck_android_abi}' for LiteRT-LM Bazel bridge.")
+    endif()
+    set(_ck_android_api_level "")
+    if(DEFINED CMAKE_ANDROID_API AND CMAKE_ANDROID_API MATCHES "^[0-9]+$")
+      set(_ck_android_api_level "${CMAKE_ANDROID_API}")
+    elseif(DEFINED ANDROID_PLATFORM_LEVEL AND ANDROID_PLATFORM_LEVEL MATCHES "^[0-9]+$")
+      set(_ck_android_api_level "${ANDROID_PLATFORM_LEVEL}")
+    else()
+      set(_ck_android_api_level "24")
+    endif()
+    set(_ck_android_target_triple "${_ck_android_target_arch}-linux-android${_ck_android_api_level}")
+    list(APPEND _bazel_args --config=${_ck_android_bazel_config})
+    list(APPEND _bazel_args --copt=--target=${_ck_android_target_triple})
+    list(APPEND _bazel_args --cxxopt=--target=${_ck_android_target_triple})
+    list(APPEND _bazel_args --linkopt=--target=${_ck_android_target_triple})
     set(_bazel_env "${CMAKE_COMMAND}" -E env "ANDROID_NDK_HOME=${_android_ndk_home}")
   elseif(PLATFORM STREQUAL "IOS_DEVICE")
     list(APPEND _bazel_args --config=ios_arm64)
@@ -128,6 +156,7 @@ function(setup_litert_lm PLATFORM)
       "${_litert_lm_src_dir}/${_bazel_out_prefix}/runtime/engine/liblitert_lm_lib.a")
   add_custom_command(
     OUTPUT "${_litert_lm_archive}" "${_litert_lm_build_config_h}"
+    COMMAND /bin/sh -c "if [ -e bazel-out ] && [ ! -L bazel-out ]; then rm -rf bazel-out; fi"
     COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" ${_bazel_args}
     DEPENDS "${_litert_lm_src_dir}/WORKSPACE" "${_litert_lm_src_dir}/.bazelrc"
     WORKING_DIRECTORY "${_litert_lm_src_dir}"
@@ -150,6 +179,16 @@ function(setup_litert_lm PLATFORM)
   set(_litert_lm_link_frag
       "${CMAKE_CURRENT_BINARY_DIR}/LitertLmLinkInterface_${PLATFORM}.cmake")
   set(_litert_lm_aquery_extra_args)
+  if(PLATFORM STREQUAL "ANDROID")
+    list(APPEND _litert_lm_aquery_extra_args --config=${_ck_android_bazel_config})
+    list(APPEND _litert_lm_aquery_extra_args --copt=--target=${_ck_android_target_triple})
+    list(APPEND _litert_lm_aquery_extra_args --cxxopt=--target=${_ck_android_target_triple})
+    list(APPEND _litert_lm_aquery_extra_args --linkopt=--target=${_ck_android_target_triple})
+  elseif(PLATFORM STREQUAL "IOS_DEVICE")
+    list(APPEND _litert_lm_aquery_extra_args --config=ios_arm64)
+  elseif(PLATFORM STREQUAL "IOS_SIM")
+    list(APPEND _litert_lm_aquery_extra_args --config=ios_sim_arm64)
+  endif()
   set(CK_LITERT_LM_EXTRA_ARCHIVES
       ""
       CACHE STRING
@@ -158,9 +197,10 @@ function(setup_litert_lm PLATFORM)
   set(_litert_lm_cache_dir "${CMAKE_BINARY_DIR}/litert_lm_cache")
   file(MAKE_DIRECTORY "${_litert_lm_cache_dir}")
   string(JOIN " " _litert_lm_bazel_args_for_key ${_bazel_args})
-  string(
-    SHA256 _litert_lm_aquery_cache_key
-           "${PLATFORM};${_bazel_targets};${_litert_lm_bazel_args_for_key};${_BAZEL_EXECUTABLE}")
+  string(JOIN " " _litert_lm_aquery_args_for_key ${_litert_lm_aquery_extra_args})
+  set(_litert_lm_aquery_key_source
+      "${PLATFORM};${_bazel_targets};${_litert_lm_bazel_args_for_key};${_litert_lm_aquery_args_for_key};${_BAZEL_EXECUTABLE};v9")
+  string(SHA256 _litert_lm_aquery_cache_key "${_litert_lm_aquery_key_source}")
   set(_litert_lm_aquery_cache "${_litert_lm_cache_dir}/litert_lm_aquery_${_litert_lm_aquery_cache_key}.json")
   if(NOT EXISTS "${_litert_lm_aquery_cache}")
     execute_process(
@@ -185,7 +225,7 @@ import re
 import sys
 
 
-def resolve(src_root: str, path: str) -> str:
+def resolve(src_root: str, path: str, expected_cfg: str) -> str:
     if not path.startswith("bazel-out/"):
         return path
     full = os.path.join(src_root, path)
@@ -195,9 +235,19 @@ def resolve(src_root: str, path: str) -> str:
     if not match:
         return full
     cfg, rel = match.groups()
+    # Prefer the target platform config inferred by CMake/Bazel args when the
+    # aquery link line leaks host-config paths.
+    if expected_cfg and cfg != expected_cfg:
+        expected_full = os.path.join(src_root, "bazel-out", expected_cfg, "bin", rel)
+        if os.path.exists(expected_full):
+            return expected_full
     if "-exec-" in cfg:
         return full
     candidates = glob.glob(os.path.join(src_root, "bazel-out", f"{cfg}-exec-*", "bin", rel))
+    if not candidates and expected_cfg:
+        candidates = glob.glob(
+            os.path.join(src_root, "bazel-out", f"{expected_cfg}-exec-*", "bin", rel)
+        )
     if not candidates:
         return full
     return sorted(candidates)[0]
@@ -223,6 +273,11 @@ def main() -> None:
     src_root = sys.argv[1]
     aquery_path = sys.argv[2]
     out_path = sys.argv[3]
+    expected_cfg = sys.argv[4] if len(sys.argv) > 4 else ""
+    exec_root = sys.argv[5] if len(sys.argv) > 5 else ""
+    cfg_match = re.match(r"bazel-out/([^/]+)/bin/?$", expected_cfg)
+    if cfg_match:
+        expected_cfg = cfg_match.group(1)
     with open(aquery_path, "r", encoding="utf-8") as f:
         payload = json.load(f)
     actions = payload.get("actions", [])
@@ -249,7 +304,8 @@ def main() -> None:
         raise SystemExit("No link arguments found in selected CppLink action.")
     items: list[str] = []
     options: list[str] = []
-    bazel_cfg = "darwin_arm64-opt"
+    bazel_cfg = expected_cfg if expected_cfg else "darwin_arm64-opt"
+    solib_dir_token = None
     gemma_lib_dir = None
     for scan in argv:
         if isinstance(scan, str) and scan.startswith("-Lbazel-out/"):
@@ -262,13 +318,23 @@ def main() -> None:
             if match:
                 bazel_cfg = match.group(1)
                 break
+    for scan in argv:
+        if not isinstance(scan, str):
+            continue
+        solib_match = re.search(r"_solib_[^/]+", scan)
+        if solib_match:
+            solib_dir_token = solib_match.group(0)
+            break
 
     def solib_rpath(loader_token: str) -> str:
-        if "_solib_darwin_arm64/" not in loader_token:
+        if not solib_dir_token:
             return ""
-        suffix = loader_token.split("_solib_darwin_arm64/", 1)[1]
-        rel = f"bazel-out/{bazel_cfg}/bin/_solib_darwin_arm64/{suffix}"
-        return resolve(src_root, rel)
+        marker = f"{solib_dir_token}/"
+        if marker not in loader_token:
+            return ""
+        suffix = loader_token.split(marker, 1)[1]
+        rel = f"bazel-out/{bazel_cfg}/bin/{solib_dir_token}/{suffix}"
+        return resolve(src_root, rel, expected_cfg)
 
     i = 0
     while i < len(argv):
@@ -302,30 +368,50 @@ def main() -> None:
             continue
         if arg.startswith("-Wl,-force_load,"):
             rel = arg[len("-Wl,-force_load,") :]
-            items.append("-Wl,-force_load," + resolve(src_root, rel))
+            items.append("-Wl,-force_load," + resolve(src_root, rel, expected_cfg))
             i += 1
             continue
         if arg.startswith("-L"):
             search_path = arg[2:]
             if search_path.startswith("bazel-out/"):
-                resolved_search_path = resolve(src_root, search_path)
+                resolved_search_path = resolve(src_root, search_path, expected_cfg)
                 items.append("-L" + resolved_search_path)
-                if "_solib_darwin_arm64" in search_path and gemma_lib_dir is None:
+                if solib_dir_token and solib_dir_token in search_path and gemma_lib_dir is None:
                     gemma_lib_dir = resolved_search_path
             else:
                 items.append(arg)
             i += 1
             continue
         if arg.startswith("-l") and len(arg) > 2:
-            items.append(arg)
+            lib_token = arg[2:]
+            if lib_token.startswith("external/") and lib_token.endswith(".a"):
+                if exec_root:
+                    items.append(os.path.join(exec_root, lib_token))
+                else:
+                    items.append(resolve(src_root, lib_token, expected_cfg))
+            else:
+                items.append(arg)
             i += 1
             continue
-        if re.fullmatch(r"(bazel-out/.+|external/.+)\.(a|lo)", arg):
-            items.append(resolve(src_root, arg))
+        if re.fullmatch(r"(bazel-out/.+|external/.+)\.(a|lo|o)", arg):
+            # Do not export Bazel's executable entrypoint object into downstream
+            # CMake link interfaces; consumers provide their own main().
+            if re.search(r"/_objs/litert_lm_main/litert_lm_main\.o$", arg):
+                i += 1
+                continue
+            if arg.startswith("external/"):
+                if exec_root:
+                    items.append(os.path.join(exec_root, arg))
+                else:
+                    items.append(os.path.join(src_root, arg))
+            else:
+                items.append(resolve(src_root, arg, expected_cfg))
             i += 1
             continue
         if arg.startswith("-Wl,"):
-            options.append(arg)
+            # Keep linker directives in link-item order so paired directives
+            # like --start-lib/--end-lib wrap the intended archive group.
+            items.append(arg)
             i += 1
             continue
         if arg.startswith("@loader_path"):
@@ -341,7 +427,8 @@ if __name__ == "__main__":
 ]=====])
   execute_process(
     COMMAND "${_LITERT_LM_PYTHON3}" "${_litert_lm_extract_py}" "${_litert_lm_src_dir}"
-            "${_litert_lm_aquery_cache}" "${_litert_lm_link_frag}"
+            "${_litert_lm_aquery_cache}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
+            "${_litert_lm_bazel_workspace}"
     RESULT_VARIABLE _litert_lm_extract_rc
     OUTPUT_VARIABLE _litert_lm_extract_out
     ERROR_VARIABLE _litert_lm_extract_err)
@@ -367,8 +454,24 @@ if __name__ == "__main__":
     endforeach()
   endif()
 
-  list(REMOVE_DUPLICATES LITERT_LM_INTERFACE_LINK_ITEMS)
-  list(REMOVE_DUPLICATES LITERT_LM_INTERFACE_LINK_OPTIONS)
+  if(NOT PLATFORM STREQUAL "ANDROID")
+    list(REMOVE_DUPLICATES LITERT_LM_INTERFACE_LINK_ITEMS)
+    list(REMOVE_DUPLICATES LITERT_LM_INTERFACE_LINK_OPTIONS)
+  endif()
+
+  if(PLATFORM STREQUAL "ANDROID")
+    set(_litert_lm_filtered_items)
+    foreach(_litert_lm_item IN LISTS LITERT_LM_INTERFACE_LINK_ITEMS)
+      if(_litert_lm_item MATCHES ".*/external/androidndk/.*/libc\\+\\+_static\\.a$")
+        continue()
+      endif()
+      if(_litert_lm_item MATCHES ".*/external/androidndk/.*/libc\\+\\+abi\\.a$")
+        continue()
+      endif()
+      list(APPEND _litert_lm_filtered_items "${_litert_lm_item}")
+    endforeach()
+    set(LITERT_LM_INTERFACE_LINK_ITEMS "${_litert_lm_filtered_items}")
+  endif()
   list(LENGTH LITERT_LM_INTERFACE_LINK_ITEMS _litert_lm_link_item_count)
   message(STATUS "LiteRT-LM: ${PLATFORM} link surface has ${_litert_lm_link_item_count} "
                  "INTERFACE_LINK_ITEMS (from Bazel aquery)")
