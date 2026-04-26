@@ -9,6 +9,14 @@ set(CK_XCFRAMEWORK_SIM_BUILD_DIR "${CK_XCFRAMEWORK_ROOT_DIR}/build/xcframework/s
 set(CK_XCFRAMEWORK_DEV_BUILD_DIR
     "${CK_XCFRAMEWORK_ROOT_DIR}/build/xcframework/device")
 set(CK_XCFRAMEWORK_OUT_DIR "${CMAKE_CURRENT_LIST_DIR}/XCFrameworks")
+set(CK_LITERTLM_SRC_DIR
+    "${CK_XCFRAMEWORK_ROOT_DIR}/third_party/litert_lm/LiteRT-LM-0.10.2")
+
+add_custom_target(
+  build_litertlm
+  COMMAND ${CMAKE_COMMAND} -E echo "Building LiteRT LM via Bazel"
+  COMMAND bazel build //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
+  WORKING_DIRECTORY "${CK_LITERTLM_SRC_DIR}")
 
 add_custom_target(
   configure_xcframework_sim
@@ -18,6 +26,7 @@ add_custom_target(
     -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64
     -DCMAKE_Swift_COMPILER_FORCED=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=OFF
     -DCMAKE_SUPPRESS_REGENERATION=ON
+    -DCK_LITERTLM_PREBUILT=ON
     -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO
     -DCMAKE_XCODE_ATTRIBUTE_ENABLE_PARALLEL_BUILD=YES
     -DCMAKE_XCODE_ATTRIBUTE_PARALLELIZE_TARGETS=YES)
@@ -30,6 +39,7 @@ add_custom_target(
     -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64
     -DCMAKE_Swift_COMPILER_FORCED=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=OFF
     -DCMAKE_SUPPRESS_REGENERATION=ON
+    -DCK_LITERTLM_PREBUILT=ON
     -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO
     -DCMAKE_XCODE_ATTRIBUTE_ENABLE_PARALLEL_BUILD=YES
     -DCMAKE_XCODE_ATTRIBUTE_PARALLELIZE_TARGETS=YES)
@@ -50,7 +60,7 @@ add_custom_target(
   build_ai_sim
   COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_SIM_BUILD_DIR}" --config
           Release --parallel --target CortexKernelAiLiteRtLm
-  DEPENDS configure_xcframework_sim build_memory_sim)
+  DEPENDS configure_xcframework_sim build_memory_sim build_litertlm)
 
 add_custom_target(
   build_core_device
@@ -68,7 +78,7 @@ add_custom_target(
   build_ai_device
   COMMAND ${CMAKE_COMMAND} --build "${CK_XCFRAMEWORK_DEV_BUILD_DIR}" --config
           Release --parallel --target CortexKernelAiLiteRtLm
-  DEPENDS configure_xcframework_device build_memory_device)
+  DEPENDS configure_xcframework_device build_memory_device build_litertlm)
 
 add_custom_target(
   package_cortexkernel_core_xcframework
