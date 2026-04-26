@@ -6,7 +6,7 @@
 //
 
 import CortexKernelCore
-import CortexKernelAiLiteRt
+import CortexKernelAiLiteRtLm
 import CortexKernelMemory
 import SwiftUI
 

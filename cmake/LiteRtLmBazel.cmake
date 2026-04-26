@@ -18,7 +18,7 @@ function(setup_litert_lm PLATFORM)
       "${_cortexkernel_root}/third_party/litert_lm/LiteRT-LM-0.10.2")
   if(NOT EXISTS "${_litert_lm_src_dir}/WORKSPACE")
     message(FATAL_ERROR
-            "LiteRT-LM source not found at ${_litert_lm_src_dir}. Run: make setup-deps ai litert")
+            "LiteRT-LM source not found at ${_litert_lm_src_dir}. Run: make setup-deps ai litertlm")
   endif()
 
   # Stable Bazel workspace symlink: .../LiteRT-LM-x.y.z/bazel-LiteRT-LM-x.y.z -> execroot

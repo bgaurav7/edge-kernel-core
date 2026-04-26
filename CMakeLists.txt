@@ -10,7 +10,7 @@ project(
 
 # Main line: CMake project name is CortexKernel; primary library target is
 # CortexKernelCore (core/kernel/, full Gluecodium COMMON + Kernel Lime).
-# CortexKernelMemory and CortexKernelAiLiteRt are MAIN_ONLY and link
+# CortexKernelMemory and CortexKernelAiLiteRtLm are MAIN_ONLY and link
 # CortexKernelCore. Non-Xcode: three PackageProject installs in that dependency
 # order (find_package / CortexKernel::* imported targets).
 
@@ -59,8 +59,8 @@ cpmaddpackage(
 )
 
 # Single source of truth (also GLUECODIUM_VERSION on native targets).
-set(CORTEX_KERNEL_GLUECODIUM_VERSION "14.1.1")
-set(CORTEX_KERNEL_CXX_STANDARD 17)
+set(CK_GLUECODIUM_VERSION "14.1.1")
+set(CK_CXX_STANDARD 17)
 
 cpmaddpackage(
   NAME
@@ -68,7 +68,7 @@ cpmaddpackage(
   GITHUB_REPOSITORY
   heremaps/gluecodium
   GIT_TAG
-  ${CORTEX_KERNEL_GLUECODIUM_VERSION}
+  ${CK_GLUECODIUM_VERSION}
   DOWNLOAD_ONLY
   YES)
 
@@ -93,7 +93,7 @@ endif()
 # MAIN_ONLY and link CortexKernelCore (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory/inmemory")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/litert")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/litertlm")
 
 target_include_directories(
   CortexKernelCore
@@ -106,18 +106,18 @@ target_include_directories(
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  CortexKernelAiLiteRt
+  CortexKernelAiLiteRtLm
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
          $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   # Framework order: CortexKernelCore → CortexKernelMemory →
-  # CortexKernelAiLiteRt. Plist + bundle ids align with platforms/android
+  # CortexKernelAiLiteRtLm. Plist + bundle ids align with platforms/android
   # namespaces.
-  set(CORTEX_KERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
+  set(CK_PROJECT_VERSION "${PROJECT_VERSION}")
 
   set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel.core")
-  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
+  set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
@@ -135,7 +135,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
 
   set(_CK_BUNDLE_MEMORY
       "com.cortexswarm.cortexkernel.memory.inmemory")
-  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
+  set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist" @ONLY)
@@ -149,24 +149,24 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_LITERT "com.cortexswarm.cortexkernel.ai.litert")
-  set(CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_LITERT}")
+  set(_CK_BUNDLE_LITERTLM "com.cortexswarm.cortexkernel.ai.litertlm")
+  set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_LITERTLM}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtFrameworkInfo.plist" @ONLY)
+    "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtLmFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    CortexKernelAiLiteRt
-    PROPERTIES OUTPUT_NAME CortexKernelAiLiteRt
+    CortexKernelAiLiteRtLm
+    PROPERTIES OUTPUT_NAME CortexKernelAiLiteRtLm
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_LITERT}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_LITERTLM}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtLmFrameworkInfo.plist")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
-# Order: CortexKernelCore → CortexKernelMemory → CortexKernelAiLiteRt. Each
+# Order: CortexKernelCore → CortexKernelMemory → CortexKernelAiLiteRtLm. Each
 # produces <Name>Config.cmake and CortexKernel::<Name> imported targets;
 # satellites declare a dependency on the CortexKernelCore package. Mach-O
 # frameworks use the Xcode branch above instead.
@@ -212,7 +212,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
 
   packageproject(
     NAME
-    CortexKernelAiLiteRt
+    CortexKernelAiLiteRtLm
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE

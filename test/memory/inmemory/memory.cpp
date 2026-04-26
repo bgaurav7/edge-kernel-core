@@ -5,8 +5,8 @@
 #include <string>
 #include <string_view>
 
-#ifndef CORTEX_KERNEL_EXPECTED_VERSION
-#error CORTEX_KERNEL_EXPECTED_VERSION must be defined by test/CMakeLists.txt
+#ifndef CK_EXPECTED_VERSION
+#error CK_EXPECTED_VERSION must be defined by test/CMakeLists.txt
 #endif
 
 TEST_CASE("CortexKernelMemory greet") {
@@ -24,7 +24,7 @@ TEST_CASE("CortexKernelMemory greet") {
 TEST_CASE("CortexKernelMemory version") {
   // memory/version.h: macros from PackageProject (NAME CortexKernelMemory).
   static_assert(std::string_view(CORTEXKERNELMEMORY_VERSION) ==
-                std::string_view(CORTEX_KERNEL_EXPECTED_VERSION));
+                std::string_view(CK_EXPECTED_VERSION));
   CHECK(std::string(CORTEXKERNELMEMORY_VERSION) ==
-        std::string(CORTEX_KERNEL_EXPECTED_VERSION));
+        std::string(CK_EXPECTED_VERSION));
 }

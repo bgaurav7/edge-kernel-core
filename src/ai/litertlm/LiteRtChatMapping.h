@@ -11,7 +11,7 @@
 #include "runtime/conversation/io_types.h"
 #endif
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 #ifdef CK_WITH_LITERT
 
@@ -27,4 +27,4 @@ com::cortexswarm::cortexkernel::core::InferenceResult MessageToInferenceResult(
 
 #endif
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

@@ -12,7 +12,7 @@ version =
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.ai.litert"
+    namespace = "com.cortexswarm.cortexkernel.ai.litertlm"
     compileSdk = 36
 
     defaultConfig {
@@ -27,7 +27,7 @@ android {
                     "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
                     "-DCK_WITH_LITERT=ON",
                 )
-                targets("CortexKernelAiLiteRt")
+                targets("CortexKernelAiLiteRtLm")
             }
         }
         ndk {
@@ -59,7 +59,7 @@ android {
     sourceSets {
         getByName("main") {
             kotlin.srcDirs(
-                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelAiLiteRt/android-kotlin-cpp/main/android-kotlin",
+                "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelAiLiteRtLm/android-kotlin-cpp/main/android-kotlin",
             )
         }
     }
@@ -95,9 +95,9 @@ tasks.configureEach {
 afterEvaluate {
     publishing {
         publications {
-            register<MavenPublication>("mavenCortexKernelAiLiteRt") {
+            register<MavenPublication>("mavenCortexKernelAiLiteRtLm") {
                 groupId = "com.cortexswarm.cortexkernel"
-                artifactId = "CortexKernelAiLiteRt"
+                artifactId = "CortexKernelAiLiteRtLm"
                 version = project.version.toString()
                 from(components["release"])
             }

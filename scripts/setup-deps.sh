@@ -112,7 +112,7 @@ main() {
     return
   fi
 
-  if [ "$1" = "ai" ] && [ "$#" -eq 2 ] && [ "$2" = "litert" ]; then
+  if [ "$1" = "ai" ] && [ "$#" -eq 2 ] && { [ "$2" = "litert" ] || [ "$2" = "litertlm" ]; }; then
     setup_ai_litert
     echo "==> Done. Run 'make download-model' to download models."
     return
@@ -123,7 +123,8 @@ main() {
   echo "  make setup-deps"
   echo "  make setup-deps all"
   echo "  make setup-deps ai"
-  echo "  make setup-deps ai litert"
+  echo "  make setup-deps ai litertlm"
+  echo "  (alias: make setup-deps ai litert)"
   exit 1
 }
 

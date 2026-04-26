@@ -1,11 +1,11 @@
 package com.cortexswarm.cortexkernel.demo.ui.home
 
-// Three dependencies (Memory / Kernel / CortexKernelAiLiteRt) match iOS SwiftPM products and imports.
+// Three dependencies (Memory / Kernel / CortexKernelAiLiteRtLm) match iOS SwiftPM products and imports.
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.cortexswarm.cortexkernel.ai.litert.LiteRtChatCompletion
+import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtChatCompletion
 import com.cortexswarm.cortexkernel.memory.inmemory.LanguageCode
 import com.cortexswarm.cortexkernel.memory.inmemory.Memory
 import com.cortexswarm.cortexkernel.core.kernel.Kernel

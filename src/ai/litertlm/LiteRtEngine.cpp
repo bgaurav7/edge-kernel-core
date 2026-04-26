@@ -15,7 +15,7 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 LiteRtEngine::LiteRtEngine(const EngineConfig& config) : config_(config) {
   auto create_engine_for_backend = [&](::litert::lm::Backend backend)
@@ -44,7 +44,7 @@ LiteRtEngine::LiteRtEngine(const EngineConfig& config) : config_(config) {
 
   const bool is_auto =
       config.accelerator ==
-      com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator::AUTO;
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::AUTO;
 
   std::vector<::litert::lm::Backend> backend_attempts;
   if (is_auto) {
@@ -90,5 +90,5 @@ LiteRtEngine::LiteRtEngine(const EngineConfig& config) : config_(config) {
 
 ::litert::lm::Engine& LiteRtEngine::engine() { return *engine_; }
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm
 #endif

@@ -23,10 +23,10 @@ if(TEST_INSTALLED_VERSION)
   # dependency chain.
   find_package(CortexKernelCore REQUIRED)
   find_package(CortexKernelMemory REQUIRED)
-  find_package(CortexKernelAiLiteRt REQUIRED)
+  find_package(CortexKernelAiLiteRtLm REQUIRED)
 else()
   # CortexKernelCore: full Gluecodium; CortexKernelMemory +
-  # CortexKernelAiLiteRt: MAIN_ONLY, link CortexKernelCore.
+  # CortexKernelAiLiteRtLm: MAIN_ONLY, link CortexKernelCore.
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
@@ -44,7 +44,7 @@ endif()
 set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
 # In-tree native targets (same order as link line: primary → Memory → LiteRT).
-set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAiLiteRt)
+set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAiLiteRtLm)
 
 # ---- Create binary ----
 
@@ -52,24 +52,24 @@ add_executable(
   ${PROJECT_NAME}
   ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litert/litert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/litert.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE doctest::doctest CortexKernel::CortexKernelCore
-            CortexKernel::CortexKernelMemory CortexKernel::CortexKernelAiLiteRt)
+            CortexKernel::CortexKernelMemory CortexKernel::CortexKernelAiLiteRtLm)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
                                                 ${_CK_TEST_LIBS})
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 target_include_directories(${PROJECT_NAME}
-                           PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litert")
+                           PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm")
 
 target_compile_definitions(
   ${PROJECT_NAME}
-  PRIVATE "CORTEX_KERNEL_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
+  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
 
 # Warnings: same bar on in-tree libraries and the test executable.
 if(NOT TEST_INSTALLED_VERSION)

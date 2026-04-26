@@ -4,7 +4,7 @@
 
 #include <com/cortexswarm/cortexkernel/core/EmbeddingConnector.h>
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 class LiteRtEmbedding final : public com::cortexswarm::cortexkernel::core::EmbeddingConnector {
  public:
@@ -32,4 +32,4 @@ class LiteRtEmbedding final : public com::cortexswarm::cortexkernel::core::Embed
   std::shared_ptr<LiteRtEmbeddingSession> session_;
 };
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

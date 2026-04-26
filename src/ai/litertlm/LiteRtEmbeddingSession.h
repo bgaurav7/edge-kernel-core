@@ -1,18 +1,18 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/ai/litert/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 struct EmbeddingSessionConfig {
   std::string modelPath;
   int embeddingDimension = 0;
-  com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator::CPU;
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::CPU;
   bool allowFallback = true;
 };
 
@@ -31,4 +31,4 @@ class LiteRtEmbeddingSession {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

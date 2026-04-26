@@ -11,12 +11,12 @@ else()
   add_library(CortexKernelMemory STATIC MemoryImpl.cpp)
 endif()
 
-# Match CORTEX_KERNEL_GLUECODIUM_VERSION / CPM; Gradle resolves
+# Match CK_GLUECODIUM_VERSION / CPM; Gradle resolves
 # `com.here.gluecodium:gluecodium` from mavenLocal (see README).
 set_target_properties(
   CortexKernelMemory
-  PROPERTIES CXX_STANDARD ${CORTEX_KERNEL_CXX_STANDARD}
-             GLUECODIUM_VERSION "${CORTEX_KERNEL_GLUECODIUM_VERSION}")
+  PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD}
+             GLUECODIUM_VERSION "${CK_GLUECODIUM_VERSION}")
 
 if(ANDROID)
   set_target_properties(CortexKernelMemory PROPERTIES GLUECODIUM_KOTLIN_PACKAGE

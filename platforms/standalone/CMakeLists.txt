@@ -42,9 +42,9 @@ target_link_libraries(
   ${PROJECT_NAME}
   PRIVATE CortexKernelCore
           CortexKernelMemory
-          CortexKernelAiLiteRt
+          CortexKernelAiLiteRtLm
           cxxopts)
 
 target_include_directories(
   ${PROJECT_NAME}
-  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litert")
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm")
