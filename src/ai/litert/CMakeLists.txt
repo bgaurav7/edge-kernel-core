@@ -27,19 +27,13 @@ if(CK_WITH_LITERT)
     endif()
   endforeach()
   if(EXISTS "${LITERT_LM_DIR}/CMakeLists.txt")
-    if(APPLE)
-      # protobuf.cmake uses ${LITERTLM_TOOLCHAIN_ARGS} to forward flags to nested
-      # ExternalProjects, but prebuild only receives the expanded -D flags, not the
-      # variable itself. Self-embed the propagation so prebuild re-exports the value.
-      set(_cf_flag "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-framework,CoreFoundation")
+    # LiteRT-LM only creates litert_lm_prebuild when LITERTLM_TOOLCHAIN_ARGS is non-empty
+    # (see third_party/litert_lm/.../CMakeLists.txt). Use a no-op define; macOS linker fixes
+    # live in patches/litert-lm/*.patch (protobuf, sentencepiece), not here.
+    if(NOT LITERTLM_TOOLCHAIN_ARGS)
       set(LITERTLM_TOOLCHAIN_ARGS
-          "${_cf_flag}"
-          "-DLITERTLM_TOOLCHAIN_ARGS=${_cf_flag}")
-      if(DEFINED ENV{LDFLAGS} AND NOT "$ENV{LDFLAGS}" STREQUAL "")
-        set(ENV{LDFLAGS} "-framework CoreFoundation $ENV{LDFLAGS}")
-      else()
-        set(ENV{LDFLAGS} "-framework CoreFoundation")
-      endif()
+          "-DCORTEXKERNEL_LITERTLM_HOST_PREBUILD=1"
+          "-DLITERTLM_TOOLCHAIN_ARGS=-DCORTEXKERNEL_LITERTLM_HOST_PREBUILD=1")
     endif()
     add_subdirectory("${LITERT_LM_DIR}" "${LITERT_LM_BUILD_DIR}" EXCLUDE_FROM_ALL)
   else()

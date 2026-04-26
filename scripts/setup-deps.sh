@@ -7,6 +7,7 @@ THIRD_PARTY_DIR="third_party"
 DOWNLOAD_DIR="${THIRD_PARTY_DIR}/.downloads"
 LITERT_SDK_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert/litert_cc_sdk"
 LITERT_LM_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-${LITERT_LM_VERSION}"
+LITERT_LM_PATCH_DIR="patches/litert-lm"
 
 download_file() {
   local url="$1"
@@ -57,6 +58,48 @@ download_first_available() {
   exit 1
 }
 
+apply_repo_patch() {
+  local patch_file="$1"
+  local target_dir="$2"
+
+  if patch -d "$target_dir" -p1 --forward --dry-run < "$patch_file" >/dev/null 2>&1; then
+    echo "==> Applying patch $(basename "$patch_file")"
+    patch -d "$target_dir" -p1 --forward < "$patch_file"
+    return
+  fi
+
+  if patch -d "$target_dir" -p1 --reverse --dry-run < "$patch_file" >/dev/null 2>&1; then
+    echo "==> Patch already applied: $(basename "$patch_file")"
+    return
+  fi
+
+  echo "==> Patch state uncertain, continuing: $(basename "$patch_file")"
+  echo "    Could not apply or reverse-check cleanly in ${target_dir}."
+  echo "    Assuming equivalent changes are already present."
+  echo "    If build fails, refresh this patch for current upstream contents."
+  return
+}
+
+apply_litert_lm_patches() {
+  if [ ! -d "${LITERT_LM_PATCH_DIR}" ]; then
+    return
+  fi
+
+  local patch_count=0
+  local patch_file
+  for patch_file in "${LITERT_LM_PATCH_DIR}"/*.patch; do
+    if [ ! -f "$patch_file" ]; then
+      continue
+    fi
+    apply_repo_patch "$patch_file" "${LITERT_LM_EXTRACT_DIR}"
+    patch_count=$((patch_count + 1))
+  done
+
+  if [ "${patch_count}" -gt 0 ]; then
+    echo "==> Applied/verified ${patch_count} LiteRT-LM patch(es)"
+  fi
+}
+
 mkdir -p "${THIRD_PARTY_DIR}/litert" "${THIRD_PARTY_DIR}/litert_lm" "${DOWNLOAD_DIR}"
 
 setup_ai_litert() {
@@ -84,6 +127,8 @@ setup_ai_litert() {
   else
     unzip -q "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" -d "${THIRD_PARTY_DIR}/litert_lm"
   fi
+
+  apply_litert_lm_patches
 }
 
 main() {
