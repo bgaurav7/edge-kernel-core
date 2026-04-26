@@ -8,6 +8,8 @@ LITERT_CC_SDK_SHA256="7bbacd6cd119742267125656a3d0b2b9a23e501608e35856e0171968b6
 THIRD_PARTY_DIR="third_party"
 DOWNLOAD_DIR="${THIRD_PARTY_DIR}/.downloads"
 LITERT_LM_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-${LITERT_LM_VERSION}"
+LITERT_CC_SDK_DIR="${THIRD_PARTY_DIR}/litert_cc_sdk"
+LITERT_CC_SDK_STAMP="${LITERT_CC_SDK_DIR}/.cortexkernel-extract-stamp"
 
 download_file() {
   local url="$1"
@@ -81,10 +83,18 @@ setup_litert_cc_sdk_headers() {
   download_if_missing "$zip_path" \
     "https://github.com/google-ai-edge/LiteRT/releases/download/${LITERT_CC_SDK_VERSION}/litert_cc_sdk.zip"
   verify_sha256 "$zip_path" "${LITERT_CC_SDK_SHA256}"
-  rm -rf "${THIRD_PARTY_DIR}/litert_cc_sdk"
-  unzip -q "$zip_path" -d "${THIRD_PARTY_DIR}/litert_cc_sdk"
-  find "${THIRD_PARTY_DIR}/litert_cc_sdk" \
+
+  if [ -f "${LITERT_CC_SDK_STAMP}" ] &&
+    [ "$(tr -d '\r\n' <"${LITERT_CC_SDK_STAMP}")" = "litert_cc_sdk ${LITERT_CC_SDK_VERSION}" ]; then
+    echo "==> Reusing ${LITERT_CC_SDK_DIR} (same ${LITERT_CC_SDK_VERSION})"
+    return
+  fi
+
+  rm -rf "${LITERT_CC_SDK_DIR}"
+  unzip -q "$zip_path" -d "${LITERT_CC_SDK_DIR}"
+  find "${LITERT_CC_SDK_DIR}" \
     \( -name "*.so" -o -name "*.a" -o -name "*.dylib" \) -delete
+  printf 'litert_cc_sdk %s\n' "${LITERT_CC_SDK_VERSION}" >"${LITERT_CC_SDK_STAMP}"
 }
 
 setup_ai_litert() {
@@ -93,6 +103,12 @@ setup_ai_litert() {
   echo "==> Downloading LiteRT-LM ${LITERT_LM_VERSION}..."
   download_if_missing "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "https://github.com/google-ai-edge/LiteRT-LM/archive/refs/tags/v${LITERT_LM_VERSION}.zip"
   verify_sha256 "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "${LITERT_LM_ZIP_SHA256}"
+
+  if [ -f "${LITERT_LM_EXTRACT_DIR}/WORKSPACE" ]; then
+    echo "==> Reusing ${LITERT_LM_EXTRACT_DIR}"
+    maybe_git_lfs_pull "${LITERT_LM_EXTRACT_DIR}"
+    return
+  fi
 
   rm -rf "${LITERT_LM_EXTRACT_DIR}"
   unzip -q "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" -d "${THIRD_PARTY_DIR}/litert_lm"
