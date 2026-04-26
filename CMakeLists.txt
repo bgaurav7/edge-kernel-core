@@ -123,10 +123,12 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
   # Swift module `CortexKernelCore` (Package.swift); Gluecodium
   # `-import-underlying-module`.
+  # MAIN_ONLY frameworks (Memory, AiLiteRtLm) need Core's conversion glue public.
   set_target_properties(
     CortexKernelCore
     PROPERTIES OUTPUT_NAME CortexKernelCore
                FRAMEWORK TRUE
+               GLUECODIUM_SWIFT_EXPOSE_INTERNALS ON
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
                XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_KERNEL}"
