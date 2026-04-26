@@ -1,27 +1,111 @@
-#include <cortexkernel/ai/litert/LiteRtChatCompletion.h>
+#include "LiteRtChatCompletion.h"
 
-#include <string>
+#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
+#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 
-namespace {
+#include <iostream>
 
-// Pipeline placeholder: real LiteRT / CompiledModel integration belongs here.
+#ifdef CK_WITH_LITERT
+#include "LiteRtChatMapping.h"
 
-class LiteRtChatCompletionImpl final
-    : public cortexkernel::ai::litert::LiteRtChatCompletion {
- public:
-  LiteRtChatCompletionImpl() = default;
+#include "runtime/conversation/conversation.h"
+#endif
 
-  std::string hello_world() override {
-    return "Hello from CortexKernelAiLiteRt";
-  }
-};
+namespace cortexkernel::litert {
 
-}  // namespace
-
-namespace cortexkernel::ai::litert {
-
-std::shared_ptr<LiteRtChatCompletion> LiteRtChatCompletion::make() {
-  return std::make_shared<LiteRtChatCompletionImpl>();
+LiteRtChatCompletion::LiteRtChatCompletion(const Config& config) : config_(config) {
+#ifdef CK_WITH_LITERT
+  engine_ = std::make_shared<LiteRtEngine>(config.engineConfig);
+#endif
 }
 
-}  // namespace cortexkernel::ai::litert
+std::string LiteRtChatCompletion::fetch_model_id() { return config_.modelId; }
+
+std::unordered_map<std::string, std::string> LiteRtChatCompletion::fetch_attributes() {
+  return {{"streaming_capability", "TOKEN"},
+          {"supports_vision", config_.engineConfig.enableVision ? "true" : "false"},
+          {"supports_audio", config_.engineConfig.enableAudio ? "true" : "false"}};
+}
+
+com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_completion(
+    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
+#ifndef CK_WITH_LITERT
+  (void)history;
+  (void)settings;
+  return errorResult("LiteRT-LM not compiled in");
+#else
+  if (history.empty()) {
+    return errorResult("history must not be empty");
+  }
+  try {
+    const auto preface = BuildLiteRtPreface(history, settings);
+    auto session_config = ::litert::lm::SessionConfig::CreateDefault();
+    auto builder = ::litert::lm::ConversationConfig::Builder()
+                       .SetSessionConfig(session_config)
+                       .SetPreface(preface);
+    auto cfg = builder.Build(engine_->engine());
+    if (!cfg.ok()) {
+      return errorResult(std::string(cfg.status().message()));
+    }
+    auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *cfg);
+    if (!conv.ok()) {
+      return errorResult(std::string(conv.status().message()));
+    }
+    const int last_idx = static_cast<int>(history.size()) - 1;
+    for (int i = 0; i < last_idx; ++i) {
+      if (history[static_cast<size_t>(i)].role ==
+          com::cortexswarm::cortexkernel::core::ChatRole::SYSTEM) {
+        continue;
+      }
+      auto resp = (*conv)->SendMessage(ToLiteRtMessage(history[static_cast<size_t>(i)]));
+      if (!resp.ok()) {
+        return errorResult(std::string(resp.status().message()));
+      }
+    }
+    auto response = (*conv)->SendMessage(
+        ToLiteRtMessage(history[static_cast<size_t>(last_idx)]));
+    if (!response.ok()) {
+      return errorResult(std::string(response.status().message()));
+    }
+    return MessageToInferenceResult(*response);
+  } catch (const std::exception& e) {
+    return errorResult(e.what());
+  }
+#endif
+}
+
+void LiteRtChatCompletion::run_completion_streaming(
+    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
+    const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener) {
+  auto result = run_completion(history, settings);
+  if (result.metadata.find("error") != result.metadata.end()) {
+    listener->on_error(result.metadata["error"]);
+    return;
+  }
+
+  com::cortexswarm::cortexkernel::core::StreamChunk chunk;
+  chunk.index = 0;
+  chunk.text = result.text;
+  listener->on_chunk(chunk);
+  listener->on_complete(std::nullopt);
+}
+
+com::cortexswarm::cortexkernel::core::ModelInfo LiteRtChatCompletion::fetch_model_info() {
+  com::cortexswarm::cortexkernel::core::ModelInfo info;
+  info.model_id = config_.modelId;
+  info.attributes = fetch_attributes();
+  return info;
+}
+
+com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::errorResult(
+    const std::string& message) {
+  std::cerr << "[LiteRt] " << message << "\n";  // TODO: replace with project logger
+  com::cortexswarm::cortexkernel::core::InferenceResult result;
+  result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;
+  result.metadata["error"] = message;
+  return result;
+}
+
+}  // namespace cortexkernel::litert

@@ -14,6 +14,11 @@ project(
 # CortexKernelCore. Non-Xcode: three PackageProject installs in that dependency
 # order (find_package / CortexKernel::* imported targets).
 
+# macOS-only LiteRT-LM GPU path (Metal-backed through LiteRT-LM/Bazel). Keep
+# OFF by default to preserve CPU-first behavior across all platforms.
+option(CK_LITERT_MACOS_METAL_GPU
+       "Enable macOS LiteRT-LM GPU acceleration via Metal delegate" OFF)
+
 # ---- Include guards ----
 
 if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
@@ -25,6 +30,13 @@ endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   enable_language(Swift)
+endif()
+
+# Only enable Objective-C/Objective-C++ when explicitly opting into macOS
+# LiteRT-LM GPU support. This avoids expanding language/toolchain surfaces on
+# non-macOS and CPU-only builds.
+if(CK_LITERT_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  enable_language(OBJC OBJCXX)
 endif()
 
 # ---- Add dependencies via CPM ----
@@ -218,5 +230,4 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT
-# included in the same test binary. Configure with `cmake -S test -B build/test`
-# or add `test/` via `all/CMakeLists.txt`.
+# included in the same test binary. Configure with `cmake -S test -B build/test`.

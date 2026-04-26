@@ -1,10 +1,19 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.ai.litert
+package com.cortexswarm.cortexkernel.ai.litert
 
-// LiteRt connector hello-world surface. C++ implementation lives in `src/ai/litert/LiteRtChatCompletion.cpp`.
-class LiteRtChatCompletion {
-    constructor make()
+import com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.core.TextGenerationConnector
+import com.cortexswarm.cortexkernel.core.EmbeddingConnector
 
-    fun helloWorld(): String
+class LiteRtChatCompletion: ChatCompletionConnector {
+    constructor make(modelId: String, settings: LiteRtSettings)
+}
+
+class LiteRtTextGeneration: TextGenerationConnector {
+    constructor make(modelId: String, settings: LiteRtSettings)
+}
+
+class LiteRtEmbedding: EmbeddingConnector {
+    constructor make(modelId: String, settings: LiteRtSettings)
 }

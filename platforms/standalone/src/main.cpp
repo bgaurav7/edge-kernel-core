@@ -1,53 +1,51 @@
-#include <cortexkernel/ai/litert/LiteRtChatCompletion.h>
-#include <cortexkernel/memory/inmemory/Memory.h>
-#include <cortexkernel/core/kernel/Kernel.h>
 #include <memory/version.h>
+
+#include <com/cortexswarm/cortexkernel/ai/litert/LiteRtSettings.h>
 
 #include <cxxopts.hpp>
 #include <iostream>
 #include <string>
-#include <string_view>
+#include <vector>
+
+#include "LiteRtChatCompletion.h"
+#include "LiteRtEmbedding.h"
+#include "LiteRtTextGeneration.h"
 
 namespace {
 
-using cortexkernel::memory::inmemory::LanguageCode;
-
-// Maps CLI language codes to LanguageCode without hash-map overhead for four
-// values.
-bool ParseLanguageCode(std::string_view code, LanguageCode* lang_out) {
-  if (code == "en") {
-    *lang_out = LanguageCode::EN;
-    return true;
+com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator parseAccelerator(
+    const std::string& s) {
+  using com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator;
+  if (s == "gpu") {
+    return LiteRtAccelerator::GPU;
   }
-  if (code == "de") {
-    *lang_out = LanguageCode::DE;
-    return true;
+  if (s == "npu") {
+    return LiteRtAccelerator::NPU;
   }
-  if (code == "es") {
-    *lang_out = LanguageCode::ES;
-    return true;
+  if (s == "auto") {
+    return LiteRtAccelerator::AUTO;
   }
-  if (code == "fr") {
-    *lang_out = LanguageCode::FR;
-    return true;
-  }
-  return false;
+  return LiteRtAccelerator::CPU;
 }
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  cxxopts::Options options(*argv, "A program to welcome the world!");
-
-  std::string language;
-  std::string name;
+  cxxopts::Options options(*argv, "CortexKernel LiteRt smoke utility");
+  std::string mode = "chat";
+  std::string modelPath =
+      "third_party/models/litert-community__gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm";
+  std::string prompt = "What is 2 + 2? Answer in one word.";
+  std::string accelerator = "auto";
 
   // clang-format off
   options.add_options()
     ("h,help", "Show help")
     ("v,version", "Print the current version number")
-    ("n,name", "Name to greet", cxxopts::value(name)->default_value("World"))
-    ("l,lang", "Language code to use", cxxopts::value(language)->default_value("en"))
+    ("mode", "Mode: chat|generate|embed", cxxopts::value(mode)->default_value("chat"))
+    ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
+    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (auto tries GPU -> NPU -> CPU; gpu path is enabled only for macOS LiteRT-LM Metal builds)", cxxopts::value(accelerator)->default_value("auto"))
+    ("prompt", "Prompt/text for generate/embed modes", cxxopts::value(prompt)->default_value(prompt))
   ;
   // clang-format on
 
@@ -64,22 +62,66 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  LanguageCode lang{};
-  if (!ParseLanguageCode(language, &lang)) {
-    std::cerr << "unknown language code: " << language << std::endl;
-    return 1;
+  const auto acc = parseAccelerator(accelerator);
+
+  if (mode == "chat") {
+    cortexkernel::litert::LiteRtChatCompletion::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
+    auto connector = std::make_shared<cortexkernel::litert::LiteRtChatCompletion>(cfg);
+
+    com::cortexswarm::cortexkernel::core::ChatMessage userMsg;
+    userMsg.role = com::cortexswarm::cortexkernel::core::ChatRole::USER;
+    com::cortexswarm::cortexkernel::core::ContentPart part;
+    part.type = com::cortexswarm::cortexkernel::core::ContentPartType::TEXT;
+    part.text = prompt;
+    userMsg.parts = {part};
+
+    com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
+    settings.max_tokens = 32;
+    settings.temperature = 0.0f;
+    const auto result = connector->run_completion({userMsg}, settings);
+    if (result.text.empty()) {
+      std::cerr << "FAIL: empty response\n";
+      return 1;
+    }
+    std::cout << "Response: " << result.text << "\nPASS\n";
+    return 0;
   }
 
-  const auto memory =
-      cortexkernel::memory::inmemory::Memory::make(name);
-  std::cout << memory->greet(lang) << std::endl;
+  if (mode == "generate") {
+    cortexkernel::litert::LiteRtTextGeneration::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
+    auto connector = std::make_shared<cortexkernel::litert::LiteRtTextGeneration>(cfg);
+    com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
+    const auto result = connector->run_generation(prompt, settings);
+    if (result.text.empty()) {
+      std::cerr << "FAIL: empty response\n";
+      return 1;
+    }
+    std::cout << "Response: " << result.text << "\nPASS\n";
+    return 0;
+  }
 
-  const auto kernel = cortexkernel::core::kernel::Kernel::make();
-  std::cout << kernel->hello_world() << std::endl;
+  if (mode == "embed") {
+    cortexkernel::litert::LiteRtEmbedding::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.sessionConfig.modelPath = modelPath;
+    cfg.sessionConfig.accelerator = acc;
+    cfg.sessionConfig.embeddingDimension = 256;
+    auto connector = std::make_shared<cortexkernel::litert::LiteRtEmbedding>(cfg);
+    const auto vector = connector->generate_embedding(prompt);
+    if (vector.empty()) {
+      std::cerr << "FAIL: empty embedding\n";
+      return 1;
+    }
+    std::cout << "Embedding size: " << vector.size() << "\nPASS\n";
+    return 0;
+  }
 
-  const auto litert =
-      cortexkernel::ai::litert::LiteRtChatCompletion::make();
-  std::cout << litert->hello_world() << std::endl;
-
-  return 0;
+  std::cerr << "Unsupported mode: " << mode << "\n";
+  return 1;
 }

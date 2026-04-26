@@ -25,7 +25,6 @@ cortexkernel/
 │   ├── android/               # Kotlin demo app (composite Gradle build)
 │   └── ios/                   # SwiftUI demo app
 ├── cmake/                     # CPM.cmake, tools.cmake (sanitizers/ccache), plist template
-├── all/                       # Meta-project: standalone + tests + docs in one configure
 ├── docs/                      # Doxygen + m.css docs
 ├── external/                  # Reference only — not built
 ├── scripts/set-version.py     # Bumps semver in all four locations
@@ -137,13 +136,6 @@ cd platforms/android && ./gradlew assembleRelease
 Build **both** mobile stacks: `make platform` (xcframeworks + AARs).
 
 AAR output: `platforms/android/CortexKernel*/build/outputs/aar/`.
-
-### All targets at once
-
-```bash
-cmake -S all -B build
-cmake --build build
-```
 
 ### Format checks
 

@@ -4,15 +4,23 @@
 REQS := requirements.txt
 TEST_BUILD := build/test
 STANDALONE_BUILD := build/standalone
-ALL_BUILD := build
 IOS_BUILD := build/ios
+PARALLEL_JOBS ?= 8
+CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
 ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
 CLEAN_PATHS := build platforms/ios/XCFrameworks/*.xcframework
+MODEL_REPO ?= litert-community/gemma-4-E2B-it-litert-lm
+MODEL_FILES ?= gemma-4-E2B-it.litertlm
+MODEL_REF ?= main
+MODELS_ROOT ?= third_party/models
+MODEL_DIR_NAME ?= $(subst /,__,$(MODEL_REPO))
+# Same layout as `make download-model` / MODEL_* (keep in sync with default in main.cpp)
+DEV_MODEL_PATH ?= $(MODELS_ROOT)/$(MODEL_DIR_NAME)/$(MODEL_FILES)
 
-# Default args for `make dev` (standalone CLI run)
-DEV_ARGS ?= --name World --lang en
+# Default args for `make dev` (standalone CLI run; see platforms/standalone/src/main.cpp / cxxopts)
+DEV_ARGS ?= --mode chat --model-path $(DEV_MODEL_PATH)
 
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).
@@ -44,13 +52,15 @@ help:
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format c         check only (no writes)"
 	@echo "  make format f         apply fixes"
+	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
-	@echo "  make all              all/ (combined IDE tree)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make clean            remove generated outputs (CMake/iOS/Android + samples)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
+	@echo "  make setup-deps [ai [litert]] download dependency groups (scalable scoped setup)"
+	@echo "  make download-model      download Hugging Face model files into third_party/models/<model-dir>"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -68,13 +78,13 @@ check-format:
 	@set -e; \
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
-	cmake --build $(TEST_BUILD) --target check-format
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target check-format
 
 fix-format:
 	@set -e; \
 	if [ -x "$(VENV_PY)" ]; then export PATH="$(CURDIR)/$(VENV_DIR)/bin:$$PATH"; fi; \
 	cmake -S test -B $(TEST_BUILD); \
-	cmake --build $(TEST_BUILD) --target fix-format
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target fix-format
 
 .PHONY: tidy
 tidy:
@@ -87,7 +97,7 @@ tidy:
 	  exit 1; \
 	}
 	cmake -S test -B $(TEST_BUILD) -DUSE_STATIC_ANALYZER=clang-tidy
-	cmake --build $(TEST_BUILD)
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
 
 .PHONY: format c f
 # Short goals c / f: use with `make format c` or `make format f`
@@ -106,22 +116,19 @@ format:
 	elif [ -n "$(filter f,$(MAKECMDGOALS))" ]; then $(MAKE) fix-format; \
 	else $(MAKE) check-format && $(MAKE) fix-format; fi
 
-.PHONY: gluecodium-maven-local-test gluecodium-maven-local-standalone gluecodium-maven-local-all
+.PHONY: gluecodium-maven-local-test gluecodium-maven-local-standalone
 gluecodium-maven-local-test:
 	$(call GLUECODIUM_PUBLISH,$(TEST_BUILD))
 gluecodium-maven-local-standalone:
 	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
-gluecodium-maven-local-all:
-	$(call GLUECODIUM_PUBLISH,$(ALL_BUILD))
-
 .PHONY: test
 test:
 	cmake -S test -B $(TEST_BUILD)
 	$(MAKE) gluecodium-maven-local-test
-	cmake --build $(TEST_BUILD)
-	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) --target test
+	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
+	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
 
-.PHONY: dev a i _dev-cli
+.PHONY: dev a i litert _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
@@ -134,14 +141,16 @@ i:
 dev:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
-	if [ -n "$$_a" ]; then $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
-	elif [ -n "$$_i" ]; then $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
+	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
+	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
 	else $(MAKE) _dev-cli; fi
 
 _dev-cli:
-	cmake -S platforms/standalone -B $(STANDALONE_BUILD)
+	$(MAKE) setup-deps ai litert
+	$(MAKE) download-model
+	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
 	$(MAKE) gluecodium-maven-local-standalone
-	cmake --build $(STANDALONE_BUILD)
+	cmake --build $(STANDALONE_BUILD) $(CMAKE_BUILD_PARALLEL)
 	"$(STANDALONE_BUILD)/CortexKernel" $(DEV_ARGS)
 
 .PHONY: platform _platform-android _platform-ios
@@ -153,23 +162,39 @@ platform:
 	else $(MAKE) _platform-ios && $(MAKE) _platform-android; fi
 
 _platform-android:
+	$(MAKE) setup-deps ai litert
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
 
 _platform-ios:
+	$(MAKE) setup-deps ai litert
 	cmake -S platforms/ios -B $(IOS_BUILD)
-	cmake --build $(IOS_BUILD) --target build_xcframeworks
+	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
-.PHONY: all
-all:
-	cmake -S all -B $(ALL_BUILD)
-	$(MAKE) gluecodium-maven-local-all
-	cmake --build $(ALL_BUILD)
+.PHONY: setup-deps ai download-model setup-litert-model
+ai:
+	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
+	  printf '%s\n' "Use: make setup-deps ai [litert]" >&2; exit 1; fi
+
+litert:
+	@if [ "$(MAKECMDGOALS)" = "litert" ]; then \
+	  printf '%s\n' "Use: make setup-deps ai litert" >&2; exit 1; fi
+
+setup-deps:
+	@scope="$(filter-out setup-deps,$(MAKECMDGOALS))"; \
+	bash scripts/setup-deps.sh $$scope
+
+download-model:
+	@MODEL_REPO="$(MODEL_REPO)" MODEL_FILES="$(MODEL_FILES)" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" MODEL_DIR_NAME="$(MODEL_DIR_NAME)" bash scripts/download-model.sh
+
+setup-litert-model:
+	@echo "WARNING: setup-litert-model is deprecated. Use download-model."
+	@$(MAKE) download-model
 
 .PHONY: docs
 docs: install-deps
 	@if [ ! -x "$(VENV_PY)" ]; then echo "Missing $(VENV_PY); install-deps failed?"; exit 1; fi
 	cmake -S docs -B build/doc -DPython3_EXECUTABLE="$(VENV_PY)"
-	cmake --build build/doc --target GenerateDocs
+	cmake --build build/doc $(CMAKE_BUILD_PARALLEL) --target GenerateDocs
 
 .PHONY: set-version
 set-version:

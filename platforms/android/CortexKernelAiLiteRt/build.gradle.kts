@@ -25,6 +25,7 @@ android {
                     "-DANDROID_STL=c++_shared",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DGLUECODIUM_BASE_OUTPUT_DIR_DEFAULT=${layout.buildDirectory.get().asFile}/generated/gluecodium",
+                    "-DCK_WITH_LITERT=ON",
                 )
                 targets("CortexKernelAiLiteRt")
             }
