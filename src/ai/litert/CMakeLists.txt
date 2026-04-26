@@ -55,8 +55,8 @@ endif()
 
 set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
 if(CK_WITH_LITERT)
-  list(APPEND LITERT_SOURCES LiteRtEngine.cpp LiteRtChatCompletion.cpp
-       LiteRtTextGeneration.cpp)
+  list(APPEND LITERT_SOURCES LiteRtEngine.cpp LiteRtChatMapping.cpp
+       LiteRtChatCompletion.cpp LiteRtTextGeneration.cpp)
 endif()
 
 if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")

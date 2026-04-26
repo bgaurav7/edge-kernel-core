@@ -1,5 +1,7 @@
 #include <memory/version.h>
 
+#include <com/cortexswarm/cortexkernel/ai/litert/LiteRtSettings.h>
+
 #include <cxxopts.hpp>
 #include <iostream>
 #include <string>
@@ -9,12 +11,32 @@
 #include "LiteRtEmbedding.h"
 #include "LiteRtTextGeneration.h"
 
+namespace {
+
+com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator parseAccelerator(
+    const std::string& s) {
+  using com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator;
+  if (s == "gpu") {
+    return LiteRtAccelerator::GPU;
+  }
+  if (s == "npu") {
+    return LiteRtAccelerator::NPU;
+  }
+  if (s == "auto") {
+    return LiteRtAccelerator::AUTO;
+  }
+  return LiteRtAccelerator::CPU;
+}
+
+}  // namespace
+
 int main(int argc, char* argv[]) {
   cxxopts::Options options(*argv, "CortexKernel LiteRt smoke utility");
   std::string mode = "chat";
   std::string modelPath =
       "third_party/models/litert-community__gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm";
   std::string prompt = "What is 2 + 2? Answer in one word.";
+  std::string accelerator = "auto";
 
   // clang-format off
   options.add_options()
@@ -22,6 +44,7 @@ int main(int argc, char* argv[]) {
     ("v,version", "Print the current version number")
     ("mode", "Mode: chat|generate|embed", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
+    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (default auto → CPU; gpu needs working LiteRT GPU delegate)", cxxopts::value(accelerator)->default_value("auto"))
     ("prompt", "Prompt/text for generate/embed modes", cxxopts::value(prompt)->default_value(prompt))
   ;
   // clang-format on
@@ -39,10 +62,13 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
+  const auto acc = parseAccelerator(accelerator);
+
   if (mode == "chat") {
     cortexkernel::litert::LiteRtChatCompletion::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litert::LiteRtChatCompletion>(cfg);
 
     com::cortexswarm::cortexkernel::core::ChatMessage userMsg;
@@ -68,6 +94,7 @@ int main(int argc, char* argv[]) {
     cortexkernel::litert::LiteRtTextGeneration::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litert::LiteRtTextGeneration>(cfg);
     com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation(prompt, settings);
@@ -83,6 +110,7 @@ int main(int argc, char* argv[]) {
     cortexkernel::litert::LiteRtEmbedding::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.sessionConfig.modelPath = modelPath;
+    cfg.sessionConfig.accelerator = acc;
     cfg.sessionConfig.embeddingDimension = 256;
     auto connector = std::make_shared<cortexkernel::litert::LiteRtEmbedding>(cfg);
     const auto vector = connector->generate_embedding(prompt);

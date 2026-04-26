@@ -61,7 +61,12 @@ std::string urlToPath(const std::string& url) {
   if (accelerator == LiteRtAccelerator::NPU) {
     return ::litert::lm::Backend::NPU;
   }
-  return ::litert::lm::Backend::GPU;
+  if (accelerator == LiteRtAccelerator::GPU) {
+    return ::litert::lm::Backend::GPU;
+  }
+  // AUTO: prefer CPU so hosts without a working LiteRT GPU delegate (common on
+  // macOS dev) do not fail EngineFactory::CreateDefault / compiled-model init.
+  return ::litert::lm::Backend::CPU;
 }
 #endif
 
