@@ -44,7 +44,7 @@ int main(int argc, char* argv[]) {
     ("v,version", "Print the current version number")
     ("mode", "Mode: chat|generate|embed", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
-    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (default auto → CPU; gpu needs working LiteRT GPU delegate)", cxxopts::value(accelerator)->default_value("auto"))
+    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (auto tries GPU -> NPU -> CPU; gpu path is enabled only for macOS LiteRT-LM Metal builds)", cxxopts::value(accelerator)->default_value("auto"))
     ("prompt", "Prompt/text for generate/embed modes", cxxopts::value(prompt)->default_value(prompt))
   ;
   // clang-format on
