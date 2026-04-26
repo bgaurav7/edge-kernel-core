@@ -139,14 +139,13 @@ i:
 dev:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
-	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) setup-litert-android ANDROID_ABI=android_arm64 && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
-	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) setup-litert-macos && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
+	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
+	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
 	else $(MAKE) _dev-cli; fi
 
 _dev-cli:
 	$(MAKE) setup-deps ai litert
 	$(MAKE) download-model
-	$(MAKE) setup-litert-macos
 	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD) $(CMAKE_BUILD_PARALLEL)
@@ -162,16 +161,14 @@ platform:
 
 _platform-android:
 	$(MAKE) setup-deps ai litert
-	$(MAKE) setup-litert-android ANDROID_ABI=android_arm64
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
 
 _platform-ios:
 	$(MAKE) setup-deps ai litert
-	$(MAKE) setup-litert-macos
 	cmake -S platforms/ios -B $(IOS_BUILD)
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
-.PHONY: setup-deps ai download-model setup-litert-model setup-litert-macos setup-litert-android
+.PHONY: setup-deps ai download-model setup-litert-model
 ai:
 	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
 	  printf '%s\n' "Use: make setup-deps ai [litert]" >&2; exit 1; fi
@@ -190,13 +187,6 @@ download-model:
 setup-litert-model:
 	@echo "WARNING: setup-litert-model is deprecated. Use download-model."
 	@$(MAKE) download-model
-
-setup-litert-macos:
-	@cp third_party/litert/macos_arm64/libLiteRt.dylib third_party/litert/litert_cc_sdk/litert_cc_sdk/libLiteRt.dylib
-	@cp third_party/litert/macos_arm64/libLiteRt.dylib third_party/litert/litert_cc_sdk/litert_cc_sdk/libLiteRt.so
-
-setup-litert-android:
-	@cp third_party/litert/$(ANDROID_ABI)/libLiteRt.so third_party/litert/litert_cc_sdk/litert_cc_sdk/libLiteRt.so
 
 .PHONY: docs
 docs: install-deps
