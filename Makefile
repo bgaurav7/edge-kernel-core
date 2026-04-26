@@ -160,13 +160,13 @@ full:
 dev:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
-	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) download-model && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
-	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) download-model && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
+	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) _warn-model-missing && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
+	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) _warn-model-missing && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
 	else $(MAKE) _dev-cli; fi
 
 _dev-cli:
 	$(MAKE) setup-deps ai litertlm
-	$(MAKE) download-model
+	$(MAKE) _warn-model-missing
 	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD) $(CMAKE_BUILD_PARALLEL)
@@ -197,7 +197,7 @@ _platform-ios:
 		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DCK_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
-.PHONY: setup-deps ai download-model
+.PHONY: setup-deps ai download-model _warn-model-missing
 ai:
 	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
 	  printf '%s\n' "Use: make setup-deps ai [litertlm]" >&2; exit 1; fi
@@ -216,6 +216,22 @@ setup-deps:
 
 download-model:
 	@MODEL_REPO="$(MODEL_REPO)" MODEL_FILES="$(MODEL_FILES)" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" MODEL_DIR_NAME="$(MODEL_DIR_NAME)" bash scripts/download-model.sh
+
+_warn-model-missing:
+	@set -e; \
+	missing=0; \
+	for model_file in $(MODEL_FILES); do \
+	  model_path="$(MODELS_ROOT)/$(MODEL_DIR_NAME)/$$model_file"; \
+	  if [ ! -f "$$model_path" ]; then \
+	    missing=1; \
+	    break; \
+	  fi; \
+	done; \
+	if [ "$$missing" -eq 1 ]; then \
+	  echo "WARNING: model files not found under $(MODELS_ROOT)/$(MODEL_DIR_NAME)."; \
+	  echo "Build will continue, but model-backed runtime flows may fail until models are downloaded."; \
+	  echo "Run: make download-model"; \
+	fi
 
 .PHONY: docs
 docs: install-deps
