@@ -2,7 +2,7 @@
 
 ## Project Summary
 
-CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules (`Kernel`, `Memory`, `LiteRtChatCompletion`) are validation stubs; the roadmap targets an AgentRuntime + LiteRT on-device inference pipeline.
+CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules include `Kernel`, `Memory`, and LiteRT-LM connectors (`LiteRtChatCompletion`, `LiteRtTextGeneration`, `LiteRtEmbedding`) with a still-evolving runtime surface; the roadmap targets a fuller AgentRuntime + LiteRT on-device inference pipeline.
 
 ---
 
@@ -11,13 +11,13 @@ CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/
 ```
 cortexkernel/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
-│   ├── kernel/Kernel.lime
+│   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
 │   └── ai/litertlm/LiteRt.lime
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
 │   ├── core/kernel/            # CortexKernel library: CortexKernelImpl.cpp
 │   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
-│   └── ai/litertlm/            # CortexKernelAiLiteRtLm library: LiteRtChatCompletion.cpp (stub)
+│   └── ai/litertlm/            # CortexKernelAiLiteRtLm library: chat/generate/embed connector implementations
 ├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
 │   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
@@ -31,7 +31,7 @@ cortexkernel/
 │   └── ios/                    # SwiftUI demo; depends on platforms/ios/Package.swift
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
 ├── scripts/run-sample-android.sh
-├── scripts/run-sample-ios.sh   # Invoked by make dev a / make dev i (after make platform)
+├── scripts/run-sample-ios.sh   # Invoked by make dev i (after make platform i)
 ├── CMakeLists.txt              # Root: defines all three C++ library targets + CPM dependencies
 ├── Makefile                    # dev, platform (short a/i), format (short c/f), test, docs, …
 └── requirements.txt            # Python tooling: clang-format 14.0.6, cmake-format, jinja2, Pygments
@@ -87,11 +87,28 @@ All paths are synchronous in-process calls. No IPC, network, or threading in cur
 
 - CMake ≥ 3.14
 - JDK (any modern version; `JAVA_HOME` must be set) — required for Gluecodium
+- Bazel toolchain on `PATH` (**Bazelisk preferred**) — required for LiteRT-LM builds.
+  Ensure a `bazel` command exists as well (iOS xcframework packaging currently
+  invokes `bazel` directly).
+- `rustc` on `PATH` — required when `CK_WITH_LITERT=ON` (default)
+- `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` and model download scripts
 - Gluecodium published to Maven Local **once** after CPM first downloads it:
 
   ```bash
   cd "$(find "${CPM_SOURCE_CACHE:-$HOME/.cache/CPM}/gluecodium" -mindepth 2 -maxdepth 2 -type d | head -1)"
   ./gradlew publishToMavenLocal
+  ```
+
+- LiteRT-LM sources and headers prepared before LiteRT-enabled builds:
+
+  ```bash
+  make setup-deps ai litertlm
+  ```
+
+- Model files downloaded before running model-backed flows:
+
+  ```bash
+  make download-model
   ```
 
 ### Core library + tests
@@ -141,12 +158,13 @@ make platform a
 ```
 
 Or `cd platforms/android && ./gradlew assembleRelease`. Requires Android SDK with NDK and `JAVA_HOME`.
+Also set `ANDROID_NDK_HOME` for LiteRT-LM Bazel Android builds.
 
 ### Mobile samples (Simulator / emulator)
 
 ```bash
 make dev i   # iOS: platform i, then xcodebuild + Simulator + foreground logs
-make dev a   # Android: platform a, then Gradle install + foreground logcat
+make dev a   # Android: platform a, then APK install + foreground logcat
 ```
 
 ### Running tests
@@ -221,13 +239,17 @@ make format f       # apply fixes
 
 7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 
+8. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `CK_WITH_LITERT=ON` builds.
+
+9. **Android LiteRT-LM requires `ANDROID_NDK_HOME`** — the Bazel bridge validates NDK location/version and fails early if unset or invalid.
+
 ---
 
 ## Where Changes Are Safe vs Risky
 
 **Safe to modify freely:**
 - `src/core/`, `src/memory/**/`, and `src/ai/**/` implementation `.cpp` files — logic, new methods (with a matching Lime change first)
-- `test/src/` — add or change test cases
+- `test/` — add or change test cases
 - `platforms/standalone/src/main.cpp` — CLI behavior
 - `docs/` — doc content
 
