@@ -155,17 +155,30 @@ function(setup_litert_lm PLATFORM)
   # Risk 2: Move Bazel build from configure-time execute_process to build-time custom command/target.
   set(_litert_lm_archive
       "${_litert_lm_src_dir}/${_bazel_out_prefix}/runtime/engine/liblitert_lm_lib.a")
-  add_custom_command(
-    OUTPUT "${_litert_lm_archive}" "${_litert_lm_build_config_h}"
-    COMMAND /bin/sh -c "if [ -e bazel-out ] && [ ! -L bazel-out ]; then rm -rf bazel-out; fi"
-    COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" ${_bazel_args}
-    DEPENDS "${_litert_lm_src_dir}/WORKSPACE" "${_litert_lm_src_dir}/.bazelrc"
-    WORKING_DIRECTORY "${_litert_lm_src_dir}"
-    COMMENT "Building LiteRT-LM via Bazel (${PLATFORM})"
-    VERBATIM)
+  if(CK_LITERTLM_PREBUILT)
+    if(NOT EXISTS "${_litert_lm_archive}")
+      message(
+        FATAL_ERROR
+          "LiteRT-LM prebuilt archive not found at ${_litert_lm_archive}. Build LiteRT-LM Bazel outputs before configuring with CK_LITERTLM_PREBUILT=ON.")
+    endif()
+    if(NOT EXISTS "${_litert_lm_build_config_h}")
+      message(
+        FATAL_ERROR
+          "LiteRT-LM generated header not found at ${_litert_lm_build_config_h}. Build LiteRT-LM Bazel outputs before configuring with CK_LITERTLM_PREBUILT=ON.")
+    endif()
+  else()
+    add_custom_command(
+      OUTPUT "${_litert_lm_archive}" "${_litert_lm_build_config_h}"
+      COMMAND /bin/sh -c "if [ -e bazel-out ] && [ ! -L bazel-out ]; then rm -rf bazel-out; fi"
+      COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" ${_bazel_args}
+      DEPENDS "${_litert_lm_src_dir}/WORKSPACE" "${_litert_lm_src_dir}/.bazelrc"
+      WORKING_DIRECTORY "${_litert_lm_src_dir}"
+      COMMENT "Building LiteRT-LM via Bazel (${PLATFORM})"
+      VERBATIM)
 
-  if(NOT TARGET litert_lm_bazel_build)
-    add_custom_target(litert_lm_bazel_build DEPENDS "${_litert_lm_archive}")
+    if(NOT TARGET litert_lm_bazel_build)
+      add_custom_target(litert_lm_bazel_build DEPENDS "${_litert_lm_archive}")
+    endif()
   endif()
 
   if(NOT TARGET litert_lm_bazel_clean)
@@ -429,7 +442,7 @@ if __name__ == "__main__":
     COMMAND "${_LITERT_LM_PYTHON3}" "${_litert_lm_extract_py}" "${_litert_lm_src_dir}"
             "${_litert_lm_aquery_json}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
             "${_litert_lm_bazel_workspace}"
-    DEPENDS litert_lm_bazel_build "${_litert_lm_extract_py}" "${_litert_lm_aquery_runner}"
+    DEPENDS "${_litert_lm_extract_py}" "${_litert_lm_aquery_runner}"
     WORKING_DIRECTORY "${_litert_lm_src_dir}"
     COMMENT "Extracting LiteRT-LM Bazel link interface (${PLATFORM})"
     VERBATIM)
@@ -543,5 +556,8 @@ if __name__ == "__main__":
                INTERFACE_LINK_LIBRARIES "${LITERT_LM_INTERFACE_LINK_ITEMS}"
                INTERFACE_LINK_OPTIONS "${LITERT_LM_INTERFACE_LINK_OPTIONS}")
   set_property(TARGET litert_lm APPEND PROPERTY INTERFACE_SOURCES "${_litert_lm_build_config_h}")
-  add_dependencies(litert_lm litert_lm_bazel_build litert_lm_link_interface)
+  if(TARGET litert_lm_bazel_build)
+    add_dependencies(litert_lm litert_lm_bazel_build)
+  endif()
+  add_dependencies(litert_lm litert_lm_link_interface)
 endfunction()

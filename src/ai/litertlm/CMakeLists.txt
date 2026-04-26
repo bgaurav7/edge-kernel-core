@@ -1,4 +1,7 @@
 option(CK_WITH_LITERT "Enable LiteRT-LM text generation" ON)
+option(CK_LITERTLM_PREBUILT
+       "Skip Bazel invocation from CMake and consume prebuilt LiteRT-LM outputs"
+       OFF)
 
 if(CK_WITH_LITERT)
   find_program(RUSTC_EXECUTABLE rustc)
@@ -115,8 +118,7 @@ if(CK_WITH_LITERT)
     message(FATAL_ERROR
             "CK_WITH_LITERT=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
-  # Order: Bazel must populate bazel-out/... and workspace bazel-* includes before compiling.
-  add_dependencies(CortexKernelAiLiteRtLm litert_lm_bazel_build litert_lm)
+  add_dependencies(CortexKernelAiLiteRtLm litert_lm)
   target_link_libraries(CortexKernelAiLiteRtLm PRIVATE litert_lm)
   target_compile_definitions(CortexKernelAiLiteRtLm PRIVATE CK_WITH_LITERT=1)
 endif()
