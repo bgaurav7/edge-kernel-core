@@ -37,6 +37,7 @@ function(setup_litert_lm PLATFORM)
   endif()
 
   set(_bazel_targets "//runtime/engine:litert_lm_lib" "//runtime/engine:litert_lm_main")
+  option(CK_LITERT_LM_DEBUG "Enable verbose LiteRT-LM Bazel bridge diagnostics" OFF)
   set(_bazel_args
       build
       --compilation_mode=opt
@@ -178,6 +179,8 @@ function(setup_litert_lm PLATFORM)
 
   set(_litert_lm_link_frag
       "${CMAKE_CURRENT_BINARY_DIR}/LitertLmLinkInterface_${PLATFORM}.cmake")
+  set(_litert_lm_aquery_json
+      "${CMAKE_CURRENT_BINARY_DIR}/LitertLmAquery_${PLATFORM}.json")
   set(_litert_lm_aquery_extra_args)
   if(PLATFORM STREQUAL "ANDROID")
     list(APPEND _litert_lm_aquery_extra_args --config=${_ck_android_bazel_config})
@@ -193,28 +196,6 @@ function(setup_litert_lm PLATFORM)
       ""
       CACHE STRING
             "Semicolon-separated additional LiteRT-LM static archives to link.")
-
-  set(_litert_lm_cache_dir "${CMAKE_BINARY_DIR}/litert_lm_cache")
-  file(MAKE_DIRECTORY "${_litert_lm_cache_dir}")
-  string(JOIN " " _litert_lm_bazel_args_for_key ${_bazel_args})
-  string(JOIN " " _litert_lm_aquery_args_for_key ${_litert_lm_aquery_extra_args})
-  set(_litert_lm_aquery_key_source
-      "${PLATFORM};${_bazel_targets};${_litert_lm_bazel_args_for_key};${_litert_lm_aquery_args_for_key};${_BAZEL_EXECUTABLE};v9")
-  string(SHA256 _litert_lm_aquery_cache_key "${_litert_lm_aquery_key_source}")
-  set(_litert_lm_aquery_cache "${_litert_lm_cache_dir}/litert_lm_aquery_${_litert_lm_aquery_cache_key}.json")
-  if(NOT EXISTS "${_litert_lm_aquery_cache}")
-    execute_process(
-      COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" aquery --output=jsonproto
-              "mnemonic(\"CppLink\", //runtime/engine:litert_lm_main)" ${_litert_lm_aquery_extra_args}
-      WORKING_DIRECTORY "${_litert_lm_src_dir}"
-      RESULT_VARIABLE _litert_lm_aquery_rc
-      OUTPUT_VARIABLE _litert_lm_aquery_out
-      ERROR_VARIABLE _litert_lm_aquery_err)
-    if(NOT _litert_lm_aquery_rc EQUAL 0)
-      message(FATAL_ERROR "LiteRT-LM: bazel aquery failed:\n${_litert_lm_aquery_err}")
-    endif()
-    file(WRITE "${_litert_lm_aquery_cache}" "${_litert_lm_aquery_out}")
-  endif()
 
   set(_litert_lm_extract_py "${CMAKE_CURRENT_BINARY_DIR}/LitertLmExtractLink.py")
   file(WRITE "${_litert_lm_extract_py}" [=====[
@@ -258,15 +239,21 @@ def esc_cmake(value: str) -> str:
 
 
 def write_cmake(out_path: str, items: list[str], options: list[str]) -> None:
+    chunks = ["set(LITERT_LM_INTERFACE_LINK_ITEMS\n"]
+    for item in items:
+        chunks.append(f'  "{esc_cmake(item)}"\n')
+    chunks.append(")\n")
+    chunks.append("set(LITERT_LM_INTERFACE_LINK_OPTIONS\n")
+    for opt in options:
+        chunks.append(f'  "{esc_cmake(opt)}"\n')
+    chunks.append(")\n")
+    payload = "".join(chunks)
+    if os.path.exists(out_path):
+        with open(out_path, "r", encoding="utf-8") as f:
+            if f.read() == payload:
+                return
     with open(out_path, "w", encoding="utf-8") as f:
-        f.write("set(LITERT_LM_INTERFACE_LINK_ITEMS\n")
-        for item in items:
-            f.write(f'  "{esc_cmake(item)}"\n')
-        f.write(")\n")
-        f.write("set(LITERT_LM_INTERFACE_LINK_OPTIONS\n")
-        for opt in options:
-            f.write(f'  "{esc_cmake(opt)}"\n')
-        f.write(")\n")
+        f.write(payload)
 
 
 def main() -> None:
@@ -425,17 +412,59 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 ]=====])
-  execute_process(
+  set(_litert_lm_aquery_runner "${CMAKE_CURRENT_BINARY_DIR}/LitertLmRunAquery_${PLATFORM}.cmake")
+  file(WRITE "${_litert_lm_aquery_runner}" "execute_process(\n")
+  file(APPEND "${_litert_lm_aquery_runner}"
+       "  COMMAND ${_bazel_env} \"${_BAZEL_EXECUTABLE}\" aquery --output=jsonproto \"mnemonic(\\\"CppLink\\\", //runtime/engine:litert_lm_main)\" ${_litert_lm_aquery_extra_args}\n")
+  file(APPEND "${_litert_lm_aquery_runner}"
+       "  WORKING_DIRECTORY \"${_litert_lm_src_dir}\"\n")
+  file(APPEND "${_litert_lm_aquery_runner}" "  RESULT_VARIABLE _litert_lm_aquery_rc\n")
+  file(APPEND "${_litert_lm_aquery_runner}" "  OUTPUT_FILE \"${_litert_lm_aquery_json}\"\n")
+  file(APPEND "${_litert_lm_aquery_runner}" "  ERROR_VARIABLE _litert_lm_aquery_err)\n")
+  file(APPEND "${_litert_lm_aquery_runner}"
+       "if(NOT _litert_lm_aquery_rc EQUAL 0)\n  message(FATAL_ERROR \"LiteRT-LM: bazel aquery failed:\\n${_litert_lm_aquery_err}\")\nendif()\n")
+  add_custom_command(
+    OUTPUT "${_litert_lm_link_frag}" "${_litert_lm_aquery_json}"
+    COMMAND "${CMAKE_COMMAND}" -P "${_litert_lm_aquery_runner}"
     COMMAND "${_LITERT_LM_PYTHON3}" "${_litert_lm_extract_py}" "${_litert_lm_src_dir}"
-            "${_litert_lm_aquery_cache}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
+            "${_litert_lm_aquery_json}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
             "${_litert_lm_bazel_workspace}"
-    RESULT_VARIABLE _litert_lm_extract_rc
-    OUTPUT_VARIABLE _litert_lm_extract_out
-    ERROR_VARIABLE _litert_lm_extract_err)
-  if(NOT _litert_lm_extract_rc EQUAL 0)
-    message(
-      FATAL_ERROR
-        "LiteRT-LM: failed to extract Bazel link line for litert_lm_main.\n${_litert_lm_extract_err}")
+    DEPENDS litert_lm_bazel_build "${_litert_lm_extract_py}" "${_litert_lm_aquery_runner}"
+    WORKING_DIRECTORY "${_litert_lm_src_dir}"
+    COMMENT "Extracting LiteRT-LM Bazel link interface (${PLATFORM})"
+    VERBATIM)
+  if(NOT TARGET litert_lm_link_interface)
+    add_custom_target(litert_lm_link_interface DEPENDS "${_litert_lm_link_frag}")
+  endif()
+  # Bootstrap for first configure; subsequent refreshes run in build graph.
+  if(NOT EXISTS "${_litert_lm_link_frag}")
+    execute_process(
+      COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" aquery --output=jsonproto
+              "mnemonic(\"CppLink\", //runtime/engine:litert_lm_main)" ${_litert_lm_aquery_extra_args}
+      WORKING_DIRECTORY "${_litert_lm_src_dir}"
+      RESULT_VARIABLE _litert_lm_aquery_rc
+      OUTPUT_VARIABLE _litert_lm_aquery_out
+      ERROR_VARIABLE _litert_lm_aquery_err)
+    if(NOT _litert_lm_aquery_rc EQUAL 0)
+      message(FATAL_ERROR "LiteRT-LM: bazel aquery failed:\n${_litert_lm_aquery_err}")
+    endif()
+    file(WRITE "${_litert_lm_aquery_json}" "${_litert_lm_aquery_out}")
+    execute_process(
+      COMMAND "${_LITERT_LM_PYTHON3}" "${_litert_lm_extract_py}" "${_litert_lm_src_dir}"
+              "${_litert_lm_aquery_json}" "${_litert_lm_link_frag}" "${_bazel_out_prefix}"
+              "${_litert_lm_bazel_workspace}"
+      RESULT_VARIABLE _litert_lm_extract_rc
+      OUTPUT_VARIABLE _litert_lm_extract_out
+      ERROR_VARIABLE _litert_lm_extract_err)
+    if(NOT _litert_lm_extract_rc EQUAL 0)
+      message(
+        FATAL_ERROR
+          "LiteRT-LM: failed to extract Bazel link line for litert_lm_main.\n${_litert_lm_extract_err}")
+    endif()
+  endif()
+  if(CK_LITERT_LM_DEBUG)
+    message(STATUS "LiteRT-LM debug: aquery json => ${_litert_lm_aquery_json}")
+    message(STATUS "LiteRT-LM debug: link fragment => ${_litert_lm_link_frag}")
   endif()
   include("${_litert_lm_link_frag}")
 
@@ -477,30 +506,9 @@ if __name__ == "__main__":
                  "INTERFACE_LINK_ITEMS (from Bazel aquery)")
 
   set(_litert_lm_bazel_bin_include "${_litert_lm_src_dir}/${_bazel_out_prefix}")
-  set(_litert_lm_exec_root_cache "${_litert_lm_cache_dir}/execution_root.txt")
-  if(NOT DEFINED CK_BAZEL_EXEC_ROOT)
-    if(EXISTS "${_litert_lm_exec_root_cache}")
-      file(READ "${_litert_lm_exec_root_cache}" _litert_lm_exec_root_from_cache)
-      string(STRIP "${_litert_lm_exec_root_from_cache}" _litert_lm_exec_root_from_cache)
-      if(_litert_lm_exec_root_from_cache)
-        set(CK_BAZEL_EXEC_ROOT "${_litert_lm_exec_root_from_cache}" CACHE INTERNAL
-                                                                                 "Cached Bazel execution_root")
-      endif()
-    endif()
-    if(NOT DEFINED CK_BAZEL_EXEC_ROOT)
-      execute_process(
-        COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" info execution_root
-        WORKING_DIRECTORY "${_litert_lm_src_dir}"
-        RESULT_VARIABLE _litert_lm_exec_root_rc
-        OUTPUT_VARIABLE _litert_lm_exec_root
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET)
-      if(_litert_lm_exec_root_rc EQUAL 0 AND _litert_lm_exec_root)
-        set(CK_BAZEL_EXEC_ROOT "${_litert_lm_exec_root}" CACHE INTERNAL
-                                                          "Cached Bazel execution_root")
-        file(WRITE "${_litert_lm_exec_root_cache}" "${_litert_lm_exec_root}\n")
-      endif()
-    endif()
+  unset(CK_BAZEL_EXEC_ROOT CACHE)
+  if(IS_DIRECTORY "${_litert_lm_bazel_workspace}/external")
+    set(CK_BAZEL_EXEC_ROOT "${_litert_lm_bazel_workspace}" CACHE INTERNAL "Bazel execution_root")
   endif()
 
   set(_litert_lm_interface_includes "${_litert_lm_src_dir}")
@@ -535,5 +543,5 @@ if __name__ == "__main__":
                INTERFACE_LINK_LIBRARIES "${LITERT_LM_INTERFACE_LINK_ITEMS}"
                INTERFACE_LINK_OPTIONS "${LITERT_LM_INTERFACE_LINK_OPTIONS}")
   set_property(TARGET litert_lm APPEND PROPERTY INTERFACE_SOURCES "${_litert_lm_build_config_h}")
-  add_dependencies(litert_lm litert_lm_bazel_build)
+  add_dependencies(litert_lm litert_lm_bazel_build litert_lm_link_interface)
 endfunction()
