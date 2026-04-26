@@ -33,7 +33,7 @@ class LiteRtTextGeneration final
   static com::cortexswarm::cortexkernel::core::InferenceResult errorResult(
       const std::string& message);
   Config config_;
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtEngine> engine_;
 #endif
 };

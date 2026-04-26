@@ -1,6 +1,6 @@
 #include "LiteRtEngine.h"
 
-#ifdef CK_WITH_LITERT
+#ifdef CK_WITH_LITERTLM
 #include "LiteRtUtils.h"
 
 #include "runtime/engine/engine_factory.h"

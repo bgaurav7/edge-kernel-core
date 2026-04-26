@@ -164,7 +164,7 @@ dev:
 _dev-cli:
 	$(MAKE) setup-deps ai litertlm
 	$(MAKE) _warn-model-missing
-	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
+	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERTLM=ON
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD) $(CMAKE_BUILD_PARALLEL)
 	"$(STANDALONE_BUILD)/CortexKernel" $(DEV_ARGS)

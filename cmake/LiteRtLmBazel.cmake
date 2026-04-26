@@ -37,7 +37,7 @@ function(setup_litert_lm PLATFORM)
   endif()
 
   set(_bazel_targets "//runtime/engine:litert_lm_lib" "//runtime/engine:litert_lm_main")
-  option(CK_LITERT_LM_DEBUG "Enable verbose LiteRT-LM Bazel bridge diagnostics" OFF)
+  option(CK_LITERTLM_DEBUG "Enable verbose LiteRT-LM Bazel bridge diagnostics" OFF)
   set(_bazel_args
       build
       --compilation_mode=opt
@@ -126,7 +126,7 @@ function(setup_litert_lm PLATFORM)
     set(_bazel_env "${CMAKE_COMMAND}" -E env)
   endif()
 
-  if(PLATFORM STREQUAL "MACOS" AND CK_LITERT_MACOS_METAL_GPU)
+  if(PLATFORM STREQUAL "MACOS" AND CK_LITERTLM_MACOS_METAL_GPU)
     # Build the macOS GPU dylib alongside LiteRT-LM so Metal-backed delegate
     # artifacts are present in the Bazel output tree used by this integration.
     list(APPEND _bazel_targets "//tflite/delegates/gpu:tensorflow_lite_gpu_dylib")
@@ -205,7 +205,7 @@ function(setup_litert_lm PLATFORM)
   elseif(PLATFORM STREQUAL "IOS_SIM")
     list(APPEND _litert_lm_aquery_extra_args --config=ios_sim_arm64)
   endif()
-  set(CK_LITERT_LM_EXTRA_ARCHIVES
+  set(CK_LITERTLM_EXTRA_ARCHIVES
       ""
       CACHE STRING
             "Semicolon-separated additional LiteRT-LM static archives to link.")
@@ -475,22 +475,22 @@ if __name__ == "__main__":
           "LiteRT-LM: failed to extract Bazel link line for litert_lm_main.\n${_litert_lm_extract_err}")
     endif()
   endif()
-  if(CK_LITERT_LM_DEBUG)
+  if(CK_LITERTLM_DEBUG)
     message(STATUS "LiteRT-LM debug: aquery json => ${_litert_lm_aquery_json}")
     message(STATUS "LiteRT-LM debug: link fragment => ${_litert_lm_link_frag}")
   endif()
   include("${_litert_lm_link_frag}")
 
-  if(CK_LITERT_LM_EXTRA_ARCHIVES)
-    foreach(_extra_archive IN LISTS CK_LITERT_LM_EXTRA_ARCHIVES)
+  if(CK_LITERTLM_EXTRA_ARCHIVES)
+    foreach(_extra_archive IN LISTS CK_LITERTLM_EXTRA_ARCHIVES)
       if(NOT IS_ABSOLUTE "${_extra_archive}")
         message(FATAL_ERROR
-                "CK_LITERT_LM_EXTRA_ARCHIVES entries must be absolute paths. Got: "
+                "CK_LITERTLM_EXTRA_ARCHIVES entries must be absolute paths. Got: "
                 "${_extra_archive}")
       endif()
       if(NOT EXISTS "${_extra_archive}")
         message(FATAL_ERROR
-                "CK_LITERT_LM_EXTRA_ARCHIVES entry not found: ${_extra_archive}")
+                "CK_LITERTLM_EXTRA_ARCHIVES entry not found: ${_extra_archive}")
       endif()
       list(APPEND LITERT_LM_INTERFACE_LINK_ITEMS "${_extra_archive}")
     endforeach()
