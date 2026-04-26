@@ -16,9 +16,11 @@ MODEL_FILES ?= gemma-4-E2B-it.litertlm
 MODEL_REF ?= main
 MODELS_ROOT ?= third_party/models
 MODEL_DIR_NAME ?= $(subst /,__,$(MODEL_REPO))
+# Same layout as `make download-model` / MODEL_* (keep in sync with default in main.cpp)
+DEV_MODEL_PATH ?= $(MODELS_ROOT)/$(MODEL_DIR_NAME)/$(MODEL_FILES)
 
-# Default args for `make dev` (standalone CLI run)
-DEV_ARGS ?= --name World --lang en
+# Default args for `make dev` (standalone CLI run; see platforms/standalone/src/main.cpp / cxxopts)
+DEV_ARGS ?= --mode chat --model-path $(DEV_MODEL_PATH)
 
 # Gluecodium is not published to Maven Central; Gradle loads com.here.gluecodium:gluecodium
 # from ~/.m2 after ./gradlew publishToMavenLocal in the CPM checkout (see README).

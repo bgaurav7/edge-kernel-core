@@ -6,7 +6,7 @@
 #include <string>
 
 #ifdef CK_WITH_LITERT
-#include "runtime/engine/engine.h"
+#include "runtime/engine/engine.h"  // ::litert::lm::Engine
 #endif
 
 namespace cortexkernel::litert {
@@ -29,7 +29,7 @@ class LiteRtEngine {
  public:
   explicit LiteRtEngine(const EngineConfig& config);
 
-  litert::lm::Engine& engine();
+  ::litert::lm::Engine& engine();
   const EngineConfig& config() const { return config_; }
 
   LiteRtEngine(const LiteRtEngine&) = delete;
@@ -37,7 +37,7 @@ class LiteRtEngine {
 
  private:
   EngineConfig config_;
-  std::unique_ptr<litert::lm::Engine> engine_;
+  std::unique_ptr<::litert::lm::Engine> engine_;
 };
 #endif
 

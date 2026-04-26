@@ -34,26 +34,29 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_
   if (history.empty()) {
     return errorResult("history must not be empty");
   }
-  auto config = litert::lm::ConversationConfig::CreateDefault(engine_->engine());
+  auto config = ::litert::lm::ConversationConfig::CreateDefault(engine_->engine());
   if (!config.ok()) {
     return errorResult(std::string(config.status().message()));
   }
-  auto conv = litert::lm::Conversation::Create(engine_->engine(), **config);
+  auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *config);
   if (!conv.ok()) {
     return errorResult(std::string(conv.status().message()));
   }
 
-  auto response = (*conv)->SendMessage(litert::lm::JsonMessage{
-      {"role", "user"},
-      {"content", "TODO: map ChatMessage.parts to LiteRT-LM JsonMessage"}});  // TODO: wire message mapping
+  ::litert::lm::Message user_msg;
+  user_msg["role"] = "user";
+  user_msg["content"] = "TODO: map ChatMessage.parts to LiteRT-LM Message";
+
+  auto response = (*conv)->SendMessage(user_msg);
   if (!response.ok()) {
     return errorResult(std::string(response.status().message()));
   }
 
   com::cortexswarm::cortexkernel::core::InferenceResult result;
   result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::STOP;
-  result.text = (*std::get_if<litert::lm::JsonMessage>(&(*response)))["content"]
-                    .template get<std::string>();
+  if ((*response).contains("content") && (*response)["content"].is_string()) {
+    result.text = (*response)["content"].get<std::string>();
+  }
   return result;
 #endif
 }

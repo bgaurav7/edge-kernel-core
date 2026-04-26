@@ -16,7 +16,7 @@ std::string base64Encode(const std::vector<uint8_t>& bytes);
 std::string urlToPath(const std::string& url);
 
 #ifdef CK_WITH_LITERT
-litert::lm::Backend toBackend(
+::litert::lm::Backend toBackend(
     com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator accelerator);
 #endif
 
