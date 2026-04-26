@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package com.cortexswarm.cortexkernel.ai.litert
+package com.cortexswarm.cortexkernel.ai.litertlm
 
 enum LiteRtAccelerator {
     CPU,

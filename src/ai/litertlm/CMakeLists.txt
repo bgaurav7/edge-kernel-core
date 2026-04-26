@@ -19,7 +19,7 @@ if(CK_WITH_LITERT)
   endif()
 
   # Removed legacy litert_cc_sdk + add_subdirectory wiring: LiteRT-LM now builds through Bazel.
-  # Removed LITERTLM_TOOLCHAIN_ARGS/CORTEXKERNEL_LITERTLM_HOST_PREBUILD host prebuild shortcut; Bazel-only build.
+  # Removed LITERTLM_TOOLCHAIN_ARGS legacy host prebuild shortcut; Bazel-only build.
   include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/LiteRtLmBazel.cmake")
 
   set(_ck_litert_lm_detected_platform "MACOS")
@@ -75,39 +75,39 @@ if(CK_WITH_LITERT)
 endif()
 
 if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(CortexKernelAiLiteRt SHARED ${LITERT_SOURCES})
-  set_target_properties(CortexKernelAiLiteRt PROPERTIES OUTPUT_NAME CortexKernelAiLiteRt)
+  add_library(CortexKernelAiLiteRtLm SHARED ${LITERT_SOURCES})
+  set_target_properties(CortexKernelAiLiteRtLm PROPERTIES OUTPUT_NAME CortexKernelAiLiteRtLm)
 else()
-  add_library(CortexKernelAiLiteRt STATIC ${LITERT_SOURCES})
+  add_library(CortexKernelAiLiteRtLm STATIC ${LITERT_SOURCES})
 endif()
 
 set_target_properties(
-  CortexKernelAiLiteRt
-  PROPERTIES CXX_STANDARD ${CORTEX_KERNEL_CXX_STANDARD}
-             GLUECODIUM_VERSION "${CORTEX_KERNEL_GLUECODIUM_VERSION}")
+  CortexKernelAiLiteRtLm
+  PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD}
+             GLUECODIUM_VERSION "${CK_GLUECODIUM_VERSION}")
 
 if(ANDROID)
-  set_target_properties(CortexKernelAiLiteRt
+  set_target_properties(CortexKernelAiLiteRtLm
                         PROPERTIES GLUECODIUM_KOTLIN_PACKAGE "com.cortexswarm")
-  target_link_options(CortexKernelAiLiteRt PRIVATE
+  target_link_options(CortexKernelAiLiteRtLm PRIVATE
                       "LINKER:-z,max-page-size=16384")
 endif()
 
-gluecodium_generate(CortexKernelAiLiteRt GENERATORS ${_gluecodium_generators}
+gluecodium_generate(CortexKernelAiLiteRtLm GENERATORS ${_gluecodium_generators}
                     MAIN_ONLY)
 
 gluecodium_target_lime_sources(
-  CortexKernelAiLiteRt PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litert/LiteRt.lime"
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litert/LiteRtSettings.lime")
+  CortexKernelAiLiteRtLm PUBLIC
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRt.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtSettings.lime")
 
-target_include_directories(CortexKernelAiLiteRt PRIVATE
+target_include_directories(CortexKernelAiLiteRtLm PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}")
 if(CK_WITH_LITERT)
-  target_include_directories(CortexKernelAiLiteRt PRIVATE "${LITERT_LM_DIR}")
+  target_include_directories(CortexKernelAiLiteRtLm PRIVATE "${LITERT_LM_DIR}")
 endif()
 
-target_link_libraries(CortexKernelAiLiteRt PRIVATE CortexKernelCore)
+target_link_libraries(CortexKernelAiLiteRtLm PRIVATE CortexKernelCore)
 
 if(CK_WITH_LITERT)
   if(NOT TARGET litert_lm)
@@ -115,9 +115,9 @@ if(CK_WITH_LITERT)
             "CK_WITH_LITERT=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
   # Order: Bazel must populate bazel-out/... and workspace bazel-* includes before compiling.
-  add_dependencies(CortexKernelAiLiteRt litert_lm_bazel_build litert_lm)
-  target_link_libraries(CortexKernelAiLiteRt PRIVATE litert_lm)
-  target_compile_definitions(CortexKernelAiLiteRt PRIVATE CK_WITH_LITERT=1)
+  add_dependencies(CortexKernelAiLiteRtLm litert_lm_bazel_build litert_lm)
+  target_link_libraries(CortexKernelAiLiteRtLm PRIVATE litert_lm)
+  target_compile_definitions(CortexKernelAiLiteRtLm PRIVATE CK_WITH_LITERT=1)
 endif()
 
 if(CK_LITERT_MACOS_METAL_GPU)
@@ -127,18 +127,18 @@ if(CK_LITERT_MACOS_METAL_GPU)
     message(FATAL_ERROR
             "CK_LITERT_MACOS_METAL_GPU=ON requires Metal and Foundation frameworks.")
   endif()
-  target_link_libraries(CortexKernelAiLiteRt PRIVATE ${METAL_FRAMEWORK}
+  target_link_libraries(CortexKernelAiLiteRtLm PRIVATE ${METAL_FRAMEWORK}
                                                     ${FOUNDATION_FRAMEWORK})
-  target_compile_definitions(CortexKernelAiLiteRt
+  target_compile_definitions(CortexKernelAiLiteRtLm
                              PRIVATE CK_LITERT_MACOS_METAL_GPU=1)
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   gluecodium_target_link_frameworks(
-    CortexKernelAiLiteRt COMMON_FRAMEWORK CortexKernelCore FRAMEWORKS
+    CortexKernelAiLiteRtLm COMMON_FRAMEWORK CortexKernelCore FRAMEWORKS
     CortexKernelCore)
 endif()
 
 target_compile_options(
-  CortexKernelAiLiteRt
+  CortexKernelAiLiteRtLm
   PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

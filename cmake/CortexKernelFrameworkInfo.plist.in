@@ -7,15 +7,15 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>@CORTEX_KERNEL_FRAMEWORK_BUNDLE_ID@</string>
+	<string>@CK_FRAMEWORK_BUNDLE_ID@</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundlePackageType</key>
 	<string>FMWK</string>
 	<key>CFBundleShortVersionString</key>
-	<string>@CORTEX_KERNEL_PROJECT_VERSION@</string>
+	<string>@CK_PROJECT_VERSION@</string>
 	<key>CFBundleVersion</key>
-	<string>@CORTEX_KERNEL_PROJECT_VERSION@</string>
+	<string>@CK_PROJECT_VERSION@</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 </dict>

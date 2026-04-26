@@ -59,7 +59,7 @@ help:
 	@echo "  make clean            remove generated outputs (CMake/iOS/Android + samples)"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
-	@echo "  make setup-deps [ai [litert]] download dependency groups (scalable scoped setup)"
+	@echo "  make setup-deps [ai [litertlm]] download dependency groups (scalable scoped setup)"
 	@echo "  make download-model      download Hugging Face model files into third_party/models/<model-dir>"
 	@echo ""
 
@@ -128,7 +128,7 @@ test:
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
 	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
 
-.PHONY: dev a i litert _dev-cli
+.PHONY: dev a i litert litertlm _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
@@ -141,12 +141,12 @@ i:
 dev:
 	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
 	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
-	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
-	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litert && $(MAKE) download-model && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
+	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) download-model && $(MAKE) platform a && bash "$(CURDIR)/scripts/run-sample-android.sh"; \
+	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) download-model && $(MAKE) platform i && bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
 	else $(MAKE) _dev-cli; fi
 
 _dev-cli:
-	$(MAKE) setup-deps ai litert
+	$(MAKE) setup-deps ai litertlm
 	$(MAKE) download-model
 	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DCK_WITH_LITERT=ON
 	$(MAKE) gluecodium-maven-local-standalone
@@ -162,22 +162,26 @@ platform:
 	else $(MAKE) _platform-ios && $(MAKE) _platform-android; fi
 
 _platform-android:
-	$(MAKE) setup-deps ai litert
+	$(MAKE) setup-deps ai litertlm
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
 
 _platform-ios:
-	$(MAKE) setup-deps ai litert
+	$(MAKE) setup-deps ai litertlm
 	cmake -S platforms/ios -B $(IOS_BUILD)
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
-.PHONY: setup-deps ai download-model setup-litert-model
+.PHONY: setup-deps ai download-model
 ai:
 	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
-	  printf '%s\n' "Use: make setup-deps ai [litert]" >&2; exit 1; fi
+	  printf '%s\n' "Use: make setup-deps ai [litertlm]" >&2; exit 1; fi
 
 litert:
 	@if [ "$(MAKECMDGOALS)" = "litert" ]; then \
-	  printf '%s\n' "Use: make setup-deps ai litert" >&2; exit 1; fi
+	  printf '%s\n' "Use: make setup-deps ai litertlm (or: ai litert)" >&2; exit 1; fi
+
+litertlm:
+	@if [ "$(MAKECMDGOALS)" = "litertlm" ]; then \
+	  printf '%s\n' "Use: make setup-deps ai litertlm (or: ai litert)" >&2; exit 1; fi
 
 setup-deps:
 	@scope="$(filter-out setup-deps,$(MAKECMDGOALS))"; \
@@ -185,10 +189,6 @@ setup-deps:
 
 download-model:
 	@MODEL_REPO="$(MODEL_REPO)" MODEL_FILES="$(MODEL_FILES)" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" MODEL_DIR_NAME="$(MODEL_DIR_NAME)" bash scripts/download-model.sh
-
-setup-litert-model:
-	@echo "WARNING: setup-litert-model is deprecated. Use download-model."
-	@$(MAKE) download-model
 
 .PHONY: docs
 docs: install-deps

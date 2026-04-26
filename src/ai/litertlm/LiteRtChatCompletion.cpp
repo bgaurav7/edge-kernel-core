@@ -11,7 +11,7 @@
 #include "runtime/conversation/conversation.h"
 #endif
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 LiteRtChatCompletion::LiteRtChatCompletion(const Config& config) : config_(config) {
 #ifdef CK_WITH_LITERT
@@ -108,4 +108,4 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::erro
   return result;
 }
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

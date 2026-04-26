@@ -15,10 +15,10 @@ TEST_CASE("LiteRt integration tests are env gated") {
   }
 
   SUBCASE("LiteRtChatCompletion_smoke") {
-    cortexkernel::litert::LiteRtChatCompletion::Config cfg;
+    cortexkernel::litertlm::LiteRtChatCompletion::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
-    auto connector = std::make_shared<cortexkernel::litert::LiteRtChatCompletion>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
 
     com::cortexswarm::cortexkernel::core::ChatMessage userMsg;
     userMsg.role = com::cortexswarm::cortexkernel::core::ChatRole::USER;
@@ -32,22 +32,22 @@ TEST_CASE("LiteRt integration tests are env gated") {
   }
 
   SUBCASE("LiteRtTextGeneration_smoke") {
-    cortexkernel::litert::LiteRtTextGeneration::Config cfg;
+    cortexkernel::litertlm::LiteRtTextGeneration::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
-    auto connector = std::make_shared<cortexkernel::litert::LiteRtTextGeneration>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtTextGeneration>(cfg);
     com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation("Hello", settings);
     CHECK_FALSE(result.text.empty());
   }
 
   SUBCASE("LiteRtEmbedding_dimension_and_norm") {
-    cortexkernel::litert::LiteRtEmbedding::Config cfg;
+    cortexkernel::litertlm::LiteRtEmbedding::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.sessionConfig.modelPath = modelPath;
     cfg.sessionConfig.embeddingDimension = 256;
     cfg.normalizeOutput = true;
-    auto connector = std::make_shared<cortexkernel::litert::LiteRtEmbedding>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtEmbedding>(cfg);
     const auto out = connector->generate_embedding("Hello");
     CHECK(out.size() == 256);
     float sq = 0.0f;

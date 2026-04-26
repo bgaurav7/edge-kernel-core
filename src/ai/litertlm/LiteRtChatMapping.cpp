@@ -16,7 +16,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 namespace {
 
@@ -260,6 +260,6 @@ InferenceResult MessageToInferenceResult(const Message& Json) {
   return Result;
 }
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm
 
 #endif  // CK_WITH_LITERT

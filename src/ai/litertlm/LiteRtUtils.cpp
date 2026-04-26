@@ -6,7 +6,7 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 std::string base64Encode(const std::vector<uint8_t>& bytes) {
   static const char kTable[] =
@@ -57,8 +57,8 @@ std::string urlToPath(const std::string& url) {
 
 #ifdef CK_WITH_LITERT
 ::litert::lm::Backend toBackend(
-    com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator accelerator) {
-  using com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator;
+    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator) {
+  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator;
   if (accelerator == LiteRtAccelerator::CPU) {
     return ::litert::lm::Backend::CPU;
   }
@@ -79,4 +79,4 @@ std::string urlToPath(const std::string& url) {
 }
 #endif
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

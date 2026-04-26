@@ -11,11 +11,11 @@ cortexkernel/
 ├── idl/                       # LimeIDL — versioned public API contract
 │   ├── kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
-│   └── ai/litert/LiteRt.lime
+│   └── ai/litertlm/LiteRt.lime
 ├── src/                       # Hand-written C++ implementations
 │   ├── core/kernel/
 │   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
-│   └── ai/litert/             # CortexKernelAiLiteRt (LiteRtChatCompletion.cpp)
+│   └── ai/litertlm/           # CortexKernelAiLiteRtLm (LiteRtChatCompletion.cpp)
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper
@@ -197,10 +197,10 @@ make dev
 ## Key Concepts
 
 - **Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. Gluecodium requires this for cross-language object lifetime management. All three current modules follow it.
-- **Module dependency chain** — `CortexKernel` owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRt` are `MAIN_ONLY` and link `CortexKernel` privately. Build and link in this order.
+- **Module dependency chain** — `CortexKernelCore` owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` are `MAIN_ONLY` and link `CortexKernelCore` privately. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
 - **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`hello_world`, `greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
-- **SPM Kit suffix** — Swift Package products are named `CortexKernelKit` etc. to avoid shadowing the xcframework Swift module names. In Swift source, use `import CortexKernel` (the module name), not the product name.
+- **SPM Kit suffix** — Swift Package products are named `CortexKernelCoreKit` etc. to avoid shadowing the xcframework Swift module names. In Swift source, use `import CortexKernelCore` (the module name), not the product name.
 
 ---
 

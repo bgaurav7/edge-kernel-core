@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 struct LiteRtEmbeddingSession::Impl {};
 
@@ -22,4 +22,4 @@ std::vector<float> LiteRtEmbeddingSession::runInference(const std::vector<float>
 
 int LiteRtEmbeddingSession::outputSize() const { return config_.embeddingDimension; }
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

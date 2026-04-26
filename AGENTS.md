@@ -13,11 +13,11 @@ cortexkernel/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
 │   ├── kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
-│   └── ai/litert/LiteRt.lime
+│   └── ai/litertlm/LiteRt.lime
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
 │   ├── core/kernel/            # CortexKernel library: CortexKernelImpl.cpp
 │   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
-│   └── ai/litert/              # CortexKernelAiLiteRt library: LiteRtChatCompletion.cpp (stub)
+│   └── ai/litertlm/            # CortexKernelAiLiteRtLm library: LiteRtChatCompletion.cpp (stub)
 ├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
 │   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
@@ -47,24 +47,24 @@ cortexkernel/
 |---|---|
 | Kernel C++ impl | `src/core/kernel/CortexKernelImpl.cpp` |
 | Memory C++ impl | `src/memory/inmemory/MemoryImpl.cpp` |
-| LiteRT connector C++ impl | `src/ai/litert/LiteRtChatCompletion.cpp` |
+| LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
-| Tests | `test/src/kernel.cpp`, `memory.cpp`, `kernel_litert.cpp`, `main.cpp` |
+| Tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/litert.cpp`, `test/main.cpp` |
 
 ### Key Abstractions
 
 **1. LimeIDL (`.lime` files)** — single source of truth for the public API. Every class, method, enum, and return type is declared here. Gluecodium reads these and generates C++ abstract headers + Kotlin + Swift bindings. Changing behavior or signatures requires changing `.lime` first.
 
-**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `CortexKernel` uses full generation (`COMMON` runtime + `main`); `CortexKernelMemory` and `CortexKernelAiLiteRt` use `MAIN_ONLY` and depend on `CortexKernel`'s COMMON runtime.
+**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `CortexKernelCore` uses full generation (`COMMON` runtime + `main`); `CortexKernelMemory` and `CortexKernelAiLiteRtLm` use `MAIN_ONLY` and depend on `CortexKernelCore`'s COMMON runtime.
 
 **3. Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. This is a Gluecodium requirement for cross-language object lifetime management. Do not change factories to return `unique_ptr` without a coordinated IDL and binding update.
 
 **4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `cortexkernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `src/`.
 
-**5. Module dependency chain** — `CortexKernel` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRt` link `CortexKernel` PRIVATE. Always build and link in this order: `CortexKernel` → `CortexKernelMemory` → `CortexKernelAiLiteRt`.
+**5. Module dependency chain** — `CortexKernelCore` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` link `CortexKernelCore` PRIVATE. Always build and link in this order: `CortexKernelCore` → `CortexKernelMemory` → `CortexKernelAiLiteRtLm`.
 
 ### Data Flow
 
@@ -209,9 +209,9 @@ make format f       # apply fixes
 
 1. **Gluecodium not in Maven Local** — CMake configure will fail with a Gradle resolution error. Run `./gradlew publishToMavenLocal` in the CPM-fetched Gluecodium directory before building any target.
 
-2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelMemory` and `CortexKernelAiLiteRt` do not bundle the Gluecodium runtime. Using them without `CortexKernel` linked first causes missing-symbol errors.
+2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelMemory` and `CortexKernelAiLiteRtLm` do not bundle the Gluecodium runtime. Using them without `CortexKernelCore` linked first causes missing-symbol errors.
 
-3. **SPM product name ≠ Swift module name** — SPM products are `CortexKernelKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtKit`. Swift `import` uses framework module names: `CortexKernel`, `CortexKernelMemory`, `CortexKernelAiLiteRt`. Link the `Kit` products; import the non-`Kit` names.
+3. **SPM product name ≠ Swift module name** — SPM products are `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`. Swift `import` uses framework module names: `CortexKernelCore`, `CortexKernelMemory`, `CortexKernelAiLiteRtLm`. Link the `Kit` products; import the non-`Kit` names.
 
 4. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
 
@@ -247,8 +247,8 @@ make format f       # apply fixes
 ## If You Are Unsure
 
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
-- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/core/CMakeLists.txt`, `src/memory/inmemory/CMakeLists.txt`, and `src/ai/litert/CMakeLists.txt` in this repo; do not invent options
-- **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/CortexKernel/build.gradle.kts`
+- **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/core/CMakeLists.txt`, `src/memory/inmemory/CMakeLists.txt`, and `src/ai/litertlm/CMakeLists.txt` in this repo; do not invent options
+- **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/CortexKernelCore/build.gradle.kts`
 - **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++
 - **When in doubt, stop and ask.** Do not invent Gluecodium CMake API or assume generated header paths — consult existing files or upstream docs.

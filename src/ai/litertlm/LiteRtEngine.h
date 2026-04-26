@@ -1,6 +1,6 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/ai/litert/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
 
 #include <memory>
 #include <string>
@@ -9,21 +9,21 @@
 #include "runtime/engine/engine.h"  // ::litert::lm::Engine
 #endif
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 struct EngineConfig {
   std::string modelPath;
   // Runtime toggle: set to GPU to attempt GPU execution on supported hosts.
-  com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator::AUTO;
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::AUTO;
   // If true, a failed GPU initialization retries once with CPU.
   bool allowFallback = true;
   bool enableVision = false;
   bool enableAudio = false;
-  com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator visionAccelerator =
-      com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator::GPU;
-  com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator audioAccelerator =
-      com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator::CPU;
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator visionAccelerator =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::GPU;
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator audioAccelerator =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::CPU;
   int waitTimeoutSeconds = 30;
 };
 
@@ -46,4 +46,4 @@ class LiteRtEngine {
 };
 #endif
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

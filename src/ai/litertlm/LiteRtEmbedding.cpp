@@ -3,7 +3,7 @@
 #include <cmath>
 #include <iostream>
 
-namespace cortexkernel::litert {
+namespace cortexkernel::litertlm {
 
 LiteRtEmbedding::LiteRtEmbedding(const Config& config)
     : config_(config), session_(std::make_shared<LiteRtEmbeddingSession>(config.sessionConfig)) {}
@@ -78,4 +78,4 @@ std::vector<float> LiteRtEmbedding::l2normalize(std::vector<float> values) {
   return values;
 }
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm

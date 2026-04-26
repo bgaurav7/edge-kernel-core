@@ -1,6 +1,6 @@
 #include <memory/version.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litert/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
 
 #include <cxxopts.hpp>
 #include <iostream>
@@ -13,9 +13,9 @@
 
 namespace {
 
-com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator parseAccelerator(
+com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator parseAccelerator(
     const std::string& s) {
-  using com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator;
+  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator;
   if (s == "gpu") {
     return LiteRtAccelerator::GPU;
   }
@@ -65,11 +65,11 @@ int main(int argc, char* argv[]) {
   const auto acc = parseAccelerator(accelerator);
 
   if (mode == "chat") {
-    cortexkernel::litert::LiteRtChatCompletion::Config cfg;
+    cortexkernel::litertlm::LiteRtChatCompletion::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litert::LiteRtChatCompletion>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
 
     com::cortexswarm::cortexkernel::core::ChatMessage userMsg;
     userMsg.role = com::cortexswarm::cortexkernel::core::ChatRole::USER;
@@ -91,11 +91,11 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "generate") {
-    cortexkernel::litert::LiteRtTextGeneration::Config cfg;
+    cortexkernel::litertlm::LiteRtTextGeneration::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litert::LiteRtTextGeneration>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtTextGeneration>(cfg);
     com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation(prompt, settings);
     if (result.text.empty()) {
@@ -107,12 +107,12 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "embed") {
-    cortexkernel::litert::LiteRtEmbedding::Config cfg;
+    cortexkernel::litertlm::LiteRtEmbedding::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.sessionConfig.modelPath = modelPath;
     cfg.sessionConfig.accelerator = acc;
     cfg.sessionConfig.embeddingDimension = 256;
-    auto connector = std::make_shared<cortexkernel::litert::LiteRtEmbedding>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtEmbedding>(cfg);
     const auto vector = connector->generate_embedding(prompt);
     if (vector.empty()) {
       std::cerr << "FAIL: empty embedding\n";

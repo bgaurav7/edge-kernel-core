@@ -2,28 +2,30 @@
 
 #include "LiteRtEngine.h"
 
-#include <com/cortexswarm/cortexkernel/core/TextGenerationConnector.h>
+#include <com/cortexswarm/cortexkernel/core/ChatCompletionConnector.h>
 
-namespace cortexkernel::litert {
+#include <memory>
 
-class LiteRtTextGeneration final
-    : public com::cortexswarm::cortexkernel::core::TextGenerationConnector {
+namespace cortexkernel::litertlm {
+
+class LiteRtChatCompletion final
+    : public com::cortexswarm::cortexkernel::core::ChatCompletionConnector {
  public:
   struct Config {
     std::string modelId;
     EngineConfig engineConfig;
   };
 
-  explicit LiteRtTextGeneration(const Config& config);
-  ~LiteRtTextGeneration() override = default;
+  explicit LiteRtChatCompletion(const Config& config);
+  ~LiteRtChatCompletion() override = default;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
-  com::cortexswarm::cortexkernel::core::InferenceResult run_generation(
-      const std::string& prompt,
+  com::cortexswarm::cortexkernel::core::InferenceResult run_completion(
+      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
       const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) override;
-  void run_generation_streaming(
-      const std::string& prompt,
+  void run_completion_streaming(
+      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
       const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
       const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener)
       override;
@@ -38,4 +40,4 @@ class LiteRtTextGeneration final
 #endif
 };
 
-}  // namespace cortexkernel::litert
+}  // namespace cortexkernel::litertlm
