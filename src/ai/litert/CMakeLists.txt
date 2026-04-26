@@ -53,6 +53,21 @@ if(CK_WITH_LITERT)
   set(ABSL_FOUND TRUE)
 endif()
 
+if(CK_LITERT_MACOS_METAL_GPU)
+  if(NOT CK_WITH_LITERT)
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON requires CK_WITH_LITERT=ON.")
+  endif()
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON is supported only on macOS hosts.")
+  endif()
+  if(NOT CK_LITERT_LM_PLATFORM STREQUAL "MACOS")
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON requires CK_LITERT_LM_PLATFORM=MACOS.")
+  endif()
+endif()
+
 set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
 if(CK_WITH_LITERT)
   list(APPEND LITERT_SOURCES LiteRtEngine.cpp LiteRtChatMapping.cpp
@@ -103,6 +118,19 @@ if(CK_WITH_LITERT)
   add_dependencies(CortexKernelAiLiteRt litert_lm_bazel_build litert_lm)
   target_link_libraries(CortexKernelAiLiteRt PRIVATE litert_lm)
   target_compile_definitions(CortexKernelAiLiteRt PRIVATE CK_WITH_LITERT=1)
+endif()
+
+if(CK_LITERT_MACOS_METAL_GPU)
+  find_library(METAL_FRAMEWORK Metal)
+  find_library(FOUNDATION_FRAMEWORK Foundation)
+  if(NOT METAL_FRAMEWORK OR NOT FOUNDATION_FRAMEWORK)
+    message(FATAL_ERROR
+            "CK_LITERT_MACOS_METAL_GPU=ON requires Metal and Foundation frameworks.")
+  endif()
+  target_link_libraries(CortexKernelAiLiteRt PRIVATE ${METAL_FRAMEWORK}
+                                                    ${FOUNDATION_FRAMEWORK})
+  target_compile_definitions(CortexKernelAiLiteRt
+                             PRIVATE CK_LITERT_MACOS_METAL_GPU=1)
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")

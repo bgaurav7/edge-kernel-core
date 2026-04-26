@@ -2,6 +2,10 @@
 
 #include <algorithm>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace cortexkernel::litert {
 
 std::string base64Encode(const std::vector<uint8_t>& bytes) {
@@ -62,7 +66,12 @@ std::string urlToPath(const std::string& url) {
     return ::litert::lm::Backend::NPU;
   }
   if (accelerator == LiteRtAccelerator::GPU) {
+#if defined(__APPLE__) && TARGET_OS_OSX
     return ::litert::lm::Backend::GPU;
+#else
+    // GPU delegate for this module is macOS-only; keep other platforms on CPU.
+    return ::litert::lm::Backend::CPU;
+#endif
   }
   // AUTO: prefer CPU so hosts without a working LiteRT GPU delegate (common on
   // macOS dev) do not fail EngineFactory::CreateDefault / compiled-model init.

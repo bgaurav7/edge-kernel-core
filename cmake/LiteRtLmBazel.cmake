@@ -36,7 +36,7 @@ function(setup_litert_lm PLATFORM)
     message(FATAL_ERROR "python3 not found; required to parse Bazel aquery link line.")
   endif()
 
-  set(_bazel_target "//runtime/engine:litert_lm_lib")
+  set(_bazel_targets "//runtime/engine:litert_lm_lib")
   set(_bazel_args
       build
       --compilation_mode=opt
@@ -97,7 +97,14 @@ function(setup_litert_lm PLATFORM)
     set(_bazel_env "${CMAKE_COMMAND}" -E env)
   endif()
 
-  list(APPEND _bazel_args "${_bazel_target}")
+  if(PLATFORM STREQUAL "MACOS" AND CK_LITERT_MACOS_METAL_GPU)
+    # Build the macOS GPU dylib alongside LiteRT-LM so Metal-backed delegate
+    # artifacts are present in the Bazel output tree used by this integration.
+    list(APPEND _bazel_targets "//tflite/delegates/gpu:tensorflow_lite_gpu_dylib")
+    message(STATUS "LiteRT-LM: enabling macOS GPU delegate artifact build")
+  endif()
+
+  list(APPEND _bazel_args ${_bazel_targets})
 
   set(_litert_lm_build_config_h
       "${_litert_lm_src_dir}/${_bazel_out_prefix}/external/litert/litert/build_common/build_config.h")
@@ -154,7 +161,7 @@ function(setup_litert_lm PLATFORM)
   string(JOIN " " _litert_lm_bazel_args_for_key ${_bazel_args})
   string(
     SHA256 _litert_lm_aquery_cache_key
-           "${PLATFORM};${_bazel_target};${_litert_lm_bazel_args_for_key};${_BAZEL_EXECUTABLE}")
+           "${PLATFORM};${_bazel_targets};${_litert_lm_bazel_args_for_key};${_BAZEL_EXECUTABLE}")
   set(_litert_lm_aquery_cache "${_litert_lm_cache_dir}/litert_lm_aquery_${_litert_lm_aquery_cache_key}.json")
   if(NOT EXISTS "${_litert_lm_aquery_cache}")
     execute_process(

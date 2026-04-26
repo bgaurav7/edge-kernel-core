@@ -13,8 +13,11 @@ namespace cortexkernel::litert {
 
 struct EngineConfig {
   std::string modelPath;
+  // Runtime toggle: set to GPU to attempt GPU execution on supported hosts.
   com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator accelerator =
       com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator::AUTO;
+  // If true, a failed GPU initialization retries once with CPU.
+  bool allowFallback = true;
   bool enableVision = false;
   bool enableAudio = false;
   com::cortexswarm::cortexkernel::ai::litert::LiteRtAccelerator visionAccelerator =
@@ -31,12 +34,14 @@ class LiteRtEngine {
 
   ::litert::lm::Engine& engine();
   const EngineConfig& config() const { return config_; }
+  bool using_gpu_backend() const { return using_gpu_backend_; }
 
   LiteRtEngine(const LiteRtEngine&) = delete;
   LiteRtEngine& operator=(const LiteRtEngine&) = delete;
 
  private:
   EngineConfig config_;
+  bool using_gpu_backend_ = false;
   std::unique_ptr<::litert::lm::Engine> engine_;
 };
 #endif
