@@ -9,7 +9,7 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 ```
 cortexkernel/
 ├── idl/                       # LimeIDL — versioned public API contract
-│   ├── kernel/Kernel.lime
+│   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
 │   └── ai/litertlm/LiteRt.lime
 ├── src/                       # Hand-written C++ implementations
@@ -29,7 +29,7 @@ cortexkernel/
 ├── external/                  # Reference only — not built
 ├── scripts/set-version.py     # Bumps semver in all four locations
 ├── scripts/run-sample-android.sh
-├── scripts/run-sample-ios.sh  # Used by make dev a / make dev i
+├── scripts/run-sample-ios.sh  # Used by make dev i
 ├── CMakeLists.txt             # Root: all three C++ library targets + CPM deps
 ├── Makefile                   # dev, platform, format (short a/i/c/f goals), test, docs, …
 └── requirements.txt           # Python tooling (clang-format, cmake-format, jinja2)
@@ -43,7 +43,7 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 
 | Platform | Language Bridge | Build System | Min OS / SDK |
 |---|---|---|---|
-| Android | C++ core + Gluecodium JNI + Kotlin | Gradle 8.13 + CMake | [TO BE DETERMINED — not explicit in explored build.gradle.kts] |
+| Android | C++ core + Gluecodium JNI + Kotlin | Gradle 8.12.1 + CMake | minSdk 24 |
 | iOS / macOS | C++ core + Gluecodium Swift modules + xcframeworks | CMake (Xcode generator) + SPM | iOS 15 |
 | Standalone | C++ only | CMake | macOS / Linux / Windows (C++17 toolchain) |
 
@@ -55,12 +55,18 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 - CMake ≥ 3.14
 - JDK (any modern version; `JAVA_HOME` must be set) — Gluecodium is a JVM tool
 - Python 3 + virtualenv — for format tooling and docs (`make install-deps` handles this)
+- Bazel toolchain on `PATH` (**Bazelisk preferred**) — LiteRT-LM is built via Bazel
+  and iOS xcframework packaging invokes `bazel` directly, so ensure a `bazel`
+  command exists (native Bazel install or Bazelisk shim/symlink)
+- `rustc` on `PATH` — required when `CK_WITH_LITERT=ON` (default)
+- `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` / `scripts/download-model.sh`
 - Doxygen (for `make docs`) and clang-tidy (for `make tidy`) must be installed
   and available on `PATH` (macOS/Homebrew example: `brew install doxygen llvm`)
 
 ### Android
 - Android SDK with NDK
 - Gradle (wrapper provided at `platforms/android/gradle/wrapper/`)
+- `ANDROID_NDK_HOME` set to an NDK root (LiteRT-LM Bazel bridge validates this)
 
 ### iOS
 - macOS with Xcode installed
@@ -74,6 +80,16 @@ CMake runs Gluecodium from Maven Local. Publish it once after CPM first download
 cd "$(find "${CPM_SOURCE_CACHE:-$HOME/.cache/CPM}/gluecodium" -mindepth 2 -maxdepth 2 -type d | head -1)"
 ./gradlew publishToMavenLocal
 ```
+
+### LiteRT-LM dependencies (required for LiteRT-enabled targets)
+
+```bash
+make setup-deps ai litertlm
+make download-model
+```
+
+This downloads pinned LiteRT-LM and LiteRT C SDK artifacts into `third_party/`
+and pulls model files into `third_party/models/`.
 
 ---
 
@@ -192,6 +208,11 @@ make dev
 
 **Platform layers are packaging only.** `platforms/android/` and `platforms/ios/` contain build configuration that wraps the C++ shared libraries as AARs and xcframeworks respectively. All bridging code is generated. Samples under `samples/` consume the libraries via normal Kotlin and Swift idioms.
 
+**LiteRT-LM builds through Bazel.** CMake integrates LiteRT-LM by invoking Bazel
+(Bazelisk/bazel) and importing the produced link surface. On iOS packaging flows,
+`platforms/ios/CMakeLists.txt` currently invokes `bazel build` directly for
+LiteRT-LM prebuild targets.
+
 ---
 
 ## Key Concepts
@@ -206,7 +227,12 @@ make dev
 
 ## Current API Surface vs Roadmap
 
-**In `idl/` today:** `Kernel` (`helloWorld()`), in-memory `Memory` under `idl/memory/inmemory/` (`greet(LanguageCode)`), `LiteRtChatCompletion` (`helloWorld()`) — minimal stubs that validate the full Gluecodium multi-target pipeline end-to-end.
+**In `idl/` today:** `Kernel` (`helloWorld()`), in-memory `Memory`
+(`greet(LanguageCode)`), core AI connector interfaces
+(`ChatCompletionConnector`, `TextGenerationConnector`, `EmbeddingConnector`,
+plus streaming/model metadata types), and LiteRT-LM implementations
+(`LiteRtChatCompletion`, `LiteRtTextGeneration`, `LiteRtEmbedding`) configured
+via `LiteRtSettings`.
 
 **Roadmap (not yet in this tree):** `AgentRuntime`, `SkillRegistry`, `ModelProvider`, and the full LiteRT inference pipeline. Architecture references to these should be read as directional until matching `.lime` files exist under `idl/`.
 
@@ -246,9 +272,19 @@ Requires `doxygen` on `PATH` (e.g. `brew install doxygen`). Python dependencies 
 
 ---
 
+## Thanks
+
+Special thanks to [Semantic Kernel](https://github.com/microsoft/semantic-kernel)
+for the philosophy that influenced CortexKernel's design direction.
+
+Also thanks to the projects this repository builds on directly:
+- [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
+- [ModernCppStarter](https://github.com/TheLartians/ModernCppStarter)
+- [Gluecodium](https://github.com/heremaps/gluecodium)
+
+---
+
 ## Where to Go Next
 
 - Engineering rules → `CONVENTIONS.md`
 - Agent/AI assistant guide → `AGENTS.md`
-- LimeIDL syntax reference → `external/gluecodium-calculator/lime/Calculator.lime`
-- Gluecodium upstream → https://github.com/heremaps/gluecodium
