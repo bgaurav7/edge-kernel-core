@@ -61,10 +61,6 @@ android {
             kotlin.srcDirs(
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelAiLiteRt/android-kotlin-cpp/main/android-kotlin",
             )
-            jniLibs.srcDirs(
-                "${rootProject.projectDir}/third_party/litert/android_arm64",
-                "${rootProject.projectDir}/third_party/litert/android_x86_64",
-            )
         }
     }
 

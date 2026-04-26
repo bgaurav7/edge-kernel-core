@@ -10,37 +10,32 @@ if(CK_WITH_LITERT)
 endif()
 
 set(LITERT_THIRD_PARTY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../third_party")
-set(LITERT_SDK_DIR "${LITERT_THIRD_PARTY_DIR}/litert/litert_cc_sdk/litert_cc_sdk")
-set(LITERT_SDK_BUILD_DIR "${LITERT_SDK_DIR}/litert_cc_sdk_build")
-if(EXISTS "${LITERT_SDK_DIR}/CMakeLists.txt")
-  add_subdirectory("${LITERT_SDK_DIR}" "${LITERT_SDK_BUILD_DIR}" EXCLUDE_FROM_ALL)
-else()
-  message(WARNING "LiteRT cc_sdk not found at ${LITERT_SDK_DIR}; embedding backend will be unavailable.")
-endif()
 
 if(CK_WITH_LITERT)
   set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.10.2")
-  set(LITERT_LM_BUILD_DIR "${CMAKE_BINARY_DIR}/litert_lm_build")
-  foreach(STALE_SYMLINK protoc protoc-gen-upb protoc-gen-upbdefs)
-    if(EXISTS "${LITERT_LM_BUILD_DIR}/${STALE_SYMLINK}")
-      file(REMOVE "${LITERT_LM_BUILD_DIR}/${STALE_SYMLINK}")
-    endif()
-  endforeach()
-  if(EXISTS "${LITERT_LM_DIR}/CMakeLists.txt")
-    # LiteRT-LM only creates litert_lm_prebuild when LITERTLM_TOOLCHAIN_ARGS is non-empty
-    # (see third_party/litert_lm/.../CMakeLists.txt). Use a no-op define; macOS linker fixes
-    # live in patches/litert-lm/*.patch (protobuf, sentencepiece), not here.
-    if(NOT LITERTLM_TOOLCHAIN_ARGS)
-      set(LITERTLM_TOOLCHAIN_ARGS
-          "-DCORTEXKERNEL_LITERTLM_HOST_PREBUILD=1"
-          "-DLITERTLM_TOOLCHAIN_ARGS=-DCORTEXKERNEL_LITERTLM_HOST_PREBUILD=1")
-    endif()
-    add_subdirectory("${LITERT_LM_DIR}" "${LITERT_LM_BUILD_DIR}" EXCLUDE_FROM_ALL)
-  else()
+  if(NOT EXISTS "${LITERT_LM_DIR}/WORKSPACE")
     message(FATAL_ERROR
             "LiteRT-LM source not found at ${LITERT_LM_DIR}. Run: make setup-deps")
   endif()
-  # Skip flatbuffers shim alias here; some toolchains expose flatbuffers::flatbuffers as ALIAS already.
+
+  # Removed legacy litert_cc_sdk + add_subdirectory wiring: LiteRT-LM now builds through Bazel.
+  # Removed LITERTLM_TOOLCHAIN_ARGS/CORTEXKERNEL_LITERTLM_HOST_PREBUILD hack: no patch-based prebuild path.
+  include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/LiteRtLmBazel.cmake")
+
+  set(CK_LITERT_LM_PLATFORM "MACOS")
+  if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+    set(CK_LITERT_LM_PLATFORM "ANDROID")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    if(CMAKE_OSX_SYSROOT MATCHES "iphonesimulator")
+      set(CK_LITERT_LM_PLATFORM "IOS_SIM")
+    else()
+      set(CK_LITERT_LM_PLATFORM "IOS_DEVICE")
+    endif()
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(CK_LITERT_LM_PLATFORM "MACOS")
+  endif()
+
+  setup_litert_lm("${CK_LITERT_LM_PLATFORM}")
 endif()
 
 set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp)
@@ -77,24 +72,20 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litert/LiteRtSettings.lime")
 
 target_include_directories(CortexKernelAiLiteRt PRIVATE
-                           "${CMAKE_CURRENT_LIST_DIR}"
-                           "${LITERT_SDK_DIR}/include"
-                           "${LITERT_SDK_BUILD_DIR}")
+                           "${CMAKE_CURRENT_LIST_DIR}")
 if(CK_WITH_LITERT)
   target_include_directories(CortexKernelAiLiteRt PRIVATE "${LITERT_LM_DIR}")
 endif()
 
 target_link_libraries(CortexKernelAiLiteRt PRIVATE CortexKernelCore)
 
-if(TARGET litert_cc_api)
-  target_link_libraries(CortexKernelAiLiteRt PRIVATE $<BUILD_INTERFACE:litert_cc_api>)
-endif()
 if(CK_WITH_LITERT)
   if(NOT TARGET litert_lm)
     message(FATAL_ERROR
             "CK_WITH_LITERT=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
   add_dependencies(CortexKernelAiLiteRt litert_lm)
+  target_link_libraries(CortexKernelAiLiteRt PRIVATE litert_lm)
   target_compile_definitions(CortexKernelAiLiteRt PRIVATE CK_WITH_LITERT=1)
 endif()
 

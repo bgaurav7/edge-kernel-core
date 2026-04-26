@@ -1,13 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-LITERT_VERSION=2.1.4
 LITERT_LM_VERSION=0.10.2
+LITERT_LM_ZIP_SHA256="070057a9805fc15485628f56808eff0b0da618563c5985a96b234c98ac27f3c8"
 THIRD_PARTY_DIR="third_party"
 DOWNLOAD_DIR="${THIRD_PARTY_DIR}/.downloads"
-LITERT_SDK_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert/litert_cc_sdk"
 LITERT_LM_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-${LITERT_LM_VERSION}"
-LITERT_LM_PATCH_DIR="patches/litert-lm"
 
 download_file() {
   local url="$1"
@@ -35,100 +33,53 @@ download_if_missing() {
   download_file "$1" "$out"
 }
 
-download_first_available() {
-  local out="$1"
-  shift
-  local url
-  for url in "$@"; do
-    if command -v curl >/dev/null 2>&1; then
-      if curl -fsSL "$url" -o "$out"; then
-        return
-      fi
-    elif command -v wget >/dev/null 2>&1; then
-      if wget -q -O "$out" "$url"; then
-        return
-      fi
-    fi
-  done
-  echo "ERROR: failed to download ${out}"
-  printf 'Tried URLs:\n'
-  for url in "$@"; do
-    echo "  - ${url}"
-  done
-  exit 1
-}
+verify_sha256() {
+  local file_path="$1"
+  local expected_sha="$2"
+  local actual_sha
 
-apply_repo_patch() {
-  local patch_file="$1"
-  local target_dir="$2"
-
-  if patch -d "$target_dir" -p1 --forward --dry-run < "$patch_file" >/dev/null 2>&1; then
-    echo "==> Applying patch $(basename "$patch_file")"
-    patch -d "$target_dir" -p1 --forward < "$patch_file"
-    return
+  if command -v shasum >/dev/null 2>&1; then
+    actual_sha="$(shasum -a 256 "$file_path" | awk '{print $1}')"
+  elif command -v sha256sum >/dev/null 2>&1; then
+    actual_sha="$(sha256sum "$file_path" | awk '{print $1}')"
+  else
+    echo "ERROR: neither shasum nor sha256sum is installed."
+    exit 1
   fi
 
-  if patch -d "$target_dir" -p1 --reverse --dry-run < "$patch_file" >/dev/null 2>&1; then
-    echo "==> Patch already applied: $(basename "$patch_file")"
-    return
-  fi
-
-  echo "==> Patch state uncertain, continuing: $(basename "$patch_file")"
-  echo "    Could not apply or reverse-check cleanly in ${target_dir}."
-  echo "    Assuming equivalent changes are already present."
-  echo "    If build fails, refresh this patch for current upstream contents."
-  return
-}
-
-apply_litert_lm_patches() {
-  if [ ! -d "${LITERT_LM_PATCH_DIR}" ]; then
-    return
-  fi
-
-  local patch_count=0
-  local patch_file
-  for patch_file in "${LITERT_LM_PATCH_DIR}"/*.patch; do
-    if [ ! -f "$patch_file" ]; then
-      continue
-    fi
-    apply_repo_patch "$patch_file" "${LITERT_LM_EXTRACT_DIR}"
-    patch_count=$((patch_count + 1))
-  done
-
-  if [ "${patch_count}" -gt 0 ]; then
-    echo "==> Applied/verified ${patch_count} LiteRT-LM patch(es)"
+  if [ "$actual_sha" != "$expected_sha" ]; then
+    echo "ERROR: checksum mismatch for ${file_path}"
+    echo "Expected: ${expected_sha}"
+    echo "Actual:   ${actual_sha}"
+    exit 1
   fi
 }
 
-mkdir -p "${THIRD_PARTY_DIR}/litert" "${THIRD_PARTY_DIR}/litert_lm" "${DOWNLOAD_DIR}"
+maybe_git_lfs_pull() {
+  local repo_dir="$1"
+  if [ ! -d "${repo_dir}/.git" ]; then
+    return
+  fi
+  if ! command -v git >/dev/null 2>&1; then
+    return
+  fi
+  if ! command -v git-lfs >/dev/null 2>&1; then
+    return
+  fi
+  echo "==> Running git lfs pull in ${repo_dir}"
+  (cd "$repo_dir" && git lfs pull)
+}
+
+mkdir -p "${THIRD_PARTY_DIR}/litert_lm" "${DOWNLOAD_DIR}"
 
 setup_ai_litert() {
-  echo "==> Downloading LiteRT cc_sdk ${LITERT_VERSION}..."
-  if [ -d "${LITERT_SDK_EXTRACT_DIR}" ]; then
-    echo "==> Reusing ${LITERT_SDK_EXTRACT_DIR}"
-  else
-    download_first_available "${DOWNLOAD_DIR}/litert_cc_sdk.zip" \
-      "https://github.com/google-ai-edge/LiteRT/releases/download/v${LITERT_VERSION}/litert_cc_sdk.zip"
-    unzip -q "${DOWNLOAD_DIR}/litert_cc_sdk.zip" -d "${THIRD_PARTY_DIR}/litert/litert_cc_sdk"
-  fi
-
-  echo "==> Downloading LiteRT binaries..."
-  mkdir -p "${THIRD_PARTY_DIR}/litert/android_arm64" "${THIRD_PARTY_DIR}/litert/android_x86_64" "${THIRD_PARTY_DIR}/litert/macos_arm64"
-  download_if_missing "${THIRD_PARTY_DIR}/litert/android_arm64/libLiteRt.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_arm64/libLiteRt.so"
-  download_if_missing "${THIRD_PARTY_DIR}/litert/android_arm64/libLiteRtClGlAccelerator.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_arm64/libLiteRtClGlAccelerator.so"
-  download_if_missing "${THIRD_PARTY_DIR}/litert/android_x86_64/libLiteRt.so" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/android_x86_64/libLiteRt.so"
-  download_if_missing "${THIRD_PARTY_DIR}/litert/macos_arm64/libLiteRt.dylib" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/macos_arm64/libLiteRt.dylib"
-  download_if_missing "${THIRD_PARTY_DIR}/litert/macos_arm64/libLiteRtMetalAccelerator.dylib" "https://storage.googleapis.com/litert/binaries/${LITERT_VERSION}/macos_arm64/libLiteRtMetalAccelerator.dylib"
-
   echo "==> Downloading LiteRT-LM ${LITERT_LM_VERSION}..."
   download_if_missing "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "https://github.com/google-ai-edge/LiteRT-LM/archive/refs/tags/v${LITERT_LM_VERSION}.zip"
-  if [ -d "${LITERT_LM_EXTRACT_DIR}" ]; then
-    echo "==> Reusing ${LITERT_LM_EXTRACT_DIR}"
-  else
-    unzip -q "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" -d "${THIRD_PARTY_DIR}/litert_lm"
-  fi
+  verify_sha256 "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" "${LITERT_LM_ZIP_SHA256}"
 
-  apply_litert_lm_patches
+  rm -rf "${LITERT_LM_EXTRACT_DIR}"
+  unzip -q "${DOWNLOAD_DIR}/v${LITERT_LM_VERSION}.zip" -d "${THIRD_PARTY_DIR}/litert_lm"
+  maybe_git_lfs_pull "${LITERT_LM_EXTRACT_DIR}"
 }
 
 main() {
