@@ -157,14 +157,9 @@ function(setup_litert_lm PLATFORM)
       "${_litert_lm_src_dir}/${_bazel_out_prefix}/runtime/engine/liblitert_lm_lib.a")
   if(CK_LITERTLM_PREBUILT)
     if(NOT EXISTS "${_litert_lm_archive}")
-      message(
-        FATAL_ERROR
-          "LiteRT-LM prebuilt archive not found at ${_litert_lm_archive}. Build LiteRT-LM Bazel outputs before configuring with CK_LITERTLM_PREBUILT=ON.")
-    endif()
-    if(NOT EXISTS "${_litert_lm_build_config_h}")
-      message(
-        FATAL_ERROR
-          "LiteRT-LM generated header not found at ${_litert_lm_build_config_h}. Build LiteRT-LM Bazel outputs before configuring with CK_LITERTLM_PREBUILT=ON.")
+      message(STATUS
+        "LiteRT-LM: prebuilt archive not yet present at ${_litert_lm_archive} — "
+        "expected to be built before link step.")
     endif()
   endif()
 
