@@ -166,19 +166,6 @@ function(setup_litert_lm PLATFORM)
         FATAL_ERROR
           "LiteRT-LM generated header not found at ${_litert_lm_build_config_h}. Build LiteRT-LM Bazel outputs before configuring with CK_LITERTLM_PREBUILT=ON.")
     endif()
-  else()
-    add_custom_command(
-      OUTPUT "${_litert_lm_archive}" "${_litert_lm_build_config_h}"
-      COMMAND /bin/sh -c "if [ -e bazel-out ] && [ ! -L bazel-out ]; then rm -rf bazel-out; fi"
-      COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" ${_bazel_args}
-      DEPENDS "${_litert_lm_src_dir}/WORKSPACE" "${_litert_lm_src_dir}/.bazelrc"
-      WORKING_DIRECTORY "${_litert_lm_src_dir}"
-      COMMENT "Building LiteRT-LM via Bazel (${PLATFORM})"
-      VERBATIM)
-
-    if(NOT TARGET litert_lm_bazel_build)
-      add_custom_target(litert_lm_bazel_build DEPENDS "${_litert_lm_archive}")
-    endif()
   endif()
 
   if(NOT TARGET litert_lm_bazel_clean)
@@ -519,6 +506,33 @@ if __name__ == "__main__":
     endforeach()
     set(LITERT_LM_INTERFACE_LINK_ITEMS "${_litert_lm_filtered_items}")
   endif()
+
+  if(NOT CK_LITERTLM_PREBUILT)
+    # Collect absolute .o/.a paths from the link surface as BYPRODUCTS so Ninja
+    # knows the Bazel build command produces them and does not error with
+    # "missing and no known rule to make it".
+    set(_litert_lm_bazel_byproducts)
+    foreach(_litert_lm_bp IN LISTS LITERT_LM_INTERFACE_LINK_ITEMS)
+      if(_litert_lm_bp MATCHES "^/.+\\.(o|a)$")
+        list(APPEND _litert_lm_bazel_byproducts "${_litert_lm_bp}")
+      endif()
+    endforeach()
+
+    add_custom_command(
+      OUTPUT "${_litert_lm_archive}" "${_litert_lm_build_config_h}"
+      BYPRODUCTS ${_litert_lm_bazel_byproducts}
+      COMMAND /bin/sh -c "if [ -e bazel-out ] && [ ! -L bazel-out ]; then rm -rf bazel-out; fi"
+      COMMAND ${_bazel_env} "${_BAZEL_EXECUTABLE}" ${_bazel_args}
+      DEPENDS "${_litert_lm_src_dir}/WORKSPACE" "${_litert_lm_src_dir}/.bazelrc"
+      WORKING_DIRECTORY "${_litert_lm_src_dir}"
+      COMMENT "Building LiteRT-LM via Bazel (${PLATFORM})"
+      VERBATIM)
+
+    if(NOT TARGET litert_lm_bazel_build)
+      add_custom_target(litert_lm_bazel_build DEPENDS "${_litert_lm_archive}")
+    endif()
+  endif()
+
   list(LENGTH LITERT_LM_INTERFACE_LINK_ITEMS _litert_lm_link_item_count)
   message(STATUS "LiteRT-LM: ${PLATFORM} link surface has ${_litert_lm_link_item_count} "
                  "INTERFACE_LINK_ITEMS (from Bazel aquery)")
