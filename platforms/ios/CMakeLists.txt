@@ -14,8 +14,10 @@ set(CK_LITERTLM_SRC_DIR
 
 add_custom_target(
   build_litertlm
-  COMMAND ${CMAKE_COMMAND} -E echo "Building LiteRT LM via Bazel"
-  COMMAND bazel build //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
+  COMMAND bazel build --compilation_mode=opt --strip=always --config=ios_sim_arm64
+          //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
+  COMMAND bazel build --compilation_mode=opt --strip=always --config=ios_arm64
+          //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
   WORKING_DIRECTORY "${CK_LITERTLM_SRC_DIR}")
 
 add_custom_target(
