@@ -6,6 +6,7 @@ project(CortexKernelTests LANGUAGES CXX)
 
 option(ENABLE_TEST_COVERAGE "Enable test coverage" OFF)
 option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
+option(CK_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)" OFF)
 
 # --- Import tools ----
 
@@ -71,6 +72,10 @@ target_compile_definitions(
   ${PROJECT_NAME}
   PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
 
+if(CK_WITH_LITERTLM)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE WITH_LITERTLM)
+endif()
+
 # Warnings: same bar on in-tree libraries and the test executable.
 if(NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
@@ -106,4 +111,19 @@ if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
   target_compile_options(${PROJECT_NAME} PRIVATE -O0 -g -fprofile-arcs
                                                  -ftest-coverage)
   target_link_options(${PROJECT_NAME} PRIVATE -fprofile-arcs -ftest-coverage)
+endif()
+
+# ---- Integration tests ----
+
+add_subdirectory(integration)
+
+if(CK_WITH_LITERTLM)
+  target_compile_definitions(CortexKernelIntegrationTests PRIVATE WITH_LITERTLM)
+endif()
+
+if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
+  target_compile_options(CortexKernelIntegrationTests PRIVATE -O0 -g
+                                                              -fprofile-arcs -ftest-coverage)
+  target_link_options(CortexKernelIntegrationTests PRIVATE -fprofile-arcs
+                                                           -ftest-coverage)
 endif()

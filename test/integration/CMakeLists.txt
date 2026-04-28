@@ -1,0 +1,34 @@
+cmake_minimum_required(VERSION 3.14...3.22)
+
+project(CortexKernelIntegrationTests LANGUAGES CXX)
+
+add_executable(
+  ${PROJECT_NAME}
+  main.cpp
+  core_memory_flow.cpp
+  memory_ai_flow.cpp
+  full_pipeline.cpp
+  gluecodium_boundary.cpp)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
+
+set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+
+target_include_directories(
+  ${PROJECT_NAME}
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm")
+
+target_compile_definitions(
+  ${PROJECT_NAME}
+  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
+
+if(NOT TEST_INSTALLED_VERSION)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wpedantic -Wextra -Werror)
+  elseif(MSVC)
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
+  endif()
+endif()
+
+doctest_discover_tests(${PROJECT_NAME})
