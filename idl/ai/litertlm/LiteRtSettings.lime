@@ -9,7 +9,15 @@ enum LiteRtAccelerator {
     AUTO
 }
 
+enum LiteRtToolResultFormat {
+    AUTO,
+    GEMMA,
+    GEMMA3,
+    QWEN
+}
+
 struct LiteRtSettings {
+    modelPath: String
     accelerator: LiteRtAccelerator = LiteRtAccelerator.AUTO
     numThreads: Int = 4
     enableVision: Boolean = false
@@ -20,4 +28,5 @@ struct LiteRtSettings {
     waitTimeoutSeconds: Int = 30
     maxBatchSize: Int = 1
     normalizeEmbeddings: Boolean = true
+    toolResultFormat: LiteRtToolResultFormat?
 }

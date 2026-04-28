@@ -1,0 +1,68 @@
+// Static-assert field drift detection: if an IDL field is renamed or retyped,
+// these assertions fail at compile time, surfacing IDL/impl mismatch before
+// any test binary runs.
+
+#include <doctest/doctest.h>
+
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
+#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
+
+#include <cortexkernel/memory/inmemory/Memory.h>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace lime_core = com::cortexswarm::cortexkernel::core;
+
+// ── LiteRtSettings ──────────────────────────────────────────────────────────
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::model_path), std::string>,
+              "model_path must be std::string");
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::allow_fallback), bool>,
+              "allow_fallback must be bool");
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::enable_vision), bool>,
+              "enable_vision must be bool");
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::normalize_embeddings), bool>,
+              "normalize_embeddings must be bool");
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::wait_timeout_seconds), int32_t>,
+              "wait_timeout_seconds must be int32_t");
+static_assert(
+    std::is_same_v<decltype(lime_ai::LiteRtSettings::tool_result_format),
+                   std::optional<lime_ai::LiteRtToolResultFormat>>,
+    "tool_result_format must be std::optional<LiteRtToolResultFormat>");
+
+// ── ExecutionSettings ───────────────────────────────────────────────────────
+static_assert(std::is_same_v<decltype(lime_core::ExecutionSettings::temperature), float>,
+              "temperature must be float");
+static_assert(std::is_same_v<decltype(lime_core::ExecutionSettings::max_tokens), int32_t>,
+              "max_tokens must be int32_t");
+static_assert(
+    std::is_same_v<decltype(lime_core::ExecutionSettings::stop_sequences),
+                   std::vector<std::string>>,
+    "stop_sequences must be std::vector<std::string>");
+// ── Core types accessible from MAIN_ONLY consumer ──────────────────────────
+static_assert(
+    std::is_same_v<decltype(lime_core::ContentPart::text), std::optional<std::string>>,
+    "ContentPart::text must be std::optional<std::string>");
+
+// ── Runtime checks ──────────────────────────────────────────────────────────
+
+TEST_CASE("Gluecodium boundary — LiteRtSettings fields are default-initialized") {
+  lime_ai::LiteRtSettings s;
+  CHECK(s.model_path.empty());
+  CHECK(s.allow_fallback == true);
+  CHECK_FALSE(s.tool_result_format.has_value());
+}
+
+TEST_CASE("Gluecodium boundary — Core types accessible alongside MAIN_ONLY Memory") {
+  const auto mem = cortexkernel::memory::inmemory::Memory::make("boundary-test");
+  lime_core::ExecutionSettings settings;
+  settings.temperature = 1.0f;
+
+  CHECK(mem->greet(cortexkernel::memory::inmemory::LanguageCode::EN) ==
+        "Hello, boundary-test!");
+  CHECK(settings.temperature == doctest::Approx(1.0f));
+}

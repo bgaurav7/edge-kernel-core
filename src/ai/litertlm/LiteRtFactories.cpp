@@ -14,7 +14,7 @@ std::shared_ptr<LiteRtChatCompletion> LiteRtChatCompletion::make(
   ::cortexkernel::litertlm::LiteRtChatCompletion::Config config{
       model_id,
       ::cortexkernel::litertlm::EngineConfig{
-          model_id, settings.accelerator, settings.allow_fallback,
+          settings.model_path, settings.accelerator, settings.allow_fallback,
           settings.enable_vision, settings.enable_audio,
           settings.vision_accelerator, settings.audio_accelerator,
           static_cast<int>(settings.wait_timeout_seconds)}};
@@ -26,7 +26,7 @@ std::shared_ptr<LiteRtTextGeneration> LiteRtTextGeneration::make(
   ::cortexkernel::litertlm::LiteRtTextGeneration::Config config{
       model_id,
       ::cortexkernel::litertlm::EngineConfig{
-          model_id, settings.accelerator, settings.allow_fallback,
+          settings.model_path, settings.accelerator, settings.allow_fallback,
           settings.enable_vision, settings.enable_audio,
           settings.vision_accelerator, settings.audio_accelerator,
           static_cast<int>(settings.wait_timeout_seconds)}};
@@ -38,7 +38,7 @@ std::shared_ptr<LiteRtEmbedding> LiteRtEmbedding::make(
   ::cortexkernel::litertlm::LiteRtEmbedding::Config config{
       model_id,
       ::cortexkernel::litertlm::EmbeddingSessionConfig{
-          model_id,
+          settings.model_path,
           0,
           settings.accelerator,
           settings.allow_fallback},
