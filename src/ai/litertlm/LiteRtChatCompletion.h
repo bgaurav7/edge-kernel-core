@@ -8,6 +8,10 @@
 
 namespace cortexkernel::litertlm {
 
+#ifdef CK_WITH_LITERTLM
+class LiteRtLmChatSession;
+#endif
+
 class LiteRtChatCompletion final
     : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtChatCompletion {
  public:
@@ -37,6 +41,7 @@ class LiteRtChatCompletion final
   Config config_;
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtEngine> engine_;
+  std::shared_ptr<LiteRtLmChatSession> session_;
 #endif
 };
 
