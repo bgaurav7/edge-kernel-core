@@ -97,6 +97,7 @@ struct ContentView: View {
     /// Blocking LiteRT chat completion (call off the UI thread in a future revision).
     private static func runCompletionSync(modelPath: String, historyLines: [(role: String, text: String)]) -> String {
         let settings = LiteRtSettings(
+            modelPath: modelPath,
             accelerator: .auto,
             numThreads: 4,
             enableVision: false,
@@ -118,7 +119,7 @@ struct ContentView: View {
             toolChoice: nil)
         let history = Self.buildChatHistory(from: historyLines)
         let result = connector.runCompletion(history: history, settings: exec)
-        let trimmed = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = result.text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
         if trimmed.isEmpty {
             return "(empty response; finishReason=\(result.finishReason))"
         }

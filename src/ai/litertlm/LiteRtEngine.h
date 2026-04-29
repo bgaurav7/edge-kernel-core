@@ -1,48 +1,47 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
-
-#include <memory>
-#include <string>
+#include "LiteRtEngineConfig.h"
 
 #ifdef CK_WITH_LITERTLM
-#include "runtime/engine/engine.h"  // ::litert::lm::Engine
+#include "LiteRtEnginePool.h"
+#include "LiteRtEngineLease.h"
+#include "absl/status/statusor.h"
+#include <memory>
 #endif
 
 namespace cortexkernel::litertlm {
 
-struct EngineConfig {
-  std::string modelPath;
-  // Runtime toggle: set to GPU to attempt GPU execution on supported hosts.
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::AUTO;
-  // If true, a failed GPU initialization retries once with CPU.
-  bool allowFallback = true;
-  bool enableVision = false;
-  bool enableAudio = false;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator visionAccelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::GPU;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator audioAccelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::CPU;
-  int waitTimeoutSeconds = 30;
-};
-
 #ifdef CK_WITH_LITERTLM
+// Thin wrapper around LiteRtEnginePool. Holds a key derived from EngineConfig
+// and delegates all lifecycle management to the pool.
+//
+// Multiple LiteRtEngine instances may share one LiteRtEnginePool (same model,
+// different callers). When each caller constructs its own LiteRtEngine with the
+// default constructor, each gets a private pool of maxLoadedModels=1.
 class LiteRtEngine {
  public:
+  // Default: private pool with capacity 1.
   explicit LiteRtEngine(const EngineConfig& config);
 
-  ::litert::lm::Engine& engine();
-  const EngineConfig& config() const { return config_; }
-  bool using_gpu_backend() const { return using_gpu_backend_; }
+  // Shared pool: use when multiple callers should compete for the same capacity.
+  LiteRtEngine(const EngineConfig& config, std::shared_ptr<LiteRtEnginePool> pool);
 
-  LiteRtEngine(const LiteRtEngine&) = delete;
-  LiteRtEngine& operator=(const LiteRtEngine&) = delete;
+  // Acquire a lease for inference. Loads the engine on first call; blocks if
+  // currently loading; returns error if pool exhausted or load fails.
+  absl::StatusOr<LiteRtEngineLease> acquireLease();
+
+  // Hint: start loading in the background without waiting.
+  void preload();
+
+  // Pool access for monitoring and testing.
+  LiteRtEnginePool& pool();
+
+  const EngineConfig& config() const { return config_; }
 
  private:
   EngineConfig config_;
-  bool using_gpu_backend_ = false;
-  std::unique_ptr<::litert::lm::Engine> engine_;
+  LiteRtEngineKey key_;
+  std::shared_ptr<LiteRtEnginePool> pool_;
 };
 #endif
 

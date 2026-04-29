@@ -47,8 +47,15 @@ function(setup_litert_lm PLATFORM)
   # Risk 4: Validate Android NDK path/layout/version before any Bazel invocation.
   if(PLATFORM STREQUAL "ANDROID")
     if(NOT DEFINED ENV{ANDROID_NDK_HOME} OR "$ENV{ANDROID_NDK_HOME}" STREQUAL "")
-      message(FATAL_ERROR
-              "ANDROID_NDK_HOME must be set for Android LiteRT-LM Bazel builds.")
+      # Gradle/AGP passes the NDK via -DANDROID_NDK or -DCMAKE_ANDROID_NDK; accept either.
+      if(DEFINED CMAKE_ANDROID_NDK AND NOT CMAKE_ANDROID_NDK STREQUAL "")
+        set(ENV{ANDROID_NDK_HOME} "${CMAKE_ANDROID_NDK}")
+      elseif(DEFINED ANDROID_NDK AND NOT ANDROID_NDK STREQUAL "")
+        set(ENV{ANDROID_NDK_HOME} "${ANDROID_NDK}")
+      else()
+        message(FATAL_ERROR
+                "ANDROID_NDK_HOME must be set for Android LiteRT-LM Bazel builds.")
+      endif()
     endif()
     set(_android_ndk_home "$ENV{ANDROID_NDK_HOME}")
     if(NOT IS_DIRECTORY "${_android_ndk_home}")

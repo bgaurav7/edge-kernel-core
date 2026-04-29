@@ -48,3 +48,17 @@ target_link_libraries(
 target_include_directories(
   ${PROJECT_NAME}
   PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm")
+
+if(CK_WITH_LITERTLM)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
+  # litert_lm headers (absl, runtime/*) are PRIVATE to CortexKernelAiLiteRtLm;
+  # propagate them here so main.cpp can include pool/lease/engine headers directly.
+  get_target_property(_lm_incs litert_lm INTERFACE_INCLUDE_DIRECTORIES)
+  get_target_property(_lm_opts litert_lm INTERFACE_COMPILE_OPTIONS)
+  if(_lm_incs)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${_lm_incs})
+  endif()
+  if(_lm_opts)
+    target_compile_options(${PROJECT_NAME} PRIVATE ${_lm_opts})
+  endif()
+endif()

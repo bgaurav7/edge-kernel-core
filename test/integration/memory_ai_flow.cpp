@@ -4,7 +4,7 @@
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
 
-#ifdef WITH_LITERTLM
+#ifdef CK_WITH_LITERTLM
 #include "LiteRtEmbedding.h"
 #endif
 
@@ -50,7 +50,7 @@ TEST_CASE("Embedding placeholder as std::vector<float> round-trips through Memor
   CHECK_FALSE(text.empty());
 }
 
-#ifdef WITH_LITERTLM
+#ifdef CK_WITH_LITERTLM
 TEST_CASE("LiteRtEmbedding stub is safe alongside Memory") {
   const auto mem = memory_ns::Memory::make("embed-test");
   lime_ai::LiteRtSettings settings;
