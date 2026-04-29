@@ -54,6 +54,7 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/litert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtEnginePoolTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
@@ -73,7 +74,7 @@ target_compile_definitions(
   PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
 
 if(CK_WITH_LITERTLM)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE WITH_LITERTLM)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
 endif()
 
 # Warnings: same bar on in-tree libraries and the test executable.
@@ -118,7 +119,7 @@ endif()
 add_subdirectory(integration)
 
 if(CK_WITH_LITERTLM)
-  target_compile_definitions(CortexKernelIntegrationTests PRIVATE WITH_LITERTLM)
+  target_compile_definitions(CortexKernelIntegrationTests PRIVATE CK_WITH_LITERTLM=1)
 endif()
 
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)

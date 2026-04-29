@@ -30,11 +30,17 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::run_
   (void)prompt;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  auto config = ::litert::lm::ConversationConfig::CreateDefault(engine_->engine());
+  auto leaseResult = engine_->acquireLease();
+  if (!leaseResult.ok()) {
+    return errorResult(std::string(leaseResult.status().message()));
+  }
+  auto lease = std::move(*leaseResult);
+
+  auto config = ::litert::lm::ConversationConfig::CreateDefault(*lease.engine());
   if (!config.ok()) {
     return errorResult(std::string(config.status().message()));
   }
-  auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *config);
+  auto conv = ::litert::lm::Conversation::Create(*lease.engine(), *config);
   if (!conv.ok()) {
     return errorResult(std::string(conv.status().message()));
   }

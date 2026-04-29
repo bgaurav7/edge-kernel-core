@@ -39,16 +39,22 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_
     return errorResult("history must not be empty");
   }
   try {
+    auto leaseResult = engine_->acquireLease();
+    if (!leaseResult.ok()) {
+      return errorResult(std::string(leaseResult.status().message()));
+    }
+    auto lease = std::move(*leaseResult);
+
     const auto preface = BuildLiteRtPreface(history, settings);
     auto session_config = ::litert::lm::SessionConfig::CreateDefault();
     auto builder = ::litert::lm::ConversationConfig::Builder()
                        .SetSessionConfig(session_config)
                        .SetPreface(preface);
-    auto cfg = builder.Build(engine_->engine());
+    auto cfg = builder.Build(*lease.engine());
     if (!cfg.ok()) {
       return errorResult(std::string(cfg.status().message()));
     }
-    auto conv = ::litert::lm::Conversation::Create(engine_->engine(), *cfg);
+    auto conv = ::litert::lm::Conversation::Create(*lease.engine(), *cfg);
     if (!conv.ok()) {
       return errorResult(std::string(conv.status().message()));
     }

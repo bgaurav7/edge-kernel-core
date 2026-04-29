@@ -41,7 +41,7 @@ TEST_CASE("LiteRtFactories — Embedding stub returns empty without real model")
 // Runtime tests — require $LITERT_MODEL_PATH and a full CK_WITH_LITERTLM build.
 // ─────────────────────────────────────────────────────────────────────────────
 
-#ifdef WITH_LITERTLM
+#ifdef CK_WITH_LITERTLM
 
 #ifdef CK_WITH_LITERTLM
 TEST_CASE("LiteRtEngine lifecycle") {
@@ -58,13 +58,14 @@ TEST_CASE("LiteRtEngine lifecycle") {
 
   SUBCASE("init and teardown do not crash") {
     cortexkernel::litertlm::LiteRtEngine engine(cfg);
-    CHECK_FALSE(engine.using_gpu_backend());
+    auto lease = engine.acquireLease();
+    REQUIRE(lease.ok());
+    CHECK(lease->valid());
   }
 
   SUBCASE("CPU backend is not GPU") {
     cortexkernel::litertlm::LiteRtEngine engine(cfg);
     CHECK(engine.config().accelerator == lime_ai::LiteRtAccelerator::CPU);
-    CHECK_FALSE(engine.using_gpu_backend());
   }
 
   SUBCASE("shared_ptr double-release is safe") {
@@ -171,4 +172,4 @@ TEST_CASE("LiteRtEmbedding — dimension and norm") {
   }
 }
 
-#endif  // WITH_LITERTLM
+#endif  // CK_WITH_LITERTLM

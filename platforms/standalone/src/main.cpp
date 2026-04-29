@@ -5,10 +5,12 @@
 #include <cxxopts.hpp>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "LiteRtChatCompletion.h"
 #include "LiteRtEmbedding.h"
+#include "LiteRtEnginePool.h"
 #include "LiteRtTextGeneration.h"
 
 namespace {
@@ -38,13 +40,16 @@ int main(int argc, char* argv[]) {
   std::string prompt = "What is 2 + 2? Answer in one word.";
   std::string accelerator = "auto";
 
+  std::string modelBPath = "";
+
   // clang-format off
   options.add_options()
     ("h,help", "Show help")
     ("v,version", "Print the current version number")
-    ("mode", "Mode: chat|generate|embed", cxxopts::value(mode)->default_value("chat"))
+    ("mode", "Mode: chat|generate|embed|pool", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
-    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto (auto uses the stable backend policy in LiteRtEngine; gpu path is enabled only for macOS LiteRT-LM Metal builds)", cxxopts::value(accelerator)->default_value("auto"))
+    ("model-b", "Second model path for --mode pool", cxxopts::value(modelBPath)->default_value(""))
+    ("accelerator", "LiteRT backend: cpu|gpu|npu|auto", cxxopts::value(accelerator)->default_value("auto"))
     ("prompt", "Prompt/text for generate/embed modes", cxxopts::value(prompt)->default_value(prompt))
   ;
   // clang-format on
@@ -120,6 +125,84 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "Embedding size: " << vector.size() << "\nPASS\n";
     return 0;
+  }
+
+  if (mode == "pool") {
+#ifndef CK_WITH_LITERTLM
+    std::cerr << "FAIL: pool mode requires CK_WITH_LITERTLM build\n";
+    return 1;
+#else
+    if (modelBPath.empty()) {
+      std::cerr << "FAIL: --mode pool requires --model-b <path>\n";
+      return 1;
+    }
+
+    namespace ck = cortexkernel::litertlm;
+
+    ck::LiteRtEnginePoolConfig poolCfg;
+    poolCfg.maxLoadedModels = 2;
+
+    auto pool = std::make_shared<ck::LiteRtEnginePool>(poolCfg);
+
+    ck::LiteRtEngineKey keyA{modelPath, acc, false, false};
+    ck::LiteRtEngineKey keyB{modelBPath, acc, false, false};
+    ck::EngineConfig cfgA;
+    cfgA.modelPath = modelPath;
+    cfgA.accelerator = acc;
+    ck::EngineConfig cfgB;
+    cfgB.modelPath = modelBPath;
+    cfgB.accelerator = acc;
+
+    std::cout << "[pool] Loading model-a (" << accelerator << ")...\n";
+    std::cout << "[pool] Loading model-b (" << accelerator << ")...\n";
+
+    absl::StatusOr<ck::LiteRtEngineLease> leaseA{absl::UnknownError("init")};
+    absl::StatusOr<ck::LiteRtEngineLease> leaseB{absl::UnknownError("init")};
+    std::thread tA([&]() { leaseA = pool->acquireEngine(keyA, cfgA); });
+    std::thread tB([&]() { leaseB = pool->acquireEngine(keyB, cfgB); });
+    tA.join();
+    tB.join();
+
+    if (!leaseA.ok()) {
+      std::cerr << "FAIL: model-a load: " << leaseA.status() << "\n";
+      return 1;
+    }
+    if (!leaseB.ok()) {
+      std::cerr << "FAIL: model-b load: " << leaseB.status() << "\n";
+      return 1;
+    }
+
+    std::cout << "[pool] Both loaded. refCount: model-a=" << pool->engineRefCount(keyA)
+              << ", model-b=" << pool->engineRefCount(keyB) << "\n";
+
+    std::cout << "[pool] Releasing model-a lease...\n";
+    leaseA = absl::UnknownError("released");  // destroy lease via assignment
+    std::cout << "[pool] model-a state: "
+              << (pool->engineState(keyA) == ck::LiteRtEngineState::IDLE ? "IDLE" : "OTHER")
+              << "\n";
+    std::cout << "[pool] model-b state: "
+              << (pool->engineState(keyB) == ck::LiteRtEngineState::LOADED ? "LOADED" : "OTHER")
+              << "\n";
+
+    std::cout << "[pool] Triggering idle eviction...\n";
+    pool->evictAllIdle();
+    std::cout << "[pool] model-a state: "
+              << (pool->engineState(keyA) == ck::LiteRtEngineState::UNLOADED ? "UNLOADED"
+                                                                              : "OTHER")
+              << "\n";
+    std::cout << "[pool] model-b state: "
+              << (pool->engineState(keyB) == ck::LiteRtEngineState::LOADED ? "LOADED" : "OTHER")
+              << "\n";
+
+    bool pass = pool->engineState(keyA) == ck::LiteRtEngineState::UNLOADED &&
+                pool->engineState(keyB) == ck::LiteRtEngineState::LOADED;
+    if (!pass) {
+      std::cerr << "FAIL: unexpected pool state\n";
+      return 1;
+    }
+    std::cout << "[pool] PASS\n";
+    return 0;
+#endif
   }
 
   std::cerr << "Unsupported mode: " << mode << "\n";

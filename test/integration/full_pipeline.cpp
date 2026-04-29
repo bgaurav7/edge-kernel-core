@@ -3,7 +3,7 @@
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
 
-#ifdef WITH_LITERTLM
+#ifdef CK_WITH_LITERTLM
 #include "LiteRtChatCompletion.h"
 #endif
 
@@ -31,7 +31,7 @@ TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
   CHECK_FALSE(s.tool_choice.has_value());
 }
 
-#ifdef WITH_LITERTLM
+#ifdef CK_WITH_LITERTLM
 TEST_CASE("Full pipeline: LiteRtSettings → factory → completion") {
   const char* modelPath = std::getenv("LITERT_MODEL_PATH");
   if (modelPath == nullptr) {

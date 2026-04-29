@@ -111,7 +111,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (cached != null && cachedPath == modelPath) {
             return cached
         }
-        val settings = LiteRtSettings()
+        val settings = LiteRtSettings(modelPath)
         settings.accelerator = LiteRtAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
         val created = LiteRtChatCompletion(modelPath, settings)
