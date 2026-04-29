@@ -13,7 +13,11 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
@@ -57,9 +61,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendUserMessage(raw: String) {
         val text = raw.trim()
-        if (text.isEmpty()) {
-            return
-        }
+        if (text.isEmpty()) return
         val modelPath = modelAbsolutePath()
         if (!File(modelPath).isFile) {
             refreshModelStatus()
@@ -67,35 +69,64 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         _isBusy.value = true
-        _status.value =
-            getApplication<Application>().getString(com.cortexswarm.cortexkernel.demo.R.string.chat_status_thinking)
+        _status.value = getApplication<Application>().getString(
+            com.cortexswarm.cortexkernel.demo.R.string.chat_status_thinking)
 
         worker.execute {
             try {
                 linesInternal.add(ChatLine("user", text))
+                // Placeholder for streaming output — updated chunk by chunk
+                linesInternal.add(ChatLine("assistant", ""))
                 publishTranscriptOnMain()
+
                 val connector = connectorForPath(modelPath)
-                val history = buildChatHistory(linesInternal)
-                val exec =
-                    ExecutionSettings(
-                        0.2f,
-                        256,
-                        0.95f,
-                        emptyList(),
-                        1,
-                        emptyList(),
-                    )
-                val result = connector.runCompletion(history, exec)
-                val out = result.text.trim()
-                if (out.isEmpty()) {
-                    val reason = result.finishReason.name
-                    linesInternal.add(ChatLine("assistant", "(empty response; finishReason=$reason)"))
-                    Log.w(TAG, "Empty completion; finishReason=$reason metadata=${result.metadata}")
-                } else {
-                    linesInternal.add(ChatLine("assistant", out))
+                val history = buildChatHistory(linesInternal.dropLast(1))
+                val exec = ExecutionSettings(
+                    0.2f, 256, 0.95f, emptyList(), 1, emptyList())
+
+                val latch = CountDownLatch(1)
+                val errorHolder = AtomicReference<String?>(null)
+
+                connector.runCompletionStreaming(
+                    history, exec,
+                    object : StreamingListener {
+                        // Called on LiteRT-LM internal thread — marshal to main via postValue
+                        override fun onChunk(chunk: StreamChunk) {
+                            val lastIdx = linesInternal.lastIndex
+                            if (lastIdx >= 0 && linesInternal[lastIdx].role == "assistant") {
+                                linesInternal[lastIdx] = ChatLine(
+                                    "assistant",
+                                    linesInternal[lastIdx].text + chunk.text)
+                            }
+                            _transcript.postValue(formatTranscript())
+                        }
+
+                        override fun onComplete(usage: TokenUsage?) {
+                            latch.countDown()
+                        }
+
+                        override fun onError(message: String) {
+                            Log.e(TAG, "streaming error: $message")
+                            errorHolder.set(message)
+                            latch.countDown()
+                        }
+                    })
+
+                latch.await()
+
+                val err = errorHolder.get()
+                if (err != null) {
+                    val lastIdx = linesInternal.lastIndex
+                    if (lastIdx >= 0 && linesInternal[lastIdx].role == "assistant") {
+                        linesInternal[lastIdx] = ChatLine("assistant", "Error: $err")
+                    }
+                } else if (linesInternal.last().text.isEmpty()) {
+                    val lastIdx = linesInternal.lastIndex
+                    linesInternal[lastIdx] = ChatLine("assistant",
+                        "(empty response)")
                 }
             } catch (e: Throwable) {
-                Log.e(TAG, "runCompletion failed", e)
+                Log.e(TAG, "runCompletionStreaming failed", e)
                 linesInternal.add(ChatLine("assistant", "Error: ${e.message}"))
             } finally {
                 publishTranscriptOnMain()
@@ -108,9 +139,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun connectorForPath(modelPath: String): LiteRtChatCompletion {
         val cachedPath = modelPathRef.get()
         val cached = connectorRef.get()
-        if (cached != null && cachedPath == modelPath) {
-            return cached
-        }
+        if (cached != null && cachedPath == modelPath) return cached
         val settings = LiteRtSettings(modelPath)
         settings.accelerator = LiteRtAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
@@ -123,22 +152,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun buildChatHistory(lines: List<ChatLine>): List<ChatMessage> {
         val out = ArrayList<ChatMessage>(lines.size)
         for (line in lines) {
-            val role =
-                when (line.role) {
-                    "user" -> ChatRole.USER
-                    "assistant" -> ChatRole.ASSISTANT
-                    else -> ChatRole.USER
-                }
+            val role = when (line.role) {
+                "user" -> ChatRole.USER
+                "assistant" -> ChatRole.ASSISTANT
+                else -> ChatRole.USER
+            }
             val part = ContentPart(ContentPartType.TEXT, emptyMap())
             part.text = line.text
-            val msg =
-                ChatMessage(
-                    role,
-                    listOf(part),
-                    emptyList(),
-                    emptyMap(),
-                )
-            out.add(msg)
+            out.add(ChatMessage(role, listOf(part), emptyList(), emptyMap()))
         }
         return out
     }
@@ -152,16 +173,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val exists = File(path).isFile
         val app = getApplication<Application>()
         _status.postValue(
-            if (exists) {
-                app.getString(com.cortexswarm.cortexkernel.demo.R.string.chat_status_ready, path)
-            } else {
-                app.getString(com.cortexswarm.cortexkernel.demo.R.string.chat_error_no_model, path)
-            },
-        )
+            if (exists) app.getString(
+                com.cortexswarm.cortexkernel.demo.R.string.chat_status_ready, path)
+            else app.getString(
+                com.cortexswarm.cortexkernel.demo.R.string.chat_error_no_model, path))
     }
 
     private fun formatTranscript(): String =
-        linesInternal.joinToString(separator = "\n\n") { line ->
-            "${line.role}: ${line.text}"
-        }
+        linesInternal.joinToString(separator = "\n\n") { "${it.role}: ${it.text}" }
 }
