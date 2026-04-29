@@ -72,14 +72,16 @@ if(CK_LITERTLM_MACOS_METAL_GPU)
 endif()
 
 set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp
-                   LiteRtFactories.cpp LiteRtChatCompletion.cpp LiteRtTextGeneration.cpp)
+                   LiteRtFactories.cpp LiteRtLmHistoryTracker.cpp
+                   LiteRtChatCompletion.cpp LiteRtTextGeneration.cpp)
 if(CK_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
        LiteRtEngine.cpp
        LiteRtEngineLease.cpp
        LiteRtEnginePool.cpp
        LiteRtChatMapping.cpp
-       LiteRtStreamingContext.cpp)
+       LiteRtStreamingContext.cpp
+       LiteRtLmChatSession.cpp)
 endif()
 
 if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
