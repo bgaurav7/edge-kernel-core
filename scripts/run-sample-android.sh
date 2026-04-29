@@ -10,18 +10,6 @@ APP_ID="com.cortexswarm.cortexkernel.demo"
 MAIN_ACTIVITY="${APP_ID}/.MainActivity"
 SAMPLE_ANDROID="${ROOT}/samples/android"
 
-# Match Makefile defaults for `make download-model` / `make dev a`
-MODEL_REPO="${MODEL_REPO:-litert-community/gemma-4-E2B-it-litert-lm}"
-MODEL_FILES="${MODEL_FILES:-gemma-4-E2B-it.litertlm}"
-MODELS_ROOT="${MODELS_ROOT:-${ROOT}/third_party/models}"
-if [[ -z "${MODEL_DIR_NAME:-}" ]]; then
-  MODEL_DIR_NAME="$(printf '%s' "${MODEL_REPO}" | sed 's|/|__|g')"
-fi
-SOURCE_MODEL="${MODELS_ROOT}/${MODEL_DIR_NAME}/${MODEL_FILES}"
-MODEL_BASENAME="$(basename "${MODEL_FILES}")"
-# App reads: context.filesDir/litertlm/<MODEL_BASENAME>
-APP_MODEL_REL="litertlm/${MODEL_BASENAME}"
-
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Builds :app:assembleDebug, installs with adb -s \$ANDROID_SERIAL, launches, logcat." >&2
@@ -201,47 +189,6 @@ install_apk_retry() {
   adb -s "${ANDROID_SERIAL}" install -r "$apk" || return 1
 }
 
-copy_model_into_app_sandbox() {
-  if [[ ! -f "${SOURCE_MODEL}" ]]; then
-    printf '%s\n' "ERROR: LiteRT model not found at ${SOURCE_MODEL}" >&2
-    printf '%s\n' "Download it on the host, then re-run. Example: make download-model" >&2
-    return 1
-  fi
-  printf '%s\n' "Staging model for sample app: ${SOURCE_MODEL} -> (app files)/${APP_MODEL_REL}"
-  local model_bytes=""
-  model_bytes="$(wc -c < "${SOURCE_MODEL}" | tr -d '[:space:]')"
-  local avail_kb=""
-  # App internal files live on /data; check free space there (run-as df parsing can be unreliable).
-  avail_kb="$(adb -s "${ANDROID_SERIAL}" shell 'df -k /data | awk "NR==2 {print \$4}"' 2>/dev/null | tr -d '\r[:space:]')"
-  if [[ -n "${avail_kb}" && -n "${model_bytes}" ]]; then
-    local required_kb=$(((model_bytes + 1023) / 1024))
-    if (( avail_kb < required_kb )); then
-      printf '%s\n' "ERROR: insufficient app sandbox storage for model copy." >&2
-      printf '%s\n' "Need ~${required_kb}KB, available ~${avail_kb}KB." >&2
-      printf '%s\n' "Free emulator space (uninstall large apps / wipe AVD data), then rerun." >&2
-      return 1
-    fi
-  fi
-  local app_model_rel="files/${APP_MODEL_REL}"
-
-  # Prefer temp host-visible path, then copy into app sandbox via run-as.
-  local tmp_remote="/data/local/tmp/${APP_ID}-${MODEL_BASENAME}"
-  if adb -s "${ANDROID_SERIAL}" push "${SOURCE_MODEL}" "${tmp_remote}" >/dev/null 2>&1 && \
-     adb -s "${ANDROID_SERIAL}" shell run-as "${APP_ID}" sh -c "mkdir -p files/litertlm && cp \"${tmp_remote}\" \"${app_model_rel}\"" >/dev/null 2>&1; then
-    adb -s "${ANDROID_SERIAL}" shell rm -f "${tmp_remote}" >/dev/null 2>&1 || true
-    printf '%s\n' "Model staged OK (internal path: files/${APP_MODEL_REL})"
-    return 0
-  fi
-  adb -s "${ANDROID_SERIAL}" shell rm -f "${tmp_remote}" >/dev/null 2>&1 || true
-  # Fallback: stream directly into app files via run-as stdin.
-  if adb -s "${ANDROID_SERIAL}" shell "run-as ${APP_ID} sh -c 'mkdir -p files/litertlm && cat > ${app_model_rel}'" < "${SOURCE_MODEL}"; then
-    printf '%s\n' "Model staged OK via stdin fallback (internal path: files/${APP_MODEL_REL})"
-    return 0
-  fi
-  printf '%s\n' "ERROR: failed to copy model into app sandbox (run-as). Is the app debuggable and installed?" >&2
-  return 1
-}
-
 start_emulator_if_needed
 adb wait-for-device
 
@@ -264,8 +211,6 @@ fi
 ensure_adb_target || exit 1
 
 install_apk_retry "$APK"
-
-copy_model_into_app_sandbox || exit 1
 
 adb -s "${ANDROID_SERIAL}" shell am start -n "${MAIN_ACTIVITY}" >/dev/null
 

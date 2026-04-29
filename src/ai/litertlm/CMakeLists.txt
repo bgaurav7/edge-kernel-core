@@ -78,7 +78,8 @@ if(CK_WITH_LITERTLM)
        LiteRtEngine.cpp
        LiteRtEngineLease.cpp
        LiteRtEnginePool.cpp
-       LiteRtChatMapping.cpp)
+       LiteRtChatMapping.cpp
+       LiteRtStreamingContext.cpp)
 endif()
 
 if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")

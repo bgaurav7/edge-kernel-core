@@ -6,8 +6,23 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtChatMapping.h"
+#include "LiteRtStreamingContext.h"
+
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
+
+#include <thread>
+
+namespace {
+int resolveTopK(const ::litert::lm::Engine& engine) {
+  const auto& meta = engine.GetEngineSettings().GetLlmMetadata();
+  if (meta.has_value() && meta->has_sampler_params() &&
+      meta->sampler_params().k() > 0) {
+    return meta->sampler_params().k();
+  }
+  return 40;
+}
+}  // namespace
 #endif
 
 namespace cortexkernel::litertlm {
@@ -49,6 +64,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::run_
   }
   if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
     session_config.GetMutableSamplerParams().set_p(settings.top_p);
+    session_config.GetMutableSamplerParams().set_k(resolveTopK(*lease.engine()));
     session_config.GetMutableSamplerParams().set_type(
         ::litert::lm::proto::SamplerParameters::TOP_P);
   }
@@ -78,17 +94,75 @@ void LiteRtTextGeneration::run_generation_streaming(
     const std::string& prompt,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
     const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener) {
-  auto result = run_generation(prompt, settings);
-  if (result.finish_reason == com::cortexswarm::cortexkernel::core::FinishReason::OTHER) {
-    const auto it = result.metadata.find("error");
-    listener->on_error(it != result.metadata.end() ? it->second : "inference returned no output");
+#ifndef CK_WITH_LITERTLM
+  (void)prompt;
+  (void)settings;
+  listener->on_error("LiteRT-LM not compiled in");
+#else
+  if (prompt.empty()) {
+    listener->on_error("prompt must not be empty");
     return;
   }
-  com::cortexswarm::cortexkernel::core::StreamChunk chunk;
-  chunk.index = 0;
-  chunk.text = result.text;
-  listener->on_chunk(chunk);
-  listener->on_complete(std::nullopt);
+
+  auto context = std::make_shared<LiteRtStreamingContext>(listener);
+  auto engine = engine_;
+  auto cfg_copy = config_;
+
+  std::thread([context, engine, prompt, settings, cfg_copy]() mutable {
+    auto leaseResult = engine->acquireLease();
+    if (!leaseResult.ok()) {
+      context->on_wait_complete(leaseResult.status());
+      return;
+    }
+    auto lease = std::move(*leaseResult);
+
+    auto session_config = ::litert::lm::SessionConfig::CreateDefault();
+    if (settings.max_tokens > 0)
+      session_config.SetMaxOutputTokens(settings.max_tokens);
+    if (settings.temperature > 0.0f)
+      session_config.GetMutableSamplerParams().set_temperature(settings.temperature);
+    if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
+      session_config.GetMutableSamplerParams().set_p(settings.top_p);
+      session_config.GetMutableSamplerParams().set_k(resolveTopK(*lease.engine()));
+      session_config.GetMutableSamplerParams().set_type(
+          ::litert::lm::proto::SamplerParameters::TOP_P);
+    }
+
+    auto cfg = ::litert::lm::ConversationConfig::Builder()
+                   .SetSessionConfig(session_config)
+                   .Build(*lease.engine());
+    if (!cfg.ok()) {
+      context->on_wait_complete(cfg.status());
+      return;
+    }
+    auto conv = ::litert::lm::Conversation::Create(*lease.engine(), *cfg);
+    if (!conv.ok()) {
+      context->on_wait_complete(conv.status());
+      return;
+    }
+
+    if (context->is_cancelled()) return;
+
+    ::litert::lm::Message user_msg;
+    user_msg["role"] = "user";
+    user_msg["content"] = prompt;
+
+    auto status = (*conv)->SendMessageAsync(
+        user_msg,
+        [context](absl::StatusOr<::litert::lm::Message> chunk) {
+          context->on_litert_chunk(std::move(chunk));
+        });
+
+    if (!status.ok()) {
+      context->on_wait_complete(status);
+      return;
+    }
+
+    auto wait_status = lease.engine()->WaitUntilDone(
+        absl::Seconds(cfg_copy.engineConfig.waitTimeoutSeconds));
+    context->on_wait_complete(wait_status);
+  }).detach();
+#endif
 }
 
 com::cortexswarm::cortexkernel::core::ModelInfo LiteRtTextGeneration::fetch_model_info() {
