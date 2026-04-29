@@ -15,9 +15,13 @@ namespace cortexkernel::litertlm {
 
 #ifdef CK_WITH_LITERTLM
 
+// Put History[0..prefaceCount-1] into Preface.messages so multi-turn Jinja
+// templates see the full prior context. Pass 0 for a single-turn call (no
+// prior turns to inject).
 ::litert::lm::Preface BuildLiteRtPreface(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& History,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& Settings);
+    const com::cortexswarm::cortexkernel::core::ExecutionSettings& Settings,
+    std::size_t prefaceCount = 0);
 
 ::litert::lm::Message ToLiteRtMessage(
     const com::cortexswarm::cortexkernel::core::ChatMessage& Msg);

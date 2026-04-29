@@ -125,23 +125,12 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
 }  // namespace
 
 ::litert::lm::Preface BuildLiteRtPreface(const std::vector<ChatMessage>& History,
-                                        const ExecutionSettings& Settings) {
-  std::string SystemText;
-  for (const auto& Msg : History) {
-    if (Msg.role == ChatRole::SYSTEM) {
-      for (const auto& Part : Msg.parts) {
-        if (Part.type == ContentPartType::TEXT && Part.text.has_value()) {
-          SystemText += *Part.text;
-        }
-      }
-      break;
-    }
-  }
-
+                                        const ExecutionSettings& Settings,
+                                        std::size_t prefaceCount) {
   nlohmann::ordered_json Messages = nlohmann::ordered_json::array();
-  if (!SystemText.empty()) {
-    Messages.push_back(
-        nlohmann::ordered_json{{"role", "system"}, {"content", SystemText}});
+  const std::size_t Limit = std::min(prefaceCount, History.size());
+  for (std::size_t I = 0; I < Limit; ++I) {
+    Messages.push_back(ToLiteRtMessage(History[I]));
   }
 
   ::litert::lm::JsonPreface Jp;
@@ -256,7 +245,7 @@ InferenceResult MessageToInferenceResult(const Message& Json) {
       }
     }
   }
-  Result.finish_reason = FinishReason::STOP;
+  Result.finish_reason = Result.text.empty() ? FinishReason::OTHER : FinishReason::STOP;
   return Result;
 }
 
