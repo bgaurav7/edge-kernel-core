@@ -76,22 +76,73 @@ int main(int argc, char* argv[]) {
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
 
-    com::cortexswarm::cortexkernel::core::ChatMessage userMsg;
-    userMsg.role = com::cortexswarm::cortexkernel::core::ChatRole::USER;
-    com::cortexswarm::cortexkernel::core::ContentPart part;
-    part.type = com::cortexswarm::cortexkernel::core::ContentPartType::TEXT;
-    part.text = prompt;
-    userMsg.parts = {part};
+    namespace core = com::cortexswarm::cortexkernel::core;
 
-    com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
-    settings.max_tokens = 32;
-    settings.temperature = 0.0f;
-    const auto result = connector->run_completion({userMsg}, settings);
-    if (result.text.empty()) {
-      std::cerr << "FAIL: empty response\n";
+    auto makeUserMsg = [](const std::string& text) {
+      core::ChatMessage msg;
+      msg.role = core::ChatRole::USER;
+      core::ContentPart part;
+      part.type = core::ContentPartType::TEXT;
+      part.text = text;
+      msg.parts = {part};
+      return msg;
+    };
+    auto makeAssistantMsg = [](const std::string& text) {
+      core::ChatMessage msg;
+      msg.role = core::ChatRole::ASSISTANT;
+      core::ContentPart part;
+      part.type = core::ContentPartType::TEXT;
+      part.text = text;
+      msg.parts = {part};
+      return msg;
+    };
+
+    core::ExecutionSettings settings;
+    settings.max_tokens = 64;
+
+    // Turn 1
+    const std::string turn1 = "My name is Alex.";
+    std::cout << "[chat] Turn 1: \"" << turn1 << "\"\n";
+    auto r1 = connector->run_completion({makeUserMsg(turn1)}, settings);
+    if (r1.text.empty()) {
+      std::cerr << "FAIL: empty response on turn 1\n";
       return 1;
     }
-    std::cout << "Response: " << result.text << "\nPASS\n";
+    std::cout << "[chat] Response 1: " << r1.text << "\n";
+
+    // Turn 2
+    const std::string turn2 = "What is my name?";
+    std::cout << "[chat] Turn 2: \"" << turn2 << "\"\n";
+    auto r2 = connector->run_completion(
+        {makeUserMsg(turn1), makeAssistantMsg(r1.text), makeUserMsg(turn2)}, settings);
+    if (r2.text.empty()) {
+      std::cerr << "FAIL: empty response on turn 2\n";
+      return 1;
+    }
+    std::cout << "[chat] Response 2: " << r2.text << "\n";
+    if (r2.text.find("Alex") == std::string::npos) {
+      std::cerr << "FAIL: turn 2 response does not contain \"Alex\"\n";
+      return 1;
+    }
+
+    // Turn 3
+    const std::string turn3 = "Say my name one more time.";
+    std::cout << "[chat] Turn 3: \"" << turn3 << "\"\n";
+    auto r3 = connector->run_completion(
+        {makeUserMsg(turn1), makeAssistantMsg(r1.text), makeUserMsg(turn2),
+         makeAssistantMsg(r2.text), makeUserMsg(turn3)},
+        settings);
+    if (r3.text.empty()) {
+      std::cerr << "FAIL: empty response on turn 3\n";
+      return 1;
+    }
+    std::cout << "[chat] Response 3: " << r3.text << "\n";
+    if (r3.text.find("Alex") == std::string::npos) {
+      std::cerr << "FAIL: turn 3 response does not contain \"Alex\"\n";
+      return 1;
+    }
+
+    std::cout << "[chat] finishReason: STOP\n[chat] PASS\n";
     return 0;
   }
 

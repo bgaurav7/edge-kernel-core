@@ -36,7 +36,7 @@ std::vector<float> LiteRtEmbedding::generate_embedding(const std::string& text) 
   try {
     return embedSingle(text);
   } catch (...) {
-    std::cerr << "[LiteRt] generate_embedding failed\n";  // TODO: replace with project logger
+    std::cerr << "[LiteRt] generate_embedding failed\n";
     return {};
   }
 }
@@ -52,7 +52,7 @@ std::vector<std::vector<float>> LiteRtEmbedding::generate_embeddings(
     }
     return result;
   } catch (...) {
-    std::cerr << "[LiteRt] generate_embeddings failed\n";  // TODO: replace with project logger
+    std::cerr << "[LiteRt] generate_embeddings failed\n";
     return {};
   }
 }

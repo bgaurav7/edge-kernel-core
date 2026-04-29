@@ -42,8 +42,6 @@ TEST_CASE("LiteRtFactories — Embedding stub returns empty without real model")
 // ─────────────────────────────────────────────────────────────────────────────
 
 #ifdef CK_WITH_LITERTLM
-
-#ifdef CK_WITH_LITERTLM
 TEST_CASE("LiteRtEngine lifecycle") {
   const char* modelPath = std::getenv("LITERT_MODEL_PATH");
   if (modelPath == nullptr) {
@@ -171,5 +169,3 @@ TEST_CASE("LiteRtEmbedding — dimension and norm") {
     CHECK(std::fabs(std::sqrt(sq) - 1.0f) < 0.2f);
   }
 }
-
-#endif  // CK_WITH_LITERTLM

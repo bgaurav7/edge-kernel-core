@@ -9,7 +9,8 @@ add_executable(
   memory_ai_flow.cpp
   full_pipeline.cpp
   gluecodium_boundary.cpp
-  LiteRtEnginePoolIntegrationTest.cpp)
+  LiteRtEnginePoolIntegrationTest.cpp
+  ChatCompletionIntegrationTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 

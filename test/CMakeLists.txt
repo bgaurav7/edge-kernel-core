@@ -55,6 +55,7 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/litert.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtEnginePoolTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtChatMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
