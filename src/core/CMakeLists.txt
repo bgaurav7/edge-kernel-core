@@ -48,7 +48,8 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolParameterType.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolResult.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ImageDetail.lime"
-  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/StreamingCapability.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/StreamingCapability.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ConstrainedDecoding.lime")
 
 target_compile_options(
   CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

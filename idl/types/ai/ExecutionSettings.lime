@@ -18,4 +18,6 @@ struct ExecutionSettings {
     tools: List<ToolDefinition>
     // When absent with non-empty tools, behaves as AUTO
     toolChoice: ToolChoice?
+    // When present, enables constrained decoding for this call
+    constrainedDecoding: ConstrainedDecoding?
 }

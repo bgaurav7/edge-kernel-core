@@ -28,4 +28,10 @@
         android:name="com.cortexswarm.cortexkernel.demo.ui.tools.ToolsFragment"
         android:label="@string/menu_tools"
         tools:layout="@layout/fragment_tools" />
+
+    <fragment
+        android:id="@+id/nav_structured"
+        android:name="com.cortexswarm.cortexkernel.demo.ui.structured.StructuredOutputFragment"
+        android:label="@string/menu_structured"
+        tools:layout="@layout/fragment_structured_output" />
 </navigation>

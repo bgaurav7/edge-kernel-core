@@ -11,11 +11,11 @@ cortexkernel/
 ├── idl/                       # LimeIDL — versioned public API contract
 │   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
-│   └── ai/litertlm/LiteRt.lime
+│   └── ai/litertlm/LiteRtLm.lime
 ├── src/                       # Hand-written C++ implementations
 │   ├── core/kernel/
 │   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
-│   └── ai/litertlm/           # CortexKernelAiLiteRtLm (LiteRtChatCompletion.cpp)
+│   └── ai/litertlm/           # CortexKernelAiLiteRtLm (LiteRtLmChatCompletion.cpp)
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper
@@ -231,8 +231,8 @@ LiteRT-LM prebuild targets.
 (`greet(LanguageCode)`), core AI connector interfaces
 (`ChatCompletionConnector`, `TextGenerationConnector`, `EmbeddingConnector`,
 plus streaming/model metadata types), and LiteRT-LM implementations
-(`LiteRtChatCompletion`, `LiteRtTextGeneration`, `LiteRtEmbedding`) configured
-via `LiteRtSettings`.
+(`LiteRtLmChatCompletion`, `LiteRtLmTextGeneration`, `LiteRtLmEmbedding`) configured
+via `LiteRtLmSettings`.
 
 **Roadmap (not yet in this tree):** `AgentRuntime`, `SkillRegistry`, `ModelProvider`, and the full LiteRT inference pipeline. Architecture references to these should be read as directional until matching `.lime` files exist under `idl/`.
 
