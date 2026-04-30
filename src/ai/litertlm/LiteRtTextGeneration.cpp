@@ -135,11 +135,14 @@ void LiteRtTextGeneration::run_generation_streaming(
       context->on_wait_complete(cfg.status());
       return;
     }
-    auto conv = ::litert::lm::Conversation::Create(*lease.engine(), *cfg);
-    if (!conv.ok()) {
-      context->on_wait_complete(conv.status());
+    auto conv_result = ::litert::lm::Conversation::Create(*lease.engine(), *cfg);
+    if (!conv_result.ok()) {
+      context->on_wait_complete(conv_result.status());
       return;
     }
+    // Hold conversation in shared_ptr so the SendMessageAsync callback keeps
+    // it alive even if WaitUntilDone times out and this thread exits.
+    auto conv = std::shared_ptr<::litert::lm::Conversation>(std::move(*conv_result));
 
     if (context->is_cancelled()) return;
 
@@ -147,9 +150,9 @@ void LiteRtTextGeneration::run_generation_streaming(
     user_msg["role"] = "user";
     user_msg["content"] = prompt;
 
-    auto status = (*conv)->SendMessageAsync(
+    auto status = conv->SendMessageAsync(
         user_msg,
-        [context](absl::StatusOr<::litert::lm::Message> chunk) {
+        [context, conv](absl::StatusOr<::litert::lm::Message> chunk) mutable {
           context->on_litert_chunk(std::move(chunk));
         });
 

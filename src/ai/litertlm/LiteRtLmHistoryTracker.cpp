@@ -56,14 +56,8 @@ std::size_t LiteRtLmHistoryTracker::fingerprint(
 
 PrefixDiffResult LiteRtLmHistoryTracker::diff(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& incoming) const {
-  PrefixDiffResult r;
-
   if (fingerprints_.empty()) {
-    r.kind = PrefixDiffKind::FIRST_CALL;
-    if (incoming.size() > 1) {
-      r.replayHistory.assign(incoming.begin(), incoming.end() - 1);
-    }
-    return r;
+    return {PrefixDiffKind::FIRST_CALL};
   }
 
   // EXTENSION: exactly one new message beyond the fully-matching cached prefix.
@@ -76,17 +70,11 @@ PrefixDiffResult LiteRtLmHistoryTracker::diff(
       }
     }
     if (match) {
-      r.kind = PrefixDiffKind::EXTENSION;
-      r.newMessages = {incoming.back()};
-      return r;
+      return {PrefixDiffKind::EXTENSION};
     }
   }
 
-  r.kind = PrefixDiffKind::RECREATION;
-  if (incoming.size() > 1) {
-    r.replayHistory.assign(incoming.begin(), incoming.end() - 1);
-  }
-  return r;
+  return {PrefixDiffKind::RECREATION};
 }
 
 void LiteRtLmHistoryTracker::update(

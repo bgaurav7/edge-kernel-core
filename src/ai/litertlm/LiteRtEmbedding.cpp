@@ -35,8 +35,8 @@ std::vector<float> LiteRtEmbedding::embedSingle(const std::string& text) {
 std::vector<float> LiteRtEmbedding::generate_embedding(const std::string& text) {
   try {
     return embedSingle(text);
-  } catch (...) {
-    std::cerr << "[LiteRt] generate_embedding failed\n";
+  } catch (const std::exception& e) {
+    std::cerr << "[LiteRt] generate_embedding failed: " << e.what() << "\n";
     return {};
   }
 }
@@ -51,8 +51,8 @@ std::vector<std::vector<float>> LiteRtEmbedding::generate_embeddings(
       result.push_back(embedSingle(text));
     }
     return result;
-  } catch (...) {
-    std::cerr << "[LiteRt] generate_embeddings failed\n";
+  } catch (const std::exception& e) {
+    std::cerr << "[LiteRt] generate_embeddings failed: " << e.what() << "\n";
     return {};
   }
 }

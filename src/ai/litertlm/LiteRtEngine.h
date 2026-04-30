@@ -23,6 +23,9 @@ class LiteRtEngine {
   // Default: private pool with capacity 1.
   explicit LiteRtEngine(const EngineConfig& config);
 
+  LiteRtEngine(const LiteRtEngine&) = delete;
+  LiteRtEngine& operator=(const LiteRtEngine&) = delete;
+
   // Shared pool: use when multiple callers should compete for the same capacity.
   LiteRtEngine(const EngineConfig& config, std::shared_ptr<LiteRtEnginePool> pool);
 
