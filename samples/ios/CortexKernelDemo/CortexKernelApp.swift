@@ -9,9 +9,15 @@ import SwiftUI
 
 @main
 struct CortexKernelApp: App {
+    init() {
+        Task {
+            await FlowRegistry.shared.registerAll()
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MainScreen()
         }
     }
 }

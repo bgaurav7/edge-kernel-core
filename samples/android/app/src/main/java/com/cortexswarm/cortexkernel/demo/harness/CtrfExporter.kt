@@ -78,7 +78,7 @@ object CtrfExporter {
         val payload = JSONObject().apply {
             put("results", JSONObject().apply {
                 put("tool", JSONObject().apply {
-                    put("name", "SK Sample")
+                    put("name", "CK Sample")
                     put("version", version)
                 })
                 put("summary", JSONObject().apply {
@@ -92,7 +92,7 @@ object CtrfExporter {
                     put("stop",    stop.toLong())
                 })
                 put("environment", JSONObject().apply {
-                    put("appName",    "SK Sample")
+                    put("appName",    "CK Sample")
                     put("appVersion", version)
                     put("osPlatform", "Android")
                     put("osVersion",  Build.VERSION.RELEASE)

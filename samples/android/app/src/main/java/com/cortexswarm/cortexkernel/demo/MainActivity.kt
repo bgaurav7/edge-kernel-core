@@ -1,59 +1,70 @@
 package com.cortexswarm.cortexkernel.demo
 
 import android.os.Bundle
-import android.view.Menu
-import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.navigation.NavigationView
-import androidx.navigation.findNavController
-import androidx.navigation.ui.AppBarConfiguration
-import androidx.navigation.ui.navigateUp
-import androidx.navigation.ui.setupActionBarWithNavController
-import androidx.navigation.ui.setupWithNavController
-import androidx.drawerlayout.widget.DrawerLayout
-import androidx.appcompat.app.AppCompatActivity
-import com.cortexswarm.cortexkernel.demo.databinding.ActivityMainBinding
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
+import com.cortexswarm.cortexkernel.demo.harness.FlowReport
+import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
+import com.cortexswarm.cortexkernel.demo.ui.FlowStatusScreen
+import com.cortexswarm.cortexkernel.demo.ui.MainScreen
+import com.cortexswarm.cortexkernel.demo.ui.ReportScreen
+import com.cortexswarm.cortexkernel.demo.ui.TestRegistry
 
-class MainActivity : AppCompatActivity() {
-
-    private lateinit var appBarConfiguration: AppBarConfiguration
-    private lateinit var binding: ActivityMainBinding
-
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FlowRegistry.registerAll()
+        setContent {
+            MaterialTheme {
+                Surface {
+                    val navController = rememberNavController()
+                    // Shared state passed via savedStateHandle pattern — simplified with mutable refs
+                    var lastReport: FlowReport? = null
+                    var lastConfig = ResolvedConfig("default")
 
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
-        setSupportActionBar(binding.appBarMain.toolbar)
-
-        binding.appBarMain.fab.setOnClickListener { view ->
-            Snackbar.make(view, "Replace with your own action", Snackbar.LENGTH_LONG)
-                .setAction("Action", null)
-                .setAnchorView(R.id.fab).show()
+                    NavHost(navController, startDestination = "main") {
+                        composable("main") {
+                            MainScreen(
+                                onNavigateToTest = { testId, config ->
+                                    lastConfig = config
+                                    navController.navigate("manual/$testId")
+                                },
+                                onNavigateToStatus = { flows, config ->
+                                    lastConfig = config
+                                    navController.navigate("status")
+                                }
+                            )
+                        }
+                        composable("manual/{testId}") { back ->
+                            val testId = back.arguments?.getString("testId") ?: return@composable
+                            val test = runCatching { TestRegistry.find(testId) }.getOrNull()
+                            test?.ManualScreen(config = lastConfig)
+                        }
+                        composable("status") {
+                            FlowStatusScreen(
+                                flows = emptyList(),
+                                config = lastConfig,
+                                onNavigateToReport = { report ->
+                                    lastReport = report
+                                    navController.navigate("report")
+                                }
+                            )
+                        }
+                        composable("report") {
+                            ReportScreen(
+                                report = lastReport ?: FlowReport("", "auto", emptyList(), 0.0, 0.0),
+                                config = lastConfig
+                            )
+                        }
+                    }
+                }
+            }
         }
-        val drawerLayout: DrawerLayout = binding.drawerLayout
-        val navView: NavigationView = binding.navView
-        val navController = findNavController(R.id.nav_host_fragment_content_main)
-        // Passing each menu ID as a set of Ids because each
-        // menu should be considered as top level destinations.
-        appBarConfiguration = AppBarConfiguration(
-            setOf(
-                R.id.nav_home, R.id.nav_gallery, R.id.nav_slideshow,
-                R.id.nav_tools, R.id.nav_structured
-            ), drawerLayout
-        )
-        setupActionBarWithNavController(navController, appBarConfiguration)
-        navView.setupWithNavController(navController)
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Inflate the menu; this adds items to the action bar if it is present.
-        menuInflater.inflate(R.menu.main, menu)
-        return true
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        val navController = findNavController(R.id.nav_host_fragment_content_main)
-        return navController.navigateUp(appBarConfiguration) || super.onSupportNavigateUp()
     }
 }
