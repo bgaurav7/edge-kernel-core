@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.demo
 
 import android.app.Application
+import com.cortexswarm.cortexkernel.demo.harness.AppContextHolder
 
 /**
  * Loads native libraries before JNI. Names match CMake `OUTPUT_NAME` for Android
@@ -12,5 +13,6 @@ class CortexKernelDemoApplication : Application() {
         System.loadLibrary("CortexKernelCore")
         System.loadLibrary("CortexKernelMemory")
         System.loadLibrary("CortexKernelAiLiteRtLm")
+        AppContextHolder.init(this)
     }
 }

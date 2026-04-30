@@ -28,7 +28,9 @@ actor FlowRegistry {
     func registeredTypes() -> Set<String> { Set(steps.keys) }
 
     func registerAll() {
-        // Empty until Epic 3 delivers step implementations.
+        register("lifecycle.load_model",   LoadModelStep())
+        register("lifecycle.warm_up",      WarmUpStep())
+        register("lifecycle.unload_model", UnloadModelStep())
         // Each epic adds registrations here:
         //   register("connector.send_message", SendMessageStep())
     }

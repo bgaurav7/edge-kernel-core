@@ -1,10 +1,12 @@
 package com.cortexswarm.cortexkernel.demo.ui
 
 import com.cortexswarm.cortexkernel.demo.harness.SampleTest
+import com.cortexswarm.cortexkernel.demo.ui.lifecycle.ModelLifecycleTest
 
 object TestRegistry {
 
     private val tests: List<SampleTest> = listOf(
+        ModelLifecycleTest(),
         // ConnectorTest(),   ← added by Epic 4
         // MemoryTest(),      ← added by future epic
     )

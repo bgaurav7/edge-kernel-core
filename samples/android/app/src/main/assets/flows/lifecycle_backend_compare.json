@@ -1,0 +1,12 @@
+{
+  "flow": "lifecycle_backend_compare",
+  "tag": "auto",
+  "steps": [
+    { "step": "lifecycle.load_model",   "params": { "backend": "cpu"  } },
+    { "step": "lifecycle.warm_up",      "params": { "prompt": "Hi"    } },
+    { "step": "lifecycle.unload_model" },
+    { "step": "lifecycle.load_model",   "params": { "backend": "auto" } },
+    { "step": "lifecycle.warm_up",      "params": { "prompt": "Hi"    } },
+    { "step": "lifecycle.unload_model" }
+  ]
+}
