@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct BackendTest: SampleTest {
+struct BackendTest: BaseTest {
 
     let id          = "backend"
     let name        = "Hardware Backends"

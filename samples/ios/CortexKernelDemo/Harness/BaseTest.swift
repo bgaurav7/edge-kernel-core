@@ -1,6 +1,6 @@
 import SwiftUI
 
-protocol SampleTest: Sendable {
+protocol BaseTest: Sendable {
     var id: String          { get }
     var name: String        { get }
     var description: String { get }

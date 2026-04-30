@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ConnectorTest: SampleTest {
+struct ConnectorTest: BaseTest {
 
     let id          = "connector"
     let name        = "AI Connector"

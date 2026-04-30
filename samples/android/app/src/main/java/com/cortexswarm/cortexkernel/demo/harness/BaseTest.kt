@@ -2,7 +2,7 @@ package com.cortexswarm.cortexkernel.demo.harness
 
 import androidx.compose.runtime.Composable
 
-interface SampleTest {
+interface BaseTest {
     val id: String
     val name: String
     val description: String

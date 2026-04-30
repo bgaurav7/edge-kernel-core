@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ModelLifecycleTest: SampleTest {
+struct ModelLifecycleTest: BaseTest {
 
     let id          = "model_lifecycle"
     let name        = "Model Lifecycle"

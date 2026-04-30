@@ -5,11 +5,11 @@ import com.cortexswarm.cortexkernel.demo.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.demo.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
-import com.cortexswarm.cortexkernel.demo.harness.SampleTest
+import com.cortexswarm.cortexkernel.demo.harness.BaseTest
 import com.cortexswarm.cortexkernel.demo.harness.TestOption
 import com.cortexswarm.cortexkernel.demo.harness.TestTag
 
-class BackendTest : SampleTest {
+class BackendTest : BaseTest {
 
     override val id          = "backend"
     override val name        = "Hardware Backends"
