@@ -7,4 +7,9 @@ enum ContextKeys {
     static let convMaxTokens        = "conv_max_tokens"
     static let convTemperature      = "conv_temperature"
     static let streamingFirstChunkMs = "streaming_first_chunk_ms"
+    // Epic 6 — Tool Use
+    static let toolCallData         = "tool_call_data"
+    static let toolResult           = "tool_result"
+    static let toolCallCount        = "tool_call_count"
+    static let sideEffectFlag       = "side_effect_flag"
 }

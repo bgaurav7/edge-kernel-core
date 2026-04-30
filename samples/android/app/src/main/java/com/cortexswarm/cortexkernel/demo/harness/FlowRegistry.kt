@@ -6,18 +6,26 @@ import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendUsedStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertConstrainedOutputStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertContainsStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertContextReferenceStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertCorrectToolStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertFallbackStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertFirstChunkMsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertNoSideEffectStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertNotEmptyStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertToolCallStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.CloseConversationStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.CreateConversationStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.GenerateStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.InjectToolFailureStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.InjectToolResultStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.LoadModelStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.RecordBackendMetricsStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.RunInferenceStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.SelectBackendStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.SendMessageStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.SendStreamingStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.SendWithToolsStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.UnloadModelStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.ValidateToolCallJsonStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.WarmUpStep
 
 object FlowRegistry {
@@ -63,5 +71,14 @@ object FlowRegistry {
         register("backend.accumulate_metrics",        AccumulateMetricsStep())
         register("backend.assert_backend_used",       AssertBackendUsedStep())
         register("backend.assert_backend_available",  AssertBackendAvailableStep(app))
+        // Epic 6 — Tool Use
+        register("tooluse.send_with_tools",           SendWithToolsStep())
+        register("tooluse.inject_tool_result",        InjectToolResultStep())
+        register("tooluse.inject_tool_failure",       InjectToolFailureStep())
+        register("tooluse.assert_tool_called",        AssertToolCallStep())
+        register("tooluse.assert_correct_tool",       AssertCorrectToolStep())
+        register("tooluse.assert_fallback",           AssertFallbackStep())
+        register("tooluse.assert_no_side_effect",     AssertNoSideEffectStep())
+        register("tooluse.validate_tool_call_json",   ValidateToolCallJsonStep())
     }
 }

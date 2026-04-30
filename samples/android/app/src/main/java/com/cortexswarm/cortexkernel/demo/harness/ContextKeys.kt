@@ -9,4 +9,10 @@ object ContextKeys {
     const val CONV_MAX_TOKENS    = "conv_max_tokens"
     const val CONV_TEMPERATURE   = "conv_temperature"
     const val STREAMING_FIRST_CHUNK_MS = "streaming_first_chunk_ms"
+    // Epic 6 — Tool Use
+    const val TOOL_CALL_DATA    = "tool_call_data"
+    const val TOOL_CALL_HISTORY = "tool_call_history"  // unused, kept for compat
+    const val TOOL_RESULT       = "tool_result"
+    const val TOOL_CALL_COUNT   = "tool_call_count"
+    const val SIDE_EFFECT_FLAG  = "side_effect_flag"
 }

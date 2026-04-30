@@ -49,5 +49,14 @@ actor FlowRegistry {
         register("backend.accumulate_metrics",       AccumulateMetricsStep())
         register("backend.assert_backend_used",      AssertBackendUsedStep())
         register("backend.assert_backend_available", AssertBackendAvailableStep())
+        // Epic 6 — Tool Use
+        register("tooluse.send_with_tools",          SendWithToolsStep())
+        register("tooluse.inject_tool_result",       InjectToolResultStep())
+        register("tooluse.inject_tool_failure",      InjectToolFailureStep())
+        register("tooluse.assert_tool_called",       AssertToolCallStep())
+        register("tooluse.assert_correct_tool",      AssertCorrectToolStep())
+        register("tooluse.assert_fallback",          AssertFallbackStep())
+        register("tooluse.assert_no_side_effect",    AssertNoSideEffectStep())
+        register("tooluse.validate_tool_call_json",  ValidateToolCallJsonStep())
     }
 }
