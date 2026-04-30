@@ -1,5 +1,9 @@
 package com.cortexswarm.cortexkernel.demo.harness
 
+import com.cortexswarm.cortexkernel.demo.harness.steps.LoadModelStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.UnloadModelStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.WarmUpStep
+
 object FlowRegistry {
 
     private val steps = mutableMapOf<String, FlowStep>()
@@ -21,7 +25,10 @@ object FlowRegistry {
     fun registeredTypes(): Set<String> = steps.keys.toSet()
 
     fun registerAll() {
-        // Empty until Epic 3 delivers step implementations.
+        val app = AppContextHolder.app
+        register("lifecycle.load_model",   LoadModelStep(app))
+        register("lifecycle.warm_up",      WarmUpStep(app))
+        register("lifecycle.unload_model", UnloadModelStep(app))
         // Each epic adds registrations here:
         //   register("connector.send_message", SendMessageStep())
     }
