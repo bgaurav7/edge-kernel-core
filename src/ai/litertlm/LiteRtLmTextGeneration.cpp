@@ -1,12 +1,12 @@
-#include "LiteRtTextGeneration.h"
+#include "LiteRtLmTextGeneration.h"
 
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 
 #include <iostream>
 
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtChatMapping.h"
-#include "LiteRtStreamingContext.h"
+#include "LiteRtLmChatMapping.h"
+#include "LiteRtLmStreamingContext.h"
 
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
@@ -27,21 +27,21 @@ int resolveTopK(const ::litert::lm::Engine& engine) {
 
 namespace cortexkernel::litertlm {
 
-LiteRtTextGeneration::LiteRtTextGeneration(const Config& config) : config_(config) {
+LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config) : config_(config) {
 #ifdef CK_WITH_LITERTLM
-  engine_ = std::make_shared<LiteRtEngine>(config.engineConfig);
+  engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
 #endif
 }
 
-std::string LiteRtTextGeneration::fetch_model_id() { return config_.modelId; }
+std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 
-std::unordered_map<std::string, std::string> LiteRtTextGeneration::fetch_attributes() {
+std::unordered_map<std::string, std::string> LiteRtLmTextGeneration::fetch_attributes() {
   return {{"streaming_capability", "TOKEN"},
           {"supports_vision", "false"},
           {"supports_audio", "false"}};
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::run_generation(
+com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmTextGeneration::run_generation(
     const std::string& prompt,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
 #ifndef CK_WITH_LITERTLM
@@ -90,7 +90,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::run_
 #endif
 }
 
-void LiteRtTextGeneration::run_generation_streaming(
+void LiteRtLmTextGeneration::run_generation_streaming(
     const std::string& prompt,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
     const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener) {
@@ -104,7 +104,7 @@ void LiteRtTextGeneration::run_generation_streaming(
     return;
   }
 
-  auto context = std::make_shared<LiteRtStreamingContext>(listener);
+  auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
   auto engine = engine_;
   auto cfg_copy = config_;
 
@@ -168,16 +168,16 @@ void LiteRtTextGeneration::run_generation_streaming(
 #endif
 }
 
-com::cortexswarm::cortexkernel::core::ModelInfo LiteRtTextGeneration::fetch_model_info() {
+com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
   com::cortexswarm::cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
   return info;
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtTextGeneration::errorResult(
+com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmTextGeneration::errorResult(
     const std::string& message) {
-  std::cerr << "[LiteRt] " << message << "\n";
+  std::cerr << "[LiteRtLm] " << message << "\n";
   com::cortexswarm::cortexkernel::core::InferenceResult result;
   result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;
   result.metadata["error"] = message;

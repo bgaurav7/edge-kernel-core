@@ -53,10 +53,10 @@ add_executable(
   ${PROJECT_NAME}
   ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/litert.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtEnginePoolTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtChatMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtStreamingContextTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConnectorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEnginePoolTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatMappingTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmStreamingContextTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)

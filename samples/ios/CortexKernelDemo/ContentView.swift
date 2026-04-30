@@ -52,7 +52,7 @@ final class ChatViewModel: ObservableObject {
         lines.append((role: "user", text: userText))
         lines.append((role: "assistant", text: ""))  // streaming placeholder
 
-        let settings = LiteRtSettings(
+        let settings = LiteRtLmSettings(
             modelPath: modelPath,
             accelerator: .auto,
             numThreads: 4,
@@ -64,7 +64,7 @@ final class ChatViewModel: ObservableObject {
             waitTimeoutSeconds: 120,
             maxBatchSize: 1,
             normalizeEmbeddings: true)
-        let connector = LiteRtChatCompletion(modelId: modelPath, settings: settings)
+        let connector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
 
         let exec = ExecutionSettings(
             temperature: 0.2,

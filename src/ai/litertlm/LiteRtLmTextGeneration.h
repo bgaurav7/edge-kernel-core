@@ -1,21 +1,21 @@
 #pragma once
 
-#include "LiteRtEngine.h"
+#include "LiteRtLmEngine.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtTextGeneration.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
 namespace cortexkernel::litertlm {
 
-class LiteRtTextGeneration final
-    : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtTextGeneration {
+class LiteRtLmTextGeneration final
+    : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmTextGeneration {
  public:
   struct Config {
     std::string modelId;
     EngineConfig engineConfig;
   };
 
-  explicit LiteRtTextGeneration(const Config& config);
-  ~LiteRtTextGeneration() override = default;
+  explicit LiteRtLmTextGeneration(const Config& config);
+  ~LiteRtLmTextGeneration() override = default;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -34,7 +34,7 @@ class LiteRtTextGeneration final
       const std::string& message);
   Config config_;
 #ifdef CK_WITH_LITERTLM
-  std::shared_ptr<LiteRtEngine> engine_;
+  std::shared_ptr<LiteRtLmEngine> engine_;
 #endif
 };
 

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "LiteRtEngine.h"
+#include "LiteRtLmEngine.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtChatCompletion.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
 
 #include <memory>
 
@@ -12,16 +12,16 @@ namespace cortexkernel::litertlm {
 class LiteRtLmChatSession;
 #endif
 
-class LiteRtChatCompletion final
-    : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtChatCompletion {
+class LiteRtLmChatCompletion final
+    : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmChatCompletion {
  public:
   struct Config {
     std::string modelId;
     EngineConfig engineConfig;
   };
 
-  explicit LiteRtChatCompletion(const Config& config);
-  ~LiteRtChatCompletion() override = default;
+  explicit LiteRtLmChatCompletion(const Config& config);
+  ~LiteRtLmChatCompletion() override = default;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -40,7 +40,7 @@ class LiteRtChatCompletion final
       const std::string& message);
   Config config_;
 #ifdef CK_WITH_LITERTLM
-  std::shared_ptr<LiteRtEngine> engine_;
+  std::shared_ptr<LiteRtLmEngine> engine_;
   std::shared_ptr<LiteRtLmChatSession> session_;
 #endif
 };

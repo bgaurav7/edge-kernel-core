@@ -1,4 +1,4 @@
-#include "LiteRtChatCompletion.h"
+#include "LiteRtLmChatCompletion.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
@@ -12,22 +12,22 @@
 
 namespace cortexkernel::litertlm {
 
-LiteRtChatCompletion::LiteRtChatCompletion(const Config& config) : config_(config) {
+LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config) : config_(config) {
 #ifdef CK_WITH_LITERTLM
-  engine_ = std::make_shared<LiteRtEngine>(config.engineConfig);
+  engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
   session_ = std::make_shared<LiteRtLmChatSession>(engine_);
 #endif
 }
 
-std::string LiteRtChatCompletion::fetch_model_id() { return config_.modelId; }
+std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 
-std::unordered_map<std::string, std::string> LiteRtChatCompletion::fetch_attributes() {
+std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attributes() {
   return {{"streaming_capability", "TOKEN"},
           {"supports_vision", config_.engineConfig.enableVision ? "true" : "false"},
           {"supports_audio", config_.engineConfig.enableAudio ? "true" : "false"}};
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_completion(
+com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::run_completion(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
 #ifndef CK_WITH_LITERTLM
@@ -45,7 +45,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::run_
 #endif
 }
 
-void LiteRtChatCompletion::run_completion_streaming(
+void LiteRtLmChatCompletion::run_completion_streaming(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
     const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener) {
@@ -67,14 +67,14 @@ void LiteRtChatCompletion::run_completion_streaming(
 #endif
 }
 
-com::cortexswarm::cortexkernel::core::ModelInfo LiteRtChatCompletion::fetch_model_info() {
+com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   com::cortexswarm::cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
   return info;
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtChatCompletion::errorResult(
+com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::errorResult(
     const std::string& message) {
   std::cerr << "[LiteRtLm] " << message << "\n";
   com::cortexswarm::cortexkernel::core::InferenceResult result;

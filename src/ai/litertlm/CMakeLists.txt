@@ -71,16 +71,16 @@ if(CK_LITERTLM_MACOS_METAL_GPU)
   endif()
 endif()
 
-set(LITERT_SOURCES LiteRtUtils.cpp LiteRtEmbeddingSession.cpp LiteRtEmbedding.cpp
-                   LiteRtFactories.cpp LiteRtLmHistoryTracker.cpp
-                   LiteRtChatCompletion.cpp LiteRtTextGeneration.cpp)
+set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbeddingSession.cpp LiteRtLmEmbedding.cpp
+                   LiteRtLmFactories.cpp LiteRtLmHistoryTracker.cpp
+                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp)
 if(CK_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
-       LiteRtEngine.cpp
-       LiteRtEngineLease.cpp
-       LiteRtEnginePool.cpp
-       LiteRtChatMapping.cpp
-       LiteRtStreamingContext.cpp
+       LiteRtLmEngine.cpp
+       LiteRtLmEngineLease.cpp
+       LiteRtLmEnginePool.cpp
+       LiteRtLmChatMapping.cpp
+       LiteRtLmStreamingContext.cpp
        LiteRtLmChatSession.cpp)
 endif()
 
@@ -108,8 +108,8 @@ gluecodium_generate(CortexKernelAiLiteRtLm GENERATORS ${_gluecodium_generators}
 
 gluecodium_target_lime_sources(
   CortexKernelAiLiteRtLm PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRt.lime"
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtSettings.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtLm.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtLmSettings.lime")
 
 target_include_directories(CortexKernelAiLiteRtLm PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}")

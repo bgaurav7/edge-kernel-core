@@ -1,7 +1,7 @@
-#include "LiteRtEnginePool.h"
+#include "LiteRtLmEnginePool.h"
 
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtUtils.h"
+#include "LiteRtLmUtils.h"
 
 #include "runtime/engine/engine_factory.h"
 #include "runtime/engine/engine_settings.h"
@@ -16,18 +16,18 @@
 
 namespace cortexkernel::litertlm {
 
-// ─── LiteRtEngineKey ────────────────────────────────────────────────────────
+// ─── LiteRtLmEngineKey ────────────────────────────────────────────────────────
 
-bool LiteRtEngineKey::operator==(const LiteRtEngineKey& o) const noexcept {
+bool LiteRtLmEngineKey::operator==(const LiteRtLmEngineKey& o) const noexcept {
   return modelPath == o.modelPath && accelerator == o.accelerator &&
          enableVision == o.enableVision && enableAudio == o.enableAudio;
 }
 
-LiteRtEngineKey LiteRtEngineKey::fromConfig(const EngineConfig& config) {
+LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config) {
   return {config.modelPath, config.accelerator, config.enableVision, config.enableAudio};
 }
 
-std::size_t LiteRtEngineKeyHash::operator()(const LiteRtEngineKey& k) const noexcept {
+std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const noexcept {
   std::size_t h = std::hash<std::string>{}(k.modelPath);
   h ^= std::hash<int>{}(static_cast<int>(k.accelerator)) + 0x9e3779b9 + (h << 6) + (h >> 2);
   h ^= std::hash<bool>{}(k.enableVision) + 0x9e3779b9 + (h << 6) + (h >> 2);
@@ -75,15 +75,15 @@ static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> defaultCreator(
   return primaryErr;
 }
 
-// ─── LiteRtEnginePool ────────────────────────────────────────────────────────
+// ─── LiteRtLmEnginePool ────────────────────────────────────────────────────────
 
-LiteRtEnginePool::LiteRtEnginePool(LiteRtEnginePoolConfig config)
+LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config)
     : config_(config), creator_(defaultCreator) {}
 
-LiteRtEnginePool::LiteRtEnginePool(LiteRtEnginePoolConfig config, EngineCreator creator)
+LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config, EngineCreator creator)
     : config_(config), creator_(std::move(creator)) {}
 
-LiteRtEnginePool::~LiteRtEnginePool() {
+LiteRtLmEnginePool::~LiteRtLmEnginePool() {
   // Collect all in-flight load futures before tearing down. Detached threads
   // hold `this` and will access mutex_ / entries_ when they complete; we must
   // not destroy the pool while they are still running.
@@ -91,7 +91,7 @@ LiteRtEnginePool::~LiteRtEnginePool() {
   {
     std::lock_guard<std::mutex> lk(mutex_);
     for (auto& [k, e] : entries_) {
-      if (e->state == LiteRtEngineState::LOADING && e->loadFuture.valid()) {
+      if (e->state == LiteRtLmEngineState::LOADING && e->loadFuture.valid()) {
         pending.push_back(e->loadFuture);
       }
     }
@@ -101,21 +101,21 @@ LiteRtEnginePool::~LiteRtEnginePool() {
   }
 }
 
-int LiteRtEnginePool::activeEngineCountLocked() const {
+int LiteRtLmEnginePool::activeEngineCountLocked() const {
   int count = 0;
   for (const auto& [k, e] : entries_) {
-    if (e->state == LiteRtEngineState::LOADING || e->state == LiteRtEngineState::LOADED ||
-        e->state == LiteRtEngineState::IDLE) {
+    if (e->state == LiteRtLmEngineState::LOADING || e->state == LiteRtLmEngineState::LOADED ||
+        e->state == LiteRtLmEngineState::IDLE) {
       ++count;
     }
   }
   return count;
 }
 
-LiteRtEngineEntry* LiteRtEnginePool::findLruIdleEntryLocked() const {
-  LiteRtEngineEntry* lru = nullptr;
+LiteRtLmEngineEntry* LiteRtLmEnginePool::findLruIdleEntryLocked() const {
+  LiteRtLmEngineEntry* lru = nullptr;
   for (const auto& [k, e] : entries_) {
-    if (e->state == LiteRtEngineState::IDLE) {
+    if (e->state == LiteRtLmEngineState::IDLE) {
       if (!lru || e->lastUsed < lru->lastUsed) {
         lru = e.get();
       }
@@ -124,24 +124,24 @@ LiteRtEngineEntry* LiteRtEnginePool::findLruIdleEntryLocked() const {
   return lru;
 }
 
-void LiteRtEnginePool::evictEntryLocked(LiteRtEngineEntry* entry) {
+void LiteRtLmEnginePool::evictEntryLocked(LiteRtLmEngineEntry* entry) {
   // Caller must hold mutex_, entry->state must be IDLE.
-  LiteRtEngineKey keyCopy = entry->key;
-  entry->state = LiteRtEngineState::EVICTING;
+  LiteRtLmEngineKey keyCopy = entry->key;
+  entry->state = LiteRtLmEngineState::EVICTING;
   entry->engine.reset();
   entries_.erase(keyCopy);
   // entry is dangling after erase — do not access.
 }
 
-void LiteRtEnginePool::evictLruIfAtCapacityLocked() {
+void LiteRtLmEnginePool::evictLruIfAtCapacityLocked() {
   if (activeEngineCountLocked() < config_.maxLoadedModels) return;
-  LiteRtEngineEntry* lru = findLruIdleEntryLocked();
+  LiteRtLmEngineEntry* lru = findLruIdleEntryLocked();
   if (!lru) return;  // all engines in use; caller must handle
   evictEntryLocked(lru);
 }
 
-std::shared_future<absl::Status> LiteRtEnginePool::startLoadingLocked(
-    LiteRtEngineEntry* entry) {
+std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
+    LiteRtLmEngineEntry* entry) {
   // Caller holds mutex_. Entry state must be set to LOADING before this call.
   std::promise<absl::Status> promise;
   auto shared = promise.get_future().share();
@@ -156,15 +156,15 @@ std::shared_future<absl::Status> LiteRtEnginePool::startLoadingLocked(
       bool cancelled = entry->pendingEviction;
       if (result.ok() && !cancelled) {
         entry->engine = std::move(*result);
-        entry->state = LiteRtEngineState::IDLE;
+        entry->state = LiteRtLmEngineState::IDLE;
         entry->lastUsed = std::chrono::steady_clock::now();
         entry->loadFuture = {};
         finalStatus = absl::OkStatus();
       } else {
-        entry->state = LiteRtEngineState::UNLOADED;
+        entry->state = LiteRtLmEngineState::UNLOADED;
         entry->engine.reset();
         entry->loadFuture = {};
-        LiteRtEngineKey keyCopy = entry->key;
+        LiteRtLmEngineKey keyCopy = entry->key;
         entries_.erase(keyCopy);  // entry is dangling after this
         finalStatus = cancelled ? absl::CancelledError("engine evicted during load")
                                 : result.status();
@@ -176,8 +176,8 @@ std::shared_future<absl::Status> LiteRtEnginePool::startLoadingLocked(
   return shared;
 }
 
-absl::StatusOr<LiteRtEngineLease> LiteRtEnginePool::acquireEngine(
-    const LiteRtEngineKey& key, const EngineConfig& config) {
+absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEnginePool::acquireEngine(
+    const LiteRtLmEngineKey& key, const EngineConfig& config) {
   std::shared_future<absl::Status> future;
 
   {
@@ -185,24 +185,24 @@ absl::StatusOr<LiteRtEngineLease> LiteRtEnginePool::acquireEngine(
 
     auto it = entries_.find(key);
     if (it != entries_.end()) {
-      LiteRtEngineEntry* entry = it->second.get();
+      LiteRtLmEngineEntry* entry = it->second.get();
 
       switch (entry->state) {
-        case LiteRtEngineState::LOADED:
-        case LiteRtEngineState::IDLE:
+        case LiteRtLmEngineState::LOADED:
+        case LiteRtLmEngineState::IDLE:
           entry->refCount.fetch_add(1, std::memory_order_relaxed);
-          entry->state = LiteRtEngineState::LOADED;
+          entry->state = LiteRtLmEngineState::LOADED;
           entry->lastUsed = std::chrono::steady_clock::now();
-          return LiteRtEngineLease(entry, this);
+          return LiteRtLmEngineLease(entry, this);
 
-        case LiteRtEngineState::LOADING:
+        case LiteRtLmEngineState::LOADING:
           future = entry->loadFuture;
           break;
 
-        case LiteRtEngineState::EVICTING:
+        case LiteRtLmEngineState::EVICTING:
           return absl::UnavailableError("engine is being evicted");
 
-        case LiteRtEngineState::UNLOADED:
+        case LiteRtLmEngineState::UNLOADED:
           // Prior load failed; remove stale entry and reload below.
           entries_.erase(it);
           break;
@@ -219,11 +219,11 @@ absl::StatusOr<LiteRtEngineLease> LiteRtEnginePool::acquireEngine(
       }
 
       auto& entryPtr = entries_[key];
-      entryPtr = std::make_unique<LiteRtEngineEntry>();
-      LiteRtEngineEntry* entry = entryPtr.get();
+      entryPtr = std::make_unique<LiteRtLmEngineEntry>();
+      LiteRtLmEngineEntry* entry = entryPtr.get();
       entry->key = key;
       entry->config = config;
-      entry->state = LiteRtEngineState::LOADING;
+      entry->state = LiteRtLmEngineState::LOADING;
 
       future = startLoadingLocked(entry);
     }
@@ -240,28 +240,28 @@ absl::StatusOr<LiteRtEngineLease> LiteRtEnginePool::acquireEngine(
     if (it == entries_.end()) {
       return absl::UnavailableError("engine entry removed after load");
     }
-    LiteRtEngineEntry* entry = it->second.get();
-    if (entry->state != LiteRtEngineState::IDLE && entry->state != LiteRtEngineState::LOADED) {
+    LiteRtLmEngineEntry* entry = it->second.get();
+    if (entry->state != LiteRtLmEngineState::IDLE && entry->state != LiteRtLmEngineState::LOADED) {
       return absl::UnavailableError("unexpected engine state after load");
     }
     entry->refCount.fetch_add(1, std::memory_order_relaxed);
-    entry->state = LiteRtEngineState::LOADED;
+    entry->state = LiteRtLmEngineState::LOADED;
     entry->lastUsed = std::chrono::steady_clock::now();
-    return LiteRtEngineLease(entry, this);
+    return LiteRtLmEngineLease(entry, this);
   }
 }
 
-void LiteRtEnginePool::preloadEngine(const LiteRtEngineKey& key, const EngineConfig& config) {
+void LiteRtLmEnginePool::preloadEngine(const LiteRtLmEngineKey& key, const EngineConfig& config) {
   std::lock_guard<std::mutex> lock(mutex_);
 
   auto it = entries_.find(key);
   if (it != entries_.end()) {
-    LiteRtEngineState s = it->second->state;
-    if (s == LiteRtEngineState::LOADING || s == LiteRtEngineState::LOADED ||
-        s == LiteRtEngineState::IDLE) {
+    LiteRtLmEngineState s = it->second->state;
+    if (s == LiteRtLmEngineState::LOADING || s == LiteRtLmEngineState::LOADED ||
+        s == LiteRtLmEngineState::IDLE) {
       return;  // already loading or loaded
     }
-    if (s == LiteRtEngineState::UNLOADED) {
+    if (s == LiteRtLmEngineState::UNLOADED) {
       entries_.erase(it);
     }
   }
@@ -270,42 +270,42 @@ void LiteRtEnginePool::preloadEngine(const LiteRtEngineKey& key, const EngineCon
   if (activeEngineCountLocked() >= config_.maxLoadedModels) return;
 
   auto& entryPtr = entries_[key];
-  entryPtr = std::make_unique<LiteRtEngineEntry>();
-  LiteRtEngineEntry* entry = entryPtr.get();
+  entryPtr = std::make_unique<LiteRtLmEngineEntry>();
+  LiteRtLmEngineEntry* entry = entryPtr.get();
   entry->key = key;
   entry->config = config;
-  entry->state = LiteRtEngineState::LOADING;
+  entry->state = LiteRtLmEngineState::LOADING;
 
   startLoadingLocked(entry);
 }
 
-void LiteRtEnginePool::evictEngine(const LiteRtEngineKey& key) {
+void LiteRtLmEnginePool::evictEngine(const LiteRtLmEngineKey& key) {
   std::shared_future<absl::Status> loadFuture;
 
   {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = entries_.find(key);
     if (it == entries_.end()) return;
-    LiteRtEngineEntry* entry = it->second.get();
+    LiteRtLmEngineEntry* entry = it->second.get();
 
     switch (entry->state) {
-      case LiteRtEngineState::IDLE:
+      case LiteRtLmEngineState::IDLE:
         evictEntryLocked(entry);
         return;
 
-      case LiteRtEngineState::LOADED:
+      case LiteRtLmEngineState::LOADED:
         // Defer: evict when last lease is released.
         entry->pendingEviction = true;
         return;
 
-      case LiteRtEngineState::LOADING:
+      case LiteRtLmEngineState::LOADING:
         // Mark for eviction; loading thread will handle it.
         entry->pendingEviction = true;
         loadFuture = entry->loadFuture;
         break;
 
-      case LiteRtEngineState::UNLOADED:
-      case LiteRtEngineState::EVICTING:
+      case LiteRtLmEngineState::UNLOADED:
+      case LiteRtLmEngineState::EVICTING:
         return;
     }
   }
@@ -317,11 +317,11 @@ void LiteRtEnginePool::evictEngine(const LiteRtEngineKey& key) {
   }
 }
 
-void LiteRtEnginePool::evictAllIdle() {
+void LiteRtLmEnginePool::evictAllIdle() {
   std::lock_guard<std::mutex> lock(mutex_);
-  std::vector<LiteRtEngineEntry*> toEvict;
+  std::vector<LiteRtLmEngineEntry*> toEvict;
   for (const auto& [k, e] : entries_) {
-    if (e->state == LiteRtEngineState::IDLE) {
+    if (e->state == LiteRtLmEngineState::IDLE) {
       toEvict.push_back(e.get());
     }
   }
@@ -330,9 +330,9 @@ void LiteRtEnginePool::evictAllIdle() {
   }
 }
 
-void LiteRtEnginePool::onMemoryPressure() { evictAllIdle(); }
+void LiteRtLmEnginePool::onMemoryPressure() { evictAllIdle(); }
 
-void LiteRtEnginePool::releaseLease(LiteRtEngineEntry* entry) {
+void LiteRtLmEnginePool::releaseLease(LiteRtLmEngineEntry* entry) {
   // Move the decrement inside the lock so there is no window where refCount==0
   // but state==LOADED outside mutex protection. While a lease exists the entry
   // cannot be evicted (eviction targets only IDLE; state stays LOADED until we
@@ -346,35 +346,35 @@ void LiteRtEnginePool::releaseLease(LiteRtEngineEntry* entry) {
   if (prev != 1) return;  // other leases remain; stay LOADED
 
   if (entry->pendingEviction) {
-    LiteRtEngineKey keyCopy = entry->key;
+    LiteRtLmEngineKey keyCopy = entry->key;
     entry->engine.reset();
     entries_.erase(keyCopy);
     // entry is dangling after erase
   } else {
-    entry->state = LiteRtEngineState::IDLE;
+    entry->state = LiteRtLmEngineState::IDLE;
     entry->lastUsed = std::chrono::steady_clock::now();
   }
 }
 
-LiteRtEngineState LiteRtEnginePool::engineState(const LiteRtEngineKey& key) const {
+LiteRtLmEngineState LiteRtLmEnginePool::engineState(const LiteRtLmEngineKey& key) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
-  if (it == entries_.end()) return LiteRtEngineState::UNLOADED;
+  if (it == entries_.end()) return LiteRtLmEngineState::UNLOADED;
   return it->second->state;
 }
 
-int LiteRtEnginePool::engineRefCount(const LiteRtEngineKey& key) const {
+int LiteRtLmEnginePool::engineRefCount(const LiteRtLmEngineKey& key) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return 0;
   return it->second->refCount.load(std::memory_order_relaxed);
 }
 
-std::vector<LiteRtEngineKey> LiteRtEnginePool::loadedEngineKeys() const {
+std::vector<LiteRtLmEngineKey> LiteRtLmEnginePool::loadedEngineKeys() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  std::vector<LiteRtEngineKey> keys;
+  std::vector<LiteRtLmEngineKey> keys;
   for (const auto& [k, e] : entries_) {
-    if (e->state == LiteRtEngineState::LOADED || e->state == LiteRtEngineState::IDLE) {
+    if (e->state == LiteRtLmEngineState::LOADED || e->state == LiteRtLmEngineState::IDLE) {
       keys.push_back(k);
     }
   }

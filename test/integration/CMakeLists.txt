@@ -9,7 +9,7 @@ add_executable(
   memory_ai_flow.cpp
   full_pipeline.cpp
   gluecodium_boundary.cpp
-  LiteRtEnginePoolIntegrationTest.cpp
+  LiteRtLmEnginePoolIntegrationTest.cpp
   ChatCompletionIntegrationTest.cpp
   StreamingIntegrationTest.cpp
   ToolCallingIntegrationTest.cpp)

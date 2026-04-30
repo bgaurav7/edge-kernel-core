@@ -2,31 +2,31 @@
 
 package com.cortexswarm.cortexkernel.ai.litertlm
 
-enum LiteRtAccelerator {
+enum LiteRtLmAccelerator {
     CPU,
     GPU,
     NPU,
     AUTO
 }
 
-enum LiteRtToolResultFormat {
+enum LiteRtLmToolResultFormat {
     AUTO,
     GEMMA,
     GEMMA3,
     QWEN
 }
 
-struct LiteRtSettings {
+struct LiteRtLmSettings {
     modelPath: String
-    accelerator: LiteRtAccelerator = LiteRtAccelerator.AUTO
+    accelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.AUTO
     numThreads: Int = 4
     enableVision: Boolean = false
     enableAudio: Boolean = false
-    visionAccelerator: LiteRtAccelerator = LiteRtAccelerator.GPU
-    audioAccelerator: LiteRtAccelerator = LiteRtAccelerator.CPU
+    visionAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.GPU
+    audioAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.CPU
     allowFallback: Boolean = true
     waitTimeoutSeconds: Int = 30
     maxBatchSize: Int = 1
     normalizeEmbeddings: Boolean = true
-    toolResultFormat: LiteRtToolResultFormat?
+    toolResultFormat: LiteRtLmToolResultFormat?
 }

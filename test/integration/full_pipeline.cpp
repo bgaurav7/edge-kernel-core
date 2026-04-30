@@ -1,10 +1,10 @@
 #include <doctest/doctest.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
 
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtChatCompletion.h"
+#include "LiteRtLmChatCompletion.h"
 #endif
 
 #include <cstdlib>
@@ -14,10 +14,10 @@
 namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
 namespace lime_core = com::cortexswarm::cortexkernel::core;
 
-TEST_CASE("LiteRtSettings defaults match IDL contract") {
-  lime_ai::LiteRtSettings s;
+TEST_CASE("LiteRtLmSettings defaults match IDL contract") {
+  lime_ai::LiteRtLmSettings s;
   CHECK(s.model_path.empty());
-  CHECK(s.accelerator == lime_ai::LiteRtAccelerator::AUTO);
+  CHECK(s.accelerator == lime_ai::LiteRtLmAccelerator::AUTO);
   CHECK(s.allow_fallback == true);
   CHECK(s.enable_vision == false);
   CHECK(s.enable_audio == false);
@@ -32,17 +32,17 @@ TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
 }
 
 #ifdef CK_WITH_LITERTLM
-TEST_CASE("Full pipeline: LiteRtSettings → factory → completion") {
+TEST_CASE("Full pipeline: LiteRtLmSettings → factory → completion") {
   const char* modelPath = std::getenv("LITERT_MODEL_PATH");
   if (modelPath == nullptr) {
     MESSAGE("LITERT_MODEL_PATH unset — skipping full pipeline test");
     return;
   }
 
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtAccelerator::CPU;
-  auto cc = lime_ai::LiteRtChatCompletion::make("gemma-4-E2B-it", settings);
+  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
 
   lime_core::ChatMessage userMsg;
   userMsg.role = lime_core::ChatRole::USER;

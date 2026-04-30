@@ -1,4 +1,4 @@
-#include "LiteRtUtils.h"
+#include "LiteRtLmUtils.h"
 
 #include <algorithm>
 
@@ -57,21 +57,21 @@ std::string urlToPath(const std::string& url) {
 
 #ifdef CK_WITH_LITERTLM
 ::litert::lm::Backend toBackend(
-    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator) {
-  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator;
+    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator) {
+  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   switch (accelerator) {
-    case LiteRtAccelerator::CPU:
+    case LiteRtLmAccelerator::CPU:
       return ::litert::lm::Backend::CPU;
-    case LiteRtAccelerator::NPU:
+    case LiteRtLmAccelerator::NPU:
       return ::litert::lm::Backend::NPU;
-    case LiteRtAccelerator::GPU:
+    case LiteRtLmAccelerator::GPU:
 #if defined(__APPLE__) && TARGET_OS_OSX
       return ::litert::lm::Backend::GPU;
 #else
       // GPU delegate for this module is macOS-only; keep other platforms on CPU.
       return ::litert::lm::Backend::CPU;
 #endif
-    case LiteRtAccelerator::AUTO:
+    case LiteRtLmAccelerator::AUTO:
       // Prefer CPU so hosts without a working LiteRT GPU delegate (common on
       // macOS dev) do not fail EngineFactory::CreateDefault / compiled-model init.
       return ::litert::lm::Backend::CPU;

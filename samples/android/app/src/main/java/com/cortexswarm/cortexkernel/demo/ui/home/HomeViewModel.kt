@@ -5,9 +5,9 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtAccelerator
-import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtChatCompletion
-import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
@@ -29,7 +29,7 @@ data class ChatLine(val role: String, val text: String)
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val worker = Executors.newSingleThreadExecutor()
-    private val connectorRef = AtomicReference<LiteRtChatCompletion?>(null)
+    private val connectorRef = AtomicReference<LiteRtLmChatCompletion?>(null)
     private val modelPathRef = AtomicReference<String?>(null)
 
     private val linesInternal = mutableListOf<ChatLine>()
@@ -136,14 +136,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun connectorForPath(modelPath: String): LiteRtChatCompletion {
+    private fun connectorForPath(modelPath: String): LiteRtLmChatCompletion {
         val cachedPath = modelPathRef.get()
         val cached = connectorRef.get()
         if (cached != null && cachedPath == modelPath) return cached
-        val settings = LiteRtSettings(modelPath)
-        settings.accelerator = LiteRtAccelerator.AUTO
+        val settings = LiteRtLmSettings(modelPath)
+        settings.accelerator = LiteRtLmAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
-        val created = LiteRtChatCompletion(modelPath, settings)
+        val created = LiteRtLmChatCompletion(modelPath, settings)
         modelPathRef.set(modelPath)
         connectorRef.set(created)
         return created
