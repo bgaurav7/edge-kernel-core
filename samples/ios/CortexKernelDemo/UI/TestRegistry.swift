@@ -2,8 +2,7 @@ struct TestRegistry {
 
     static let all: [any SampleTest] = [
         ModelLifecycleTest(),
-        StubTest(),
-        // ConnectorTest(),   ← added by Epic 4
+        ConnectorTest(),
         // MemoryTest(),      ← added by future epic
     ]
 

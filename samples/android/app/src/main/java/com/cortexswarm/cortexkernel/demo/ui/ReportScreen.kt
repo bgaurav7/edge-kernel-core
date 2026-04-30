@@ -3,6 +3,8 @@ package com.cortexswarm.cortexkernel.demo.ui
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -25,19 +27,26 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReportScreen(report: FlowReport, config: ResolvedConfig) {
+fun ReportScreen(report: FlowReport, config: ResolvedConfig, onBack: () -> Unit = {}) {
     val context = LocalContext.current
 
     Scaffold(
         topBar = {
-            TopAppBar(title = {
-                Column {
-                    Text("Run results", style = MaterialTheme.typography.titleMedium)
-                    Text("${report.results.size} steps · ${config.model}",
-                         style = MaterialTheme.typography.bodySmall,
-                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Run results", style = MaterialTheme.typography.titleMedium)
+                        Text("${report.results.size} steps · ${config.model}",
+                             style = MaterialTheme.typography.bodySmall,
+                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
                 }
-            })
+            )
         },
         bottomBar = {
             Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {

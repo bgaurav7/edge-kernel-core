@@ -3,18 +3,45 @@ package com.cortexswarm.cortexkernel.demo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Message
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.demo.harness.FlowReport
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
+import com.cortexswarm.cortexkernel.demo.ui.ChatScreen
 import com.cortexswarm.cortexkernel.demo.ui.FlowStatusScreen
 import com.cortexswarm.cortexkernel.demo.ui.MainScreen
 import com.cortexswarm.cortexkernel.demo.ui.ReportScreen
+import com.cortexswarm.cortexkernel.demo.ui.StructuredOutputScreen
 import com.cortexswarm.cortexkernel.demo.ui.TestRegistry
+import com.cortexswarm.cortexkernel.demo.ui.ToolCallingScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,49 +49,116 @@ class MainActivity : ComponentActivity() {
         FlowRegistry.registerAll()
         setContent {
             MaterialTheme {
-                Surface {
-                    val navController = rememberNavController()
-                    // Shared state passed via savedStateHandle pattern — simplified with mutable refs
-                    var lastReport: FlowReport? = null
-                    var lastConfig = ResolvedConfig("default")
+                RootScreen()
+            }
+        }
+    }
+}
 
-                    NavHost(navController, startDestination = "main") {
-                        composable("main") {
-                            MainScreen(
-                                onNavigateToTest = { testId, config ->
-                                    lastConfig = config
-                                    navController.navigate("manual/$testId")
-                                },
-                                onNavigateToStatus = { flows, config ->
-                                    lastConfig = config
-                                    navController.navigate("status")
-                                }
-                            )
+@Composable
+private fun RootScreen() {
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                    label = { Text("Tests") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.Message, contentDescription = null) },
+                    label = { Text("Chat") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.Build, contentDescription = null) },
+                    label = { Text("Tools") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.Code, contentDescription = null) },
+                    label = { Text("Structured") }
+                )
+            }
+        }
+    ) { paddingValues ->
+        when (selectedTab) {
+            0 -> TestsTab(paddingValues)
+            1 -> ChatScreen(modifier = Modifier.padding(paddingValues))
+            2 -> ToolCallingScreen(modifier = Modifier.padding(paddingValues))
+            3 -> StructuredOutputScreen(modifier = Modifier.padding(paddingValues))
+        }
+    }
+}
+
+@Composable
+private fun TestsTab(paddingValues: PaddingValues) {
+    val navController = rememberNavController()
+    var lastReport by remember { mutableStateOf<FlowReport?>(null) }
+    var lastConfig by remember { mutableStateOf(ResolvedConfig("default")) }
+
+    NavHost(
+        navController = navController,
+        startDestination = "main",
+        modifier = Modifier.padding(paddingValues)
+    ) {
+        composable("main") {
+            MainScreen(
+                onNavigateToTest = { testId, config ->
+                    lastConfig = config
+                    navController.navigate("manual/$testId")
+                },
+                onNavigateToStatus = { _, config ->
+                    lastConfig = config
+                    navController.navigate("status")
+                }
+            )
+        }
+        composable("manual/{testId}") { back ->
+            val testId = back.arguments?.getString("testId") ?: return@composable
+            val test = runCatching { TestRegistry.find(testId) }.getOrNull()
+            @OptIn(ExperimentalMaterial3Api::class)
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(test?.name ?: testId) },
+                        navigationIcon = {
+                            IconButton(onClick = { navController.navigateUp() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
                         }
-                        composable("manual/{testId}") { back ->
-                            val testId = back.arguments?.getString("testId") ?: return@composable
-                            val test = runCatching { TestRegistry.find(testId) }.getOrNull()
-                            test?.ManualScreen(config = lastConfig)
-                        }
-                        composable("status") {
-                            FlowStatusScreen(
-                                flows = emptyList(),
-                                config = lastConfig,
-                                onNavigateToReport = { report ->
-                                    lastReport = report
-                                    navController.navigate("report")
-                                }
-                            )
-                        }
-                        composable("report") {
-                            ReportScreen(
-                                report = lastReport ?: FlowReport("", "auto", emptyList(), 0.0, 0.0),
-                                config = lastConfig
-                            )
-                        }
-                    }
+                    )
+                }
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                    test?.ManualScreen(config = lastConfig)
                 }
             }
+        }
+        composable("status") {
+            FlowStatusScreen(
+                flows = emptyList(),
+                config = lastConfig,
+                onBack = { navController.navigateUp() },
+                onNavigateToReport = { report ->
+                    lastReport = report
+                    navController.navigate("report")
+                }
+            )
+        }
+        composable("report") {
+            ReportScreen(
+                report = lastReport ?: FlowReport("", "auto", emptyList(), 0.0, 0.0),
+                config = lastConfig,
+                onBack = { navController.navigateUp() }
+            )
         }
     }
 }

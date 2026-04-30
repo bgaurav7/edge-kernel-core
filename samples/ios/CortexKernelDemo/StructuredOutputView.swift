@@ -104,6 +104,8 @@ struct StructuredOutputView: View {
         }
         .padding()
         .onAppear { viewModel.refreshStatus() }
+        .navigationTitle("Structured Output")
+        .navigationBarTitleDisplayMode(.large)
     }
 }
 

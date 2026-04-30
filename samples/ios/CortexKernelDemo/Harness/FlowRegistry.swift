@@ -31,7 +31,16 @@ actor FlowRegistry {
         register("lifecycle.load_model",   LoadModelStep())
         register("lifecycle.warm_up",      WarmUpStep())
         register("lifecycle.unload_model", UnloadModelStep())
-        // Each epic adds registrations here:
-        //   register("connector.send_message", SendMessageStep())
+        // Epic 4 — AI Connector
+        register("connector.create_conversation",    CreateConversationStep())
+        register("connector.send_message",           SendMessageStep())
+        register("connector.send_streaming",         SendStreamingStep())
+        register("connector.generate",               GenerateStep())
+        register("connector.close_conversation",     CloseConversationStep())
+        register("connector.assert_not_empty",       AssertNotEmptyStep())
+        register("connector.assert_contains",        AssertContainsStep())
+        register("connector.assert_first_chunk_ms",  AssertFirstChunkMsStep())
+        register("connector.assert_context_reference", AssertContextReferenceStep())
+        register("connector.assert_constrained_output", AssertConstrainedOutputStep())
     }
 }

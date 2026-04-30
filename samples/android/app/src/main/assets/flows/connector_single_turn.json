@@ -1,0 +1,18 @@
+{
+  "flow": "connector_single_turn",
+  "tag": "auto",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm", "backend": "cpu" },
+  "steps": [
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up", "params": { "prompt": "Hi" } },
+    { "step": "connector.create_conversation" },
+    {
+      "step": "connector.send_message",
+      "params": { "prompt": "What is the capital of France? Answer in one word." }
+    },
+    { "step": "connector.assert_not_empty" },
+    { "step": "connector.assert_contains", "params": { "expected": "Paris" } },
+    { "step": "connector.close_conversation" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}

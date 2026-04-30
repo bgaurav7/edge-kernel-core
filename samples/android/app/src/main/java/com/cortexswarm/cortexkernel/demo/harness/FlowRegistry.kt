@@ -1,6 +1,16 @@
 package com.cortexswarm.cortexkernel.demo.harness
 
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertConstrainedOutputStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertContainsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertContextReferenceStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertFirstChunkMsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertNotEmptyStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.CloseConversationStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.CreateConversationStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.GenerateStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.LoadModelStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.SendMessageStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.SendStreamingStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.UnloadModelStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.WarmUpStep
 
@@ -29,7 +39,16 @@ object FlowRegistry {
         register("lifecycle.load_model",   LoadModelStep(app))
         register("lifecycle.warm_up",      WarmUpStep(app))
         register("lifecycle.unload_model", UnloadModelStep(app))
-        // Each epic adds registrations here:
-        //   register("connector.send_message", SendMessageStep())
+        // Epic 4 — AI Connector
+        register("connector.create_conversation",       CreateConversationStep())
+        register("connector.send_message",              SendMessageStep())
+        register("connector.send_streaming",            SendStreamingStep())
+        register("connector.generate",                  GenerateStep())
+        register("connector.close_conversation",        CloseConversationStep())
+        register("connector.assert_not_empty",          AssertNotEmptyStep())
+        register("connector.assert_contains",           AssertContainsStep())
+        register("connector.assert_first_chunk_ms",     AssertFirstChunkMsStep())
+        register("connector.assert_context_reference",  AssertContextReferenceStep())
+        register("connector.assert_constrained_output", AssertConstrainedOutputStep())
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,22 +41,33 @@ fun MainScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold { padding ->
+    Scaffold(
+        topBar = {
+            @OptIn(ExperimentalMaterial3Api::class)
+            TopAppBar(title = { Text("CortexKernel Bench") })
+        },
+        bottomBar = {
+            if (state.mode == AppMode.RUN) {
+                Column {
+                    HorizontalDivider()
+                    Button(
+                        onClick = { onNavigateToStatus(emptyList(), ResolvedConfig("default")) },
+                        enabled = state.allReady && state.checkedCount > 0,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Text("Run ${state.checkedCount} flow${if (state.checkedCount != 1) "s" else ""}")
+                    }
+                }
+            }
+        }
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            item {
-                Column(modifier = Modifier.padding(bottom = 12.dp)) {
-                    Text("CK Sample", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "CortexKernel · ${Build.MODEL}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
 
             item {
                 ModeToggle(mode = state.mode, onSelect = { viewModel.setMode(it) })
@@ -118,20 +130,6 @@ fun MainScreen(
                 )
             }
 
-            if (state.mode == AppMode.RUN) {
-                item {
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            onNavigateToStatus(emptyList(), ResolvedConfig("default"))
-                        },
-                        enabled = state.allReady && state.checkedCount > 0,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Run ${state.checkedCount} flow${if (state.checkedCount != 1) "s" else ""}")
-                    }
-                }
-            }
         }
     }
 }

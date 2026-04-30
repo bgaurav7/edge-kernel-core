@@ -17,7 +17,7 @@ struct CortexKernelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainScreen()
+            ContentView()
         }
     }
 }

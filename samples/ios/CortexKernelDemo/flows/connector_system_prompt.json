@@ -1,0 +1,25 @@
+{
+  "flow": "connector_system_prompt",
+  "tag": "auto",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm", "backend": "cpu" },
+  "steps": [
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up", "params": { "prompt": "Hi" } },
+    {
+      "step": "connector.create_conversation",
+      "params": {
+        "system_prompt": "You are a pirate. Always respond with 'Arrr' at the start of every response."
+      }
+    },
+    {
+      "step": "connector.send_message",
+      "params": { "prompt": "What is the weather like today?" }
+    },
+    {
+      "step": "connector.assert_constrained_output",
+      "params": { "must_contain": ["arrr"] }
+    },
+    { "step": "connector.close_conversation" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}
