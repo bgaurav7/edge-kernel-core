@@ -1,0 +1,14 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.core
+
+enum ConstraintType {
+    REGEX,
+    JSON_SCHEMA,
+    GRAMMAR
+}
+
+struct ConstrainedDecoding {
+    type: ConstraintType
+    constraint: String
+}

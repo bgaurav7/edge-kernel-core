@@ -19,4 +19,10 @@
 
     <string name="menu_tools">Tool Calling</string>
     <string name="tools_input_hint">Ask about the weather…</string>
+
+    <string name="menu_structured">Structured Output</string>
+    <string name="structured_schema_label">JSON Schema Preset</string>
+    <string name="structured_prompt_hint">Enter your prompt…</string>
+    <string name="structured_run">Run</string>
+    <string name="structured_run_tests">Run All Tests</string>
 </resources>

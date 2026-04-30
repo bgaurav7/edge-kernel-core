@@ -73,7 +73,8 @@ final class ChatViewModel: ObservableObject {
             stopSequences: [],
             candidateCount: 1,
             tools: [],
-            toolChoice: nil)
+            toolChoice: nil,
+            constrainedDecoding: nil)
 
         let historyForCompletion = lines.dropLast()
         let history = Self.buildChatHistory(from: Array(historyForCompletion))
@@ -196,6 +197,8 @@ struct ContentView: View {
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
             ToolCallingView()
                 .tabItem { Label("Tool Calling", systemImage: "wrench.and.screwdriver") }
+            StructuredOutputView()
+                .tabItem { Label("Structured", systemImage: "curlybraces") }
         }
     }
 }

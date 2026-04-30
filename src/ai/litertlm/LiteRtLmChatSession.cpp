@@ -2,6 +2,7 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include "LiteRtLmConstraintMapping.h"
 #include "LiteRtLmStreamingContext.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
@@ -109,10 +110,14 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   auto sc = buildSessionConfig(settings);
   auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
 
-  auto cfg = ::litert::lm::ConversationConfig::Builder()
-                 .SetSessionConfig(sc)
-                 .SetPreface(preface_obj)
-                 .Build(*lease_->engine());
+  auto builder = ::litert::lm::ConversationConfig::Builder()
+                     .SetSessionConfig(sc)
+                     .SetPreface(preface_obj);
+  if (settings.constrained_decoding.has_value()) {
+    builder.SetEnableConstrainedDecoding(true)
+           .SetConstraintProviderConfig(::litert::lm::LlGuidanceConfig{});
+  }
+  auto cfg = builder.Build(*lease_->engine());
   if (!cfg.ok()) return cfg.status();
 
   auto conv = ::litert::lm::Conversation::Create(*lease_->engine(), *cfg);
@@ -122,7 +127,8 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   last_settings_ = {settings.temperature, settings.top_p, settings.max_tokens,
                     SettingsSnapshot::fingerprintTools(settings.tools),
                     SettingsSnapshot::toolChoiceMode(settings.tool_choice),
-                    SettingsSnapshot::forcedToolName(settings.tool_choice)};
+                    SettingsSnapshot::forcedToolName(settings.tool_choice),
+                    settings.constrained_decoding.has_value()};
   return absl::OkStatus();
 }
 
@@ -217,7 +223,9 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
     }
   }
 
-  auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()));
+  ::litert::lm::OptionalArgs sendArgs;
+  sendArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
+  auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()), std::move(sendArgs));
   if (!response.ok()) {
     conv_.reset();
     tracker_.reset();
@@ -278,11 +286,14 @@ void LiteRtLmChatSession::run_completion_streaming(
 
       if (context->is_cancelled()) return;
 
+      ::litert::lm::OptionalArgs asyncArgs;
+      asyncArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
       auto status = session->conv_->SendMessageAsync(
           ToLiteRtLmMessage(history.back()),
           [context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
             context->on_litert_chunk(std::move(chunk));
-          });
+          },
+          std::move(asyncArgs));
 
       if (!status.ok()) {
         session->conv_.reset();

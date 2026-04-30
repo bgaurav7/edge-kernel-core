@@ -100,7 +100,8 @@ final class ToolCallingViewModel: ObservableObject, @unchecked Sendable {
             stopSequences: [],
             candidateCount: 1,
             tools: [weatherTool],
-            toolChoice: nil
+            toolChoice: nil,
+            constrainedDecoding: nil
         )
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }

@@ -2,6 +2,8 @@
 
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
+#include <com/cortexswarm/cortexkernel/core/ConstrainedDecoding.h>
+#include <com/cortexswarm/cortexkernel/core/ConstraintType.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
@@ -16,7 +18,9 @@
 #include <com/cortexswarm/cortexkernel/core/ToolResult.h>
 
 #include <cxxopts.hpp>
+#include <nlohmann/json.hpp>
 #include <iostream>
+#include <regex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -57,16 +61,20 @@ int main(int argc, char* argv[]) {
   std::string accelerator = "auto";
 
   std::string modelBPath = "";
+  std::string constraintType = "json-schema";
+  std::string schema = R"({"type":"object","properties":{"answer":{"type":"integer"}},"required":["answer"]})";
 
   // clang-format off
   options.add_options()
     ("h,help", "Show help")
     ("v,version", "Print the current version number")
-    ("mode", "Mode: chat|generate|embed|pool|stream|tools", cxxopts::value(mode)->default_value("chat"))
+    ("mode", "Mode: chat|generate|embed|pool|stream|tools|constrained", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
     ("model-b", "Second model path for --mode pool", cxxopts::value(modelBPath)->default_value(""))
     ("accelerator", "LiteRT backend: cpu|gpu|npu|auto", cxxopts::value(accelerator)->default_value("auto"))
-    ("prompt", "Prompt/text for generate/embed modes", cxxopts::value(prompt)->default_value(prompt))
+    ("prompt", "Prompt/text for generate/embed/constrained modes", cxxopts::value(prompt)->default_value(prompt))
+    ("constraint-type", "Constraint type for --mode constrained: json-schema|regex|grammar", cxxopts::value(constraintType)->default_value("json-schema"))
+    ("schema", "Constraint string for --mode constrained (schema/pattern/grammar)", cxxopts::value(schema)->default_value(schema))
   ;
   // clang-format on
 
@@ -490,6 +498,76 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "[tools] Final response: " << r2.text << "\n";
     std::cout << "[tools] PASS\n";
+    return 0;
+#endif
+  }
+
+  if (mode == "constrained") {
+#ifndef CK_WITH_LITERTLM
+    std::cerr << "FAIL: constrained mode requires CK_WITH_LITERTLM build\n";
+    return 1;
+#else
+    namespace core = com::cortexswarm::cortexkernel::core;
+
+    core::ConstraintType ct;
+    if (constraintType == "regex") {
+      ct = core::ConstraintType::REGEX;
+    } else if (constraintType == "grammar") {
+      ct = core::ConstraintType::GRAMMAR;
+    } else {
+      ct = core::ConstraintType::JSON_SCHEMA;
+    }
+
+    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+
+    core::ChatMessage userMsg;
+    userMsg.role = core::ChatRole::USER;
+    core::ContentPart part;
+    part.type = core::ContentPartType::TEXT;
+    part.text = prompt;
+    userMsg.parts = {part};
+
+    core::ExecutionSettings settings;
+    settings.max_tokens = 128;
+
+    core::ConstrainedDecoding cd;
+    cd.type = ct;
+    cd.constraint = schema;
+    settings.constrained_decoding = cd;
+
+    std::cout << "[constrained] Type:   " << constraintType << "\n";
+    std::cout << "[constrained] Schema: " << schema << "\n";
+    std::cout << "[constrained] Prompt: " << prompt << "\n";
+    const auto result = connector->run_completion({userMsg}, settings);
+    std::cout << "[constrained] Response: " << result.text << "\n";
+    if (result.text.empty()) {
+      std::cerr << "FAIL: empty response\n";
+      return 1;
+    }
+    if (ct == core::ConstraintType::REGEX) {
+      try {
+        std::regex re(schema);
+        if (!std::regex_match(result.text, re)) {
+          std::cerr << "FAIL: output does not match regex pattern\n";
+          return 1;
+        }
+      } catch (const std::regex_error& e) {
+        std::cerr << "FAIL: invalid regex pattern: " << e.what() << "\n";
+        return 1;
+      }
+    } else if (ct == core::ConstraintType::JSON_SCHEMA) {
+      try {
+        nlohmann::json::parse(result.text);
+      } catch (const nlohmann::json::parse_error& e) {
+        std::cerr << "FAIL: response is not valid JSON: " << e.what() << "\n";
+        return 1;
+      }
+    }
+    std::cout << "[constrained] PASS\n";
     return 0;
 #endif
   }

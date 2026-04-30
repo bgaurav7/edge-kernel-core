@@ -63,6 +63,7 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
     std::size_t tools_fingerprint = 0;
     int tool_choice_mode = -1;
     std::string forced_tool_name;
+    bool constrained_decoding_enabled = false;
 
     bool matches(
         const com::cortexswarm::cortexkernel::core::ExecutionSettings& s) const {
@@ -70,7 +71,8 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
              max_tokens == s.max_tokens &&
              tools_fingerprint == fingerprintTools(s.tools) &&
              tool_choice_mode == toolChoiceMode(s.tool_choice) &&
-             forced_tool_name == forcedToolName(s.tool_choice);
+             forced_tool_name == forcedToolName(s.tool_choice) &&
+             constrained_decoding_enabled == s.constrained_decoding.has_value();
     }
 
     static std::size_t fingerprintTools(
