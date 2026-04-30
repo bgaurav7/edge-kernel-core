@@ -47,4 +47,16 @@ struct ToolUseTest: BaseTest {
         "tool_chained.json",
         "tool_constrained_decode.json"
     ]}
+
+    func registerSteps() async {
+        let r = FlowRegistry.shared
+        await r.register("tooluse.send_with_tools",         SendWithToolsStep())
+        await r.register("tooluse.inject_tool_result",      InjectToolResultStep())
+        await r.register("tooluse.inject_tool_failure",     InjectToolFailureStep())
+        await r.register("tooluse.assert_tool_called",      AssertToolCallStep())
+        await r.register("tooluse.assert_correct_tool",     AssertCorrectToolStep())
+        await r.register("tooluse.assert_fallback",         AssertFallbackStep())
+        await r.register("tooluse.assert_no_side_effect",   AssertNoSideEffectStep())
+        await r.register("tooluse.validate_tool_call_json", ValidateToolCallJsonStep())
+    }
 }

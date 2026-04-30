@@ -44,7 +44,7 @@ struct RecordPerfMetricsStep: FlowStep {
 
         DeviceInfo.toMap().forEach { meta[$0.key] = $0.value }
 
-        ctx.data["perf_report"] = meta
+        ctx.data[ContextKeys.perfReport] = meta
 
         return StepResult(
             stepName:   "record_perf_metrics",

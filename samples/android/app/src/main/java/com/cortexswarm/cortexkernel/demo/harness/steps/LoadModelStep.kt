@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.harness.steps
 
 import android.app.Application
+import com.cortexswarm.cortexkernel.demo.harness.ContextKeys
 import com.cortexswarm.cortexkernel.demo.harness.EngineHolder
 import com.cortexswarm.cortexkernel.demo.harness.FlowContext
 import com.cortexswarm.cortexkernel.demo.harness.FlowStep
@@ -33,8 +34,8 @@ class LoadModelStep(private val app: Application) : FlowStep {
         EngineHolder.load(path, backend)
         val durationMs = (System.currentTimeMillis() - t0).toDouble()
 
-        ctx.data["engine_key"]  = key
-        ctx.data["engine_path"] = path
+        ctx.data[ContextKeys.ENGINE_KEY]  = key
+        ctx.data[ContextKeys.ENGINE_PATH] = path
 
         return StepResult(
             stepName   = "load_model",

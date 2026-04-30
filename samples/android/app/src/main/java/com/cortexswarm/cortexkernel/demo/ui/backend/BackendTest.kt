@@ -2,12 +2,19 @@ package com.cortexswarm.cortexkernel.demo.ui.backend
 
 import androidx.compose.runtime.Composable
 import com.cortexswarm.cortexkernel.demo.harness.AppContextHolder
+import com.cortexswarm.cortexkernel.demo.harness.BaseTest
+import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.demo.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
-import com.cortexswarm.cortexkernel.demo.harness.BaseTest
 import com.cortexswarm.cortexkernel.demo.harness.TestOption
 import com.cortexswarm.cortexkernel.demo.harness.TestTag
+import com.cortexswarm.cortexkernel.demo.harness.steps.AccumulateMetricsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendAvailableStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendUsedStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.RecordBackendMetricsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.RunInferenceStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.SelectBackendStep
 
 class BackendTest : BaseTest {
 
@@ -56,6 +63,16 @@ class BackendTest : BaseTest {
     @Composable
     override fun ManualScreen(config: ResolvedConfig) {
         BackendScreen(config = config)
+    }
+
+    override fun registerSteps() {
+        val app = AppContextHolder.app
+        FlowRegistry.register("backend.select",                    SelectBackendStep(app))
+        FlowRegistry.register("backend.run_inference",             RunInferenceStep())
+        FlowRegistry.register("backend.record_metrics",            RecordBackendMetricsStep())
+        FlowRegistry.register("backend.accumulate_metrics",        AccumulateMetricsStep())
+        FlowRegistry.register("backend.assert_backend_used",       AssertBackendUsedStep())
+        FlowRegistry.register("backend.assert_backend_available",  AssertBackendAvailableStep(app))
     }
 
     override fun flowFiles() = listOf(

@@ -42,4 +42,18 @@ struct ConnectorTest: BaseTest {
         "connector_streaming.json",
         "token_generation_bench.json"
     ]}
+
+    func registerSteps() async {
+        let r = FlowRegistry.shared
+        await r.register("connector.create_conversation",      CreateConversationStep())
+        await r.register("connector.send_message",             SendMessageStep())
+        await r.register("connector.send_streaming",           SendStreamingStep())
+        await r.register("connector.generate",                 GenerateStep())
+        await r.register("connector.close_conversation",       CloseConversationStep())
+        await r.register("connector.assert_not_empty",         AssertNotEmptyStep())
+        await r.register("connector.assert_contains",          AssertContainsStep())
+        await r.register("connector.assert_first_chunk_ms",    AssertFirstChunkMsStep())
+        await r.register("connector.assert_context_reference", AssertContextReferenceStep())
+        await r.register("connector.assert_constrained_output", AssertConstrainedOutputStep())
+    }
 }

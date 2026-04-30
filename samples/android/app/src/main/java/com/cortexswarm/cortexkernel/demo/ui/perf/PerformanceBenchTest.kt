@@ -3,11 +3,15 @@ package com.cortexswarm.cortexkernel.demo.ui.perf
 import androidx.compose.runtime.Composable
 import com.cortexswarm.cortexkernel.demo.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.demo.harness.BaseTest
+import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.demo.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.demo.harness.TestOption
 import com.cortexswarm.cortexkernel.demo.harness.TestTag
+import com.cortexswarm.cortexkernel.demo.harness.steps.BenchGenerateStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.MeasurePrefillStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.RecordPerfMetricsStep
 
 class PerformanceBenchTest : BaseTest {
     override val id          = "perf_bench"
@@ -32,6 +36,12 @@ class PerformanceBenchTest : BaseTest {
         val app = AppContextHolder.app
         return if (ModelPathResolver.exists(app, rel)) PreflightResult.Ready
                else PreflightResult.Error("Model not found: ${ModelPathResolver.resolve(app, rel)}")
+    }
+
+    override fun registerSteps() {
+        FlowRegistry.register("perf.generate",        BenchGenerateStep())
+        FlowRegistry.register("perf.measure_prefill", MeasurePrefillStep())
+        FlowRegistry.register("perf.record_metrics",  RecordPerfMetricsStep())
     }
 
     @Composable

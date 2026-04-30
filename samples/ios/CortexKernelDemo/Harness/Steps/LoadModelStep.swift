@@ -27,8 +27,8 @@ struct LoadModelStep: FlowStep {
         _ = EngineHolder.shared.load(path: path, backend: backend)
         let durationMs = (CACurrentMediaTime() - t0) * 1_000
 
-        ctx.data["engine_key"]  = key
-        ctx.data["engine_path"] = path
+        ctx.data[ContextKeys.engineKey]  = key
+        ctx.data[ContextKeys.enginePath] = path
 
         return StepResult(
             stepName:   "load_model",

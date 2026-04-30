@@ -7,7 +7,7 @@ struct WarmUpStep: FlowStep {
     let name = "lifecycle.warm_up"
 
     func run(ctx: FlowContext, params: [String: Any]) async -> StepResult {
-        guard let key = ctx.data["engine_key"] as? String else {
+        guard let key = ctx.data[ContextKeys.engineKey] as? String else {
             return StepResult(
                 stepName:   "warm_up",
                 stepType:   name,

@@ -9,7 +9,7 @@ struct SendWithToolsStep: FlowStep {
     let name = "tooluse.send_with_tools"
 
     func run(ctx: FlowContext, params: [String: Any]) async -> StepResult {
-        guard let key = ctx.data["engine_key"] as? String else {
+        guard let key = ctx.data[ContextKeys.engineKey] as? String else {
             return fail("No engine loaded — run lifecycle.load_model first")
         }
         guard let engine = EngineHolder.shared.get(key: key) else {

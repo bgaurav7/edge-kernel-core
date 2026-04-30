@@ -99,7 +99,7 @@ fun FlowStatusScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            itemsIndexed(state.stepRows) { index, row ->
+            itemsIndexed(state.stepRows, key = { index, _ -> index }) { index, row ->
                 FlowStepRow(
                     index = index,
                     flows = flows,

@@ -21,7 +21,7 @@ class RunInferenceStep : FlowStep {
     override val name = "backend.run_inference"
 
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
-        val key = ctx.data["engine_key"] as? String
+        val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
             ?: return fail("No engine loaded — run lifecycle.load_model first")
         val engine = EngineHolder.get(key)
             ?: return fail("Engine '$key' not found")

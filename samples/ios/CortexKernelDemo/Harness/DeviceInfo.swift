@@ -39,7 +39,7 @@ struct DeviceInfo {
             "manufacturer": manufacturer,
             "model":        model,
             "os_version":   osVersion,
-            "chip_family":  chipFamily
+            "soc_model":    chipFamily
         ]
     }
 }

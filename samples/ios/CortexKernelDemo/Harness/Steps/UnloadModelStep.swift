@@ -3,7 +3,7 @@ struct UnloadModelStep: FlowStep {
     let name = "lifecycle.unload_model"
 
     func run(ctx: FlowContext, params: [String: Any]) async -> StepResult {
-        guard let key = ctx.data["engine_key"] as? String else {
+        guard let key = ctx.data[ContextKeys.engineKey] as? String else {
             return StepResult(
                 stepName:   "unload_model",
                 stepType:   name,
@@ -14,8 +14,8 @@ struct UnloadModelStep: FlowStep {
         }
 
         await EngineHolder.shared.unload(key: key)
-        ctx.data.removeValue(forKey: "engine_key")
-        ctx.data.removeValue(forKey: "engine_path")
+        ctx.data.removeValue(forKey: ContextKeys.engineKey)
+        ctx.data.removeValue(forKey: ContextKeys.enginePath)
 
         return StepResult(
             stepName:   "unload_model",

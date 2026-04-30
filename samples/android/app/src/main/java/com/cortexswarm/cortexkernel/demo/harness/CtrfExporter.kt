@@ -52,7 +52,7 @@ object CtrfExporter {
         ctx: FlowContext,
         device: Map<String, String>
     ): JSONObject {
-        val idx = String.format("%02d", iteration)
+        val idx = String.format("%03d", iteration)
         return JSONObject().apply {
             put("name",     "${report.flowName} · iteration_$idx")
             put("status",   "passed")

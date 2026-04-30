@@ -18,7 +18,22 @@ class FlowRunner {
         val results = ArrayList<StepResult>(stepDefs.size)
 
         for (stepDef in stepDefs) {
-            val step   = FlowRegistry.get(stepDef.step)
+            val shortName = stepDef.step.substringAfterLast('.')
+
+            val step = FlowRegistry.getOrNull(stepDef.step)
+            if (step == null) {
+                val result = StepResult(
+                    stepName   = shortName,
+                    stepType   = stepDef.step,
+                    durationMs = 0.0,
+                    passed     = false,
+                    error      = "Unregistered step type '${stepDef.step}' — add it in the owning BaseTest.registerSteps()"
+                )
+                results.add(result)
+                _statusChannel.trySend(result)
+                break
+            }
+
             val params = stepDef.paramsMap
 
             // ── HOT PATH ─────────────────────────────────────────────────────
@@ -28,7 +43,7 @@ class FlowRunner {
             // ── END HOT PATH ─────────────────────────────────────────────────
 
             val result = StepResult(
-                stepName   = stepDef.step.substringAfterLast('.'),
+                stepName   = shortName,
                 stepType   = stepDef.step,
                 durationMs = durationMs,
                 passed     = output.passed,

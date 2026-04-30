@@ -6,6 +6,7 @@ import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.demo.harness.BaseTest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,8 @@ class MainViewModel : ViewModel() {
         MainUiState(rows = TestRegistry.all().map { TestRowState(it) })
     )
     val state: StateFlow<MainUiState> = _state.asStateFlow()
+
+    private val preflightJobs = mutableMapOf<String, Job>()
 
     fun setMode(mode: AppMode) {
         _state.update { it.copy(mode = mode) }
@@ -80,7 +83,8 @@ class MainViewModel : ViewModel() {
     }
 
     private fun triggerPreflight(test: BaseTest) {
-        viewModelScope.launch(Dispatchers.IO) {
+        preflightJobs[test.id]?.cancel()
+        preflightJobs[test.id] = viewModelScope.launch(Dispatchers.IO) {
             _state.update { s ->
                 s.copy(rows = s.rows.map { row ->
                     if (row.test.id == test.id)

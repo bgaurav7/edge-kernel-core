@@ -4,10 +4,13 @@ import android.app.Application
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val CACHE_TTL_MS = 5 * 60 * 1_000L
+
 data class BackendProbeResult(
     val backend: String,
     val available: Boolean,
-    val error: String? = null
+    val error: String? = null,
+    val timestampMs: Long = System.currentTimeMillis()
 )
 
 object BackendProber {
@@ -15,7 +18,10 @@ object BackendProber {
     private val cache = mutableMapOf<String, BackendProbeResult>()
 
     suspend fun probe(app: Application, backend: String): BackendProbeResult {
-        cache[backend]?.let { return it }
+        cache[backend]?.let { cached ->
+            if (System.currentTimeMillis() - cached.timestampMs < CACHE_TTL_MS) return cached
+            cache.remove(backend)
+        }
         return withContext(Dispatchers.IO) {
             val relativePath = "litertlm/gemma-4-E2B-it.litertlm"
             if (!ModelPathResolver.exists(app, relativePath)) {

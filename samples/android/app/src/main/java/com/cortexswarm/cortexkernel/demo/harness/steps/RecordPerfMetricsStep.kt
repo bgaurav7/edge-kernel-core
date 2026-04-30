@@ -1,5 +1,6 @@
 package com.cortexswarm.cortexkernel.demo.harness.steps
 
+import com.cortexswarm.cortexkernel.demo.harness.ContextKeys
 import com.cortexswarm.cortexkernel.demo.harness.DeviceInfo
 import com.cortexswarm.cortexkernel.demo.harness.FlowContext
 import com.cortexswarm.cortexkernel.demo.harness.FlowStep
@@ -11,7 +12,7 @@ class RecordPerfMetricsStep : FlowStep {
     override val name = "perf.record_metrics"
 
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
-        val acc = ctx.data["bench_accumulator"] as? BenchAccumulator
+        val acc = ctx.data[ContextKeys.BENCH_ACCUMULATOR] as? BenchAccumulator
             ?: return fail("No bench_accumulator — run perf.generate or perf.measure_prefill first")
 
         val ttftMs  = acc.ttftStats().toMs()
@@ -20,9 +21,9 @@ class RecordPerfMetricsStep : FlowStep {
         val memMax  = acc.memDeltaMax()
         val memStable = acc.memIsStable()
 
-        val prefillMs       = ctx.data["prefill_ms"] as? Long ?: 0L
-        val prefillPerToken = ctx.data["prefill_ms_per_token"] as? Double ?: 0.0
-        val backend         = (ctx.data["selected_backend"] as? String) ?: ctx.config.backend
+        val prefillMs       = ctx.data[ContextKeys.PREFILL_MS] as? Double ?: 0.0
+        val prefillPerToken = ctx.data[ContextKeys.PREFILL_MS_PER_TOKEN] as? Double ?: 0.0
+        val backend         = ctx.config.backend
 
         val metadata = buildMap<String, Any> {
             put("ttft_min_ms",    ttftMs.min)
