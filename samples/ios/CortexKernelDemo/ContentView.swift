@@ -146,9 +146,9 @@ private final class StreamingListenerImpl: StreamingListener {
     }
 }
 
-// MARK: - View
+// MARK: - Chat View (tab)
 
-struct ContentView: View {
+struct ChatView: View {
     @StateObject private var viewModel = ChatViewModel()
     @State private var input = ""
 
@@ -184,6 +184,19 @@ struct ContentView: View {
         }
         .padding()
         .onAppear { viewModel.refreshStatus() }
+    }
+}
+
+// MARK: - Root TabView
+
+struct ContentView: View {
+    var body: some View {
+        TabView {
+            ChatView()
+                .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
+            ToolCallingView()
+                .tabItem { Label("Tool Calling", systemImage: "wrench.and.screwdriver") }
+        }
     }
 }
 

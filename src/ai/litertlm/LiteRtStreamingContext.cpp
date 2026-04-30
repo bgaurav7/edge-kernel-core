@@ -4,6 +4,7 @@
 
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
+#include <com/cortexswarm/cortexkernel/core/ToolCallChunk.h>
 
 namespace cortexkernel::litertlm {
 
@@ -22,6 +23,34 @@ void LiteRtStreamingContext::on_litert_chunk(
 
   // Empty message = completion signal from LiteRT-LM
   if (chunk->empty()) {
+    fire_complete();
+    return;
+  }
+
+  // Assembled message with tool_calls → emit one ToolCallChunk per call then complete
+  if (chunk->contains("tool_calls") && !(*chunk)["tool_calls"].empty()) {
+    namespace core = com::cortexswarm::cortexkernel::core;
+    int tcIdx = 0;
+    for (const auto& Tc : (*chunk)["tool_calls"]) {
+      const auto& Fn = Tc.contains("function") ? Tc["function"] : Tc;
+      std::string name = Fn.value("name", "");
+      std::string id = Tc.value("id", "call_" + name + "_" + std::to_string(tcIdx));
+      std::string args = Fn.contains("arguments") ? Fn["arguments"].dump() : "{}";
+
+      core::ToolCallChunk tcc{tcIdx, id, name, std::move(args)};
+      core::StreamChunk sc;
+      sc.text = "";
+      sc.index = chunk_index_.fetch_add(1);
+      sc.tool_call_chunk = std::move(tcc);
+      listener_->on_chunk(sc);
+      ++tcIdx;
+    }
+    // Final terminating chunk signals TOOL_CALL finish reason
+    core::StreamChunk terminal;
+    terminal.text = "";
+    terminal.index = chunk_index_.fetch_add(1);
+    terminal.finish_reason = core::FinishReason::TOOL_CALL;
+    listener_->on_chunk(terminal);
     fire_complete();
     return;
   }

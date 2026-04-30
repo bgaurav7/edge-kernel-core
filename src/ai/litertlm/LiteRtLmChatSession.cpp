@@ -8,6 +8,9 @@
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
+#include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
+#include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
+#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
 
 #include "absl/time/time.h"
 
@@ -28,6 +31,30 @@ int resolveTopK(const ::litert::lm::Engine& engine) {
 }
 
 }  // namespace
+
+int LiteRtLmChatSession::SettingsSnapshot::toolChoiceMode(
+    const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc) {
+  if (!tc.has_value()) return -1;
+  return static_cast<int>(tc->mode);
+}
+
+std::string LiteRtLmChatSession::SettingsSnapshot::forcedToolName(
+    const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc) {
+  if (!tc.has_value() || !tc->forced_tool_name.has_value()) return {};
+  return *tc->forced_tool_name;
+}
+
+std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
+    const std::vector<com::cortexswarm::cortexkernel::core::ToolDefinition>& tools) {
+  std::size_t h = 0;
+  for (const auto& t : tools) {
+    for (char c : t.name) {
+      h ^= static_cast<std::size_t>(static_cast<unsigned char>(c)) +
+            0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+    }
+  }
+  return h;
+}
 
 LiteRtLmChatSession::LiteRtLmChatSession(std::shared_ptr<LiteRtEngine> engine)
     : engine_(std::move(engine)) {}
@@ -76,7 +103,10 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   if (!conv.ok()) return conv.status();
 
   conv_ = std::move(*conv);
-  last_settings_ = {settings.temperature, settings.top_p, settings.max_tokens};
+  last_settings_ = {settings.temperature, settings.top_p, settings.max_tokens,
+                    SettingsSnapshot::fingerprintTools(settings.tools),
+                    SettingsSnapshot::toolChoiceMode(settings.tool_choice),
+                    SettingsSnapshot::forcedToolName(settings.tool_choice)};
   return absl::OkStatus();
 }
 
@@ -95,6 +125,10 @@ LiteRtLmChatSession::responseToAssistantMessage(
   core::ChatMessage msg;
   msg.role = core::ChatRole::ASSISTANT;
   msg.parts = {std::move(cp)};
+  // Mirror MessageToInferenceResult metadata so the tracker stores the same
+  // assistant message that the caller puts in history (preserving _tool_calls_json).
+  auto inferResult = MessageToInferenceResult(response);
+  msg.metadata = std::move(inferResult.metadata);
   return msg;
 }
 
@@ -124,8 +158,16 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
   }
 
   auto diff = tracker_.diff(history);
+  // Force RECREATION when delivering a tool result. The model's stop token
+  // (<start_function_response>) can appear in the accumulated response text and
+  // end up in the internal LiteRT history, causing the diff computation to
+  // render the assistant message with the stop token before tool_calls — the
+  // opposite order from what is actually in the KV-cache.  Rebuilding from
+  // scratch avoids this KV-cache ordering mismatch entirely.
+  const bool lastIsTool = !history.empty() &&
+                          history.back().role == com::cortexswarm::cortexkernel::core::ChatRole::TOOL;
   bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) || !conv_ ||
-                      !last_settings_.matches(settings);
+                      !last_settings_.matches(settings) || lastIsTool;
 
   if (needRecreate) {
     std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> preface;
@@ -170,9 +212,12 @@ void LiteRtLmChatSession::run_completion_streaming(
     }
 
     auto diff = session->tracker_.diff(history);
+    const bool lastIsTool = !history.empty() &&
+                            history.back().role == core::ChatRole::TOOL;
     bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
                         !session->conv_ ||
-                        !session->last_settings_.matches(settings);
+                        !session->last_settings_.matches(settings) ||
+                        lastIsTool;
 
     if (needRecreate) {
       std::vector<core::ChatMessage> preface;
@@ -210,12 +255,14 @@ void LiteRtLmChatSession::run_completion_streaming(
         absl::Seconds(session->engine_->config().waitTimeoutSeconds));
 
     if (wait_status.ok() && !context->is_cancelled()) {
-      core::ContentPart cp;
-      cp.type = core::ContentPartType::TEXT;
-      cp.text = *accumulated;
-      core::ChatMessage asst;
-      asst.role = core::ChatRole::ASSISTANT;
-      asst.parts = {std::move(cp)};
+      // Get the complete response from the conversation's history so we can
+      // capture tool_calls metadata in the tracker (same as sync path).
+      ::litert::lm::Message lastResponse;
+      session->conv_->AccessHistory(
+          [&lastResponse](const std::vector<::litert::lm::Message>& h) {
+            if (!h.empty()) lastResponse = h.back();
+          });
+      core::ChatMessage asst = session->responseToAssistantMessage(lastResponse);
       auto full = history;
       full.push_back(std::move(asst));
       session->tracker_.update(full);

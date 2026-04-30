@@ -21,9 +21,9 @@ std::size_t LiteRtLmHistoryTracker::fingerprint(
   std::size_t h = std::hash<int>{}(static_cast<int>(msg.role));
   for (const auto& part : msg.parts) {
     mixHash(h, std::hash<int>{}(static_cast<int>(part.type)));
-    if (part.text) {
-      mixHash(h, std::hash<std::string>{}(*part.text));
-    }
+    // Treat absent text the same as empty string: mobile SDKs may not preserve
+    // the distinction, and both mean "no text content" semantically.
+    mixHash(h, std::hash<std::string>{}(part.text.value_or(std::string{})));
     if (part.image_url) {
       mixHash(h, std::hash<std::string>{}(*part.image_url));
     }
@@ -44,6 +44,12 @@ std::size_t LiteRtLmHistoryTracker::fingerprint(
   }
   if (msg.name) {
     mixHash(h, std::hash<std::string>{}(*msg.name));
+  }
+  // Include tool results so different tool responses are distinguishable even
+  // when both have the same role+parts fingerprint.
+  for (const auto& tr : msg.tool_results) {
+    mixHash(h, std::hash<std::string>{}(tr.name));
+    mixHash(h, std::hash<std::string>{}(tr.result));
   }
   return h;
 }

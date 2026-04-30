@@ -10,6 +10,12 @@
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
+#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
+#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
+#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
+#include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
+#include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
+#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
 
 #include <nlohmann/json.hpp>
 
@@ -109,18 +115,109 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
   }
 
   TEST_CASE("toInferenceResult — tool_calls present → TOOL_CALL") {
+    // ParseTextAndToolCalls format: {"type":"function","function":{name,arguments}}
     ::litert::lm::Message response = nlohmann::ordered_json{
         {"role", "model"},
         {"content", ""},
-        {"tool_calls", nlohmann::ordered_json::array(
-                           {nlohmann::ordered_json{{"id", "call_1"},
-                                                   {"name", "get_weather"},
-                                                   {"arguments", {{"city", "London"}}}}})}};
+        {"tool_calls",
+         nlohmann::ordered_json::array({nlohmann::ordered_json{
+             {"type", "function"},
+             {"function",
+              {{"name", "get_weather"}, {"arguments", {{"city", "London"}}}}}}})}};
     auto result = ck_lm::MessageToInferenceResult(response);
     CHECK(result.finish_reason == ck_core::FinishReason::TOOL_CALL);
-    REQUIRE(result.tool_calls.has_value());
-    CHECK(!result.tool_calls->empty());
-    CHECK((*result.tool_calls)[0].name == "get_weather");
+    REQUIRE(!result.tool_calls.empty());
+    CHECK(result.tool_calls[0].name == "get_weather");
+  }
+
+  TEST_CASE("toInferenceResult — tool_calls: synthetic id, argument extraction") {
+    ::litert::lm::Message response = nlohmann::ordered_json{
+        {"role", "model"},
+        {"content", ""},
+        {"tool_calls",
+         nlohmann::ordered_json::array({nlohmann::ordered_json{
+             {"type", "function"},
+             {"function",
+              {{"name", "get_weather"},
+               {"arguments", {{"city", "London"}, {"units", "celsius"}}}}}}})}};
+    auto result = ck_lm::MessageToInferenceResult(response);
+    REQUIRE(!result.tool_calls.empty());
+    const auto& call = result.tool_calls[0];
+    CHECK(call.id == "call_get_weather_0");
+    CHECK(call.arguments.at("city") == "London");
+    CHECK(call.arguments.at("units") == "celsius");
+  }
+
+  TEST_CASE("toInferenceResult — Gemma <|\"|> tokens stripped from argument values") {
+    // Gemma encodes string values in tool-call JSON using <|"|> as a quote token.
+    // ExtractToolCalls must strip these so callers receive plain strings.
+    ::litert::lm::Message response = nlohmann::ordered_json{
+        {"role", "model"},
+        {"content", ""},
+        {"tool_calls",
+         nlohmann::ordered_json::array({nlohmann::ordered_json{
+             {"type", "function"},
+             {"function",
+              {{"name", "get_weather"},
+               {"arguments", {{"location", "<|\"|>Mumbai<|\"|>"}, {"unit", "celsius"}}}}}}}})}};
+    auto result = ck_lm::MessageToInferenceResult(response);
+    REQUIRE(!result.tool_calls.empty());
+    const auto& call = result.tool_calls[0];
+    CHECK(call.arguments.at("location") == "Mumbai");
+    CHECK(call.arguments.at("unit") == "celsius");
+  }
+
+  TEST_CASE("TOOL role — single JSON result → object with name+response") {
+    ck_core::ChatMessage msg;
+    msg.role = ck_core::ChatRole::TOOL;
+    ck_core::ToolResult tr;
+    tr.name = "get_weather";
+    tr.result = R"({"temperature": "72", "unit": "F"})";
+    msg.tool_results = {tr};
+
+    auto json = ck_lm::ToLiteRtMessage(msg);
+    CHECK(json["role"] == "tool");
+    REQUIRE(json["content"].is_object());
+    CHECK(json["content"]["name"] == "get_weather");
+    REQUIRE(json["content"]["response"].is_object());
+    CHECK(json["content"]["response"]["temperature"] == "72");
+    CHECK(json["content"]["response"]["unit"] == "F");
+  }
+
+  TEST_CASE("TOOL role — non-JSON result wrapped as {result:...} object") {
+    ck_core::ChatMessage msg;
+    msg.role = ck_core::ChatRole::TOOL;
+    ck_core::ToolResult tr;
+    tr.name = "say_hello";
+    tr.result = "Hello, world!";
+    msg.tool_results = {tr};
+
+    auto json = ck_lm::ToLiteRtMessage(msg);
+    CHECK(json["role"] == "tool");
+    REQUIRE(json["content"].is_object());
+    CHECK(json["content"]["name"] == "say_hello");
+    REQUIRE(json["content"]["response"].is_object());
+    CHECK(json["content"]["response"]["result"] == "Hello, world!");
+  }
+
+  TEST_CASE("TOOL role — multiple results → array of {name,response} objects") {
+    ck_core::ChatMessage msg;
+    msg.role = ck_core::ChatRole::TOOL;
+    ck_core::ToolResult tr1, tr2;
+    tr1.name = "get_weather";
+    tr1.result = R"({"temp": "72"})";
+    tr2.name = "get_time";
+    tr2.result = R"({"time": "12:00"})";
+    msg.tool_results = {tr1, tr2};
+
+    auto json = ck_lm::ToLiteRtMessage(msg);
+    CHECK(json["role"] == "tool");
+    REQUIRE(json["content"].is_array());
+    REQUIRE(json["content"].size() == 2);
+    CHECK(json["content"][0]["name"] == "get_weather");
+    CHECK(json["content"][0]["response"]["temp"] == "72");
+    CHECK(json["content"][1]["name"] == "get_time");
+    CHECK(json["content"][1]["response"]["time"] == "12:00");
   }
 
   TEST_CASE("BuildLiteRtPreface — injects prior turns verbatim") {
@@ -147,6 +244,121 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     CHECK(jp.messages.empty());
+  }
+
+  TEST_CASE("TOOL role — isError=true on JSON result sets is_error flag") {
+    ck_core::ChatMessage msg;
+    msg.role = ck_core::ChatRole::TOOL;
+    ck_core::ToolResult tr;
+    tr.name = "get_weather";
+    tr.result = R"({"temperature": "72", "unit": "F"})";
+    tr.is_error = true;
+    msg.tool_results = {tr};
+
+    auto json = ck_lm::ToLiteRtMessage(msg);
+    CHECK(json["role"] == "tool");
+    REQUIRE(json["content"].is_object());
+    CHECK(json["content"]["name"] == "get_weather");
+    CHECK(json["content"]["response"]["is_error"] == true);
+    CHECK(json["content"]["response"]["temperature"] == "72");
+  }
+
+  TEST_CASE("TOOL role — isError=true on non-JSON result wraps and sets is_error") {
+    ck_core::ChatMessage msg;
+    msg.role = ck_core::ChatRole::TOOL;
+    ck_core::ToolResult tr;
+    tr.name = "compute";
+    tr.result = "division by zero";
+    tr.is_error = true;
+    msg.tool_results = {tr};
+
+    auto json = ck_lm::ToLiteRtMessage(msg);
+    CHECK(json["role"] == "tool");
+    REQUIRE(json["content"].is_object());
+    CHECK(json["content"]["name"] == "compute");
+    CHECK(json["content"]["response"]["is_error"] == true);
+    CHECK(json["content"]["response"]["result"] == "division by zero");
+  }
+
+  TEST_CASE("BuildLiteRtPreface — ToolChoice NONE sets extra_context.tool_choice=none") {
+    ck_core::ExecutionSettings settings;
+    settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::NONE);
+    std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
+    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+    REQUIRE(jp.extra_context.is_object());
+    CHECK(jp.extra_context["tool_choice"] == "none");
+  }
+
+  TEST_CASE("BuildLiteRtPreface — ToolChoice REQUIRED sets extra_context.tool_choice=required") {
+    ck_core::ExecutionSettings settings;
+    settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::REQUIRED);
+    std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
+    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+    REQUIRE(jp.extra_context.is_object());
+    CHECK(jp.extra_context["tool_choice"] == "required");
+    CHECK(!jp.extra_context.contains("tool_choice_function"));
+  }
+
+  TEST_CASE("BuildLiteRtPreface — ToolChoice REQUIRED with forced name sets tool_choice_function") {
+    ck_core::ExecutionSettings settings;
+    settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::REQUIRED,
+                                               std::optional<std::string>("get_weather"));
+    std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
+    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+    REQUIRE(jp.extra_context.is_object());
+    CHECK(jp.extra_context["tool_choice"] == "required");
+    CHECK(jp.extra_context["tool_choice_function"] == "get_weather");
+  }
+
+  TEST_CASE("BuildLiteRtPreface — ToolChoice AUTO sets extra_context.tool_choice=auto") {
+    ck_core::ExecutionSettings settings;
+    settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::AUTO);
+    std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
+    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+    REQUIRE(jp.extra_context.is_object());
+    CHECK(jp.extra_context["tool_choice"] == "auto");
+  }
+
+  TEST_CASE("BuildLiteRtPreface — no ToolChoice → empty extra_context") {
+    ck_core::ExecutionSettings settings;
+    std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
+    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+    REQUIRE(jp.extra_context.is_object());
+    CHECK(!jp.extra_context.contains("tool_choice"));
+  }
+
+  TEST_CASE("BuildLiteRtPreface — tools emitted as {type:function,function:{...}} for Gemma4") {
+    ck_core::ToolParameter locParam;
+    locParam.name = "location";
+    locParam.description = "City name";
+    locParam.type = ck_core::ToolParameterType::STRING;
+    locParam.required = true;
+
+    ck_core::ToolDefinition weatherTool;
+    weatherTool.name = "get_weather";
+    weatherTool.description = "Gets weather.";
+    weatherTool.parameters = {locParam};
+
+    ck_core::ExecutionSettings settings;
+    settings.tools = {weatherTool};
+
+    std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
+    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+
+    REQUIRE(jp.tools.is_array());
+    REQUIRE(jp.tools.size() == 1);
+    const auto& tool = jp.tools[0];
+    CHECK(tool["type"] == "function");
+    REQUIRE(tool["function"].is_object());
+    CHECK(tool["function"]["name"] == "get_weather");
+    CHECK(tool["function"]["description"] == "Gets weather.");
+    CHECK(tool["function"]["parameters"]["properties"]["location"]["type"] == "string");
   }
 }
 

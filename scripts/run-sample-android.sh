@@ -10,6 +10,14 @@ APP_ID="com.cortexswarm.cortexkernel.demo"
 MAIN_ACTIVITY="${APP_ID}/.MainActivity"
 SAMPLE_ANDROID="${ROOT}/samples/android"
 
+MODEL_REPO="${MODEL_REPO:-litert-community/gemma-4-E2B-it-litert-lm}"
+MODEL_FILES="${MODEL_FILES:-gemma-4-E2B-it.litertlm}"
+MODELS_ROOT="${MODELS_ROOT:-${ROOT}/third_party/models}"
+# Mirror Makefile: MODEL_DIR_NAME = $(subst /,__,$(MODEL_REPO))
+_MODEL_DIR_NAME="${MODEL_DIR_NAME:-$(printf '%s' "${MODEL_REPO}" | sed 's|/|__|g')}"
+SOURCE_MODEL="${MODELS_ROOT}/${_MODEL_DIR_NAME}/${MODEL_FILES}"
+MODEL_DEST_SUBDIR="litertlm"
+
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Builds :app:assembleDebug, installs with adb -s \$ANDROID_SERIAL, launches, logcat." >&2
@@ -160,6 +168,67 @@ ensure_adb_target() {
   return 1
 }
 
+stage_model() {
+  local model_src="${SOURCE_MODEL}"
+  local model_name
+  model_name="$(basename "${model_src}")"
+  local device_dest="/data/data/${APP_ID}/files/${MODEL_DEST_SUBDIR}/${model_name}"
+  local tmp="/data/local/tmp/ck_${model_name}"
+
+  if [[ ! -f "${model_src}" ]]; then
+    printf '%s\n' "WARNING: model not found at ${model_src}; skipping staging (run: make download-model)." >&2
+    return 0
+  fi
+
+  local local_size
+  local_size="$(wc -c < "${model_src}" | tr -d ' ')"
+
+  # run-as stat: shell user can't read app private dir; run-as can.
+  local remote_size
+  remote_size="$(adb -s "${ANDROID_SERIAL}" shell \
+    "run-as ${APP_ID} stat -c %s 'files/${MODEL_DEST_SUBDIR}/${model_name}' 2>/dev/null || echo 0" \
+    2>/dev/null | tr -d '\r' || echo 0)"
+  if [[ "${remote_size}" == "${local_size}" ]]; then
+    printf '%s\n' "Model already on device (${model_name}, ${local_size} bytes); skipping push."
+    return 0
+  fi
+
+  printf '%s\n' "Staging ${model_name} (${local_size} bytes) → ${APP_ID}/files/${MODEL_DEST_SUBDIR}/"
+
+  # Check available space before pushing (emulator data partitions can be small)
+  local avail_kb
+  avail_kb="$(adb -s "${ANDROID_SERIAL}" shell df /data 2>/dev/null \
+    | awk 'NR==2{print $4}' | tr -d '\r' || echo 0)"
+  local need_kb=$(( (local_size / 1024) + 65536 ))  # model + 64 MB headroom
+  if [[ "${avail_kb:-0}" -lt "${need_kb}" ]] 2>/dev/null; then
+    printf '%s\n' "WARNING: /data has ~${avail_kb} KiB free; need ~${need_kb} KiB for model." >&2
+    printf '%s\n' "  Wipe emulator data or increase AVD storage, then retry." >&2
+  fi
+
+  # Push to world-writable temp location
+  adb -s "${ANDROID_SERIAL}" push "${model_src}" "${tmp}"
+
+  # Copy into app's private files dir via run-as (works for debug APKs on any device)
+  adb -s "${ANDROID_SERIAL}" shell run-as "${APP_ID}" mkdir -p "files/${MODEL_DEST_SUBDIR}"
+  adb -s "${ANDROID_SERIAL}" shell run-as "${APP_ID}" cp "${tmp}" "files/${MODEL_DEST_SUBDIR}/${model_name}"
+
+  # Clean up temp
+  adb -s "${ANDROID_SERIAL}" shell rm -f "${tmp}"
+
+  # Verify copy completed fully — truncation happens silently when disk is full
+  local staged_size
+  staged_size="$(adb -s "${ANDROID_SERIAL}" shell \
+    "run-as ${APP_ID} stat -c %s 'files/${MODEL_DEST_SUBDIR}/${model_name}' 2>/dev/null || echo 0" \
+    2>/dev/null | tr -d '\r' || echo 0)"
+  if [[ "${staged_size}" != "${local_size}" ]]; then
+    printf '%s\n' "ERROR: model staging failed — staged ${staged_size} bytes, expected ${local_size}." >&2
+    printf '%s\n' "  Device is likely out of space. Wipe AVD data or increase storage and retry." >&2
+    return 1
+  fi
+
+  printf '%s\n' "Model staged (${local_size} bytes)."
+}
+
 install_apk_retry() {
   local apk="$1" attempt out
   for attempt in $(seq 1 10); do
@@ -211,6 +280,8 @@ fi
 ensure_adb_target || exit 1
 
 install_apk_retry "$APK"
+
+stage_model
 
 adb -s "${ANDROID_SERIAL}" shell am start -n "${MAIN_ACTIVITY}" >/dev/null
 
