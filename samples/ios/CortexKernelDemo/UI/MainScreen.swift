@@ -20,17 +20,16 @@ struct ManualDestination: Hashable {
 }
 
 struct RunDestination: Hashable {
-    let flows: [Flow]
+    let flowFiles: [String]
     let config: ResolvedConfig
 
     func hash(into hasher: inout Hasher) {
-        hasher.combine(flows.map { $0.flow })
+        hasher.combine(flowFiles)
         hasher.combine(config.model)
     }
 
     static func == (lhs: RunDestination, rhs: RunDestination) -> Bool {
-        lhs.flows.map { $0.flow } == rhs.flows.map { $0.flow } &&
-        lhs.config.model == rhs.config.model
+        lhs.flowFiles == rhs.flowFiles && lhs.config.model == rhs.config.model
     }
 }
 
@@ -73,7 +72,7 @@ struct MainScreen: View {
                                     if vm.mode == .manual {
                                         navigationPath.append(ManualDestination(testId: row.id, config: config))
                                     } else {
-                                        navigationPath.append(RunDestination(flows: [], config: config))
+                                        navigationPath.append(RunDestination(flowFiles: row.test.flowFiles(), config: config))
                                     }
                                 }
                             )
@@ -90,10 +89,11 @@ struct MainScreen: View {
                     VStack(spacing: 0) {
                         Divider()
                         Button {
-                            navigationPath.append(RunDestination(
-                                flows: [],
-                                config: ResolvedConfig(model: "default")
-                            ))
+                            let flowFiles = vm.rows.filter { $0.checked }.flatMap { $0.test.flowFiles() }
+                            let config = vm.rows.first { $0.checked }
+                                .map { vm.resolvedConfig(for: $0.id) }
+                                ?? ResolvedConfig(model: "default")
+                            navigationPath.append(RunDestination(flowFiles: flowFiles, config: config))
                         } label: {
                             Text("Run \(vm.checkedCount) flow\(vm.checkedCount == 1 ? "" : "s")")
                                 .frame(maxWidth: .infinity)
@@ -112,7 +112,7 @@ struct MainScreen: View {
                 }
             }
             .navigationDestination(for: RunDestination.self) { dest in
-                FlowStatusScreen(flows: dest.flows, config: dest.config)
+                FlowStatusScreen(flowFiles: dest.flowFiles, config: dest.config)
             }
         }
     }

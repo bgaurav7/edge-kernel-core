@@ -1,5 +1,13 @@
 import SwiftUI
 
+private extension String {
+    func toDisplayTitle() -> String {
+        split(whereSeparator: { $0 == "_" || $0 == "-" })
+            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+            .joined(separator: " ")
+    }
+}
+
 @MainActor
 class FlowStatusViewModel: ObservableObject {
 
@@ -13,30 +21,22 @@ class FlowStatusViewModel: ObservableObject {
     }
 
     @Published var flowName: String = ""
+    @Published var loadedFlows: [Flow] = []
     @Published var stepRows: [StepRowState] = []
     @Published var elapsedMs: Double = 0
     @Published var complete: Bool = false
     @Published var reportReady: Bool = false
 
-    private let flows: [Flow]
+    private let flowFiles: [String]
     private let config: ResolvedConfig
     private let runner = FlowRunner()
     private var startTime: Date = .init()
     private var elapsedTimer: Task<Void, Never>?
 
-    init(flows: [Flow], config: ResolvedConfig) {
-        self.flows = flows
+    init(flowFiles: [String], config: ResolvedConfig) {
+        self.flowFiles = flowFiles
         self.config = config
-        self.flowName = flows.first?.flow ?? ""
-        self.stepRows = Self.buildInitialRows(flows)
         startRun()
-    }
-
-    private static func buildInitialRows(_ flows: [Flow]) -> [StepRowState] {
-        let allSteps = flows.flatMap { $0.steps ?? [] }
-        return allSteps.enumerated().map { i, _ in
-            StepRowState(status: i == 0 ? .running : .waiting, expanded: i == 0)
-        }
     }
 
     private func startRun() {
@@ -58,26 +58,46 @@ class FlowStatusViewModel: ObservableObject {
 
         Task { [weak self] in
             guard let self else { return }
+
+            // Load flows from bundle
+            var flows: [Flow] = []
+            for file in self.flowFiles {
+                if let flow = try? await FlowLoader.load(file) {
+                    flows.append(flow)
+                }
+            }
+            self.loadedFlows = flows
+            self.flowName = flows.isEmpty ? "Running…" : flows.map { $0.flow.toDisplayTitle() }.joined(separator: ", ")
+            self.stepRows = Self.buildInitialRows(flows)
+
+            // Run flows
             var reports: [FlowReport] = []
-            for flow in self.flows {
+            for flow in flows {
                 let ctx = FlowContext(config: self.config)
                 let r = await self.runner.run(flow: flow, ctx: ctx)
                 reports.append(r)
             }
+
             let lastCtx = FlowContext(config: self.config)
-            let allResults = reports.flatMap { $0.results }
             let combined = FlowReport(
-                flowName: self.flows.map { $0.flow }.joined(separator: ", "),
-                tag:      self.flows.first?.tag ?? "auto",
-                results:  allResults,
+                flowName: self.flowFiles.joined(separator: ", "),
+                tag:      flows.first?.tag ?? "auto",
+                results:  reports.flatMap { $0.results },
                 startMs:  reports.first?.startMs ?? 0,
-                stopMs:   reports.last?.stopMs ?? 0
+                stopMs:   reports.last?.stopMs   ?? 0
             )
             let timestamped = AppSettings.shared.timestampedReports
             try? CtrfExporter.write(combined, ctx: lastCtx, timestamped: timestamped)
             self.reportReady = true
             self.complete = true
             self.elapsedTimer?.cancel()
+        }
+    }
+
+    private static func buildInitialRows(_ flows: [Flow]) -> [StepRowState] {
+        let allSteps = flows.flatMap { $0.steps ?? [] }
+        return allSteps.enumerated().map { i, _ in
+            StepRowState(status: i == 0 ? .running : .waiting, expanded: i == 0)
         }
     }
 
@@ -113,15 +133,15 @@ class FlowStatusViewModel: ObservableObject {
 }
 
 struct FlowStatusScreen: View {
-    let flows: [Flow]
+    let flowFiles: [String]
     let config: ResolvedConfig
 
     @StateObject private var vm: FlowStatusViewModel
 
-    init(flows: [Flow], config: ResolvedConfig) {
-        self.flows = flows
+    init(flowFiles: [String], config: ResolvedConfig) {
+        self.flowFiles = flowFiles
         self.config = config
-        _vm = StateObject(wrappedValue: FlowStatusViewModel(flows: flows, config: config))
+        _vm = StateObject(wrappedValue: FlowStatusViewModel(flowFiles: flowFiles, config: config))
     }
 
     var body: some View {
@@ -170,7 +190,7 @@ struct FlowStatusScreen: View {
     }
 
     private func stepDef(for row: FlowStatusViewModel.StepRowState) -> StepDef? {
-        let allSteps = flows.flatMap { $0.steps ?? [] }
+        let allSteps = vm.loadedFlows.flatMap { $0.steps ?? [] }
         guard let idx = vm.stepRows.firstIndex(where: { $0.id == row.id }) else { return nil }
         return allSteps.indices.contains(idx) ? allSteps[idx] : nil
     }
