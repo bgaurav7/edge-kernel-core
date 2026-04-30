@@ -1,6 +1,6 @@
 // FlowRegistry.swift — string → FlowStep map; registered once at app startup.
 
-final class FlowRegistry {
+actor FlowRegistry {
 
     static let shared = FlowRegistry()
     private var steps: [String: any FlowStep] = [:]

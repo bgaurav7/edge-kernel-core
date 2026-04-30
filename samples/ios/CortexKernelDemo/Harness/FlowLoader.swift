@@ -4,7 +4,7 @@ import Foundation
 
 struct FlowLoader {
 
-    static func load(_ filename: String) throws -> Flow {
+    static func load(_ filename: String) async throws -> Flow {
         let base = filename.hasSuffix(".json")
             ? String(filename.dropLast(5))
             : filename
@@ -17,24 +17,24 @@ struct FlowLoader {
         }
         let data = try Data(contentsOf: url)
         let flow = try JSONDecoder().decode(Flow.self, from: data)
-        try validate(flow)
+        try await validate(flow)
         return flow
     }
 
-    static func loadAll() throws -> [Flow] {
+    static func loadAll() async throws -> [Flow] {
         guard let urls = Bundle.main.urls(
             forResourcesWithExtension: "json",
             subdirectory: "flows"
         ) else { return [] }
-        return try urls.map { url in
+        return try await urls.asyncMap { url in
             let data = try Data(contentsOf: url)
             let flow = try JSONDecoder().decode(Flow.self, from: data)
-            try validate(flow)
+            try await validate(flow)
             return flow
         }
     }
 
-    private static func validate(_ flow: Flow) throws {
+    private static func validate(_ flow: Flow) async throws {
         let isChain   = !(flow.steps?.isEmpty ?? true)
         let isDataset = flow.dataset != nil && flow.step != nil
         let isRepeat  = flow.repeat  != nil && flow.step != nil
@@ -48,7 +48,7 @@ struct FlowLoader {
         if let s = flow.step { types.append(s) }
 
         for type_ in types {
-            guard FlowRegistry.shared.isRegistered(type_) else {
+            guard await FlowRegistry.shared.isRegistered(type_) else {
                 throw FlowError.unregisteredStep(flow.flow, type_)
             }
         }
@@ -69,5 +69,16 @@ enum FlowError: Error, LocalizedError {
         case .unregisteredStep(let f, let t):
             return "Flow '\(f)': step type '\(t)' not registered"
         }
+    }
+}
+
+private extension Array {
+    func asyncMap<T>(_ transform: (Element) async throws -> T) async rethrows -> [T] {
+        var results = [T]()
+        results.reserveCapacity(count)
+        for element in self {
+            try await results.append(transform(element))
+        }
+        return results
     }
 }

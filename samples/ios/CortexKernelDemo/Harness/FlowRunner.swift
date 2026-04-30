@@ -23,7 +23,7 @@ final class FlowRunner {
         results.reserveCapacity(stepDefs.count)
 
         for stepDef in stepDefs {
-            let step   = FlowRegistry.shared.get(stepDef.step)
+            let step   = await FlowRegistry.shared.get(stepDef.step)
             let params = stepDef.paramsMap
 
             // ── HOT PATH ─────────────────────────────────────────────────
