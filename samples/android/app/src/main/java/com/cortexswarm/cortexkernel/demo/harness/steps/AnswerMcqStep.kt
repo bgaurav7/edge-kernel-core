@@ -14,13 +14,14 @@ import com.cortexswarm.cortexkernel.demo.harness.mmlu.AnswerParser
 import com.cortexswarm.cortexkernel.demo.harness.mmlu.McqPromptBuilder
 import com.cortexswarm.cortexkernel.demo.harness.mmlu.MmluEntry
 import com.cortexswarm.cortexkernel.demo.harness.mmlu.QuestionResult
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AnswerMcqStep : FlowStep {
 
     override val name = "benchmark.answer_mcq"
 
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
-        val key = ctx.data["engine_key"] as? String
+        val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
             ?: return fail("No engine loaded — run lifecycle.load_model first")
         val engine = EngineHolder.get(key)
             ?: return fail("Engine '$key' not found in EngineHolder")
@@ -29,16 +30,26 @@ class AnswerMcqStep : FlowStep {
         val dataset = ctx.data[ContextKeys.MMLU_DATASET] as? List<MmluEntry>
             ?: return fail("No dataset loaded — run benchmark.load_dataset first")
 
-        val exec = ExecutionSettings(0.0f, 32, 1.0f, emptyList(), 1, emptyList())
-        val results = ArrayList<QuestionResult>(dataset.size)
+        val exec          = ExecutionSettings(0.0f, 32, 1.0f, emptyList(), 1, emptyList())
+        val results       = ArrayList<QuestionResult>(dataset.size)
+        var timedOutCount = 0
 
         for (entry in dataset) {
-            val prompt = McqPromptBuilder.build(entry)
+            val prompt   = McqPromptBuilder.build(entry)
             val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
-            val history = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
+            val history  = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
 
-            val result = engine.runCompletion(history, exec)
-            val predicted = AnswerParser.parse(result.text.trim())
+            val completionResult = withTimeoutOrNull(30_000L) {
+                engine.runCompletion(history, exec)
+            }
+
+            val predicted: String
+            if (completionResult == null) {
+                predicted = ""
+                timedOutCount++
+            } else {
+                predicted = AnswerParser.parse(completionResult.text.trim())
+            }
 
             results.add(
                 QuestionResult(
@@ -46,7 +57,7 @@ class AnswerMcqStep : FlowStep {
                     question  = entry.question,
                     expected  = entry.answer,
                     predicted = predicted,
-                    correct   = predicted == entry.answer
+                    correct   = completionResult != null && predicted == entry.answer
                 )
             )
         }
@@ -59,7 +70,11 @@ class AnswerMcqStep : FlowStep {
             stepType   = name,
             durationMs = 0.0,
             passed     = true,
-            metadata   = mapOf("total" to results.size, "correct" to correct)
+            metadata   = mapOf(
+                "total"     to results.size,
+                "correct"   to correct,
+                "timed_out" to timedOutCount
+            )
         )
     }
 

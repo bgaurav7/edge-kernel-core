@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.harness.steps
 
 import android.app.Application
+import com.cortexswarm.cortexkernel.demo.harness.ContextKeys
 import com.cortexswarm.cortexkernel.demo.harness.EngineHolder
 import com.cortexswarm.cortexkernel.demo.harness.FlowContext
 import com.cortexswarm.cortexkernel.demo.harness.FlowStep
@@ -11,7 +12,7 @@ class UnloadModelStep(private val app: Application) : FlowStep {
     override val name = "lifecycle.unload_model"
 
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
-        val key = ctx.data["engine_key"] as? String
+        val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
             ?: return StepResult(
                 stepName   = "unload_model",
                 stepType   = name,
@@ -21,8 +22,8 @@ class UnloadModelStep(private val app: Application) : FlowStep {
             )
 
         EngineHolder.unload(key)
-        ctx.data.remove("engine_key")
-        ctx.data.remove("engine_path")
+        ctx.data.remove(ContextKeys.ENGINE_KEY)
+        ctx.data.remove(ContextKeys.ENGINE_PATH)
 
         return StepResult(
             stepName   = "unload_model",

@@ -17,6 +17,8 @@ interface BaseTest {
     @Composable fun ManualScreen(config: ResolvedConfig)
 
     fun flowFiles(): List<String>
+
+    fun registerSteps() {}
 }
 
 enum class TestTag { MANUAL, AUTO, BENCH }

@@ -32,4 +32,11 @@ struct PerformanceBenchTest: BaseTest {
     }
 
     func flowFiles() -> [String] { ["perf_token_gen.json", "perf_token_gen_long.json"] }
+
+    func registerSteps() async {
+        let r = FlowRegistry.shared
+        await r.register("perf.generate",       BenchGenerateStep())
+        await r.register("perf.measure_prefill", MeasurePrefillStep())
+        await r.register("perf.record_metrics",  RecordPerfMetricsStep())
+    }
 }

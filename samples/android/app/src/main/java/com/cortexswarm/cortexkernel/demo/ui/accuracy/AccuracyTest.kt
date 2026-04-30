@@ -3,11 +3,16 @@ package com.cortexswarm.cortexkernel.demo.ui.accuracy
 import androidx.compose.runtime.Composable
 import com.cortexswarm.cortexkernel.demo.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.demo.harness.BaseTest
+import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.demo.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.demo.harness.TestOption
 import com.cortexswarm.cortexkernel.demo.harness.TestTag
+import com.cortexswarm.cortexkernel.demo.harness.steps.AnswerMcqStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertAccuracyAboveStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.LoadDatasetStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.ScoreAnswerStep
 
 class AccuracyTest : BaseTest {
 
@@ -44,6 +49,13 @@ class AccuracyTest : BaseTest {
     @Composable
     override fun ManualScreen(config: ResolvedConfig) {
         AccuracyScreen(config = config)
+    }
+
+    override fun registerSteps() {
+        FlowRegistry.register("benchmark.load_dataset",          LoadDatasetStep())
+        FlowRegistry.register("benchmark.answer_mcq",            AnswerMcqStep())
+        FlowRegistry.register("benchmark.score_accuracy",        ScoreAnswerStep())
+        FlowRegistry.register("benchmark.assert_accuracy_above", AssertAccuracyAboveStep())
     }
 
     override fun flowFiles() = listOf("accuracy_mmlu.json")

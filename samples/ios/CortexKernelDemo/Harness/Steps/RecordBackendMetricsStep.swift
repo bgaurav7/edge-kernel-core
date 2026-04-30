@@ -11,7 +11,7 @@ struct RecordBackendMetricsStep: FlowStep {
         let tokensPerSec = decodeMs > 0 ? Double(tokenCount) * 1_000 / decodeMs : 0.0
         let label        = (params["label"] as? String) ?? backend
 
-        var metricsStore = ctx.data["backend_metrics"] as? [String: Any] ?? [:]
+        var metricsStore = ctx.data[ContextKeys.backendMetrics] as? [String: Any] ?? [:]
         metricsStore[label] = [
             "backend":        backend,
             "ttft_ms":        ttftMs,
@@ -20,7 +20,7 @@ struct RecordBackendMetricsStep: FlowStep {
             "tokens_per_sec": tokensPerSec,
             "device":         DeviceInfo.toMap()
         ]
-        ctx.data["backend_metrics"] = metricsStore
+        ctx.data[ContextKeys.backendMetrics] = metricsStore
 
         return StepResult(
             stepName:   "record_backend_metrics",

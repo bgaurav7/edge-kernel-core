@@ -9,9 +9,11 @@ struct BenchRunner {
             fatalError("BenchRunner requires repeat config and step type")
         }
 
-        let step   = await FlowRegistry.shared.get(stepType)
-        let params = flow.paramsMap
+        guard let step = await FlowRegistry.shared.get(stepType) else {
+            fatalError("BenchRunner: unregistered step type '\(stepType)' — add it in the owning BaseTest.registerSteps()")
+        }
 
+        let params  = flow.paramsMap
         let startMs = Date().timeIntervalSince1970 * 1_000
 
         // Pre-allocate — no array growth in hot path

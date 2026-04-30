@@ -15,7 +15,7 @@ struct InjectToolFailureStep: FlowStep {
         guard let errorMessage = params["error_message"] as? String else {
             return fail("Missing required param: error_message")
         }
-        guard let key = ctx.data["engine_key"] as? String else {
+        guard let key = ctx.data[ContextKeys.engineKey] as? String else {
             return fail("No engine loaded — run lifecycle.load_model first")
         }
         guard let engine = EngineHolder.shared.get(key: key) else {

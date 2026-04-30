@@ -3,11 +3,20 @@ package com.cortexswarm.cortexkernel.demo.ui.tooluse
 import androidx.compose.runtime.Composable
 import com.cortexswarm.cortexkernel.demo.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.demo.harness.BaseTest
+import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.demo.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.demo.harness.TestOption
 import com.cortexswarm.cortexkernel.demo.harness.TestTag
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertCorrectToolStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertFallbackStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertNoSideEffectStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertToolCallStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.InjectToolFailureStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.InjectToolResultStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.SendWithToolsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.ValidateToolCallJsonStep
 
 class ToolUseTest : BaseTest {
 
@@ -50,6 +59,17 @@ class ToolUseTest : BaseTest {
     @Composable
     override fun ManualScreen(config: ResolvedConfig) {
         ToolUseScreen(config = config)
+    }
+
+    override fun registerSteps() {
+        FlowRegistry.register("tooluse.send_with_tools",           SendWithToolsStep())
+        FlowRegistry.register("tooluse.inject_tool_result",        InjectToolResultStep())
+        FlowRegistry.register("tooluse.inject_tool_failure",       InjectToolFailureStep())
+        FlowRegistry.register("tooluse.assert_tool_called",        AssertToolCallStep())
+        FlowRegistry.register("tooluse.assert_correct_tool",       AssertCorrectToolStep())
+        FlowRegistry.register("tooluse.assert_fallback",           AssertFallbackStep())
+        FlowRegistry.register("tooluse.assert_no_side_effect",     AssertNoSideEffectStep())
+        FlowRegistry.register("tooluse.validate_tool_call_json",   ValidateToolCallJsonStep())
     }
 
     override fun flowFiles() = listOf(

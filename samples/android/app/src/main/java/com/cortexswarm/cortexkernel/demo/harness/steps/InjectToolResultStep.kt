@@ -27,7 +27,7 @@ class InjectToolResultStep : FlowStep {
         val history = ctx.data[ContextKeys.HISTORY] as? MutableList<ChatMessage>
             ?: return fail("No conversation history found")
 
-        val key = ctx.data["engine_key"] as? String
+        val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
             ?: return fail("No engine loaded — run lifecycle.load_model first")
         val engine = EngineHolder.get(key)
             ?: return fail("Engine '$key' not found in EngineHolder")

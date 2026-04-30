@@ -15,6 +15,12 @@ protocol BaseTest: Sendable {
     @MainActor func manualScreen(config: ResolvedConfig) -> AnyView
 
     func flowFiles() -> [String]
+
+    func registerSteps() async
+}
+
+extension BaseTest {
+    func registerSteps() async {}
 }
 
 enum TestTag: String, Sendable { case manual, auto, bench }

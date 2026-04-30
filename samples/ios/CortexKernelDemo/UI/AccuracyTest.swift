@@ -32,4 +32,12 @@ struct AccuracyTest: BaseTest {
     }
 
     func flowFiles() -> [String] { ["accuracy_mmlu.json"] }
+
+    func registerSteps() async {
+        let r = FlowRegistry.shared
+        await r.register("benchmark.load_dataset",          LoadDatasetStep())
+        await r.register("benchmark.answer_mcq",            AnswerMcqStep())
+        await r.register("benchmark.score_accuracy",        ScoreAnswerStep())
+        await r.register("benchmark.assert_accuracy_above", AssertAccuracyAboveStep())
+    }
 }

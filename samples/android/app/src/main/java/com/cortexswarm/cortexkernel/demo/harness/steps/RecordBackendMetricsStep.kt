@@ -21,7 +21,7 @@ class RecordBackendMetricsStep : FlowStep {
         val label = params["label"] as? String ?: backend
 
         @Suppress("UNCHECKED_CAST")
-        val metricsStore = ctx.data.getOrPut("backend_metrics") { mutableMapOf<String, Any>() }
+        val metricsStore = ctx.data.getOrPut(ContextKeys.BACKEND_METRICS) { mutableMapOf<String, Any>() }
             as MutableMap<String, Any>
 
         metricsStore[label] = mapOf(

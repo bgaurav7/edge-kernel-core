@@ -23,7 +23,21 @@ final class FlowRunner: @unchecked Sendable {
         results.reserveCapacity(stepDefs.count)
 
         for stepDef in stepDefs {
-            let step   = await FlowRegistry.shared.get(stepDef.step)
+            let shortName = stepDef.step.components(separatedBy: ".").last ?? stepDef.step
+
+            guard let step = await FlowRegistry.shared.get(stepDef.step) else {
+                let result = StepResult(
+                    stepName:   shortName,
+                    stepType:   stepDef.step,
+                    durationMs: 0,
+                    passed:     false,
+                    error:      "Unregistered step type '\(stepDef.step)' — add it in \(type(of: self)).registerSteps()"
+                )
+                results.append(result)
+                statusContinuation?.yield(result)
+                break
+            }
+
             let params = stepDef.paramsMap
 
             // ── HOT PATH ─────────────────────────────────────────────────
@@ -33,7 +47,7 @@ final class FlowRunner: @unchecked Sendable {
             // ── END HOT PATH ─────────────────────────────────────────────
 
             let result = StepResult(
-                stepName:   stepDef.step.components(separatedBy: ".").last ?? stepDef.step,
+                stepName:   shortName,
                 stepType:   stepDef.step,
                 durationMs: (t1 - t0) * 1_000,
                 passed:     output.passed,

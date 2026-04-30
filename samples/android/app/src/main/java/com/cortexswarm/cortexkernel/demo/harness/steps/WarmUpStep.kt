@@ -6,6 +6,7 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.demo.harness.ContextKeys
 import com.cortexswarm.cortexkernel.demo.harness.EngineHolder
 import com.cortexswarm.cortexkernel.demo.harness.FlowContext
 import com.cortexswarm.cortexkernel.demo.harness.FlowStep
@@ -18,7 +19,7 @@ class WarmUpStep(private val app: Application) : FlowStep {
     override val name = "lifecycle.warm_up"
 
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
-        val key    = ctx.data["engine_key"] as? String
+        val key    = ctx.data[ContextKeys.ENGINE_KEY] as? String
         val engine = key?.let { EngineHolder.get(it) }
 
         if (engine == null) {

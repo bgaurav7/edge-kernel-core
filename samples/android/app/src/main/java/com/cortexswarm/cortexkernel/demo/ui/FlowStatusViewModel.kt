@@ -83,8 +83,10 @@ class FlowStatusViewModel(
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val ctx = FlowContext(config)
-            val reports = flows.map { flow -> runner.run(flow, ctx) }
+            val reports = flows.map { flow ->
+                runner.run(flow, FlowContext(config.copy()))
+            }
+            val lastCtx = FlowContext(config.copy())
             val combined = FlowReport(
                 flowName = flows.joinToString(", ") { it.flow },
                 tag      = flows.firstOrNull()?.tag ?: "auto",
@@ -93,7 +95,11 @@ class FlowStatusViewModel(
                 stopMs   = reports.lastOrNull()?.stopMs ?: 0.0
             )
             val timestamped = AppSettings(getApplication()).timestampedReports
-            CtrfExporter.write(combined, ctx, getApplication(), timestamped)
+            try {
+                CtrfExporter.write(combined, lastCtx, getApplication(), timestamped)
+            } catch (e: Exception) {
+                android.util.Log.e("CtrfExporter", "Report write failed: ${e.message}")
+            }
             _state.update { it.copy(complete = true, reportReady = true) }
         }
 

@@ -43,4 +43,14 @@ struct BackendTest: BaseTest {
         "backend_gpu_bench.json",
         "backend_compare_bench.json"
     ]}
+
+    func registerSteps() async {
+        let r = FlowRegistry.shared
+        await r.register("backend.select",                   SelectBackendStep())
+        await r.register("backend.run_inference",            RunInferenceStep())
+        await r.register("backend.record_metrics",           RecordBackendMetricsStep())
+        await r.register("backend.accumulate_metrics",       AccumulateMetricsStep())
+        await r.register("backend.assert_backend_used",      AssertBackendUsedStep())
+        await r.register("backend.assert_backend_available", AssertBackendAvailableStep())
+    }
 }

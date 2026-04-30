@@ -58,12 +58,13 @@ class FlowStatusViewModel: ObservableObject {
 
         Task { [weak self] in
             guard let self else { return }
-            let ctx = FlowContext(config: self.config)
             var reports: [FlowReport] = []
             for flow in self.flows {
+                let ctx = FlowContext(config: self.config)
                 let r = await self.runner.run(flow: flow, ctx: ctx)
                 reports.append(r)
             }
+            let lastCtx = FlowContext(config: self.config)
             let allResults = reports.flatMap { $0.results }
             let combined = FlowReport(
                 flowName: self.flows.map { $0.flow }.joined(separator: ", "),
@@ -73,7 +74,7 @@ class FlowStatusViewModel: ObservableObject {
                 stopMs:   reports.last?.stopMs ?? 0
             )
             let timestamped = AppSettings.shared.timestampedReports
-            try? CtrfExporter.write(combined, ctx: ctx, timestamped: timestamped)
+            try? CtrfExporter.write(combined, ctx: lastCtx, timestamped: timestamped)
             self.reportReady = true
             self.complete = true
             self.elapsedTimer?.cancel()

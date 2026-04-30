@@ -8,6 +8,7 @@ import QuartzCore  // CACurrentMediaTime
 struct StepDef: Decodable {
     let step: String
     let params: [String: AnyCodable]?
+    // Parsed for JSON compatibility; FlowRunner does not iterate — AnswerMcqStep owns dataset iteration internally.
     let repeatForDataset: Bool
 
     var paramsMap: [String: Any] { params?.mapValues { $0.value } ?? [:] }
