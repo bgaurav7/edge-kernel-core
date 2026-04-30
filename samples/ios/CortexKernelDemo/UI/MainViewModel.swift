@@ -5,7 +5,7 @@ class MainViewModel: ObservableObject {
 
     struct TestRowState: Identifiable {
         var id: String { test.id }
-        let test: any SampleTest
+        let test: any BaseTest
         var expanded: Bool = false
         var checked: Bool = true
         var selectedOptions: [String: String] = [:]
@@ -53,7 +53,7 @@ class MainViewModel: ObservableObject {
         )
     }
 
-    private func triggerPreflight(for test: any SampleTest) {
+    private func triggerPreflight(for test: any BaseTest) {
         guard let idx = rows.firstIndex(where: { $0.id == test.id }) else { return }
         rows[idx].preflight = .checking("Checking…")
         Task {

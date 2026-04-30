@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.cortexkernel.demo.harness.PreflightResult
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
-import com.cortexswarm.cortexkernel.demo.harness.SampleTest
+import com.cortexswarm.cortexkernel.demo.harness.BaseTest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class TestRowState(
-    val test: SampleTest,
+    val test: BaseTest,
     val expanded: Boolean = false,
     val checked: Boolean = true,
     val selectedOptions: Map<String, String> = emptyMap(),
@@ -79,7 +79,7 @@ class MainViewModel : ViewModel() {
         _state.update { it.copy(benchIterations = iterations, benchWarmup = warmup) }
     }
 
-    private fun triggerPreflight(test: SampleTest) {
+    private fun triggerPreflight(test: BaseTest) {
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { s ->
                 s.copy(rows = s.rows.map { row ->
