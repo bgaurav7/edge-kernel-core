@@ -64,7 +64,7 @@ struct Flow: Decodable {
 // ── Execution context ────────────────────────────────────────────────────
 
 final class FlowContext: @unchecked Sendable {
-    let config: ResolvedConfig
+    var config: ResolvedConfig
     var data: [String: Any] = [:]
 
     init(config: ResolvedConfig) {
