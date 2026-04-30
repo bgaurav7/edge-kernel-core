@@ -73,18 +73,17 @@ struct CtrfExporter {
         let passed = tests.filter { $0["status"] as? String == "passed" }.count
         let failed = tests.filter { $0["status"] as? String == "failed" }.count
 
-        #if canImport(UIKit)
-        let osVersion = UIDevice.current.systemVersion
-        let buildName = UIDevice.current.model
-        #else
         let osVersion = ProcessInfo.processInfo.operatingSystemVersionString
+        #if canImport(UIKit)
+        let buildName = "iPhone"
+        #else
         let buildName = "macOS"
         #endif
 
         let payload: [String: Any] = [
             "results": [
                 "tool": [
-                    "name":    "SK Sample",
+                    "name":    "CK Sample",
                     "version": appVersion()
                 ],
                 "summary": [
@@ -98,7 +97,7 @@ struct CtrfExporter {
                     "stop":    Int(stop)
                 ],
                 "environment": [
-                    "appName":    "SK Sample",
+                    "appName":    "CK Sample",
                     "appVersion": appVersion(),
                     "osPlatform": "iOS",
                     "osVersion":  osVersion,

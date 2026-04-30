@@ -2,7 +2,7 @@
 
 import QuartzCore
 
-final class FlowRunner {
+final class FlowRunner: @unchecked Sendable {
 
     private var statusContinuation: AsyncStream<StepResult>.Continuation?
     private(set) var statusStream: AsyncStream<StepResult>
