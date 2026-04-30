@@ -31,12 +31,12 @@ import com.cortexswarm.cortexkernel.demo.harness.StepResult
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlowStatusScreen(
-    flows: List<Flow>,
+    flowFiles: List<String>,
     config: ResolvedConfig,
     onNavigateToReport: () -> Unit,
     onBack: () -> Unit = {},
     viewModel: FlowStatusViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-        factory = FlowStatusViewModelFactory(flows, config,
+        factory = FlowStatusViewModelFactory(flowFiles, config,
             androidx.compose.ui.platform.LocalContext.current.applicationContext as android.app.Application)
     )
 ) {
@@ -102,7 +102,7 @@ fun FlowStatusScreen(
             itemsIndexed(state.stepRows, key = { index, _ -> index }) { index, row ->
                 FlowStepRow(
                     index = index,
-                    flows = flows,
+                    flows = state.flows,
                     row = row,
                     onClick = { viewModel.toggleExpand(index) }
                 )
@@ -113,13 +113,13 @@ fun FlowStatusScreen(
 
 @Composable
 fun FlowStatusViewModelFactory(
-    flows: List<Flow>,
+    flowFiles: List<String>,
     config: ResolvedConfig,
     application: android.app.Application
 ) = object : androidx.lifecycle.ViewModelProvider.Factory {
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
         @Suppress("UNCHECKED_CAST")
-        return FlowStatusViewModel(application, flows, config) as T
+        return FlowStatusViewModel(application, flowFiles, config) as T
     }
 }
 

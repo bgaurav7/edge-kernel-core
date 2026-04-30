@@ -45,6 +45,7 @@ class MainViewModel : ViewModel() {
 
     fun setMode(mode: AppMode) {
         _state.update { it.copy(mode = mode) }
+        if (mode == AppMode.RUN) triggerPreflightForAllChecked()
     }
 
     fun toggleExpand(testId: String) {
@@ -66,6 +67,10 @@ class MainViewModel : ViewModel() {
                 if (row.test.id == testId) row.copy(checked = !row.checked) else row
             })
         }
+        if (_state.value.mode == AppMode.RUN) {
+            val row = _state.value.rows.firstOrNull { it.test.id == testId }
+            if (row?.checked == true) triggerPreflight(row.test)
+        }
     }
 
     fun setOption(testId: String, key: String, value: String) {
@@ -80,6 +85,10 @@ class MainViewModel : ViewModel() {
 
     fun setBenchOptions(iterations: Int, warmup: Int) {
         _state.update { it.copy(benchIterations = iterations, benchWarmup = warmup) }
+    }
+
+    private fun triggerPreflightForAllChecked() {
+        _state.value.rows.filter { it.checked }.forEach { triggerPreflight(it.test) }
     }
 
     private fun triggerPreflight(test: BaseTest) {

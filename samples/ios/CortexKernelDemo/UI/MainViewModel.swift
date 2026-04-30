@@ -27,7 +27,10 @@ class MainViewModel: ObservableObject {
         }
     }
 
-    func setMode(_ m: AppMode) { mode = m }
+    func setMode(_ m: AppMode) {
+        mode = m
+        if m == .run { triggerPreflightForAllChecked() }
+    }
 
     func toggleExpand(_ id: String) {
         guard let idx = rows.firstIndex(where: { $0.id == id }) else { return }
@@ -38,6 +41,9 @@ class MainViewModel: ObservableObject {
     func toggleChecked(_ id: String) {
         guard let idx = rows.firstIndex(where: { $0.id == id }) else { return }
         rows[idx].checked.toggle()
+        if mode == .run, rows[idx].checked {
+            triggerPreflight(for: rows[idx].test)
+        }
     }
 
     func setOption(_ id: String, key: String, value: String) {
@@ -51,6 +57,10 @@ class MainViewModel: ObservableObject {
             model:   row?.selectedOptions["model"]   ?? "default",
             backend: row?.selectedOptions["backend"] ?? "cpu"
         )
+    }
+
+    private func triggerPreflightForAllChecked() {
+        rows.filter { $0.checked }.forEach { triggerPreflight(for: $0.test) }
     }
 
     private func triggerPreflight(for test: any BaseTest) {

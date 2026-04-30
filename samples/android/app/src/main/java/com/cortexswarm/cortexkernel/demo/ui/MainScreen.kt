@@ -37,7 +37,7 @@ import com.cortexswarm.cortexkernel.demo.harness.TestTag
 fun MainScreen(
     viewModel: MainViewModel = viewModel(),
     onNavigateToTest: (testId: String, config: ResolvedConfig) -> Unit,
-    onNavigateToStatus: (flows: List<com.cortexswarm.cortexkernel.demo.harness.Flow>, config: ResolvedConfig) -> Unit
+    onNavigateToStatus: (flowFiles: List<String>, config: ResolvedConfig) -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -51,7 +51,13 @@ fun MainScreen(
                 Column {
                     HorizontalDivider()
                     Button(
-                        onClick = { onNavigateToStatus(emptyList(), ResolvedConfig("default")) },
+                        onClick = {
+                            val flowFiles = state.rows.filter { it.checked }.flatMap { it.test.flowFiles() }
+                            val config = state.rows.firstOrNull { it.checked }
+                                ?.let { viewModel.resolvedConfig(it.test.id) }
+                                ?: ResolvedConfig("default")
+                            onNavigateToStatus(flowFiles, config)
+                        },
                         enabled = state.allReady && state.checkedCount > 0,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -123,8 +129,7 @@ fun MainScreen(
                         if (state.mode == AppMode.MANUAL) {
                             onNavigateToTest(row.test.id, config)
                         } else {
-                            // Flow loading done in FlowStatusScreen via ViewModel
-                            onNavigateToStatus(emptyList(), config)
+                            onNavigateToStatus(row.test.flowFiles(), config)
                         }
                     }
                 )

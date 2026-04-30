@@ -101,6 +101,7 @@ private fun RootScreen() {
 private fun TestsTab(paddingValues: PaddingValues) {
     val navController = rememberNavController()
     var lastConfig by remember { mutableStateOf(ResolvedConfig("default")) }
+    var lastFlowFiles by remember { mutableStateOf<List<String>>(emptyList()) }
 
     NavHost(
         navController = navController,
@@ -113,7 +114,8 @@ private fun TestsTab(paddingValues: PaddingValues) {
                     lastConfig = config
                     navController.navigate("manual/$testId")
                 },
-                onNavigateToStatus = { _, config ->
+                onNavigateToStatus = { flowFiles, config ->
+                    lastFlowFiles = flowFiles
                     lastConfig = config
                     navController.navigate("status")
                 }
@@ -142,7 +144,7 @@ private fun TestsTab(paddingValues: PaddingValues) {
         }
         composable("status") {
             FlowStatusScreen(
-                flows = emptyList(),
+                flowFiles = lastFlowFiles,
                 config = lastConfig,
                 onBack = { navController.navigateUp() },
                 onNavigateToReport = { navController.navigate("report") }

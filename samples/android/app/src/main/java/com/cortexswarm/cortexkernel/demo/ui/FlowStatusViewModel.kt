@@ -8,6 +8,7 @@ import com.cortexswarm.cortexkernel.demo.harness.AppSettings
 import com.cortexswarm.cortexkernel.demo.harness.CtrfExporter
 import com.cortexswarm.cortexkernel.demo.harness.Flow
 import com.cortexswarm.cortexkernel.demo.harness.FlowContext
+import com.cortexswarm.cortexkernel.demo.harness.FlowLoader
 import com.cortexswarm.cortexkernel.demo.harness.FlowReport
 import com.cortexswarm.cortexkernel.demo.harness.FlowRunner
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private fun String.toDisplayTitle(): String =
+    split("_", "-").joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+
 data class StepRowState(
     val result: StepResult? = null,
     val status: StepStatus = StepStatus.WAITING,
@@ -30,6 +34,7 @@ data class StepRowState(
 
 data class FlowStatusUiState(
     val flowName: String = "",
+    val flows: List<Flow> = emptyList(),
     val stepRows: List<StepRowState> = emptyList(),
     val elapsedMs: Long = 0L,
     val complete: Boolean = false,
@@ -38,17 +43,12 @@ data class FlowStatusUiState(
 
 class FlowStatusViewModel(
     application: Application,
-    private val flows: List<Flow>,
+    private val flowFiles: List<String>,
     private val config: ResolvedConfig
 ) : AndroidViewModel(application) {
 
     private val runner = FlowRunner()
-    private val _state = MutableStateFlow(
-        FlowStatusUiState(
-            flowName = flows.firstOrNull()?.flow ?: "",
-            stepRows = buildInitialRows(flows)
-        )
-    )
+    private val _state = MutableStateFlow(FlowStatusUiState())
     val state: StateFlow<FlowStatusUiState> = _state.asStateFlow()
 
     init { startRun() }
@@ -83,6 +83,19 @@ class FlowStatusViewModel(
         }
 
         viewModelScope.launch(Dispatchers.IO) {
+            val loader = FlowLoader(getApplication())
+            val flows = flowFiles.mapNotNull { file ->
+                try { loader.load(file) } catch (e: Exception) {
+                    android.util.Log.w("FlowStatus", "Failed to load '$file': ${e.message}")
+                    null
+                }
+            }
+            _state.update { it.copy(
+                flows    = flows,
+                flowName = flows.joinToString(", ") { it.flow.toDisplayTitle() }.ifEmpty { "Running…" },
+                stepRows = buildInitialRows(flows)
+            ) }
+
             val reports = flows.map { flow ->
                 runner.run(flow, FlowContext(config.copy()))
             }
@@ -92,7 +105,7 @@ class FlowStatusViewModel(
                 tag      = flows.firstOrNull()?.tag ?: "auto",
                 results  = reports.flatMap { it.results },
                 startMs  = reports.firstOrNull()?.startMs ?: 0.0,
-                stopMs   = reports.lastOrNull()?.stopMs ?: 0.0
+                stopMs   = reports.lastOrNull()?.stopMs  ?: 0.0
             )
             val timestamped = AppSettings(getApplication()).timestampedReports
             try {
@@ -127,7 +140,7 @@ class FlowStatusViewModel(
         val allSteps = flows.flatMap { it.steps ?: emptyList() }
         return allSteps.mapIndexed { i, _ ->
             StepRowState(
-                status = if (i == 0) StepRowState.StepStatus.RUNNING else StepRowState.StepStatus.WAITING,
+                status   = if (i == 0) StepRowState.StepStatus.RUNNING else StepRowState.StepStatus.WAITING,
                 expanded = i == 0
             )
         }
