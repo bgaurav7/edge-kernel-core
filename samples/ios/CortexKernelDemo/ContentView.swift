@@ -15,7 +15,7 @@ struct ContentView: View {
         TabView {
             MainScreen()
                 .tabItem { Label("Tests", systemImage: "checkmark.rectangle.stack") }
-            ToolCallingView()
+            ChatView()
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
             NavigationStack { StructuredOutputView() }
                 .tabItem { Label("Structured", systemImage: "curlybraces") }
