@@ -2,6 +2,8 @@
 
 #include "LiteRtLmEngine.h"
 
+#include <optional>
+
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
 
 #include <memory>
@@ -38,8 +40,16 @@ class LiteRtLmChatCompletion final
  private:
   static com::cortexswarm::cortexkernel::core::InferenceResult errorResult(
       const std::string& message);
+
   Config config_;
+
 #ifdef CK_WITH_LITERTLM
+  // Returns nullopt when validation passes, or an error result if the history
+  // contains IMAGE/AUDIO content but the engine lacks the matching modality flag.
+  std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
+  validateMultimodalSupport(
+      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const;
+
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::shared_ptr<LiteRtLmChatSession> session_;
 #endif

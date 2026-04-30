@@ -17,6 +17,10 @@ struct ContentPart {
     imageMimeType: String?
     imageDetail: ImageDetail?
 
+    // --- AUDIO (type = AUDIO); exactly one of audioBytes or audioUrl ---
+    audioBytes: List<Byte>?
+    audioUrl: String?
+
     // --- BINARY (type = BINARY) ---
     binaryBytes: List<Byte>?
     binaryMimeType: String?

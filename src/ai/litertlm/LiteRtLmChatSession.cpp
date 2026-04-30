@@ -98,6 +98,9 @@ absl::Status LiteRtLmChatSession::ensureLease() {
     sc.GetMutableSamplerParams().set_type(
         ::litert::lm::proto::SamplerParameters::TOP_P);
   }
+  const auto& cfg = engine_->config();
+  if (cfg.enableVision) sc.SetVisionModalityEnabled(true);
+  if (cfg.enableAudio) sc.SetAudioModalityEnabled(true);
   return sc;
 }
 

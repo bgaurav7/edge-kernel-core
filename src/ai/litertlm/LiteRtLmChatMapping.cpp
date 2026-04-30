@@ -2,6 +2,7 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmUtils.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
@@ -274,32 +275,32 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
               nlohmann::ordered_json{{"type", "text"}, {"text", *Part.text}});
         }
         break;
-      case ContentPartType::IMAGE:
-        if (Part.image_bytes.has_value()) {
+      case ContentPartType::IMAGE: {
+        auto ImageJson = LiteRtLmMultimodalMapping::toImagePart(Part);
+        if (ImageJson.has_value()) {
+          ContentArray.push_back(*ImageJson);
+        }
+        break;
+      }
+      case ContentPartType::AUDIO: {
+        auto AudioJson = LiteRtLmMultimodalMapping::toAudioPart(Part);
+        if (AudioJson.has_value()) {
+          ContentArray.push_back(*AudioJson);
+        }
+        break;
+      }
+      case ContentPartType::BINARY:
+        // Legacy: audio routed via BINARY+mime before AUDIO type existed.
+        if (Part.binary_mime_type.has_value() &&
+            Part.binary_mime_type->find("audio") != std::string::npos &&
+            Part.binary_bytes.has_value()) {
           std::vector<uint8_t> Bytes;
-          Bytes.reserve(Part.image_bytes->size());
-          for (int8_t Byte : *Part.image_bytes) {
+          Bytes.reserve(Part.binary_bytes->size());
+          for (int8_t Byte : *Part.binary_bytes) {
             Bytes.push_back(static_cast<uint8_t>(Byte));
           }
           ContentArray.push_back(nlohmann::ordered_json{
-              {"type", "image"}, {"blob", base64Encode(Bytes)}});
-        } else if (Part.image_url.has_value()) {
-          ContentArray.push_back(nlohmann::ordered_json{
-              {"type", "image"}, {"path", urlToPath(*Part.image_url)}});
-        }
-        break;
-      case ContentPartType::BINARY:
-        if (Part.binary_mime_type.has_value() &&
-            Part.binary_mime_type->find("audio") != std::string::npos) {
-          if (Part.binary_bytes.has_value()) {
-            std::vector<uint8_t> Bytes;
-            Bytes.reserve(Part.binary_bytes->size());
-            for (int8_t Byte : *Part.binary_bytes) {
-              Bytes.push_back(static_cast<uint8_t>(Byte));
-            }
-            ContentArray.push_back(nlohmann::ordered_json{
-                {"type", "audio"}, {"blob", base64Encode(Bytes)}});
-          }
+              {"type", "audio"}, {"blob", base64Encode(Bytes)}});
         }
         break;
     }

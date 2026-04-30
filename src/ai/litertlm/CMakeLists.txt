@@ -80,6 +80,7 @@ if(CK_WITH_LITERTLM)
        LiteRtLmEngineLease.cpp
        LiteRtLmEnginePool.cpp
        LiteRtLmChatMapping.cpp
+       LiteRtLmMultimodalMapping.cpp
        LiteRtLmConstraintMapping.cpp
        LiteRtLmStreamingContext.cpp
        LiteRtLmChatSession.cpp)
