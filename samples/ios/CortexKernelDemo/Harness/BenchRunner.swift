@@ -2,14 +2,14 @@
 
 import QuartzCore
 
-actor BenchRunner {
+struct BenchRunner {
 
     func run(flow: Flow, ctx: FlowContext) async -> BenchReport {
         guard let cfg = flow.repeat, let stepType = flow.step else {
             fatalError("BenchRunner requires repeat config and step type")
         }
 
-        let step   = FlowRegistry.shared.get(stepType)
+        let step   = await FlowRegistry.shared.get(stepType)
         let params = flow.paramsMap
 
         let startMs = Date().timeIntervalSince1970 * 1_000

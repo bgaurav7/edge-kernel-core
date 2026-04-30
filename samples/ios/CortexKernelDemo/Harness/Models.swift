@@ -63,7 +63,7 @@ struct Flow: Decodable {
 
 // ── Execution context ────────────────────────────────────────────────────
 
-final class FlowContext {
+final class FlowContext: @unchecked Sendable {
     let config: ResolvedConfig
     var data: [String: Any] = [:]
 
@@ -81,14 +81,14 @@ struct ResolvedConfig {
 
 // ── Step protocol ─────────────────────────────────────────────────────────
 
-protocol FlowStep {
+protocol FlowStep: Sendable {
     var name: String { get }
     func run(ctx: FlowContext, params: [String: Any]) async -> StepResult
 }
 
 // ── Step result ───────────────────────────────────────────────────────────
 
-struct StepResult {
+struct StepResult: @unchecked Sendable {
     let stepName: String
     let stepType: String
     let durationMs: Double
