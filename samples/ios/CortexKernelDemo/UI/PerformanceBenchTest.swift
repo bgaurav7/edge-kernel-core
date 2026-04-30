@@ -1,0 +1,35 @@
+import SwiftUI
+
+struct PerformanceBenchTest: BaseTest {
+    let id          = "perf_bench"
+    let name        = "Performance Benchmark"
+    let description = "TTFT, decode throughput, prefill latency, and memory delta"
+    let tags: [TestTag] = [.bench]
+
+    var options: [TestOption] {[
+        TestOption(
+            key: "model",
+            label: "Model",
+            choices: ["litertlm/gemma-4-E2B-it.litertlm"],
+            defaultValue: "litertlm/gemma-4-E2B-it.litertlm"
+        )
+    ]}
+
+    func preflight(
+        config: ResolvedConfig,
+        onProgress: @Sendable @escaping (PreflightResult) -> Void
+    ) async -> PreflightResult {
+        onProgress(.checking("Checking model file…"))
+        let rel = config.model == "default" ? "litertlm/gemma-4-E2B-it.litertlm" : config.model
+        return ModelPathResolver.exists(rel)
+            ? .ready
+            : .error("Model not found: \(ModelPathResolver.resolve(rel))")
+    }
+
+    @MainActor
+    func manualScreen(config: ResolvedConfig) -> AnyView {
+        AnyView(PerfBenchScreen(config: config))
+    }
+
+    func flowFiles() -> [String] { ["perf_token_gen.json", "perf_token_gen_long.json"] }
+}

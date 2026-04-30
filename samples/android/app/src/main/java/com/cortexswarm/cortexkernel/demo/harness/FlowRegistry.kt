@@ -1,6 +1,9 @@
 package com.cortexswarm.cortexkernel.demo.harness
 
 import com.cortexswarm.cortexkernel.demo.harness.steps.AccumulateMetricsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.BenchGenerateStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.MeasurePrefillStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.RecordPerfMetricsStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AnswerMcqStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertAccuracyAboveStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.LoadDatasetStep
@@ -89,5 +92,9 @@ object FlowRegistry {
         register("benchmark.answer_mcq",            AnswerMcqStep())
         register("benchmark.score_accuracy",        ScoreAnswerStep())
         register("benchmark.assert_accuracy_above", AssertAccuracyAboveStep())
+        // Epic 10 — Performance Benchmark
+        register("perf.generate",        BenchGenerateStep())
+        register("perf.measure_prefill", MeasurePrefillStep())
+        register("perf.record_metrics",  RecordPerfMetricsStep())
     }
 }
