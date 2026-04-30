@@ -5,6 +5,22 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// Sync shared flow definitions and datasets into Android assets before every build.
+// shared/ is the single source of truth; assets/flows/ and assets/datasets/ are generated.
+tasks.register<Copy>("copySharedFlows") {
+    from(rootProject.file("../shared/flows"))
+    into(layout.projectDirectory.dir("src/main/assets/flows"))
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+tasks.register<Copy>("copySharedDatasets") {
+    from(rootProject.file("../shared/datasets"))
+    into(layout.projectDirectory.dir("src/main/assets/datasets"))
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+tasks.named("preBuild") {
+    dependsOn("copySharedFlows", "copySharedDatasets")
+}
+
 fun cortexKernelVersion(): String =
     (rootProject.findProperty("cortexKernelVersion") as String?)
         ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")

@@ -1,0 +1,8 @@
+{
+  "flow": "lifecycle_load_unload",
+  "tag": "auto",
+  "steps": [
+    { "step": "lifecycle.load_model",   "params": { "backend": "cpu" } },
+    { "step": "lifecycle.unload_model" }
+  ]
+}
