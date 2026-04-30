@@ -1,0 +1,17 @@
+{
+  "flow": "tool_chained",
+  "tag": "auto",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm" },
+  "steps": [
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up" },
+    { "step": "connector.create_conversation", "params": { "system_prompt": "You are a helpful assistant. Use tools when appropriate." } },
+    { "step": "tooluse.send_with_tools", "params": { "prompt": "What is the weather and local time in New York?", "tools": "get_weather,get_time" } },
+    { "step": "tooluse.assert_tool_called" },
+    { "step": "tooluse.validate_tool_call_json", "params": { "required_args": "location" } },
+    { "step": "tooluse.inject_tool_result" },
+    { "step": "tooluse.inject_tool_result" },
+    { "step": "connector.assert_not_empty" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}

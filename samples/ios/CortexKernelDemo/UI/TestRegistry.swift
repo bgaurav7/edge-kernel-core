@@ -4,6 +4,7 @@ struct TestRegistry {
         ModelLifecycleTest(),
         ConnectorTest(),
         BackendTest(),
+        ToolUseTest(),
         // MemoryTest(),      ← added by future epic
     ]
 

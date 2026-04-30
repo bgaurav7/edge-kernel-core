@@ -1,0 +1,16 @@
+{
+  "flow": "tool_failure",
+  "tag": "auto",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm" },
+  "steps": [
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up" },
+    { "step": "connector.create_conversation", "params": { "system_prompt": "You are a helpful assistant. Use tools when appropriate.", "max_tokens": 512, "temperature": 0.2 } },
+    { "step": "tooluse.send_with_tools", "params": { "prompt": "What is the weather in Paris?", "tools": "get_weather" } },
+    { "step": "tooluse.assert_tool_called" },
+    { "step": "tooluse.assert_correct_tool", "params": { "tool": "get_weather" } },
+    { "step": "tooluse.inject_tool_failure", "params": { "error_message": "Weather service unavailable" } },
+    { "step": "connector.assert_not_empty" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}
