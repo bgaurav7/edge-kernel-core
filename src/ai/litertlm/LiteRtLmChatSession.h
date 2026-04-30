@@ -2,9 +2,9 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtChatMapping.h"
-#include "LiteRtEngine.h"
-#include "LiteRtEngineLease.h"
+#include "LiteRtLmChatMapping.h"
+#include "LiteRtLmEngine.h"
+#include "LiteRtLmEngineLease.h"
 #include "LiteRtLmHistoryTracker.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
@@ -35,7 +35,7 @@ namespace cortexkernel::litertlm {
 // run_completion or reset during the wait phase.
 class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSession> {
  public:
-  explicit LiteRtLmChatSession(std::shared_ptr<LiteRtEngine> engine);
+  explicit LiteRtLmChatSession(std::shared_ptr<LiteRtLmEngine> engine);
 
   LiteRtLmChatSession(const LiteRtLmChatSession&) = delete;
   LiteRtLmChatSession& operator=(const LiteRtLmChatSession&) = delete;
@@ -98,8 +98,8 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   static com::cortexswarm::cortexkernel::core::InferenceResult errorResult(
       const std::string& message);
 
-  std::shared_ptr<LiteRtEngine> engine_;
-  std::optional<LiteRtEngineLease> lease_;
+  std::shared_ptr<LiteRtLmEngine> engine_;
+  std::optional<LiteRtLmEngineLease> lease_;
   std::unique_ptr<::litert::lm::Conversation> conv_;
   LiteRtLmHistoryTracker tracker_;
   SettingsSnapshot last_settings_;

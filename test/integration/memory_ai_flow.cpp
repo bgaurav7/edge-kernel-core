@@ -1,11 +1,11 @@
 #include <cortexkernel/memory/inmemory/Memory.h>
 #include <doctest/doctest.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
 
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtEmbedding.h"
+#include "LiteRtLmEmbedding.h"
 #endif
 
 #include <vector>
@@ -14,11 +14,11 @@ namespace memory_ns = cortexkernel::memory::inmemory;
 namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
 namespace lime_core = com::cortexswarm::cortexkernel::core;
 
-TEST_CASE("Memory and LiteRtSettings types coexist") {
+TEST_CASE("Memory and LiteRtLmSettings types coexist") {
   // MAIN_ONLY bindings from two different modules must be simultaneously
   // usable by client code that links a single Core library.
   const auto mem = memory_ns::Memory::make("cross-module");
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = "/tmp/model.task";
 
   CHECK(mem->greet(memory_ns::LanguageCode::EN) == "Hello, cross-module!");
@@ -51,11 +51,11 @@ TEST_CASE("Embedding placeholder as std::vector<float> round-trips through Memor
 }
 
 #ifdef CK_WITH_LITERTLM
-TEST_CASE("LiteRtEmbedding stub is safe alongside Memory") {
+TEST_CASE("LiteRtLmEmbedding stub is safe alongside Memory") {
   const auto mem = memory_ns::Memory::make("embed-test");
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = "/tmp/fake.task";
-  auto emb = lime_ai::LiteRtEmbedding::make("stub", settings);
+  auto emb = lime_ai::LiteRtLmEmbedding::make("stub", settings);
 
   CHECK(mem->greet(memory_ns::LanguageCode::EN) == "Hello, embed-test!");
   // Stub EmbeddingSession always returns empty; verify no crash.

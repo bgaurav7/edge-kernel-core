@@ -78,7 +78,7 @@ android {
     }
 }
 
-val syncLiteRtRuntimeDeps by tasks.registering(Sync::class) {
+val syncLiteRtLmRuntimeDeps by tasks.registering(Sync::class) {
     val liteRtLmRoot = rootProject.file("../../third_party/litert_lm/LiteRT-LM-0.10.2")
     val outRoot = layout.buildDirectory.dir("litert-jni-libs")
     into(outRoot)
@@ -125,7 +125,7 @@ val syncLiteRtRuntimeDeps by tasks.registering(Sync::class) {
 }
 
 tasks.named("preBuild") {
-    dependsOn(syncLiteRtRuntimeDeps)
+    dependsOn(syncLiteRtLmRuntimeDeps)
 }
 
 kotlin {

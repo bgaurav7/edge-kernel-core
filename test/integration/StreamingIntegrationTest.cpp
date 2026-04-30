@@ -2,9 +2,9 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtChatCompletion.h"
+#include "LiteRtLmChatCompletion.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
@@ -85,10 +85,10 @@ TEST_CASE("Streaming — on_chunk fires at least once") {
     return;
   }
 
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtAccelerator::CPU;
-  auto cc = lime_ai::LiteRtChatCompletion::make("gemma-4-E2B-it", settings);
+  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
 
   StreamResult r;
   cc->run_completion_streaming(
@@ -112,10 +112,10 @@ TEST_CASE("Streaming — on_complete fires exactly once, on_error zero times") {
     return;
   }
 
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtAccelerator::CPU;
-  auto cc = lime_ai::LiteRtChatCompletion::make("gemma-4-E2B-it", settings);
+  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
 
   StreamResult r;
   cc->run_completion_streaming(
@@ -137,10 +137,10 @@ TEST_CASE("Streaming — accumulated text matches blocking result") {
     return;
   }
 
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtAccelerator::CPU;
-  auto cc = lime_ai::LiteRtChatCompletion::make("gemma-4-E2B-it", settings);
+  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
 
   lime_core::ExecutionSettings exec;
   exec.max_tokens = 64;
@@ -173,9 +173,9 @@ TEST_CASE("Streaming — empty history fires on_error") {
     return;
   }
 
-  lime_ai::LiteRtSettings settings;
+  lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
-  auto cc = lime_ai::LiteRtChatCompletion::make("test", settings);
+  auto cc = lime_ai::LiteRtLmChatCompletion::make("test", settings);
 
   StreamResult r;
   cc->run_completion_streaming(

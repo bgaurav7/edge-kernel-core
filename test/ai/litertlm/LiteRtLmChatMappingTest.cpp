@@ -2,7 +2,7 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtChatMapping.h"
+#include "LiteRtLmChatMapping.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
@@ -36,11 +36,11 @@ ck_core::ChatMessage makeMsg(ck_core::ChatRole role, const std::string& text) {
 
 }  // namespace
 
-TEST_SUITE("LiteRtChatMapping — offline unit tests") {
+TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
 
   TEST_CASE("single TEXT part → string content") {
     auto msg = makeMsg(ck_core::ChatRole::USER, "hello");
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "user");
     CHECK(json["content"] == "hello");
     CHECK(json["content"].is_string());
@@ -56,26 +56,26 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     p2.text = "world";
     msg.parts = {p1, p2};
 
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["content"] == "hello world");
     CHECK(json["content"].is_string());
   }
 
   TEST_CASE("ASSISTANT role → model role string") {
     auto msg = makeMsg(ck_core::ChatRole::ASSISTANT, "hi");
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "model");
   }
 
   TEST_CASE("SYSTEM role → system role string") {
     auto msg = makeMsg(ck_core::ChatRole::SYSTEM, "be helpful");
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "system");
   }
 
   TEST_CASE("USER role → user role string") {
     auto msg = makeMsg(ck_core::ChatRole::USER, "question");
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "user");
   }
 
@@ -175,7 +175,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     tr.result = R"({"temperature": "72", "unit": "F"})";
     msg.tool_results = {tr};
 
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
     REQUIRE(json["content"].is_object());
     CHECK(json["content"]["name"] == "get_weather");
@@ -192,7 +192,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     tr.result = "Hello, world!";
     msg.tool_results = {tr};
 
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
     REQUIRE(json["content"].is_object());
     CHECK(json["content"]["name"] == "say_hello");
@@ -210,7 +210,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     tr2.result = R"({"time": "12:00"})";
     msg.tool_results = {tr1, tr2};
 
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
     REQUIRE(json["content"].is_array());
     REQUIRE(json["content"].size() == 2);
@@ -220,7 +220,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     CHECK(json["content"][1]["response"]["time"] == "12:00");
   }
 
-  TEST_CASE("BuildLiteRtPreface — injects prior turns verbatim") {
+  TEST_CASE("BuildLiteRtLmPreface — injects prior turns verbatim") {
     ck_core::ExecutionSettings settings;
     std::vector<ck_core::ChatMessage> history = {
         makeMsg(ck_core::ChatRole::SYSTEM, "you are helpful"),
@@ -229,7 +229,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
         makeMsg(ck_core::ChatRole::USER, "final"),
     };
     // last_idx = 3 → inject history[0..2] into preface
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 3);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 3);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.messages.size() == 3);
     CHECK(jp.messages[0]["role"] == "system");
@@ -238,10 +238,10 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     CHECK(jp.messages[2]["role"] == "model");
   }
 
-  TEST_CASE("BuildLiteRtPreface — zero prefaceCount → empty preface messages") {
+  TEST_CASE("BuildLiteRtLmPreface — zero prefaceCount → empty preface messages") {
     ck_core::ExecutionSettings settings;
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hello")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     CHECK(jp.messages.empty());
   }
@@ -255,7 +255,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     tr.is_error = true;
     msg.tool_results = {tr};
 
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
     REQUIRE(json["content"].is_object());
     CHECK(json["content"]["name"] == "get_weather");
@@ -272,7 +272,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     tr.is_error = true;
     msg.tool_results = {tr};
 
-    auto json = ck_lm::ToLiteRtMessage(msg);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
     REQUIRE(json["content"].is_object());
     CHECK(json["content"]["name"] == "compute");
@@ -280,59 +280,59 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     CHECK(json["content"]["response"]["result"] == "division by zero");
   }
 
-  TEST_CASE("BuildLiteRtPreface — ToolChoice NONE sets extra_context.tool_choice=none") {
+  TEST_CASE("BuildLiteRtLmPreface — ToolChoice NONE sets extra_context.tool_choice=none") {
     ck_core::ExecutionSettings settings;
     settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::NONE);
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.extra_context.is_object());
     CHECK(jp.extra_context["tool_choice"] == "none");
   }
 
-  TEST_CASE("BuildLiteRtPreface — ToolChoice REQUIRED sets extra_context.tool_choice=required") {
+  TEST_CASE("BuildLiteRtLmPreface — ToolChoice REQUIRED sets extra_context.tool_choice=required") {
     ck_core::ExecutionSettings settings;
     settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::REQUIRED);
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.extra_context.is_object());
     CHECK(jp.extra_context["tool_choice"] == "required");
     CHECK(!jp.extra_context.contains("tool_choice_function"));
   }
 
-  TEST_CASE("BuildLiteRtPreface — ToolChoice REQUIRED with forced name sets tool_choice_function") {
+  TEST_CASE("BuildLiteRtLmPreface — ToolChoice REQUIRED with forced name sets tool_choice_function") {
     ck_core::ExecutionSettings settings;
     settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::REQUIRED,
                                                std::optional<std::string>("get_weather"));
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.extra_context.is_object());
     CHECK(jp.extra_context["tool_choice"] == "required");
     CHECK(jp.extra_context["tool_choice_function"] == "get_weather");
   }
 
-  TEST_CASE("BuildLiteRtPreface — ToolChoice AUTO sets extra_context.tool_choice=auto") {
+  TEST_CASE("BuildLiteRtLmPreface — ToolChoice AUTO sets extra_context.tool_choice=auto") {
     ck_core::ExecutionSettings settings;
     settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::AUTO);
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.extra_context.is_object());
     CHECK(jp.extra_context["tool_choice"] == "auto");
   }
 
-  TEST_CASE("BuildLiteRtPreface — no ToolChoice → empty extra_context") {
+  TEST_CASE("BuildLiteRtLmPreface — no ToolChoice → empty extra_context") {
     ck_core::ExecutionSettings settings;
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.extra_context.is_object());
     CHECK(!jp.extra_context.contains("tool_choice"));
   }
 
-  TEST_CASE("BuildLiteRtPreface — tools emitted as {type:function,function:{...}} for Gemma4") {
+  TEST_CASE("BuildLiteRtLmPreface — tools emitted as {type:function,function:{...}} for Gemma4") {
     ck_core::ToolParameter locParam;
     locParam.name = "location";
     locParam.description = "City name";
@@ -348,7 +348,7 @@ TEST_SUITE("LiteRtChatMapping — offline unit tests") {
     settings.tools = {weatherTool};
 
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtPreface(history, settings, 0);
+    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
 
     REQUIRE(jp.tools.is_array());

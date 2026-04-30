@@ -1,4 +1,4 @@
-#include "LiteRtStreamingContext.h"
+#include "LiteRtLmStreamingContext.h"
 
 #ifdef CK_WITH_LITERTLM
 
@@ -8,11 +8,11 @@
 
 namespace cortexkernel::litertlm {
 
-LiteRtStreamingContext::LiteRtStreamingContext(
+LiteRtLmStreamingContext::LiteRtLmStreamingContext(
     std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener)
     : listener_(std::move(listener)) {}
 
-void LiteRtStreamingContext::on_litert_chunk(
+void LiteRtLmStreamingContext::on_litert_chunk(
     absl::StatusOr<::litert::lm::Message> chunk) {
   if (terminated_.load() || cancelled_.load()) return;
 
@@ -75,7 +75,7 @@ void LiteRtStreamingContext::on_litert_chunk(
   listener_->on_chunk(sc);
 }
 
-void LiteRtStreamingContext::on_wait_complete(absl::Status wait_status) {
+void LiteRtLmStreamingContext::on_wait_complete(absl::Status wait_status) {
   if (terminated_.load()) return;
 
   if (!wait_status.ok()) {
@@ -87,26 +87,26 @@ void LiteRtStreamingContext::on_wait_complete(absl::Status wait_status) {
   fire_complete();
 }
 
-void LiteRtStreamingContext::cancel() {
+void LiteRtLmStreamingContext::cancel() {
   cancelled_.store(true);
   fire_error("streaming cancelled");
 }
 
-bool LiteRtStreamingContext::is_cancelled() const noexcept {
+bool LiteRtLmStreamingContext::is_cancelled() const noexcept {
   return cancelled_.load();
 }
 
-bool LiteRtStreamingContext::is_terminated() const noexcept {
+bool LiteRtLmStreamingContext::is_terminated() const noexcept {
   return terminated_.load();
 }
 
-void LiteRtStreamingContext::fire_complete() {
+void LiteRtLmStreamingContext::fire_complete() {
   bool expected = false;
   if (!terminated_.compare_exchange_strong(expected, true)) return;
   listener_->on_complete(std::nullopt);
 }
 
-void LiteRtStreamingContext::fire_error(const std::string& message) {
+void LiteRtLmStreamingContext::fire_error(const std::string& message) {
   bool expected = false;
   if (!terminated_.compare_exchange_strong(expected, true)) return;
   listener_->on_error(message);

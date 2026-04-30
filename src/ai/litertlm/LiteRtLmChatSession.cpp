@@ -2,7 +2,7 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtStreamingContext.h"
+#include "LiteRtLmStreamingContext.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
@@ -72,7 +72,7 @@ std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
   return h;
 }
 
-LiteRtLmChatSession::LiteRtLmChatSession(std::shared_ptr<LiteRtEngine> engine)
+LiteRtLmChatSession::LiteRtLmChatSession(std::shared_ptr<LiteRtLmEngine> engine)
     : engine_(std::move(engine)) {}
 
 absl::Status LiteRtLmChatSession::ensureLease() {
@@ -107,7 +107,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   tracker_.reset();
 
   auto sc = buildSessionConfig(settings);
-  auto preface_obj = BuildLiteRtPreface(preface, settings, preface.size());
+  auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
 
   auto cfg = ::litert::lm::ConversationConfig::Builder()
                  .SetSessionConfig(sc)
@@ -217,7 +217,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
     }
   }
 
-  auto response = conv_->SendMessage(ToLiteRtMessage(history.back()));
+  auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()));
   if (!response.ok()) {
     conv_.reset();
     tracker_.reset();
@@ -236,7 +236,7 @@ void LiteRtLmChatSession::run_completion_streaming(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
     std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener) {
-  auto context = std::make_shared<LiteRtStreamingContext>(listener);
+  auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
   auto session = shared_from_this();
 
   std::thread([session, context, history, settings]() mutable {
@@ -279,7 +279,7 @@ void LiteRtLmChatSession::run_completion_streaming(
       if (context->is_cancelled()) return;
 
       auto status = session->conv_->SendMessageAsync(
-          ToLiteRtMessage(history.back()),
+          ToLiteRtLmMessage(history.back()),
           [context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
             context->on_litert_chunk(std::move(chunk));
           });

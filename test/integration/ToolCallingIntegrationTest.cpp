@@ -2,9 +2,9 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtChatCompletion.h"
+#include "LiteRtLmChatCompletion.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
@@ -84,12 +84,12 @@ static ck_core::ToolDefinition makeWeatherTool() {
   return tool;
 }
 
-static std::shared_ptr<ck_lm::LiteRtChatCompletion> makeConnector() {
-  ck_lm::LiteRtChatCompletion::Config cfg;
+static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector() {
+  ck_lm::LiteRtLmChatCompletion::Config cfg;
   cfg.modelId = "gemma-4-E2B-it";
   cfg.engineConfig.modelPath = modelPath();
-  cfg.engineConfig.accelerator = ck_ai::LiteRtAccelerator::CPU;
-  return std::make_shared<ck_lm::LiteRtChatCompletion>(cfg);
+  cfg.engineConfig.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
+  return std::make_shared<ck_lm::LiteRtLmChatCompletion>(cfg);
 }
 
 }  // namespace

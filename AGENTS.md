@@ -2,7 +2,7 @@
 
 ## Project Summary
 
-CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules include `Kernel`, `Memory`, and LiteRT-LM connectors (`LiteRtChatCompletion`, `LiteRtTextGeneration`, `LiteRtEmbedding`) with a still-evolving runtime surface; the roadmap targets a fuller AgentRuntime + LiteRT on-device inference pipeline.
+CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules include `Kernel`, `Memory`, and LiteRT-LM connectors (`LiteRtLmChatCompletion`, `LiteRtLmTextGeneration`, `LiteRtLmEmbedding`) with a still-evolving runtime surface; the roadmap targets a fuller AgentRuntime + LiteRT on-device inference pipeline.
 
 ---
 
@@ -13,7 +13,7 @@ cortexkernel/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
 │   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
-│   └── ai/litertlm/LiteRt.lime
+│   └── ai/litertlm/LiteRtLm.lime
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
 │   ├── core/kernel/            # CortexKernel library: CortexKernelImpl.cpp
 │   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
@@ -47,7 +47,7 @@ cortexkernel/
 |---|---|
 | Kernel C++ impl | `src/core/kernel/CortexKernelImpl.cpp` |
 | Memory C++ impl | `src/memory/inmemory/MemoryImpl.cpp` |
-| LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtChatCompletion.cpp` |
+| LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |

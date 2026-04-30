@@ -4,7 +4,7 @@
 
 #include <doctest/doctest.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
 
@@ -18,21 +18,21 @@
 namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
 namespace lime_core = com::cortexswarm::cortexkernel::core;
 
-// ── LiteRtSettings ──────────────────────────────────────────────────────────
-static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::model_path), std::string>,
+// ── LiteRtLmSettings ──────────────────────────────────────────────────────────
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtLmSettings::model_path), std::string>,
               "model_path must be std::string");
-static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::allow_fallback), bool>,
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtLmSettings::allow_fallback), bool>,
               "allow_fallback must be bool");
-static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::enable_vision), bool>,
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtLmSettings::enable_vision), bool>,
               "enable_vision must be bool");
-static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::normalize_embeddings), bool>,
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtLmSettings::normalize_embeddings), bool>,
               "normalize_embeddings must be bool");
-static_assert(std::is_same_v<decltype(lime_ai::LiteRtSettings::wait_timeout_seconds), int32_t>,
+static_assert(std::is_same_v<decltype(lime_ai::LiteRtLmSettings::wait_timeout_seconds), int32_t>,
               "wait_timeout_seconds must be int32_t");
 static_assert(
-    std::is_same_v<decltype(lime_ai::LiteRtSettings::tool_result_format),
-                   std::optional<lime_ai::LiteRtToolResultFormat>>,
-    "tool_result_format must be std::optional<LiteRtToolResultFormat>");
+    std::is_same_v<decltype(lime_ai::LiteRtLmSettings::tool_result_format),
+                   std::optional<lime_ai::LiteRtLmToolResultFormat>>,
+    "tool_result_format must be std::optional<LiteRtLmToolResultFormat>");
 
 // ── ExecutionSettings ───────────────────────────────────────────────────────
 static_assert(std::is_same_v<decltype(lime_core::ExecutionSettings::temperature), float>,
@@ -50,8 +50,8 @@ static_assert(
 
 // ── Runtime checks ──────────────────────────────────────────────────────────
 
-TEST_CASE("Gluecodium boundary — LiteRtSettings fields are default-initialized") {
-  lime_ai::LiteRtSettings s;
+TEST_CASE("Gluecodium boundary — LiteRtLmSettings fields are default-initialized") {
+  lime_ai::LiteRtLmSettings s;
   CHECK(s.model_path.empty());
   CHECK(s.allow_fallback == true);
   CHECK_FALSE(s.tool_result_format.has_value());

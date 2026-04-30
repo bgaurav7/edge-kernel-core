@@ -1,6 +1,6 @@
 #include <memory/version.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
@@ -24,32 +24,32 @@
 #include <mutex>
 #include <optional>
 
-#include "LiteRtChatCompletion.h"
-#include "LiteRtEmbedding.h"
-#include "LiteRtEnginePool.h"
-#include "LiteRtTextGeneration.h"
+#include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmEmbedding.h"
+#include "LiteRtLmEnginePool.h"
+#include "LiteRtLmTextGeneration.h"
 
 namespace {
 
-com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator parseAccelerator(
+com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
     const std::string& s) {
-  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator;
+  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   if (s == "gpu") {
-    return LiteRtAccelerator::GPU;
+    return LiteRtLmAccelerator::GPU;
   }
   if (s == "npu") {
-    return LiteRtAccelerator::NPU;
+    return LiteRtLmAccelerator::NPU;
   }
   if (s == "auto") {
-    return LiteRtAccelerator::AUTO;
+    return LiteRtLmAccelerator::AUTO;
   }
-  return LiteRtAccelerator::CPU;
+  return LiteRtLmAccelerator::CPU;
 }
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  cxxopts::Options options(*argv, "CortexKernel LiteRt smoke utility");
+  cxxopts::Options options(*argv, "CortexKernel LiteRtLm smoke utility");
   std::string mode = "chat";
   std::string modelPath =
       "third_party/models/litert-community__gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm";
@@ -86,11 +86,11 @@ int main(int argc, char* argv[]) {
   const auto acc = parseAccelerator(accelerator);
 
   if (mode == "chat") {
-    cortexkernel::litertlm::LiteRtChatCompletion::Config cfg;
+    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     namespace core = com::cortexswarm::cortexkernel::core;
 
@@ -163,11 +163,11 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "generate") {
-    cortexkernel::litertlm::LiteRtTextGeneration::Config cfg;
+    cortexkernel::litertlm::LiteRtLmTextGeneration::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtTextGeneration>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
     com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation(prompt, settings);
     if (result.text.empty()) {
@@ -179,12 +179,12 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "embed") {
-    cortexkernel::litertlm::LiteRtEmbedding::Config cfg;
+    cortexkernel::litertlm::LiteRtLmEmbedding::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.sessionConfig.modelPath = modelPath;
     cfg.sessionConfig.accelerator = acc;
     cfg.sessionConfig.embeddingDimension = 256;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtEmbedding>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmEmbedding>(cfg);
     const auto vector = connector->generate_embedding(prompt);
     if (vector.empty()) {
       std::cerr << "FAIL: empty embedding\n";
@@ -206,13 +206,13 @@ int main(int argc, char* argv[]) {
 
     namespace ck = cortexkernel::litertlm;
 
-    ck::LiteRtEnginePoolConfig poolCfg;
+    ck::LiteRtLmEnginePoolConfig poolCfg;
     poolCfg.maxLoadedModels = 2;
 
-    auto pool = std::make_shared<ck::LiteRtEnginePool>(poolCfg);
+    auto pool = std::make_shared<ck::LiteRtLmEnginePool>(poolCfg);
 
-    ck::LiteRtEngineKey keyA{modelPath, acc, false, false};
-    ck::LiteRtEngineKey keyB{modelBPath, acc, false, false};
+    ck::LiteRtLmEngineKey keyA{modelPath, acc, false, false};
+    ck::LiteRtLmEngineKey keyB{modelBPath, acc, false, false};
     ck::EngineConfig cfgA;
     cfgA.modelPath = modelPath;
     cfgA.accelerator = acc;
@@ -223,8 +223,8 @@ int main(int argc, char* argv[]) {
     std::cout << "[pool] Loading model-a (" << accelerator << ")...\n";
     std::cout << "[pool] Loading model-b (" << accelerator << ")...\n";
 
-    absl::StatusOr<ck::LiteRtEngineLease> leaseA{absl::UnknownError("init")};
-    absl::StatusOr<ck::LiteRtEngineLease> leaseB{absl::UnknownError("init")};
+    absl::StatusOr<ck::LiteRtLmEngineLease> leaseA{absl::UnknownError("init")};
+    absl::StatusOr<ck::LiteRtLmEngineLease> leaseB{absl::UnknownError("init")};
     std::thread tA([&]() { leaseA = pool->acquireEngine(keyA, cfgA); });
     std::thread tB([&]() { leaseB = pool->acquireEngine(keyB, cfgB); });
     tA.join();
@@ -245,24 +245,24 @@ int main(int argc, char* argv[]) {
     std::cout << "[pool] Releasing model-a lease...\n";
     leaseA = absl::UnknownError("released");  // destroy lease via assignment
     std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtEngineState::IDLE ? "IDLE" : "OTHER")
+              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::IDLE ? "IDLE" : "OTHER")
               << "\n";
     std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtEngineState::LOADED ? "LOADED" : "OTHER")
+              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED ? "LOADED" : "OTHER")
               << "\n";
 
     std::cout << "[pool] Triggering idle eviction...\n";
     pool->evictAllIdle();
     std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtEngineState::UNLOADED ? "UNLOADED"
+              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED ? "UNLOADED"
                                                                               : "OTHER")
               << "\n";
     std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtEngineState::LOADED ? "LOADED" : "OTHER")
+              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED ? "LOADED" : "OTHER")
               << "\n";
 
-    bool pass = pool->engineState(keyA) == ck::LiteRtEngineState::UNLOADED &&
-                pool->engineState(keyB) == ck::LiteRtEngineState::LOADED;
+    bool pass = pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED &&
+                pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED;
     if (!pass) {
       std::cerr << "FAIL: unexpected pool state\n";
       return 1;
@@ -279,11 +279,11 @@ int main(int argc, char* argv[]) {
 #else
     namespace core = com::cortexswarm::cortexkernel::core;
 
-    cortexkernel::litertlm::LiteRtChatCompletion::Config cfg;
+    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     core::ChatMessage userMsg;
     userMsg.role = core::ChatRole::USER;
@@ -387,11 +387,11 @@ int main(int argc, char* argv[]) {
 #else
     namespace core = com::cortexswarm::cortexkernel::core;
 
-    cortexkernel::litertlm::LiteRtChatCompletion::Config cfg;
+    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
     cfg.modelId = "gemma-4-E2B-it";
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     // Register a weather tool
     core::ToolParameter locParam;

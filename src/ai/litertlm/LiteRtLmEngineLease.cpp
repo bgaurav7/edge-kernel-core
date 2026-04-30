@@ -1,26 +1,26 @@
-#include "LiteRtEngineLease.h"
+#include "LiteRtLmEngineLease.h"
 
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtEnginePool.h"
+#include "LiteRtLmEnginePool.h"
 
 namespace cortexkernel::litertlm {
 
-LiteRtEngineLease::LiteRtEngineLease(LiteRtEngineEntry* entry, LiteRtEnginePool* pool)
+LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineEntry* entry, LiteRtLmEnginePool* pool)
     : entry_(entry), pool_(pool) {}
 
-LiteRtEngineLease::~LiteRtEngineLease() {
+LiteRtLmEngineLease::~LiteRtLmEngineLease() {
   if (entry_ && pool_) {
     pool_->releaseLease(entry_);
   }
 }
 
-LiteRtEngineLease::LiteRtEngineLease(LiteRtEngineLease&& other) noexcept
+LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineLease&& other) noexcept
     : entry_(other.entry_), pool_(other.pool_) {
   other.entry_ = nullptr;
   other.pool_ = nullptr;
 }
 
-LiteRtEngineLease& LiteRtEngineLease::operator=(LiteRtEngineLease&& other) noexcept {
+LiteRtLmEngineLease& LiteRtLmEngineLease::operator=(LiteRtLmEngineLease&& other) noexcept {
   if (this != &other) {
     if (entry_ && pool_) {
       pool_->releaseLease(entry_);
@@ -33,11 +33,11 @@ LiteRtEngineLease& LiteRtEngineLease::operator=(LiteRtEngineLease&& other) noexc
   return *this;
 }
 
-::litert::lm::Engine* LiteRtEngineLease::engine() const {
+::litert::lm::Engine* LiteRtLmEngineLease::engine() const {
   return entry_ ? entry_->engine.get() : nullptr;
 }
 
-bool LiteRtEngineLease::valid() const { return entry_ != nullptr && entry_->engine != nullptr; }
+bool LiteRtLmEngineLease::valid() const { return entry_ != nullptr && entry_->engine != nullptr; }
 
 }  // namespace cortexkernel::litertlm
 

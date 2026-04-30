@@ -1,0 +1,19 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package com.cortexswarm.cortexkernel.ai.litertlm
+
+import com.cortexswarm.cortexkernel.core.ChatCompletionConnector
+import com.cortexswarm.cortexkernel.core.TextGenerationConnector
+import com.cortexswarm.cortexkernel.core.EmbeddingConnector
+
+class LiteRtLmChatCompletion: ChatCompletionConnector {
+    constructor make(modelId: String, settings: LiteRtLmSettings)
+}
+
+class LiteRtLmTextGeneration: TextGenerationConnector {
+    constructor make(modelId: String, settings: LiteRtLmSettings)
+}
+
+class LiteRtLmEmbedding: EmbeddingConnector {
+    constructor make(modelId: String, settings: LiteRtLmSettings)
+}

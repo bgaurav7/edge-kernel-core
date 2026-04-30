@@ -1,6 +1,6 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 
 #include <memory>
 #include <string>
@@ -11,15 +11,15 @@ namespace cortexkernel::litertlm {
 struct EmbeddingSessionConfig {
   std::string modelPath;
   int embeddingDimension = 0;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::CPU;
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
   bool allowFallback = true;
 };
 
-class LiteRtEmbeddingSession {
+class LiteRtLmEmbeddingSession {
  public:
-  explicit LiteRtEmbeddingSession(const EmbeddingSessionConfig& config);
-  ~LiteRtEmbeddingSession();
+  explicit LiteRtLmEmbeddingSession(const EmbeddingSessionConfig& config);
+  ~LiteRtLmEmbeddingSession();
 
   std::vector<float> runInference(const std::vector<float>& inputData);
   int outputSize() const;

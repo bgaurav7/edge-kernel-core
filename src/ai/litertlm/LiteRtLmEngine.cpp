@@ -1,0 +1,25 @@
+#include "LiteRtLmEngine.h"
+
+#ifdef CK_WITH_LITERTLM
+
+namespace cortexkernel::litertlm {
+
+LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config)
+    : config_(config),
+      key_(LiteRtLmEngineKey::fromConfig(config)),
+      pool_(std::make_shared<LiteRtLmEnginePool>(LiteRtLmEnginePoolConfig{.maxLoadedModels = 1})) {}
+
+LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config, std::shared_ptr<LiteRtLmEnginePool> pool)
+    : config_(config), key_(LiteRtLmEngineKey::fromConfig(config)), pool_(std::move(pool)) {}
+
+absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEngine::acquireLease() {
+  return pool_->acquireEngine(key_, config_);
+}
+
+void LiteRtLmEngine::preload() { pool_->preloadEngine(key_, config_); }
+
+LiteRtLmEnginePool& LiteRtLmEngine::pool() { return *pool_; }
+
+}  // namespace cortexkernel::litertlm
+
+#endif  // CK_WITH_LITERTLM

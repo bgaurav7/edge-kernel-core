@@ -1,7 +1,7 @@
 #pragma once
 
-#include "LiteRtEngineConfig.h"
-#include "LiteRtEngineLease.h"
+#include "LiteRtLmEngineConfig.h"
+#include "LiteRtLmEngineLease.h"
 
 #ifdef CK_WITH_LITERTLM
 #include "absl/status/status.h"
@@ -22,23 +22,23 @@ namespace cortexkernel::litertlm {
 
 // Lookup key for a pool entry. Two configs with the same model path, accelerator,
 // and modality flags share one Engine instance.
-struct LiteRtEngineKey {
+struct LiteRtLmEngineKey {
   std::string modelPath;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator::CPU;
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
   bool enableVision = false;
   bool enableAudio = false;
 
-  bool operator==(const LiteRtEngineKey&) const noexcept;
+  bool operator==(const LiteRtLmEngineKey&) const noexcept;
 
-  static LiteRtEngineKey fromConfig(const EngineConfig& config);
+  static LiteRtLmEngineKey fromConfig(const EngineConfig& config);
 };
 
-struct LiteRtEngineKeyHash {
-  std::size_t operator()(const LiteRtEngineKey&) const noexcept;
+struct LiteRtLmEngineKeyHash {
+  std::size_t operator()(const LiteRtLmEngineKey&) const noexcept;
 };
 
-enum class LiteRtEngineState {
+enum class LiteRtLmEngineState {
   UNLOADED,   // not in memory
   LOADING,    // creation in progress
   LOADED,     // in memory, refCount >= 1
@@ -46,44 +46,44 @@ enum class LiteRtEngineState {
   EVICTING    // transitioning IDLE → UNLOADED
 };
 
-struct LiteRtEngineEntry {
-  LiteRtEngineKey key;
+struct LiteRtLmEngineEntry {
+  LiteRtLmEngineKey key;
   EngineConfig config;
   std::unique_ptr<::litert::lm::Engine> engine;
-  LiteRtEngineState state = LiteRtEngineState::UNLOADED;
+  LiteRtLmEngineState state = LiteRtLmEngineState::UNLOADED;
   std::atomic<int> refCount{0};
   std::chrono::steady_clock::time_point lastUsed;
   std::shared_future<absl::Status> loadFuture;
   bool pendingEviction = false;
 };
 
-struct LiteRtEnginePoolConfig {
+struct LiteRtLmEnginePoolConfig {
   int maxLoadedModels = 3;
   int idleEvictionSeconds = 300;
   bool evictOnMemoryPressure = true;
 };
 
-class LiteRtEnginePool {
+class LiteRtLmEnginePool {
  public:
   using EngineCreator = std::function<
       absl::StatusOr<std::unique_ptr<::litert::lm::Engine>>(const EngineConfig&)>;
 
-  explicit LiteRtEnginePool(LiteRtEnginePoolConfig config = {});
-  LiteRtEnginePool(LiteRtEnginePoolConfig config, EngineCreator creator);
-  ~LiteRtEnginePool();
+  explicit LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config = {});
+  LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config, EngineCreator creator);
+  ~LiteRtLmEnginePool();
 
   // Acquires a lease — loads if UNLOADED, waits if LOADING, re-uses if IDLE/LOADED.
   // Blocks until engine ready. Returns error if pool at capacity (all in use) or
   // if loading fails.
-  absl::StatusOr<LiteRtEngineLease> acquireEngine(const LiteRtEngineKey& key,
+  absl::StatusOr<LiteRtLmEngineLease> acquireEngine(const LiteRtLmEngineKey& key,
                                                    const EngineConfig& config);
 
   // Starts loading without waiting. No-op if already loading or loaded.
-  void preloadEngine(const LiteRtEngineKey& key, const EngineConfig& config);
+  void preloadEngine(const LiteRtLmEngineKey& key, const EngineConfig& config);
 
   // Explicit eviction. Deferred if refCount > 0 (pendingEviction flag). Waits
   // for load if LOADING, then evicts immediately.
-  void evictEngine(const LiteRtEngineKey& key);
+  void evictEngine(const LiteRtLmEngineKey& key);
 
   // Evict all IDLE engines immediately.
   void evictAllIdle();
@@ -92,20 +92,20 @@ class LiteRtEnginePool {
   void onMemoryPressure();
 
   // State inspection (for monitoring and tests).
-  LiteRtEngineState engineState(const LiteRtEngineKey& key) const;
-  int engineRefCount(const LiteRtEngineKey& key) const;
-  std::vector<LiteRtEngineKey> loadedEngineKeys() const;
+  LiteRtLmEngineState engineState(const LiteRtLmEngineKey& key) const;
+  int engineRefCount(const LiteRtLmEngineKey& key) const;
+  std::vector<LiteRtLmEngineKey> loadedEngineKeys() const;
 
  private:
-  // Called by LiteRtEngineLease destructor.
-  void releaseLease(LiteRtEngineEntry* entry);
+  // Called by LiteRtLmEngineLease destructor.
+  void releaseLease(LiteRtLmEngineEntry* entry);
 
   // Starts an async load for entry. Caller must hold mutex_. Returns shared_future
   // that resolves to load status.
-  std::shared_future<absl::Status> startLoadingLocked(LiteRtEngineEntry* entry);
+  std::shared_future<absl::Status> startLoadingLocked(LiteRtLmEngineEntry* entry);
 
   // Evicts entry; caller must hold mutex_ and entry->state must be IDLE.
-  void evictEntryLocked(LiteRtEngineEntry* entry);
+  void evictEntryLocked(LiteRtLmEngineEntry* entry);
 
   // Evicts LRU IDLE entry if activeCount >= maxLoadedModels.
   void evictLruIfAtCapacityLocked();
@@ -114,17 +114,17 @@ class LiteRtEnginePool {
   int activeEngineCountLocked() const;
 
   // Returns the IDLE entry with the oldest lastUsed, or nullptr if none.
-  LiteRtEngineEntry* findLruIdleEntryLocked() const;
+  LiteRtLmEngineEntry* findLruIdleEntryLocked() const;
 
-  LiteRtEnginePoolConfig config_;
+  LiteRtLmEnginePoolConfig config_;
   EngineCreator creator_;
   mutable std::mutex mutex_;
-  std::unordered_map<LiteRtEngineKey,
-                     std::unique_ptr<LiteRtEngineEntry>,
-                     LiteRtEngineKeyHash>
+  std::unordered_map<LiteRtLmEngineKey,
+                     std::unique_ptr<LiteRtLmEngineEntry>,
+                     LiteRtLmEngineKeyHash>
       entries_;
 
-  friend class LiteRtEngineLease;
+  friend class LiteRtLmEngineLease;
 };
 
 }  // namespace cortexkernel::litertlm

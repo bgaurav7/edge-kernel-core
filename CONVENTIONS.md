@@ -111,7 +111,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 
 ## 6. File Naming
 
-- C++ implementation files: **`PascalCase.cpp`** matching the class name (e.g. `MemoryImpl.cpp`, `LiteRtChatCompletion.cpp`)
+- C++ implementation files: **`PascalCase.cpp`** matching the class name (e.g. `MemoryImpl.cpp`, `LiteRtLmChatCompletion.cpp`)
 - LimeIDL files: **`PascalCase.lime`** matching the Lime class name (e.g. `Memory.lime`)
 - CMake files: **`CMakeLists.txt`** (standard) or **`snake_case.cmake`** for helper modules (e.g. `tools.cmake`)
 - Kotlin generated bindings: **`PascalCase.kt`** (Gluecodium output; do not hand-edit generated files)

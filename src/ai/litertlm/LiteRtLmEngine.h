@@ -1,10 +1,10 @@
 #pragma once
 
-#include "LiteRtEngineConfig.h"
+#include "LiteRtLmEngineConfig.h"
 
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtEnginePool.h"
-#include "LiteRtEngineLease.h"
+#include "LiteRtLmEnginePool.h"
+#include "LiteRtLmEngineLease.h"
 #include "absl/status/statusor.h"
 #include <memory>
 #endif
@@ -12,39 +12,39 @@
 namespace cortexkernel::litertlm {
 
 #ifdef CK_WITH_LITERTLM
-// Thin wrapper around LiteRtEnginePool. Holds a key derived from EngineConfig
+// Thin wrapper around LiteRtLmEnginePool. Holds a key derived from EngineConfig
 // and delegates all lifecycle management to the pool.
 //
-// Multiple LiteRtEngine instances may share one LiteRtEnginePool (same model,
-// different callers). When each caller constructs its own LiteRtEngine with the
+// Multiple LiteRtLmEngine instances may share one LiteRtLmEnginePool (same model,
+// different callers). When each caller constructs its own LiteRtLmEngine with the
 // default constructor, each gets a private pool of maxLoadedModels=1.
-class LiteRtEngine {
+class LiteRtLmEngine {
  public:
   // Default: private pool with capacity 1.
-  explicit LiteRtEngine(const EngineConfig& config);
+  explicit LiteRtLmEngine(const EngineConfig& config);
 
-  LiteRtEngine(const LiteRtEngine&) = delete;
-  LiteRtEngine& operator=(const LiteRtEngine&) = delete;
+  LiteRtLmEngine(const LiteRtLmEngine&) = delete;
+  LiteRtLmEngine& operator=(const LiteRtLmEngine&) = delete;
 
   // Shared pool: use when multiple callers should compete for the same capacity.
-  LiteRtEngine(const EngineConfig& config, std::shared_ptr<LiteRtEnginePool> pool);
+  LiteRtLmEngine(const EngineConfig& config, std::shared_ptr<LiteRtLmEnginePool> pool);
 
   // Acquire a lease for inference. Loads the engine on first call; blocks if
   // currently loading; returns error if pool exhausted or load fails.
-  absl::StatusOr<LiteRtEngineLease> acquireLease();
+  absl::StatusOr<LiteRtLmEngineLease> acquireLease();
 
   // Hint: start loading in the background without waiting.
   void preload();
 
   // Pool access for monitoring and testing.
-  LiteRtEnginePool& pool();
+  LiteRtLmEnginePool& pool();
 
   const EngineConfig& config() const { return config_; }
 
  private:
   EngineConfig config_;
-  LiteRtEngineKey key_;
-  std::shared_ptr<LiteRtEnginePool> pool_;
+  LiteRtLmEngineKey key_;
+  std::shared_ptr<LiteRtLmEnginePool> pool_;
 };
 #endif
 

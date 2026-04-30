@@ -24,9 +24,9 @@ namespace cortexkernel::litertlm {
 // Exactly-once guarantee: on_complete or on_error fires exactly once even if
 // LiteRT-LM fires multiple terminal signals or WaitUntilDone races the
 // empty-message callback.
-class LiteRtStreamingContext {
+class LiteRtLmStreamingContext {
  public:
-  explicit LiteRtStreamingContext(
+  explicit LiteRtLmStreamingContext(
       std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener);
 
   // Called by the SendMessageAsync callback (LiteRT-LM internal thread).

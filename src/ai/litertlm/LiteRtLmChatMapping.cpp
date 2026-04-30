@@ -1,8 +1,8 @@
-#include "LiteRtChatMapping.h"
+#include "LiteRtLmChatMapping.h"
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtUtils.h"
+#include "LiteRtLmUtils.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
@@ -150,13 +150,13 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
 
 }  // namespace
 
-::litert::lm::Preface BuildLiteRtPreface(const std::vector<ChatMessage>& History,
+::litert::lm::Preface BuildLiteRtLmPreface(const std::vector<ChatMessage>& History,
                                         const ExecutionSettings& Settings,
                                         std::size_t prefaceCount) {
   nlohmann::ordered_json Messages = nlohmann::ordered_json::array();
   const std::size_t Limit = std::min(prefaceCount, History.size());
   for (std::size_t I = 0; I < Limit; ++I) {
-    Messages.push_back(ToLiteRtMessage(History[I]));
+    Messages.push_back(ToLiteRtLmMessage(History[I]));
   }
 
   ::litert::lm::JsonPreface Jp;
@@ -186,7 +186,7 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
   return Jp;
 }
 
-Message ToLiteRtMessage(const ChatMessage& Msg) {
+Message ToLiteRtLmMessage(const ChatMessage& Msg) {
   std::string Role;
   switch (Msg.role) {
     case ChatRole::USER:
