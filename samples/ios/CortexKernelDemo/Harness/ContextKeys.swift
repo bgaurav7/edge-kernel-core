@@ -12,4 +12,11 @@ enum ContextKeys {
     static let toolResult           = "tool_result"
     static let toolCallCount        = "tool_call_count"
     static let sideEffectFlag       = "side_effect_flag"
+    // Epic 9 — Accuracy Benchmark
+    static let mmluDataset         = "mmlu_dataset"
+    static let questionResults     = "question_results"
+    static let correctCount        = "correct_count"
+    static let totalCount          = "total_count"
+    static let runningAccuracy     = "running_accuracy"
+    static let lastQuestionResult  = "last_question_result"
 }

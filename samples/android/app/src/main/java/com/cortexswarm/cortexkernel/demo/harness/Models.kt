@@ -7,7 +7,8 @@ import kotlinx.serialization.json.*
 @Serializable
 data class StepDef(
     val step: String,
-    val params: JsonObject? = null
+    val params: JsonObject? = null,
+    @SerialName("repeat_for_dataset") val repeatForDataset: Boolean = false
 ) {
     val paramsMap: Map<String, Any> get() = params?.toAnyMap() ?: emptyMap()
 }

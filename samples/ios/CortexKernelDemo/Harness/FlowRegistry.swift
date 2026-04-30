@@ -58,5 +58,10 @@ actor FlowRegistry {
         register("tooluse.assert_fallback",          AssertFallbackStep())
         register("tooluse.assert_no_side_effect",    AssertNoSideEffectStep())
         register("tooluse.validate_tool_call_json",  ValidateToolCallJsonStep())
+        // Epic 9 — Accuracy Benchmark
+        register("benchmark.load_dataset",           LoadDatasetStep())
+        register("benchmark.answer_mcq",             AnswerMcqStep())
+        register("benchmark.score_accuracy",         ScoreAnswerStep())
+        register("benchmark.assert_accuracy_above",  AssertAccuracyAboveStep())
     }
 }

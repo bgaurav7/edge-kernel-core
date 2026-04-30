@@ -1,6 +1,10 @@
 package com.cortexswarm.cortexkernel.demo.harness
 
 import com.cortexswarm.cortexkernel.demo.harness.steps.AccumulateMetricsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AnswerMcqStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertAccuracyAboveStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.LoadDatasetStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.ScoreAnswerStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendAvailableStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendUsedStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertConstrainedOutputStep
@@ -80,5 +84,10 @@ object FlowRegistry {
         register("tooluse.assert_fallback",           AssertFallbackStep())
         register("tooluse.assert_no_side_effect",     AssertNoSideEffectStep())
         register("tooluse.validate_tool_call_json",   ValidateToolCallJsonStep())
+        // Epic 9 — Accuracy Benchmark
+        register("benchmark.load_dataset",          LoadDatasetStep())
+        register("benchmark.answer_mcq",            AnswerMcqStep())
+        register("benchmark.score_accuracy",        ScoreAnswerStep())
+        register("benchmark.assert_accuracy_above", AssertAccuracyAboveStep())
     }
 }

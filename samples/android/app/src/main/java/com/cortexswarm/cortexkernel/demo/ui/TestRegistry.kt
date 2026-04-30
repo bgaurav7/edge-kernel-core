@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.ui
 
 import com.cortexswarm.cortexkernel.demo.harness.BaseTest
+import com.cortexswarm.cortexkernel.demo.ui.accuracy.AccuracyTest
 import com.cortexswarm.cortexkernel.demo.ui.backend.BackendTest
 import com.cortexswarm.cortexkernel.demo.ui.connector.ConnectorTest
 import com.cortexswarm.cortexkernel.demo.ui.lifecycle.ModelLifecycleTest
@@ -13,6 +14,7 @@ object TestRegistry {
         ConnectorTest(),
         BackendTest(),
         ToolUseTest(),
+        AccuracyTest(),
         // MemoryTest(),      ← added by future epic
     )
 
