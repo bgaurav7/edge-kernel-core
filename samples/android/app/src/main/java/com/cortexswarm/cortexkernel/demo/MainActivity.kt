@@ -39,7 +39,7 @@ import com.cortexswarm.cortexkernel.demo.ui.MainScreen
 import com.cortexswarm.cortexkernel.demo.ui.ReportScreen
 import com.cortexswarm.cortexkernel.demo.ui.StructuredOutputScreen
 import com.cortexswarm.cortexkernel.demo.ui.TestRegistry
-import com.cortexswarm.cortexkernel.demo.ui.ToolCallingScreen
+import com.cortexswarm.cortexkernel.demo.ui.ChatScreen
 import com.cortexswarm.cortexkernel.demo.ui.vision.VisionScreen
 
 class MainActivity : ComponentActivity() {
@@ -90,7 +90,7 @@ private fun RootScreen() {
     ) { paddingValues ->
         when (selectedTab) {
             0 -> TestsTab(paddingValues)
-            1 -> ToolCallingScreen(modifier = Modifier.padding(paddingValues))
+            1 -> ChatScreen(modifier = Modifier.padding(paddingValues))
             2 -> StructuredOutputScreen(modifier = Modifier.padding(paddingValues))
             3 -> VisionScreen(modifier = Modifier.padding(paddingValues))
         }

@@ -1,16 +1,19 @@
 //
-//  ToolCallingView.swift
+//  ChatView.swift
 //  CortexKernelDemo
 //
-//  Merged Chat + Tool-calling screen. Toggle "Tools" in the nav bar to
-//  enable or disable the weather tool for the current conversation.
+//  Merged Chat + Tool-calling + Audio screen.
+//  - Tap the text field → Send button appears for text input.
+//  - Tap the mic → starts audio recording; tap again (stop icon) → sends audio.
+//  - Toggle "Tools" in the nav bar to enable/disable the weather tool.
 //
 
 import SwiftUI
 
-struct ToolCallingView: View {
-    @StateObject private var viewModel = ToolCallingViewModel()
+struct ChatView: View {
+    @StateObject private var viewModel = ChatViewModel()
     @State private var input = ""
+    @FocusState private var isFieldFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -42,13 +45,35 @@ struct ToolCallingView: View {
                     )
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...4)
-                    .disabled(viewModel.busy)
-                    Button(viewModel.busy ? "…" : "Send") {
-                        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                        input = ""
-                        viewModel.send(text)
+                    .focused($isFieldFocused)
+                    .disabled(viewModel.busy || viewModel.isRecording)
+
+                    // Show Send when field is focused or has text; mic otherwise.
+                    if isFieldFocused || !input.isEmpty {
+                        Button(viewModel.busy ? "…" : "Send") {
+                            let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                            input = ""
+                            isFieldFocused = false
+                            viewModel.send(text)
+                        }
+                        .disabled(
+                            viewModel.busy ||
+                            input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
+                    } else {
+                        Button {
+                            if viewModel.isRecording {
+                                viewModel.stopRecordingAndSend()
+                            } else {
+                                viewModel.startRecording()
+                            }
+                        } label: {
+                            Image(systemName: viewModel.isRecording ? "stop.circle.fill" : "mic.fill")
+                                .font(.title2)
+                                .foregroundStyle(viewModel.isRecording ? .red : .accentColor)
+                        }
+                        .disabled(viewModel.busy)
                     }
-                    .disabled(viewModel.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .padding()
@@ -71,7 +96,7 @@ struct ToolCallingView: View {
     }
 
     @ViewBuilder
-    private func lineView(for line: ToolLine) -> some View {
+    private func lineView(for line: ChatLine) -> some View {
         switch line.tag {
         case "user":
             HStack {
@@ -108,5 +133,5 @@ struct ToolCallingView: View {
 }
 
 #Preview {
-    ToolCallingView()
+    ChatView()
 }

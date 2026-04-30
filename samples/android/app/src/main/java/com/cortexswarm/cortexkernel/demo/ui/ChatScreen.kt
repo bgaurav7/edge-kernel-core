@@ -1,5 +1,9 @@
 package com.cortexswarm.cortexkernel.demo.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,13 +11,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -30,23 +40,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.cortexswarm.cortexkernel.demo.ui.tools.ToolsViewModel
+import com.cortexswarm.cortexkernel.demo.ui.chat.ChatViewModel
 
 private val green = Color(0xFF639922)
 private val orange = Color(0xFFEF9F27)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolCallingScreen(modifier: Modifier = Modifier) {
-    val vm: ToolsViewModel = viewModel()
+fun ChatScreen(modifier: Modifier = Modifier) {
+    val vm: ChatViewModel = viewModel()
     val transcript by vm.transcript.observeAsState("")
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
+    val isRecording by vm.isRecording.observeAsState(false)
     var input by remember { mutableStateOf("") }
+    var isFieldFocused by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) vm.startRecording() }
 
     LaunchedEffect(Unit) { vm.refreshModelStatus() }
 
@@ -94,7 +114,7 @@ fun ToolCallingScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 items(lines) { line ->
-                    TranscriptLine(line)
+                    ChatTranscriptLine(line)
                     Spacer(Modifier.height(4.dp))
                 }
             }
@@ -106,26 +126,59 @@ fun ToolCallingScreen(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.outline
             )
             Spacer(Modifier.height(8.dp))
+
             Row(verticalAlignment = Alignment.Bottom) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { isFieldFocused = it.isFocused },
                     placeholder = {
                         Text(if (toolsEnabled) "Ask about weather…" else "Ask anything…")
                     },
-                    enabled = !busy,
+                    enabled = !busy && !isRecording,
                     maxLines = 4
                 )
                 Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        vm.sendUserMessage(input.trim())
-                        input = ""
-                    },
-                    enabled = !busy && input.isNotBlank()
-                ) {
-                    Text(if (busy) "…" else "Send")
+
+                // Show Send when field is focused or has text; mic button otherwise.
+                if (isFieldFocused || input.isNotBlank()) {
+                    Button(
+                        onClick = {
+                            vm.sendUserMessage(input.trim())
+                            input = ""
+                        },
+                        enabled = !busy && input.isNotBlank()
+                    ) {
+                        Text(if (busy) "…" else "Send")
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            if (isRecording) {
+                                vm.stopRecordingAndSend()
+                            } else {
+                                if (ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    vm.startRecording()
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                        },
+                        enabled = !busy
+                    ) {
+                        Icon(
+                            imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = if (isRecording) "Stop recording" else "Record audio",
+                            modifier = Modifier.size(28.dp),
+                            tint = if (isRecording) MaterialTheme.colorScheme.error
+                                   else MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -133,7 +186,7 @@ fun ToolCallingScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TranscriptLine(line: String) {
+private fun ChatTranscriptLine(line: String) {
     when {
         line.startsWith("You: ") -> {
             Row(modifier = Modifier.fillMaxWidth()) {
