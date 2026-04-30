@@ -6,6 +6,7 @@
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
 
 namespace ck_core = com::cortexswarm::cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
@@ -19,6 +20,32 @@ ck_core::ChatMessage makeMsg(ck_core::ChatRole role, const std::string& text) {
   ck_core::ChatMessage msg;
   msg.role = role;
   msg.parts = {part};
+  return msg;
+}
+
+// Simulates how Android SDKs construct assistant tool-call messages:
+// ContentPart with TEXT type but text NOT set (null/nullopt).
+ck_core::ChatMessage makeToolCallMsg(ck_core::ChatRole role) {
+  ck_core::ContentPart part;
+  part.type = ck_core::ContentPartType::TEXT;
+  // part.text deliberately NOT set (nullopt) — matches Android SDK behavior
+  ck_core::ChatMessage msg;
+  msg.role = role;
+  msg.parts = {part};
+  return msg;
+}
+
+ck_core::ChatMessage makeToolResultMsg(const std::string& name,
+                                       const std::string& result) {
+  ck_core::ContentPart part;
+  part.type = ck_core::ContentPartType::TEXT;
+  ck_core::ChatMessage msg;
+  msg.role = ck_core::ChatRole::TOOL;
+  msg.parts = {part};
+  ck_core::ToolResult tr;
+  tr.name = name;
+  tr.result = result;
+  msg.tool_results = {tr};
   return msg;
 }
 
@@ -165,6 +192,75 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     CHECK(r3.kind == ck_lm::PrefixDiffKind::EXTENSION);
     REQUIRE(r3.newMessages.size() == 1);
     CHECK(r3.newMessages[0].parts[0].text.value_or("") == "turn3");
+  }
+
+  // --- Tool-calling fingerprint tests ---
+
+  TEST_CASE("null text and empty-string text fingerprint identically") {
+    // C++ responseToAssistantMessage sets text="" for tool-call turns.
+    // Android SDK creates ContentPart without setting text (null/nullopt).
+    // Both must produce the same fingerprint so EXTENSION works across the boundary.
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "What is the weather?");
+    auto a_empty_text = makeMsg(R::ASSISTANT, "");     // text set to ""
+    auto a_null_text = makeToolCallMsg(R::ASSISTANT);  // text not set (nullopt)
+
+    t.update({u1, a_empty_text});
+
+    // Incoming uses the null-text variant (as Android would build it) — must EXTEND.
+    auto toolResult = makeToolResultMsg("get_weather", R"({"temp":"72"})");
+    auto r = t.diff({u1, a_null_text, toolResult});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
+  }
+
+  TEST_CASE("tool-call turn: EXTENSION into tool result") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "weather?");
+    auto asst = makeToolCallMsg(R::ASSISTANT);
+    auto tr = makeToolResultMsg("get_weather", R"({"temp":"72"})");
+
+    t.update({u1, asst});
+
+    auto r = t.diff({u1, asst, tr});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
+  }
+
+  TEST_CASE("different tool results fingerprint differently") {
+    // Two TOOL messages from different executions must not be fingerprint-equal,
+    // so a history swap triggers RECREATION rather than a false EXTENSION.
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "weather?");
+    auto asst = makeToolCallMsg(R::ASSISTANT);
+    auto tr1 = makeToolResultMsg("get_weather", R"({"temp":"72"})");
+    auto tr2 = makeToolResultMsg("get_weather", R"({"temp":"85"})");
+
+    t.update({u1, asst, tr1});
+
+    // Incoming replaces tr1 with tr2 — prefix mismatch → RECREATION.
+    auto u2 = makeMsg(R::USER, "and tomorrow?");
+    auto r = t.diff({u1, asst, tr2, u2});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+  }
+
+  TEST_CASE("full tool-call round-trip: user→tool_call→tool_result→answer→user") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "weather?");
+    auto asst_call = makeToolCallMsg(R::ASSISTANT);
+    auto tool_res = makeToolResultMsg("get_weather", R"({"temp":"72"})");
+    auto asst_ans = makeMsg(R::ASSISTANT, "It's 72°F in London.");
+    auto u2 = makeMsg(R::USER, "what about tomorrow?");
+
+    // After turn 1 (model generated tool_call):
+    t.update({u1, asst_call});
+
+    // Turn 2: app sends tool result — must EXTEND.
+    auto r1 = t.diff({u1, asst_call, tool_res});
+    CHECK(r1.kind == ck_lm::PrefixDiffKind::EXTENSION);
+    t.update({u1, asst_call, tool_res, asst_ans});
+
+    // Turn 3: user follows up — must EXTEND.
+    auto r2 = t.diff({u1, asst_call, tool_res, asst_ans, u2});
+    CHECK(r2.kind == ck_lm::PrefixDiffKind::EXTENSION);
   }
 
 }  // TEST_SUITE

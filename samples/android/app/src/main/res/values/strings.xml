@@ -16,4 +16,7 @@
     <string name="chat_status_ready">Ready. Model path: %1$s</string>
     <string name="chat_status_thinking">Running on-device inference…</string>
     <string name="chat_error_no_model">Model missing at %1$s. Copy your .litertlm into the app files directory (e.g. Device File Explorer).</string>
+
+    <string name="menu_tools">Tool Calling</string>
+    <string name="tools_input_hint">Ask about the weather…</string>
 </resources>

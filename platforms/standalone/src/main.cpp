@@ -1,9 +1,19 @@
 #include <memory/version.h>
 
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtSettings.h>
+#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
+#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
+#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 #include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
+#include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
+#include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
+#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
+#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
+#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
+#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
 
 #include <cxxopts.hpp>
 #include <iostream>
@@ -52,7 +62,7 @@ int main(int argc, char* argv[]) {
   options.add_options()
     ("h,help", "Show help")
     ("v,version", "Print the current version number")
-    ("mode", "Mode: chat|generate|embed|pool|stream", cxxopts::value(mode)->default_value("chat"))
+    ("mode", "Mode: chat|generate|embed|pool|stream|tools", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
     ("model-b", "Second model path for --mode pool", cxxopts::value(modelBPath)->default_value(""))
     ("accelerator", "LiteRT backend: cpu|gpu|npu|auto", cxxopts::value(accelerator)->default_value("auto"))
@@ -366,6 +376,120 @@ int main(int argc, char* argv[]) {
       return 1;
     }
     std::cout << "[stream] PASS\n";
+    return 0;
+#endif
+  }
+
+  if (mode == "tools") {
+#ifndef CK_WITH_LITERTLM
+    std::cerr << "FAIL: tools mode requires CK_WITH_LITERTLM build\n";
+    return 1;
+#else
+    namespace core = com::cortexswarm::cortexkernel::core;
+
+    cortexkernel::litertlm::LiteRtChatCompletion::Config cfg;
+    cfg.modelId = "gemma-4-E2B-it";
+    cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
+    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtChatCompletion>(cfg);
+
+    // Register a weather tool
+    core::ToolParameter locParam;
+    locParam.name = "location";
+    locParam.description = "City name, e.g. London";
+    locParam.type = core::ToolParameterType::STRING;
+    locParam.required = true;
+
+    core::ToolDefinition weatherTool;
+    weatherTool.name = "get_weather";
+    weatherTool.description = "Returns current weather for a city.";
+    weatherTool.parameters = {locParam};
+
+    core::ExecutionSettings settings;
+    settings.tools = {weatherTool};
+    settings.max_tokens = 128;
+
+    auto makeUserMsg = [](const std::string& text) {
+      core::ChatMessage msg;
+      msg.role = core::ChatRole::USER;
+      core::ContentPart part;
+      part.type = core::ContentPartType::TEXT;
+      part.text = text;
+      msg.parts = {part};
+      return msg;
+    };
+
+    // Turn 1: expect a tool call
+    std::cout << "[tools] Turn 1: asking about weather in London\n";
+    auto history = std::vector<core::ChatMessage>{makeUserMsg("What is the weather in London?")};
+    auto r1 = connector->run_completion(history, settings);
+
+    if (r1.finish_reason != core::FinishReason::TOOL_CALL) {
+      std::cerr << "FAIL: expected TOOL_CALL, got finish_reason="
+                << static_cast<int>(r1.finish_reason) << "\n";
+      return 1;
+    }
+    if (r1.tool_calls.empty()) {
+      std::cerr << "FAIL: no tool calls in result\n";
+      return 1;
+    }
+    const auto& call = r1.tool_calls[0];
+    std::cout << "[tools] Tool called: " << call.name << "\n";
+    if (call.name != "get_weather") {
+      std::cerr << "FAIL: expected get_weather, got " << call.name << "\n";
+      return 1;
+    }
+
+    // Simulate tool execution
+    std::string toolResultJson = R"({"temperature":"15","unit":"C","condition":"cloudy"})";
+    std::cout << "[tools] Executing tool, result: " << toolResultJson << "\n";
+
+    // Build assistant + tool result turns
+    core::ChatMessage assistantMsg;
+    assistantMsg.role = core::ChatRole::ASSISTANT;
+    core::ContentPart ap;
+    ap.type = core::ContentPartType::TEXT;
+    ap.text = "";
+    assistantMsg.parts = {ap};
+    if (r1.metadata.count("_tool_calls_json")) {
+      assistantMsg.metadata["_tool_calls_json"] = r1.metadata.at("_tool_calls_json");
+    }
+
+    core::ToolResult tr;
+    tr.name = "get_weather";
+    tr.result = toolResultJson;
+    tr.is_error = false;
+
+    core::ChatMessage toolMsg;
+    toolMsg.role = core::ChatRole::TOOL;
+    toolMsg.tool_results = {tr};
+
+    history.push_back(std::move(assistantMsg));
+    history.push_back(std::move(toolMsg));
+
+    // Turn 2: expect natural language response using tool result
+    std::cout << "[tools] Turn 2: sending tool result\n";
+    auto r2 = connector->run_completion(history, settings);
+    std::cout << "[tools] Turn 2 finish_reason=" << static_cast<int>(r2.finish_reason)
+              << " text='" << r2.text << "'\n";
+    for (const auto& tc2 : r2.tool_calls) {
+      std::cout << "[tools] Turn 2 tool_call: " << tc2.name << "(";
+      for (const auto& [k, v] : tc2.arguments) {
+        std::cout << k << "=" << v << " ";
+      }
+      std::cout << ")\n";
+    }
+    if (r2.finish_reason != core::FinishReason::STOP) {
+      std::cerr << "FAIL: expected STOP, got finish_reason="
+                << static_cast<int>(r2.finish_reason) << "\n";
+      return 1;
+    }
+    if (r2.text.empty()) {
+      std::cerr << "FAIL: empty response after tool result\n";
+      return 1;
+    }
+    std::cout << "[tools] Final response: " << r2.text << "\n";
+    std::cout << "[tools] PASS\n";
     return 0;
 #endif
   }

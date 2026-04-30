@@ -19,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace cortexkernel::litertlm {
@@ -55,12 +56,27 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
     float temperature = 0.0f;
     float top_p = 0.0f;
     int max_tokens = 0;
+    std::size_t tools_fingerprint = 0;
+    int tool_choice_mode = -1;
+    std::string forced_tool_name;
 
     bool matches(
         const com::cortexswarm::cortexkernel::core::ExecutionSettings& s) const {
       return temperature == s.temperature && top_p == s.top_p &&
-             max_tokens == s.max_tokens;
+             max_tokens == s.max_tokens &&
+             tools_fingerprint == fingerprintTools(s.tools) &&
+             tool_choice_mode == toolChoiceMode(s.tool_choice) &&
+             forced_tool_name == forcedToolName(s.tool_choice);
     }
+
+    static std::size_t fingerprintTools(
+        const std::vector<com::cortexswarm::cortexkernel::core::ToolDefinition>& tools);
+
+    static int toolChoiceMode(
+        const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc);
+
+    static std::string forcedToolName(
+        const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc);
   };
 
   absl::Status ensureLease();

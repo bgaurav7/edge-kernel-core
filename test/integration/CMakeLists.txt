@@ -11,7 +11,8 @@ add_executable(
   gluecodium_boundary.cpp
   LiteRtEnginePoolIntegrationTest.cpp
   ChatCompletionIntegrationTest.cpp
-  StreamingIntegrationTest.cpp)
+  StreamingIntegrationTest.cpp
+  ToolCallingIntegrationTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 
