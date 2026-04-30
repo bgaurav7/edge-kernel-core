@@ -74,14 +74,14 @@ struct ToolCallingView: View {
                 Spacer()
             }
         case "tool_call":
-            Text("→ \(line.text)")
+            Text("→ Calling \(line.text)")
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color(red: 0.937, green: 0.624, blue: 0.153))
                 .padding(.horizontal, 4)
         case "tool_result":
-            Text("← \(line.text)")
+            Text("← Result: \(line.text)")
                 .font(.caption)
-                .foregroundStyle(.green)
+                .foregroundStyle(Color(red: 0.388, green: 0.600, blue: 0.133))
                 .padding(.horizontal, 4)
         default:
             Text("Error: \(line.text)")

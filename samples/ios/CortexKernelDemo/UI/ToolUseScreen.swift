@@ -220,37 +220,41 @@ struct ToolUseScreen: View {
 
     @ViewBuilder
     private func lineView(for line: ToolLine) -> some View {
-        switch line.tag {
-        case "user":
-            HStack {
-                Spacer()
-                Text(line.text)
-                    .padding(8)
-                    .background(Color.blue.opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            }
-        case "assistant":
-            HStack {
-                Text(line.text)
-                    .padding(8)
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                Spacer()
-            }
-        case "tool_call":
-            Text("-> \(line.text)")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .padding(.horizontal, 4)
-        case "tool_result":
-            Text("<- \(line.text)")
-                .font(.caption)
-                .foregroundStyle(.green)
-                .padding(.horizontal, 4)
-        default:
-            Text("Error: \(line.text)")
-                .foregroundStyle(.red)
-                .padding(.horizontal, 4)
+        HStack(alignment: .top, spacing: 6) {
+            Text(tagLabel(line.tag))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(tagColor(line.tag))
+                .frame(width: 52, alignment: .leading)
+            Text(line.text)
+                .font(tagMono(line.tag)
+                      ? .system(.caption, design: .monospaced)
+                      : .caption)
+                .foregroundStyle(Color.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func tagLabel(_ tag: String) -> String {
+        switch tag {
+        case "user":        return "[You]"
+        case "assistant":   return "[AI]"
+        case "tool_call":   return "[Call]"
+        case "tool_result": return "[Result]"
+        default:            return "[Error]"
+        }
+    }
+
+    private func tagColor(_ tag: String) -> Color {
+        switch tag {
+        case "user":        return Color(red: 0.086, green: 0.396, blue: 0.753)
+        case "assistant":   return Color(red: 0.180, green: 0.490, blue: 0.196)
+        case "tool_call":   return Color(red: 0.902, green: 0.318, blue: 0.0)
+        case "tool_result": return Color(red: 0.961, green: 0.498, blue: 0.090)
+        default:            return .red
+        }
+    }
+
+    private func tagMono(_ tag: String) -> Bool {
+        tag == "tool_call" || tag == "tool_result"
     }
 }
