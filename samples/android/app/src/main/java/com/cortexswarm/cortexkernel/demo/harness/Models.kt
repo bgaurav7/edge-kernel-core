@@ -48,7 +48,7 @@ data class Flow(
     val paramsMap: Map<String, Any> get() = params?.toAnyMap() ?: emptyMap()
 }
 
-class FlowContext(val config: ResolvedConfig) {
+class FlowContext(var config: ResolvedConfig) {
     val data: MutableMap<String, Any> = mutableMapOf()
 }
 

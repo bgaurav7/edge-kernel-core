@@ -1,0 +1,15 @@
+{
+  "flow": "backend_gpu_bench",
+  "tag": "bench",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm", "backend": "gpu" },
+  "repeat": { "iterations": 5, "warmup": 1 },
+  "steps": [
+    { "step": "backend.assert_backend_available", "params": { "backend": "gpu" } },
+    { "step": "backend.select", "params": { "backend": "gpu" } },
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up", "params": { "prompt": "Hi" } },
+    { "step": "backend.run_inference", "params": { "prompt": "Describe the sky in one sentence.", "max_tokens": 64 } },
+    { "step": "backend.accumulate_metrics" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}

@@ -42,5 +42,12 @@ actor FlowRegistry {
         register("connector.assert_first_chunk_ms",  AssertFirstChunkMsStep())
         register("connector.assert_context_reference", AssertContextReferenceStep())
         register("connector.assert_constrained_output", AssertConstrainedOutputStep())
+        // Epic 5 — Hardware Backends
+        register("backend.select",                   SelectBackendStep())
+        register("backend.run_inference",            RunInferenceStep())
+        register("backend.record_metrics",           RecordBackendMetricsStep())
+        register("backend.accumulate_metrics",       AccumulateMetricsStep())
+        register("backend.assert_backend_used",      AssertBackendUsedStep())
+        register("backend.assert_backend_available", AssertBackendAvailableStep())
     }
 }

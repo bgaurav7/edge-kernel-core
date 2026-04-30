@@ -3,6 +3,7 @@ struct TestRegistry {
     static let all: [any SampleTest] = [
         ModelLifecycleTest(),
         ConnectorTest(),
+        BackendTest(),
         // MemoryTest(),      ← added by future epic
     ]
 

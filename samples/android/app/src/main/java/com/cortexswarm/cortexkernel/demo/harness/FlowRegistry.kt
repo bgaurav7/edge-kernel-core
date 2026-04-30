@@ -1,5 +1,8 @@
 package com.cortexswarm.cortexkernel.demo.harness
 
+import com.cortexswarm.cortexkernel.demo.harness.steps.AccumulateMetricsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendAvailableStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.AssertBackendUsedStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertConstrainedOutputStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertContainsStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.AssertContextReferenceStep
@@ -9,6 +12,9 @@ import com.cortexswarm.cortexkernel.demo.harness.steps.CloseConversationStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.CreateConversationStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.GenerateStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.LoadModelStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.RecordBackendMetricsStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.RunInferenceStep
+import com.cortexswarm.cortexkernel.demo.harness.steps.SelectBackendStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.SendMessageStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.SendStreamingStep
 import com.cortexswarm.cortexkernel.demo.harness.steps.UnloadModelStep
@@ -50,5 +56,12 @@ object FlowRegistry {
         register("connector.assert_first_chunk_ms",     AssertFirstChunkMsStep())
         register("connector.assert_context_reference",  AssertContextReferenceStep())
         register("connector.assert_constrained_output", AssertConstrainedOutputStep())
+        // Epic 5 — Hardware Backends
+        register("backend.select",                    SelectBackendStep(app))
+        register("backend.run_inference",             RunInferenceStep())
+        register("backend.record_metrics",            RecordBackendMetricsStep())
+        register("backend.accumulate_metrics",        AccumulateMetricsStep())
+        register("backend.assert_backend_used",       AssertBackendUsedStep())
+        register("backend.assert_backend_available",  AssertBackendAvailableStep(app))
     }
 }
