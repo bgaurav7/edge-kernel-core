@@ -1,0 +1,12 @@
+package com.cortexswarm.cortexkernel.demo.harness
+
+object ContextKeys {
+    const val HISTORY            = "history"
+    const val LAST_RESPONSE      = "last_response"
+    const val LAST_TTFT_MS       = "last_ttft_ms"
+    const val LAST_TOKEN_COUNT   = "last_token_count"
+    const val LAST_TOTAL_MS      = "last_total_ms"
+    const val CONV_MAX_TOKENS    = "conv_max_tokens"
+    const val CONV_TEMPERATURE   = "conv_temperature"
+    const val STREAMING_FIRST_CHUNK_MS = "streaming_first_chunk_ms"
+}

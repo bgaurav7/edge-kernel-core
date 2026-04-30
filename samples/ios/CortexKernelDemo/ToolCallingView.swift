@@ -13,41 +13,45 @@ struct ToolCallingView: View {
     @State private var input = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(viewModel.lines) { line in
-                            lineView(for: line)
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 10) {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(viewModel.lines) { line in
+                                lineView(for: line)
+                            }
+                            Color.clear.frame(height: 1).id("bottom")
                         }
-                        Color.clear.frame(height: 1).id("bottom")
+                        .padding(.horizontal, 4)
                     }
-                    .padding(.horizontal, 4)
+                    .onChange(of: viewModel.lines.count) {
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
                 }
-                .onChange(of: viewModel.lines.count) {
-                    proxy.scrollTo("bottom", anchor: .bottom)
+
+                Text(viewModel.status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                HStack(alignment: .bottom) {
+                    TextField("Ask about weather…", text: $input, axis: .vertical)
+                        .textFieldStyle(.roundedBorder)
+                        .lineLimit(1...4)
+                        .disabled(viewModel.busy)
+                    Button(viewModel.busy ? "…" : "Send") {
+                        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                        input = ""
+                        viewModel.send(text)
+                    }
+                    .disabled(viewModel.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-
-            Text(viewModel.status)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            HStack(alignment: .bottom) {
-                TextField("Ask about weather…", text: $input, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(1...4)
-                    .disabled(viewModel.busy)
-                Button(viewModel.busy ? "…" : "Send") {
-                    let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                    input = ""
-                    viewModel.send(text)
-                }
-                .disabled(viewModel.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            .padding()
+            .onAppear { viewModel.refreshStatus() }
+            .navigationTitle("Tool Calling")
+            .navigationBarTitleDisplayMode(.large)
         }
-        .padding()
-        .onAppear { viewModel.refreshStatus() }
     }
 
     @ViewBuilder
@@ -59,14 +63,14 @@ struct ToolCallingView: View {
                 Text(line.text)
                     .padding(8)
                     .background(Color.blue.opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
             }
         case "assistant":
             HStack {
                 Text(line.text)
                     .padding(8)
                     .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
                 Spacer()
             }
         case "tool_call":

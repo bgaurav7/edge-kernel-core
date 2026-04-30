@@ -82,9 +82,13 @@ struct MainScreen: View {
                         }
                     }
                 }
-
+            }
+            .navigationTitle("CortexKernel Bench")
+            .navigationBarTitleDisplayMode(.large)
+            .safeAreaInset(edge: .bottom) {
                 if vm.mode == .run {
-                    Section {
+                    VStack(spacing: 0) {
+                        Divider()
                         Button {
                             navigationPath.append(RunDestination(
                                 flows: [],
@@ -96,11 +100,12 @@ struct MainScreen: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!vm.allReady || vm.checkedCount == 0)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                     }
+                    .background(Color(.systemBackground))
                 }
             }
-            .navigationTitle("CK Sample")
-            .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: ManualDestination.self) { dest in
                 if let test = TestRegistry.find(dest.testId) {
                     test.manualScreen(config: dest.config)
@@ -136,8 +141,8 @@ struct ModeToggleView: View {
             }
         }
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(.separator), lineWidth: 0.5))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(.separator), lineWidth: 0.5))
     }
 }
 
@@ -246,8 +251,8 @@ struct TestRowView: View {
             }
         }
         .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(
             row.expanded
                 ? (preflightIsError(row.preflight) ? Color.red : Color.accentColor)
                 : Color(.separator),

@@ -1,0 +1,21 @@
+{
+  "flow": "connector_streaming",
+  "tag": "auto",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm", "backend": "cpu" },
+  "steps": [
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up", "params": { "prompt": "Hi" } },
+    { "step": "connector.create_conversation" },
+    {
+      "step": "connector.send_streaming",
+      "params": { "prompt": "Count from 1 to 10, one number per line." }
+    },
+    { "step": "connector.assert_not_empty" },
+    {
+      "step": "connector.assert_first_chunk_ms",
+      "params": { "max_ms": 5000 }
+    },
+    { "step": "connector.close_conversation" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}

@@ -139,8 +139,6 @@ fun ModelLifecycleScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Model Lifecycle", style = MaterialTheme.typography.titleMedium)
-
         InfoCard(label = "Model",   value = config.model)
         InfoCard(label = "Backend", value = config.backend)
         StateIndicator(loaded = state.loaded)

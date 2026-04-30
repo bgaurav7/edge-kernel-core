@@ -154,37 +154,41 @@ struct ChatView: View {
     @State private var input = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Text(viewModel.transcript)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .font(.body)
-                        .id("bottom")
-                        .onChange(of: viewModel.transcript) { _ in
-                            proxy.scrollTo("bottom", anchor: .bottom)
-                        }
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 10) {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        Text(viewModel.transcript)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                            .font(.body)
+                            .id("bottom")
+                            .onChange(of: viewModel.transcript) { _ in
+                                proxy.scrollTo("bottom", anchor: .bottom)
+                            }
+                    }
+                }
+                Text(viewModel.status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(alignment: .bottom) {
+                    TextField("Message", text: $input, axis: .vertical)
+                        .textFieldStyle(.roundedBorder)
+                        .lineLimit(1...4)
+                        .disabled(viewModel.busy)
+                    Button(viewModel.busy ? "…" : "Send") {
+                        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                        input = ""
+                        viewModel.send(text)
+                    }
+                    .disabled(viewModel.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            Text(viewModel.status)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(alignment: .bottom) {
-                TextField("Message", text: $input, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(1...4)
-                    .disabled(viewModel.busy)
-                Button(viewModel.busy ? "…" : "Send") {
-                    let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                    input = ""
-                    viewModel.send(text)
-                }
-                .disabled(viewModel.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            .padding()
+            .onAppear { viewModel.refreshStatus() }
+            .navigationTitle("Chat")
+            .navigationBarTitleDisplayMode(.large)
         }
-        .padding()
-        .onAppear { viewModel.refreshStatus() }
     }
 }
 
@@ -193,11 +197,13 @@ struct ChatView: View {
 struct ContentView: View {
     var body: some View {
         TabView {
+            MainScreen()
+                .tabItem { Label("Tests", systemImage: "checkmark.rectangle.stack") }
             ChatView()
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
             ToolCallingView()
-                .tabItem { Label("Tool Calling", systemImage: "wrench.and.screwdriver") }
-            StructuredOutputView()
+                .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
+            NavigationStack { StructuredOutputView() }
                 .tabItem { Label("Structured", systemImage: "curlybraces") }
         }
     }

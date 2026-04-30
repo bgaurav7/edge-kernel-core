@@ -216,8 +216,8 @@ struct FlowStepRowView: View {
         }
         .opacity(row.status == .waiting ? 0.5 : 1)
         .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(borderColor, lineWidth: 0.5))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(borderColor, lineWidth: 0.5))
         .onTapGesture { if row.status != .waiting { onTap() } }
     }
 

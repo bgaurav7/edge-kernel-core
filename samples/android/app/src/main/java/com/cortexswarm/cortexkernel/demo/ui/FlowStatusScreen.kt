@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
@@ -34,6 +35,7 @@ fun FlowStatusScreen(
     flows: List<Flow>,
     config: ResolvedConfig,
     onNavigateToReport: (FlowReport) -> Unit,
+    onBack: () -> Unit = {},
     viewModel: FlowStatusViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
         factory = FlowStatusViewModelFactory(flows, config,
             androidx.compose.ui.platform.LocalContext.current.applicationContext as android.app.Application)
@@ -49,14 +51,21 @@ fun FlowStatusScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = {
-                Column {
-                    Text(state.flowName.ifEmpty { "Running…" },
-                         style = MaterialTheme.typography.titleMedium)
-                    Text(config.model, style = MaterialTheme.typography.bodySmall,
-                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(state.flowName.ifEmpty { "Running…" },
+                             style = MaterialTheme.typography.titleMedium)
+                        Text(config.model, style = MaterialTheme.typography.bodySmall,
+                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
                 }
-            })
+            )
         }
     ) { padding ->
         LazyColumn(
