@@ -5,6 +5,7 @@ struct TestRegistry {
         ConnectorTest(),
         BackendTest(),
         ToolUseTest(),
+        AccuracyTest(),
         // MemoryTest(),      ← added by future epic
     ]
 

@@ -8,8 +8,21 @@ import QuartzCore  // CACurrentMediaTime
 struct StepDef: Decodable {
     let step: String
     let params: [String: AnyCodable]?
+    let repeatForDataset: Bool
 
     var paramsMap: [String: Any] { params?.mapValues { $0.value } ?? [:] }
+
+    private enum CodingKeys: String, CodingKey {
+        case step, params
+        case repeatForDataset = "repeat_for_dataset"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        step             = try c.decode(String.self, forKey: .step)
+        params           = try c.decodeIfPresent([String: AnyCodable].self, forKey: .params)
+        repeatForDataset = (try? c.decodeIfPresent(Bool.self, forKey: .repeatForDataset)) ?? false
+    }
 }
 
 struct DatasetConfig: Decodable {

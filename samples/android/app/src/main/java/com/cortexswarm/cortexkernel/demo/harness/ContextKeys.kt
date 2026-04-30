@@ -15,4 +15,11 @@ object ContextKeys {
     const val TOOL_RESULT       = "tool_result"
     const val TOOL_CALL_COUNT   = "tool_call_count"
     const val SIDE_EFFECT_FLAG  = "side_effect_flag"
+    // Epic 9 — Accuracy Benchmark
+    const val MMLU_DATASET         = "mmlu_dataset"
+    const val QUESTION_RESULTS     = "question_results"
+    const val CORRECT_COUNT        = "correct_count"
+    const val TOTAL_COUNT          = "total_count"
+    const val RUNNING_ACCURACY     = "running_accuracy"
+    const val LAST_QUESTION_RESULT = "last_question_result"
 }
