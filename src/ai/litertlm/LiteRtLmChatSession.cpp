@@ -11,6 +11,8 @@
 #include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
 #include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
 #include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
+#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
+#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
 
 #include "absl/time/time.h"
 
@@ -46,11 +48,25 @@ std::string LiteRtLmChatSession::SettingsSnapshot::forcedToolName(
 
 std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
     const std::vector<com::cortexswarm::cortexkernel::core::ToolDefinition>& tools) {
+  auto mix = [](std::size_t& h, std::size_t v) {
+    h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+  };
+  auto hashStr = [&mix](std::size_t& h, const std::string& s) {
+    mix(h, std::hash<std::string>{}(s));
+  };
+
   std::size_t h = 0;
   for (const auto& t : tools) {
-    for (char c : t.name) {
-      h ^= static_cast<std::size_t>(static_cast<unsigned char>(c)) +
-            0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+    hashStr(h, t.name);
+    hashStr(h, t.description);
+    for (const auto& p : t.parameters) {
+      hashStr(h, p.name);
+      hashStr(h, p.description);
+      mix(h, std::hash<int>{}(static_cast<int>(p.type)));
+      mix(h, std::hash<bool>{}(p.required));
+      for (const auto& ev : p.enum_values) {
+        hashStr(h, ev);
+      }
     }
   }
   return h;
@@ -118,7 +134,19 @@ LiteRtLmChatSession::responseToAssistantMessage(
   cp.type = core::ContentPartType::TEXT;
   if (response.contains("content")) {
     const auto& c = response["content"];
-    cp.text = c.is_string() ? c.get<std::string>() : std::string{};
+    if (c.is_string()) {
+      cp.text = c.get<std::string>();
+    } else if (c.is_array()) {
+      std::string combined;
+      for (const auto& part : c) {
+        if (part.value("type", "") == "text") {
+          combined += part.value("text", "");
+        }
+      }
+      cp.text = std::move(combined);
+    } else {
+      cp.text = std::string{};
+    }
   } else {
     cp.text = std::string{};
   }
@@ -141,17 +169,27 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::error
   return result;
 }
 
-void LiteRtLmChatSession::reset() {
+bool LiteRtLmChatSession::reset() {
   std::lock_guard<std::mutex> lock(mutex_);
+  if (streaming_active_.load(std::memory_order_acquire)) {
+    // WaitUntilDone is running against conv_ and lease_. The streaming thread
+    // will reset/update them when it re-acquires the lock. Skip here.
+    return false;
+  }
   conv_.reset();
   tracker_.reset();
   lease_.reset();
+  return true;
 }
 
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
     const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
   std::lock_guard<std::mutex> lock(mutex_);
+
+  if (streaming_active_.load(std::memory_order_acquire)) {
+    return errorResult("streaming in progress; retry after completion");
+  }
 
   if (auto s = ensureLease(); !s.ok()) {
     return errorResult(std::string(s.message()));
@@ -204,71 +242,86 @@ void LiteRtLmChatSession::run_completion_streaming(
   std::thread([session, context, history, settings]() mutable {
     namespace core = com::cortexswarm::cortexkernel::core;
 
-    std::lock_guard<std::mutex> lock(session->mutex_);
+    // Phase 1: Setup — hold mutex to access/modify session state and start async.
+    {
+      std::lock_guard<std::mutex> lock(session->mutex_);
 
-    if (auto s = session->ensureLease(); !s.ok()) {
-      context->on_wait_complete(s);
-      return;
-    }
-
-    auto diff = session->tracker_.diff(history);
-    const bool lastIsTool = !history.empty() &&
-                            history.back().role == core::ChatRole::TOOL;
-    bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
-                        !session->conv_ ||
-                        !session->last_settings_.matches(settings) ||
-                        lastIsTool;
-
-    if (needRecreate) {
-      std::vector<core::ChatMessage> preface;
-      if (history.size() > 1) {
-        preface.assign(history.begin(), history.end() - 1);
+      if (session->streaming_active_.load(std::memory_order_acquire)) {
+        context->on_wait_complete(
+            absl::UnavailableError("streaming already in progress"));
+        return;
       }
-      if (auto s = session->recreateConversation(preface, settings); !s.ok()) {
+
+      if (auto s = session->ensureLease(); !s.ok()) {
         context->on_wait_complete(s);
         return;
       }
+
+      auto diff = session->tracker_.diff(history);
+      const bool lastIsTool = !history.empty() &&
+                              history.back().role == core::ChatRole::TOOL;
+      bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
+                          !session->conv_ ||
+                          !session->last_settings_.matches(settings) ||
+                          lastIsTool;
+
+      if (needRecreate) {
+        std::vector<core::ChatMessage> preface;
+        if (history.size() > 1) {
+          preface.assign(history.begin(), history.end() - 1);
+        }
+        if (auto s = session->recreateConversation(preface, settings); !s.ok()) {
+          context->on_wait_complete(s);
+          return;
+        }
+      }
+
+      if (context->is_cancelled()) return;
+
+      auto status = session->conv_->SendMessageAsync(
+          ToLiteRtMessage(history.back()),
+          [context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
+            context->on_litert_chunk(std::move(chunk));
+          });
+
+      if (!status.ok()) {
+        session->conv_.reset();
+        session->tracker_.reset();
+        context->on_wait_complete(status);
+        return;
+      }
+
+      // Mark streaming active before releasing lock so reset/run_completion
+      // see it immediately.
+      session->streaming_active_.store(true, std::memory_order_release);
     }
+    // Lock released — WaitUntilDone runs without blocking other callers.
 
-    if (context->is_cancelled()) return;
-
-    auto accumulated = std::make_shared<std::string>();
-
-    auto status = session->conv_->SendMessageAsync(
-        ToLiteRtMessage(history.back()),
-        [context, accumulated](absl::StatusOr<::litert::lm::Message> chunk) mutable {
-          if (chunk.ok() && !chunk->empty() && chunk->contains("content")) {
-            const auto& c = (*chunk)["content"];
-            if (c.is_string()) *accumulated += c.get<std::string>();
-          }
-          context->on_litert_chunk(std::move(chunk));
-        });
-
-    if (!status.ok()) {
-      session->conv_.reset();
-      session->tracker_.reset();
-      context->on_wait_complete(status);
-      return;
-    }
-
+    // Phase 2: Wait for inference to complete (no mutex held).
     auto wait_status = session->lease_->engine()->WaitUntilDone(
         absl::Seconds(session->engine_->config().waitTimeoutSeconds));
 
-    if (wait_status.ok() && !context->is_cancelled()) {
-      // Get the complete response from the conversation's history so we can
-      // capture tool_calls metadata in the tracker (same as sync path).
-      ::litert::lm::Message lastResponse;
-      session->conv_->AccessHistory(
-          [&lastResponse](const std::vector<::litert::lm::Message>& h) {
-            if (!h.empty()) lastResponse = h.back();
-          });
-      core::ChatMessage asst = session->responseToAssistantMessage(lastResponse);
-      auto full = history;
-      full.push_back(std::move(asst));
-      session->tracker_.update(full);
-    } else {
-      session->conv_.reset();
-      session->tracker_.reset();
+    // Phase 3: Update state — re-acquire mutex.
+    {
+      std::lock_guard<std::mutex> lock(session->mutex_);
+      session->streaming_active_.store(false, std::memory_order_release);
+
+      if (wait_status.ok() && !context->is_cancelled()) {
+        // Get the complete response from conversation history to capture
+        // tool_calls metadata in the tracker (same as sync path).
+        ::litert::lm::Message lastResponse;
+        session->conv_->AccessHistory(
+            [&lastResponse](const std::vector<::litert::lm::Message>& h) {
+              if (!h.empty()) lastResponse = h.back();
+            });
+        core::ChatMessage asst = session->responseToAssistantMessage(lastResponse);
+        auto full = history;
+        full.push_back(std::move(asst));
+        session->tracker_.update(full);
+      } else {
+        session->conv_.reset();
+        session->tracker_.reset();
+      }
     }
 
     context->on_wait_complete(wait_status);

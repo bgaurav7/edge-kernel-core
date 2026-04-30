@@ -59,16 +59,12 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     ck_lm::LiteRtLmHistoryTracker t;
     auto r = t.diff({makeMsg(R::USER, "hi")});
     CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
-    CHECK(r.newMessages.empty());
-    CHECK(r.replayHistory.empty());
   }
 
-  TEST_CASE("FIRST_CALL: replayHistory = history[0..n-2]") {
+  TEST_CASE("FIRST_CALL: multi-message history still yields FIRST_CALL on fresh tracker") {
     ck_lm::LiteRtLmHistoryTracker t;
     auto r = t.diff({makeMsg(R::SYSTEM, "sys"), makeMsg(R::USER, "u1")});
     CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
-    REQUIRE(r.replayHistory.size() == 1);
-    CHECK(r.replayHistory[0].role == R::SYSTEM);
   }
 
   TEST_CASE("after update: same single-message history → RECREATION (no extension)") {
@@ -92,12 +88,9 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
 
     auto r = t.diff({sys, u1, a1, u2});
     CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
-    REQUIRE(r.newMessages.size() == 1);
-    CHECK(r.newMessages[0].role == R::USER);
-    CHECK(r.replayHistory.empty());
   }
 
-  TEST_CASE("EXTENSION: newMessages contains exactly the appended message") {
+  TEST_CASE("EXTENSION: appended message with distinct content still classifies EXTENSION") {
     ck_lm::LiteRtLmHistoryTracker t;
     auto u1 = makeMsg(R::USER, "first");
     auto a1 = makeMsg(R::ASSISTANT, "reply");
@@ -106,8 +99,7 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     t.update({u1, a1});
 
     auto r = t.diff({u1, a1, u2});
-    REQUIRE(r.newMessages.size() == 1);
-    CHECK(r.newMessages[0].parts[0].text.value_or("") == "follow-up");
+    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
   }
 
   TEST_CASE("RECREATION: prefix mismatch in first position") {
@@ -116,7 +108,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     auto r = t.diff({makeMsg(R::USER, "different"), makeMsg(R::ASSISTANT, "reply"),
                      makeMsg(R::USER, "new")});
     CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
-    REQUIRE(r.replayHistory.size() == 2);
   }
 
   TEST_CASE("RECREATION: prefix mismatch mid-history") {
@@ -190,8 +181,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
 
     auto r3 = t.diff({u1, a1, u2, a2, u3});
     CHECK(r3.kind == ck_lm::PrefixDiffKind::EXTENSION);
-    REQUIRE(r3.newMessages.size() == 1);
-    CHECK(r3.newMessages[0].parts[0].text.value_or("") == "turn3");
   }
 
   // --- Tool-calling fingerprint tests ---

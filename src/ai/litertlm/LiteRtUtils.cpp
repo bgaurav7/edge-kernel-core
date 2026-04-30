@@ -59,22 +59,23 @@ std::string urlToPath(const std::string& url) {
 ::litert::lm::Backend toBackend(
     com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator accelerator) {
   using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtAccelerator;
-  if (accelerator == LiteRtAccelerator::CPU) {
-    return ::litert::lm::Backend::CPU;
-  }
-  if (accelerator == LiteRtAccelerator::NPU) {
-    return ::litert::lm::Backend::NPU;
-  }
-  if (accelerator == LiteRtAccelerator::GPU) {
+  switch (accelerator) {
+    case LiteRtAccelerator::CPU:
+      return ::litert::lm::Backend::CPU;
+    case LiteRtAccelerator::NPU:
+      return ::litert::lm::Backend::NPU;
+    case LiteRtAccelerator::GPU:
 #if defined(__APPLE__) && TARGET_OS_OSX
-    return ::litert::lm::Backend::GPU;
+      return ::litert::lm::Backend::GPU;
 #else
-    // GPU delegate for this module is macOS-only; keep other platforms on CPU.
-    return ::litert::lm::Backend::CPU;
+      // GPU delegate for this module is macOS-only; keep other platforms on CPU.
+      return ::litert::lm::Backend::CPU;
 #endif
+    case LiteRtAccelerator::AUTO:
+      // Prefer CPU so hosts without a working LiteRT GPU delegate (common on
+      // macOS dev) do not fail EngineFactory::CreateDefault / compiled-model init.
+      return ::litert::lm::Backend::CPU;
   }
-  // AUTO: prefer CPU so hosts without a working LiteRT GPU delegate (common on
-  // macOS dev) do not fail EngineFactory::CreateDefault / compiled-model init.
   return ::litert::lm::Backend::CPU;
 }
 #endif

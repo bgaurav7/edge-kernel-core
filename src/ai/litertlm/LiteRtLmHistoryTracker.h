@@ -11,10 +11,8 @@ enum class PrefixDiffKind { FIRST_CALL, EXTENSION, RECREATION };
 
 struct PrefixDiffResult {
   PrefixDiffKind kind;
-  // EXTENSION only: the single new message appended beyond the cached prefix.
-  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> newMessages;
-  // FIRST_CALL / RECREATION: history[0..n-2] to replay via Preface.
-  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> replayHistory;
+  // Callers derive the new message (EXTENSION) and preface (RECREATION/FIRST_CALL)
+  // directly from the incoming history vector to avoid redundant copies.
 };
 
 // Tracks fingerprints of the conversation history loaded in a Conversation's

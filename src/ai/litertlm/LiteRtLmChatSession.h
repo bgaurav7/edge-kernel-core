@@ -16,6 +16,7 @@
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -28,8 +29,10 @@ namespace cortexkernel::litertlm {
 // diff() in LiteRtLmHistoryTracker decides whether to extend the current
 // Conversation (EXTENSION) or recreate from scratch (FIRST_CALL/RECREATION).
 //
-// Thread safety: an internal mutex serialises all calls. Only one blocking or
-// streaming inference can run at a time; callers block until it completes.
+// Thread safety: mutex_ serialises access to conv_, tracker_, lease_, and
+// last_settings_. Streaming calls narrow the lock to setup + SendMessageAsync
+// and release it before WaitUntilDone; streaming_active_ prevents concurrent
+// run_completion or reset during the wait phase.
 class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSession> {
  public:
   explicit LiteRtLmChatSession(std::shared_ptr<LiteRtEngine> engine);
@@ -41,15 +44,16 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
       const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
       const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings);
 
-  // Spawns a detached background thread that holds the internal mutex for the
-  // full duration of the streaming call. Listener callbacks fire from that thread.
+  // Spawns a detached background thread. Mutex held for setup + SendMessageAsync
+  // only; released before WaitUntilDone. Listener callbacks fire from that thread.
   void run_completion_streaming(
       const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
       const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
       std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener);
 
   // Destroy the current Conversation and release the engine lease.
-  void reset();
+  // Returns false (no-op) if a streaming call is still waiting on WaitUntilDone.
+  bool reset();
 
  private:
   struct SettingsSnapshot {
@@ -99,7 +103,10 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   std::unique_ptr<::litert::lm::Conversation> conv_;
   LiteRtLmHistoryTracker tracker_;
   SettingsSnapshot last_settings_;
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
+  // True between SendMessageAsync return and WaitUntilDone completion.
+  // Guards conv_ and lease_ from concurrent reset/run_completion.
+  std::atomic<bool> streaming_active_{false};
 };
 
 }  // namespace cortexkernel::litertlm

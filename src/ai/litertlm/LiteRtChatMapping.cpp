@@ -43,13 +43,13 @@ std::string StripSpecialTokens(std::string_view S) {
   constexpr std::string_view kGemmaQuote = "<|\"|>";
   std::string Out;
   Out.reserve(S.size());
-  for (std::size_t I = 0; I < S.size(); ) {
-    if (S.substr(I, kGemmaQuote.size()) == kGemmaQuote) {
-      I += kGemmaQuote.size();
-    } else {
-      Out += S[I++];
-    }
+  std::size_t Start = 0;
+  std::size_t Pos;
+  while ((Pos = S.find(kGemmaQuote, Start)) != std::string_view::npos) {
+    Out.append(S.data() + Start, Pos - Start);
+    Start = Pos + kGemmaQuote.size();
   }
+  Out.append(S.data() + Start, S.size() - Start);
   return Out;
 }
 
@@ -81,6 +81,9 @@ nlohmann::ordered_json ToToolsJson(const std::vector<ToolDefinition>& Tools) {
           break;
         case ToolParameterType::ARRAY:
           TypeStr = "array";
+          break;
+        default:
+          TypeStr = "string";
           break;
       }
       nlohmann::ordered_json Prop = {{"type", TypeStr}, {"description", Param.description}};
@@ -135,7 +138,7 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
               ? StripSpecialTokens(Value.get<std::string>())
               : Value.dump();
         }
-      } catch (...) {
+      } catch (const std::exception&) {
         Call.arguments["_raw"] = StripSpecialTokens(ArgsNode->get<std::string>());
       }
     }
@@ -174,6 +177,9 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
       case ToolChoiceMode::AUTO:
         ExtraCtx["tool_choice"] = "auto";
         break;
+      default:
+        ExtraCtx["tool_choice"] = "auto";
+        break;
     }
   }
   Jp.extra_context = std::move(ExtraCtx);
@@ -210,7 +216,7 @@ Message ToLiteRtMessage(const ChatMessage& Msg) {
           }
         }
         return Message{{"role", Role}, {"content", Text}, {"tool_calls", ToolCallsJson}};
-      } catch (...) {}
+      } catch (const std::exception&) {}
     }
   }
 
