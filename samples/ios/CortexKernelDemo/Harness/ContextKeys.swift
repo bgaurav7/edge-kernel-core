@@ -19,4 +19,8 @@ enum ContextKeys {
     static let totalCount          = "total_count"
     static let runningAccuracy     = "running_accuracy"
     static let lastQuestionResult  = "last_question_result"
+    // Epic 10 — Performance Benchmark
+    static let benchAccumulator     = "bench_accumulator"
+    static let benchPrefillMs       = "prefill_ms"
+    static let benchPrefillMsPerToken = "prefill_ms_per_token"
 }

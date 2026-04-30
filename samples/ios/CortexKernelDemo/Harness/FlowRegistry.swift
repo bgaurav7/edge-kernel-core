@@ -63,5 +63,9 @@ actor FlowRegistry {
         register("benchmark.answer_mcq",             AnswerMcqStep())
         register("benchmark.score_accuracy",         ScoreAnswerStep())
         register("benchmark.assert_accuracy_above",  AssertAccuracyAboveStep())
+        // Epic 10 — Performance Benchmark
+        register("perf.generate",                    BenchGenerateStep())
+        register("perf.measure_prefill",             MeasurePrefillStep())
+        register("perf.record_metrics",              RecordPerfMetricsStep())
     }
 }
