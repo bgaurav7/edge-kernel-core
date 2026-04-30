@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,13 +34,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
-import com.cortexswarm.cortexkernel.demo.ui.ChatScreen
 import com.cortexswarm.cortexkernel.demo.ui.FlowStatusScreen
 import com.cortexswarm.cortexkernel.demo.ui.MainScreen
 import com.cortexswarm.cortexkernel.demo.ui.ReportScreen
 import com.cortexswarm.cortexkernel.demo.ui.StructuredOutputScreen
 import com.cortexswarm.cortexkernel.demo.ui.TestRegistry
 import com.cortexswarm.cortexkernel.demo.ui.ToolCallingScreen
+import com.cortexswarm.cortexkernel.demo.ui.vision.VisionScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,23 +76,23 @@ private fun RootScreen() {
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.Build, contentDescription = null) },
-                    label = { Text("Tools") }
+                    icon = { Icon(Icons.Default.Code, contentDescription = null) },
+                    label = { Text("Structured") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Default.Code, contentDescription = null) },
-                    label = { Text("Structured") }
+                    icon = { Icon(Icons.Default.RemoveRedEye, contentDescription = null) },
+                    label = { Text("Vision") }
                 )
             }
         }
     ) { paddingValues ->
         when (selectedTab) {
             0 -> TestsTab(paddingValues)
-            1 -> ChatScreen(modifier = Modifier.padding(paddingValues))
-            2 -> ToolCallingScreen(modifier = Modifier.padding(paddingValues))
-            3 -> StructuredOutputScreen(modifier = Modifier.padding(paddingValues))
+            1 -> ToolCallingScreen(modifier = Modifier.padding(paddingValues))
+            2 -> StructuredOutputScreen(modifier = Modifier.padding(paddingValues))
+            3 -> VisionScreen(modifier = Modifier.padding(paddingValues))
         }
     }
 }

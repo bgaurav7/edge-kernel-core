@@ -27,6 +27,7 @@ final class ToolCallingViewModel: ObservableObject, @unchecked Sendable {
     @Published var lines: [ToolLine] = []
     @Published var status: String = ""
     @Published var busy: Bool = false
+    @Published var toolsEnabled: Bool = true
 
     // Accumulated ChatMessage history for multi-turn tool calling
     private var chatHistory: [ChatMessage] = []
@@ -60,7 +61,7 @@ final class ToolCallingViewModel: ObservableObject, @unchecked Sendable {
 
     func refreshStatus() {
         status = FileManager.default.fileExists(atPath: modelPath)
-            ? "Ready — try: What is the weather in London?"
+            ? "Ready."
             : "Model missing at \(modelPath). Run `make download-model`, then `make dev i`."
         if chatHistory.isEmpty { setupSystemMessage() }
     }
@@ -93,13 +94,14 @@ final class ToolCallingViewModel: ObservableObject, @unchecked Sendable {
             normalizeEmbeddings: true
         )
         let connector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        let tools: [ToolDefinition] = toolsEnabled ? [weatherTool] : []
         let exec = ExecutionSettings(
             temperature: 0.2,
             maxTokens: 512,
             topP: 0.95,
             stopSequences: [],
             candidateCount: 1,
-            tools: [weatherTool],
+            tools: tools,
             toolChoice: nil,
             constrainedDecoding: nil
         )
@@ -160,10 +162,7 @@ final class ToolCallingViewModel: ObservableObject, @unchecked Sendable {
     // MARK: - Helpers
 
     private func setupSystemMessage() {
-        chatHistory = [makeTextMessage(
-            role: .system,
-            text: "You are a helpful weather assistant. Use the get_weather tool to answer weather questions."
-        )]
+        chatHistory = [makeTextMessage(role: .system, text: "You are a helpful assistant.")]
     }
 
     func makeTextMessage(role: ChatRole, text: String) -> ChatMessage {

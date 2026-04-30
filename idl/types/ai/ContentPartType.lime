@@ -8,6 +8,8 @@ enum ContentPartType {
     TEXT,
     // Image provided as raw bytes or URL
     IMAGE,
-    // Raw binary data (audio, documents, etc.)
+    // Audio provided as raw bytes or file path
+    AUDIO,
+    // Raw binary data (documents, etc.)
     BINARY
 }

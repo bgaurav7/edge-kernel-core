@@ -2,8 +2,8 @@
 //  ToolCallingView.swift
 //  CortexKernelDemo
 //
-//  Displays the tool-calling conversation: user bubbles, assistant bubbles,
-//  tool call annotations, and tool result annotations.
+//  Merged Chat + Tool-calling screen. Toggle "Tools" in the nav bar to
+//  enable or disable the weather tool for the current conversation.
 //
 
 import SwiftUI
@@ -35,10 +35,14 @@ struct ToolCallingView: View {
                     .foregroundStyle(.secondary)
 
                 HStack(alignment: .bottom) {
-                    TextField("Ask about weather…", text: $input, axis: .vertical)
-                        .textFieldStyle(.roundedBorder)
-                        .lineLimit(1...4)
-                        .disabled(viewModel.busy)
+                    TextField(
+                        viewModel.toolsEnabled ? "Ask about weather…" : "Ask anything…",
+                        text: $input,
+                        axis: .vertical
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(1...4)
+                    .disabled(viewModel.busy)
                     Button(viewModel.busy ? "…" : "Send") {
                         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
                         input = ""
@@ -49,8 +53,20 @@ struct ToolCallingView: View {
             }
             .padding()
             .onAppear { viewModel.refreshStatus() }
-            .navigationTitle("Tool Calling")
+            .navigationTitle("Chat")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 6) {
+                        Text("Tools")
+                            .font(.subheadline)
+                            .foregroundStyle(viewModel.toolsEnabled ? .primary : .secondary)
+                        Toggle("Tools", isOn: $viewModel.toolsEnabled)
+                            .labelsHidden()
+                            .disabled(viewModel.busy)
+                    }
+                }
+            }
         }
     }
 

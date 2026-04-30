@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,13 +45,37 @@ fun ToolCallingScreen(modifier: Modifier = Modifier) {
     val transcript by vm.transcript.observeAsState("")
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
+    val toolsEnabled by vm.toolsEnabled.observeAsState(true)
     var input by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.refreshModelStatus() }
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Tool Calling") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("Chat") },
+                actions = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Text(
+                            "Tools",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (toolsEnabled) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Switch(
+                            checked = toolsEnabled,
+                            onCheckedChange = { vm.setToolsEnabled(it) },
+                            enabled = !busy
+                        )
+                    }
+                }
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -86,7 +111,9 @@ fun ToolCallingScreen(modifier: Modifier = Modifier) {
                     value = input,
                     onValueChange = { input = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Ask about weather…") },
+                    placeholder = {
+                        Text(if (toolsEnabled) "Ask about weather…" else "Ask anything…")
+                    },
                     enabled = !busy,
                     maxLines = 4
                 )

@@ -20,11 +20,15 @@ namespace cortexkernel::litertlm {
 
 bool LiteRtLmEngineKey::operator==(const LiteRtLmEngineKey& o) const noexcept {
   return modelPath == o.modelPath && accelerator == o.accelerator &&
-         enableVision == o.enableVision && enableAudio == o.enableAudio;
+         enableVision == o.enableVision && enableAudio == o.enableAudio &&
+         visionAccelerator == o.visionAccelerator &&
+         audioAccelerator == o.audioAccelerator;
 }
 
 LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config) {
-  return {config.modelPath, config.accelerator, config.enableVision, config.enableAudio};
+  return {config.modelPath,        config.accelerator,
+          config.enableVision,     config.enableAudio,
+          config.visionAccelerator, config.audioAccelerator};
 }
 
 std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const noexcept {
@@ -32,6 +36,8 @@ std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const 
   h ^= std::hash<int>{}(static_cast<int>(k.accelerator)) + 0x9e3779b9 + (h << 6) + (h >> 2);
   h ^= std::hash<bool>{}(k.enableVision) + 0x9e3779b9 + (h << 6) + (h >> 2);
   h ^= std::hash<bool>{}(k.enableAudio) + 0x9e3779b9 + (h << 6) + (h >> 2);
+  h ^= std::hash<int>{}(static_cast<int>(k.visionAccelerator)) + 0x9e3779b9 + (h << 6) + (h >> 2);
+  h ^= std::hash<int>{}(static_cast<int>(k.audioAccelerator)) + 0x9e3779b9 + (h << 6) + (h >> 2);
   return h;
 }
 

@@ -8,6 +8,7 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
+#include "LiteRtLmMultimodalMapping.h"
 #endif
 
 namespace cortexkernel::litertlm {
@@ -41,6 +42,9 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
   if (history.back().role == com::cortexswarm::cortexkernel::core::ChatRole::SYSTEM) {
     return errorResult("last message must not be SYSTEM role");
   }
+  if (auto err = validateMultimodalSupport(history); err.has_value()) {
+    return *err;
+  }
   return session_->run_completion(history, settings);
 #endif
 }
@@ -63,6 +67,11 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     listener->on_error("last message must not be SYSTEM role");
     return;
   }
+  if (auto err = validateMultimodalSupport(history); err.has_value()) {
+    auto it = err->metadata.find("error");
+    listener->on_error(it != err->metadata.end() ? it->second : "multimodal validation failed");
+    return;
+  }
   session_->run_completion_streaming(history, settings, listener);
 #endif
 }
@@ -70,7 +79,13 @@ void LiteRtLmChatCompletion::run_completion_streaming(
 com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   com::cortexswarm::cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
-  info.attributes = fetch_attributes();
+  info.attributes = {
+      {"streaming_capability", "TOKEN"},
+      {"supports_vision", config_.engineConfig.enableVision ? "true" : "false"},
+      {"supports_audio", config_.engineConfig.enableAudio ? "true" : "false"},
+      {"multimodal",
+       (config_.engineConfig.enableVision || config_.engineConfig.enableAudio) ? "true" : "false"},
+  };
   return info;
 }
 
@@ -82,5 +97,27 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::er
   result.metadata["error"] = message;
   return result;
 }
+
+#ifdef CK_WITH_LITERTLM
+std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
+LiteRtLmChatCompletion::validateMultimodalSupport(
+    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const {
+  for (const auto& msg : history) {
+    if (LiteRtLmMultimodalMapping::containsImage(msg.parts) &&
+        !config_.engineConfig.enableVision) {
+      return errorResult(
+          "Message contains IMAGE content but connector was created with "
+          "enableVision=false. Recreate with LiteRtLmSettings(enableVision=true).");
+    }
+    if (LiteRtLmMultimodalMapping::containsAudio(msg.parts) &&
+        !config_.engineConfig.enableAudio) {
+      return errorResult(
+          "Message contains AUDIO content but connector was created with "
+          "enableAudio=false. Recreate with LiteRtLmSettings(enableAudio=true).");
+    }
+  }
+  return std::nullopt;
+}
+#endif
 
 }  // namespace cortexkernel::litertlm

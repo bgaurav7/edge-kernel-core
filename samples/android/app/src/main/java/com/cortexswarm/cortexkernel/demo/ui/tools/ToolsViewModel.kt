@@ -49,12 +49,17 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
 
+    private val _toolsEnabled = MutableLiveData(true)
+    val toolsEnabled: LiveData<Boolean> = _toolsEnabled
+
+    fun setToolsEnabled(enabled: Boolean) {
+        if (_toolsEnabled.value == enabled) return
+        _toolsEnabled.value = enabled
+    }
+
     // Full ChatMessage history — system message is prepended once at init.
     private val chatHistory = mutableListOf(
-        makeTextMsg(
-            ChatRole.SYSTEM,
-            "You are a helpful weather assistant. Use the get_weather tool to answer weather questions."
-        )
+        makeTextMsg(ChatRole.SYSTEM, "You are a helpful assistant.")
     )
     private val displayLines = mutableListOf<ToolLine>()
 
@@ -73,10 +78,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshModelStatus() {
         val path = modelAbsolutePath()
-        _status.value = if (File(path).isFile)
-            "Ready — try: What is the weather in London?"
-        else
-            "Model missing at $path. Copy .litertlm into app files directory."
+        _status.value = if (File(path).isFile) "Ready." else "Model missing at $path."
     }
 
     fun sendUserMessage(raw: String) {
@@ -96,9 +98,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                 _transcript.postValue(formatTranscript())
 
                 val connector = connectorForPath(modelPath)
-                val exec = ExecutionSettings(
-                    0.2f, 512, 0.95f, emptyList(), 1, listOf(weatherTool)
-                )
+                val tools = if (_toolsEnabled.value == true) listOf(weatherTool) else emptyList()
+                val exec = ExecutionSettings(0.2f, 512, 0.95f, emptyList(), 1, tools)
 
                 // Tool calling inner loop (per LiteRT-LM docs pattern):
                 // keep calling model with same tools until finishReason is not TOOL_CALL.

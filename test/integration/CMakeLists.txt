@@ -12,7 +12,8 @@ add_executable(
   LiteRtLmEnginePoolIntegrationTest.cpp
   ChatCompletionIntegrationTest.cpp
   StreamingIntegrationTest.cpp
-  ToolCallingIntegrationTest.cpp)
+  ToolCallingIntegrationTest.cpp
+  MultimodalIntegrationTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 
