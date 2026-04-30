@@ -4,26 +4,28 @@ import android.content.Context
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 object CtrfExporter {
 
-    fun write(report: FlowReport, ctx: FlowContext, context: Context) {
-        val tests = report.results.map { buildTestEntry(it, report, ctx) }
-        write(tests, report.startMs, report.stopMs, context)
+    fun write(report: FlowReport, ctx: FlowContext, context: Context, timestamped: Boolean = false) {
+        val device = DeviceInfo.toMap()
+        val tests = report.results.map { buildTestEntry(it, report, ctx, device) }
+        writeTests(tests, report.startMs, report.stopMs, context, timestamped)
     }
 
-    fun write(report: BenchReport, ctx: FlowContext, context: Context) {
+    fun write(report: BenchReport, ctx: FlowContext, context: Context, timestamped: Boolean = false) {
+        val device = DeviceInfo.toMap()
         val tests = report.timingsMs.mapIndexed { i, ms ->
-            buildBenchEntry(i + 1, ms, report, ctx)
+            buildBenchEntry(i + 1, ms, report, ctx, device)
         }
-        write(tests, report.startMs, report.stopMs, context)
+        writeTests(tests, report.startMs, report.stopMs, context, timestamped)
     }
 
     private fun buildTestEntry(
         r: StepResult,
         report: FlowReport,
-        ctx: FlowContext
+        ctx: FlowContext,
+        device: Map<String, String>
     ): JSONObject {
         val extra = JSONObject().apply {
             put("step",    r.stepType)
@@ -31,6 +33,7 @@ object CtrfExporter {
             put("model",   ctx.config.model)
             put("backend", ctx.config.backend)
             r.metadata.forEach { (k, v) -> put(k, v) }
+            device.forEach { (k, v) -> put("device_$k", v) }
         }
         return JSONObject().apply {
             put("name",     "${report.flowName} · ${r.stepName}")
@@ -46,7 +49,8 @@ object CtrfExporter {
         iteration: Int,
         ms: Double,
         report: BenchReport,
-        ctx: FlowContext
+        ctx: FlowContext,
+        device: Map<String, String>
     ): JSONObject {
         val idx = String.format("%02d", iteration)
         return JSONObject().apply {
@@ -64,11 +68,18 @@ object CtrfExporter {
                 put("median_ms", report.medianMs)
                 put("p95_ms",    report.p95Ms)
                 put("max_ms",    report.maxMs)
+                device.forEach { (k, v) -> put("device_$k", v) }
             })
         }
     }
 
-    private fun write(tests: List<JSONObject>, start: Double, stop: Double, context: Context) {
+    private fun writeTests(
+        tests: List<JSONObject>,
+        start: Double,
+        stop: Double,
+        context: Context,
+        timestamped: Boolean
+    ) {
         val passed  = tests.count { it.optString("status") == "passed" }
         val failed  = tests.count { it.optString("status") == "failed" }
         val version = runCatching {
@@ -102,7 +113,6 @@ object CtrfExporter {
             })
         }
 
-        val file = File(context.getExternalFilesDir(null), "ctrf-report.json")
-        file.writeText(payload.toString(2))
+        ReportStore.write(payload.toString(2), context, timestamped)
     }
 }

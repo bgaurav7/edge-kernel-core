@@ -16,7 +16,7 @@ class FlowStatusViewModel: ObservableObject {
     @Published var stepRows: [StepRowState] = []
     @Published var elapsedMs: Double = 0
     @Published var complete: Bool = false
-    @Published var report: FlowReport? = nil
+    @Published var reportReady: Bool = false
 
     private let flows: [Flow]
     private let config: ResolvedConfig
@@ -72,8 +72,9 @@ class FlowStatusViewModel: ObservableObject {
                 startMs:  reports.first?.startMs ?? 0,
                 stopMs:   reports.last?.stopMs ?? 0
             )
-            try? CtrfExporter.write(combined, ctx: ctx)
-            self.report = combined
+            let timestamped = AppSettings.shared.timestampedReports
+            try? CtrfExporter.write(combined, ctx: ctx, timestamped: timestamped)
+            self.reportReady = true
             self.complete = true
             self.elapsedTimer?.cancel()
         }
@@ -160,12 +161,10 @@ struct FlowStatusScreen: View {
         .navigationTitle(vm.flowName.isEmpty ? "Running…" : vm.flowName)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: Binding(
-            get: { vm.complete && vm.report != nil },
+            get: { vm.complete && vm.reportReady },
             set: { _ in }
         )) {
-            if let report = vm.report {
-                ReportScreen(report: report, config: config)
-            }
+            ReportScreen()
         }
     }
 

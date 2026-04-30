@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cortexswarm.cortexkernel.demo.harness.Flow
-import com.cortexswarm.cortexkernel.demo.harness.FlowReport
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.demo.harness.StepResult
 
@@ -34,7 +33,7 @@ import com.cortexswarm.cortexkernel.demo.harness.StepResult
 fun FlowStatusScreen(
     flows: List<Flow>,
     config: ResolvedConfig,
-    onNavigateToReport: (FlowReport) -> Unit,
+    onNavigateToReport: () -> Unit,
     onBack: () -> Unit = {},
     viewModel: FlowStatusViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
         factory = FlowStatusViewModelFactory(flows, config,
@@ -43,10 +42,8 @@ fun FlowStatusScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.complete) {
-        if (state.complete && state.report != null) {
-            onNavigateToReport(state.report!!)
-        }
+    LaunchedEffect(state.reportReady) {
+        if (state.reportReady) onNavigateToReport()
     }
 
     Scaffold(

@@ -33,7 +33,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.cortexswarm.cortexkernel.demo.harness.FlowRegistry
-import com.cortexswarm.cortexkernel.demo.harness.FlowReport
 import com.cortexswarm.cortexkernel.demo.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.demo.ui.ChatScreen
 import com.cortexswarm.cortexkernel.demo.ui.FlowStatusScreen
@@ -101,7 +100,6 @@ private fun RootScreen() {
 @Composable
 private fun TestsTab(paddingValues: PaddingValues) {
     val navController = rememberNavController()
-    var lastReport by remember { mutableStateOf<FlowReport?>(null) }
     var lastConfig by remember { mutableStateOf(ResolvedConfig("default")) }
 
     NavHost(
@@ -147,18 +145,11 @@ private fun TestsTab(paddingValues: PaddingValues) {
                 flows = emptyList(),
                 config = lastConfig,
                 onBack = { navController.navigateUp() },
-                onNavigateToReport = { report ->
-                    lastReport = report
-                    navController.navigate("report")
-                }
+                onNavigateToReport = { navController.navigate("report") }
             )
         }
         composable("report") {
-            ReportScreen(
-                report = lastReport ?: FlowReport("", "auto", emptyList(), 0.0, 0.0),
-                config = lastConfig,
-                onBack = { navController.navigateUp() }
-            )
+            ReportScreen(onBack = { navController.navigateUp() })
         }
     }
 }

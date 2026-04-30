@@ -1,5 +1,3 @@
-// CtrfExporter.swift — writes CTRF-compliant JSON to Documents/ctrf-report.json.
-
 import Foundation
 #if canImport(UIKit)
 import UIKit
@@ -7,22 +5,25 @@ import UIKit
 
 struct CtrfExporter {
 
-    static func write(_ report: FlowReport, ctx: FlowContext) throws {
-        let tests = report.results.map { buildTestEntry($0, report: report, ctx: ctx) }
-        try write(tests: tests, start: report.startMs, stop: report.stopMs)
+    static func write(_ report: FlowReport, ctx: FlowContext, timestamped: Bool = false) throws {
+        let device = DeviceInfo.toMap()
+        let tests = report.results.map { buildTestEntry($0, report: report, ctx: ctx, device: device) }
+        try writeTests(tests, start: report.startMs, stop: report.stopMs, timestamped: timestamped)
     }
 
-    static func write(_ report: BenchReport, ctx: FlowContext) throws {
+    static func write(_ report: BenchReport, ctx: FlowContext, timestamped: Bool = false) throws {
+        let device = DeviceInfo.toMap()
         let tests = report.timingsMs.enumerated().map { i, ms in
-            buildBenchEntry(iteration: i + 1, ms: ms, report: report, ctx: ctx)
+            buildBenchEntry(iteration: i + 1, ms: ms, report: report, ctx: ctx, device: device)
         }
-        try write(tests: tests, start: report.startMs, stop: report.stopMs)
+        try writeTests(tests, start: report.startMs, stop: report.stopMs, timestamped: timestamped)
     }
 
     private static func buildTestEntry(
         _ r: StepResult,
         report: FlowReport,
-        ctx: FlowContext
+        ctx: FlowContext,
+        device: [String: String]
     ) -> [String: Any] {
         var extra: [String: Any] = [
             "step":    r.stepType,
@@ -31,6 +32,7 @@ struct CtrfExporter {
             "backend": ctx.config.backend
         ]
         r.metadata.forEach { extra[$0] = $1 }
+        device.forEach { extra["device_\($0)"] = $1 }
 
         var entry: [String: Any] = [
             "name":     "\(report.flowName) · \(r.stepName)",
@@ -47,35 +49,43 @@ struct CtrfExporter {
         iteration: Int,
         ms: Double,
         report: BenchReport,
-        ctx: FlowContext
+        ctx: FlowContext,
+        device: [String: String]
     ) -> [String: Any] {
         let idx = String(format: "%02d", iteration)
+        var extra: [String: Any] = [
+            "step":       report.stepType,
+            "tag":        report.tag,
+            "model":      ctx.config.model,
+            "backend":    ctx.config.backend,
+            "iteration":  iteration,
+            "min_ms":     report.minMs,
+            "median_ms":  report.medianMs,
+            "p95_ms":     report.p95Ms,
+            "max_ms":     report.maxMs
+        ]
+        device.forEach { extra["device_\($0)"] = $1 }
         return [
             "name":     "\(report.flowName) · iteration_\(idx)",
             "status":   "passed",
             "duration": Int(ms),
             "suite":    report.flowName,
-            "extra": [
-                "step":       report.stepType,
-                "tag":        report.tag,
-                "model":      ctx.config.model,
-                "backend":    ctx.config.backend,
-                "iteration":  iteration,
-                "min_ms":     report.minMs,
-                "median_ms":  report.medianMs,
-                "p95_ms":     report.p95Ms,
-                "max_ms":     report.maxMs
-            ] as [String: Any]
+            "extra":    extra
         ]
     }
 
-    private static func write(tests: [[String: Any]], start: Double, stop: Double) throws {
+    private static func writeTests(
+        _ tests: [[String: Any]],
+        start: Double,
+        stop: Double,
+        timestamped: Bool
+    ) throws {
         let passed = tests.filter { $0["status"] as? String == "passed" }.count
         let failed = tests.filter { $0["status"] as? String == "failed" }.count
 
         let osVersion = ProcessInfo.processInfo.operatingSystemVersionString
         #if canImport(UIKit)
-        let buildName = "iPhone"
+        let buildName = UIDevice.current.model
         #else
         let buildName = "macOS"
         #endif
@@ -111,12 +121,8 @@ struct CtrfExporter {
             withJSONObject: payload,
             options: [.prettyPrinted, .sortedKeys]
         )
-        let url = documentsURL().appendingPathComponent("ctrf-report.json")
-        try data.write(to: url, options: .atomic)
-    }
-
-    private static func documentsURL() -> URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        guard let json = String(data: data, encoding: .utf8) else { return }
+        try ReportStore.write(json: json, timestamped: timestamped)
     }
 
     private static func appVersion() -> String {
