@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.cortexswarm.cortexkernel.demo.harness.AppSettings
 import com.cortexswarm.cortexkernel.demo.harness.CtrfExporter
 import com.cortexswarm.cortexkernel.demo.harness.Flow
 import com.cortexswarm.cortexkernel.demo.harness.FlowContext
@@ -32,7 +33,7 @@ data class FlowStatusUiState(
     val stepRows: List<StepRowState> = emptyList(),
     val elapsedMs: Long = 0L,
     val complete: Boolean = false,
-    val report: FlowReport? = null
+    val reportReady: Boolean = false
 )
 
 class FlowStatusViewModel(
@@ -91,8 +92,9 @@ class FlowStatusViewModel(
                 startMs  = reports.firstOrNull()?.startMs ?: 0.0,
                 stopMs   = reports.lastOrNull()?.stopMs ?: 0.0
             )
-            CtrfExporter.write(combined, ctx, getApplication())
-            _state.update { it.copy(complete = true, report = combined) }
+            val timestamped = AppSettings(getApplication()).timestampedReports
+            CtrfExporter.write(combined, ctx, getApplication(), timestamped)
+            _state.update { it.copy(complete = true, reportReady = true) }
         }
 
         viewModelScope.launch {
