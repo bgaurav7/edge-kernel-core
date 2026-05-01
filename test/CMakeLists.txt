@@ -98,10 +98,18 @@ if(NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
                                               "GNU")
     foreach(_lib IN LISTS _CK_TEST_LIBS)
-      target_compile_options(${_lib} PUBLIC -Wall -Wpedantic -Wextra -Werror)
+      target_compile_options(${_lib} PUBLIC
+        -Wall -Wpedantic -Wextra -Werror
+        -Wno-unused-parameter   # Gluecodium JNI: _jinstance unused by JNI convention
+        -Wno-sign-compare       # Gluecodium common: JniCallbackErrorChecking int/size_t loop
+      )
     endforeach()
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wpedantic -Wextra
-                                                   -Werror)
+    target_compile_options(${PROJECT_NAME} PRIVATE
+      -Wall -Wpedantic -Wextra -Werror
+      -Wno-unused-parameter   # Gluecodium JNI: _jinstance unused by JNI convention
+      -Wno-sign-compare       # Gluecodium common: JniCallbackErrorChecking int/size_t loop
+      -Wno-c++20-designator   # LiteRtLmEnginePoolConfig{.x=y} used as C++17 Clang extension
+    )
   elseif(MSVC)
     foreach(_lib IN LISTS _CK_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC /W4 /WX)
@@ -117,7 +125,9 @@ endif()
 enable_testing()
 
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
-doctest_discover_tests(${PROJECT_NAME})
+if(NOT CMAKE_CROSSCOMPILING)
+  doctest_discover_tests(${PROJECT_NAME})
+endif()
 
 # Sanitizers: UBSan on in-tree libraries and the unit test binary.
 # ASan is excluded: the prebuilt LiteRT-LM static library uses absl internally

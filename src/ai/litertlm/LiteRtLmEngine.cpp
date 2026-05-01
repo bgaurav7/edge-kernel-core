@@ -7,7 +7,11 @@ namespace cortexkernel::litertlm {
 LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config)
     : config_(config),
       key_(LiteRtLmEngineKey::fromConfig(config)),
-      pool_(std::make_shared<LiteRtLmEnginePool>(LiteRtLmEnginePoolConfig{.maxLoadedModels = 1})) {}
+      pool_(std::make_shared<LiteRtLmEnginePool>([] {
+        LiteRtLmEnginePoolConfig cfg;
+        cfg.maxLoadedModels = 1;
+        return cfg;
+      }())) {}
 
 LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config, std::shared_ptr<LiteRtLmEnginePool> pool)
     : config_(config), key_(LiteRtLmEngineKey::fromConfig(config)), pool_(std::move(pool)) {}
