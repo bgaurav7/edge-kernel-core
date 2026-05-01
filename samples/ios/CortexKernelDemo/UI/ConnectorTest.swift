@@ -12,7 +12,7 @@ struct ConnectorTest: BaseTest {
                    choices: ["litertlm/gemma-4-E2B-it.litertlm"],
                    defaultValue: "litertlm/gemma-4-E2B-it.litertlm"),
         TestOption(key: "backend",    label: "Backend",
-                   choices: ["cpu", "auto"], defaultValue: "cpu"),
+                   choices: ["auto", "cpu", "gpu", "npu"], defaultValue: "auto"),
         TestOption(key: "max_tokens", label: "Max tokens",
                    choices: ["256", "512", "1024", "2048"], defaultValue: "1024")
     ]}

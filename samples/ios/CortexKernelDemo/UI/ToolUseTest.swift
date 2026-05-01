@@ -15,6 +15,12 @@ struct ToolUseTest: BaseTest {
             defaultValue: "litertlm/gemma-4-E2B-it.litertlm"
         ),
         TestOption(
+            key: "backend",
+            label: "Backend",
+            choices: ["auto", "cpu", "gpu", "npu"],
+            defaultValue: "auto"
+        ),
+        TestOption(
             key: "tools",
             label: "Tools",
             choices: ["get_weather", "get_weather,get_time"],

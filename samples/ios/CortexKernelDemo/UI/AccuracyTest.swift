@@ -12,6 +12,12 @@ struct AccuracyTest: BaseTest {
             label: "Model",
             choices: ["litertlm/gemma-4-E2B-it.litertlm"],
             defaultValue: "litertlm/gemma-4-E2B-it.litertlm"
+        ),
+        TestOption(
+            key: "backend",
+            label: "Backend",
+            choices: ["auto", "cpu", "gpu", "npu"],
+            defaultValue: "auto"
         )
     ]}
 

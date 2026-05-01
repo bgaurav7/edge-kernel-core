@@ -23,7 +23,7 @@ class PerformanceBenchTest : BaseTest {
             choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
             default = "litertlm/gemma-4-E2B-it.litertlm"),
         TestOption(key = "backend", label = "Backend",
-            choices = listOf("cpu", "auto"), default = "cpu"),
+            choices = listOf("auto", "cpu", "gpu", "npu"), default = "auto"),
         TestOption(key = "iterations", label = "Iterations",
             choices = listOf("5", "10", "20"), default = "10"),
         TestOption(key = "prompt_type", label = "Prompt",
