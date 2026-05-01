@@ -129,10 +129,19 @@ gluecodium-maven-local-test:
 	$(call GLUECODIUM_PUBLISH,$(TEST_BUILD))
 gluecodium-maven-local-standalone:
 	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
-.PHONY: test
+.PHONY: test check-model
 ENABLE_SANITIZERS ?= ON
 
-test:
+check-model:
+	@if [ -f "$(abspath $(DEV_MODEL_PATH))" ]; then \
+	  echo "Model found: $(abspath $(DEV_MODEL_PATH))"; \
+	else \
+	  echo "Model not found at: $(abspath $(DEV_MODEL_PATH))"; \
+	  echo "Run: make download-model"; \
+	  echo "Integration tests will be skipped."; \
+	fi
+
+test: check-model
 	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
