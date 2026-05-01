@@ -65,7 +65,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     // MARK: - Audio recording state
 
     private var audioRecorder: AVAudioRecorder?
-    private var audioFileURL: URL?
+    private var recorderDelegate: RecorderDelegate?
 
     // MARK: - Lifecycle
 
@@ -99,20 +99,30 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
 
     private func doStartRecording() {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ck_audio_input.m4a")
+            .appendingPathComponent("ck_audio_input.wav")
+        // LiteRT-LM requires 16 kHz mono WAV (PCM). kAudioFormatLinearPCM with .wav
+        // extension makes AVAudioRecorder produce a valid RIFF/WAV file directly.
         let settings: [String: Any] = [
-            AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-            AVSampleRateKey: 16000,
+            AVFormatIDKey: Int(kAudioFormatLinearPCM),
+            AVSampleRateKey: 16000.0,
             AVNumberOfChannelsKey: 1,
-            AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
         ]
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .default)
             try session.setActive(true)
-            audioRecorder = try AVAudioRecorder(url: url, settings: settings)
-            audioFileURL = url
-            audioRecorder?.record()
+            let recorder = try AVAudioRecorder(url: url, settings: settings)
+            let delegate = RecorderDelegate { [weak self] recordedURL, success in
+                Task { @MainActor [weak self] in self?.sendRecordedAudio(url: recordedURL, success: success) }
+            }
+            recorder.delegate = delegate
+            recorderDelegate = delegate
+            audioRecorder = recorder
+            recorder.record()
             isRecording = true
             status = "Recording… tap mic to stop"
         } catch {
@@ -122,23 +132,21 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
 
     func stopRecordingAndSend() {
         guard let recorder = audioRecorder else { return }
-        recorder.stop()
+        recorder.stop()  // triggers audioRecorderDidFinishRecording when file is fully written
         isRecording = false
         audioRecorder = nil
-        try? AVAudioSession.sharedInstance().setActive(false)
+    }
 
-        guard let url = audioFileURL,
-              let data = try? Data(contentsOf: url),
-              !data.isEmpty else {
-            status = "Failed to read audio recording"
+    private func sendRecordedAudio(url: URL, success: Bool) {
+        recorderDelegate = nil
+        guard success else { status = "Recording failed"; return }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            status = "Audio file missing"
             return
         }
-        audioFileURL = nil
-
         guard FileManager.default.fileExists(atPath: modelPath) else { refreshStatus(); return }
 
-        let audioBytes = data.map { Int8(bitPattern: $0) }
-        let part = ContentPart(type: .audio, audioBytes: audioBytes, metadata: [:])
+        let part = ContentPart(type: .audio, audioUrl: url.path, metadata: [:])
         let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
         lines.append(ChatLine(tag: "user", text: "[Audio]"))
         dispatchMessage(userMsg)
@@ -149,7 +157,9 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     private func dispatchMessage(_ userMsg: ChatMessage) {
         busy = true
         status = "Running on-device inference…"
-        chatHistory.append(userMsg)
+        // Audio in past history causes empty responses — store a text placeholder instead
+        let isAudio = userMsg.parts.first?.type == .audio
+        chatHistory.append(isAudio ? makeTextMessage(role: .user, text: "[Audio]") : userMsg)
 
         let settings = LiteRtLmSettings(
             modelPath: modelPath,
@@ -180,6 +190,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             var history = await MainActor.run { self.chatHistory }
+            // Restore real audio part for the current request (history stores text placeholder)
+            if isAudio { history[history.count - 1] = userMsg }
             var iterations = 0
             let maxIterations = 5
 
@@ -232,6 +244,16 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     func makeTextMessage(role: ChatRole, text: String) -> ChatMessage {
         let part = ContentPart(type: .text, text: text, metadata: [:])
         return ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:])
+    }
+}
+
+// MARK: - AVAudioRecorderDelegate bridge (NSObject required by ObjC protocol)
+
+private final class RecorderDelegate: NSObject, AVAudioRecorderDelegate {
+    private let handler: @Sendable (URL, Bool) -> Void
+    init(_ handler: @escaping @Sendable (URL, Bool) -> Void) { self.handler = handler }
+    func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        handler(recorder.url, flag)
     }
 }
 

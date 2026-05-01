@@ -18,6 +18,13 @@ struct ContentPart {
     imageDetail: ImageDetail?
 
     // --- AUDIO (type = AUDIO); exactly one of audioBytes or audioUrl ---
+    // audioUrl: absolute path to a 16 kHz mono WAV (PCM) file. LiteRT-LM reads and
+    //           decodes it. Callers MUST ensure the file is 16 kHz mono PCM before
+    //           passing this field; LiteRT-LM returns an error if the format is wrong.
+    // audioBytes: bytes of a COMPLETE WAV file including the RIFF header — NOT raw
+    //             PCM samples. The mapping layer base64-encodes these bytes verbatim.
+    //             Use audioUrl when recording from a microphone to avoid constructing
+    //             the WAV header manually.
     audioBytes: List<Byte>?
     audioUrl: String?
 
