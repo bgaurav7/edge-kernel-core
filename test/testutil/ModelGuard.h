@@ -4,46 +4,51 @@
 #include <doctest/doctest.h>
 
 #include <cstdlib>
+#include <filesystem>
 
 inline const char* getLiteRtModelPath() { return std::getenv("LITERT_MODEL_PATH"); }
 inline const char* getLiteRtModelBPath() { return std::getenv("LITERT_MODEL_B_PATH"); }
 inline const char* getLiteRtImagePath() { return std::getenv("LITERT_IMAGE_PATH"); }
 inline const char* getLiteRtAudioPath() { return std::getenv("LITERT_AUDIO_PATH"); }
 
-// Place at the top of a TEST_CASE body to skip when the required env var is absent.
-// Emits a doctest MESSAGE and returns from the test case.
+// Place at the top of a TEST_CASE body to skip when the required env var is
+// absent or the path does not exist on disk.
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage)
-#define SKIP_IF_NO_MODEL()                                           \
-  do {                                                               \
-    if (!std::getenv("LITERT_MODEL_PATH")) {                         \
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");                 \
-      return;                                                         \
-    }                                                                 \
+#define SKIP_IF_NO_MODEL()                                                     \
+  do {                                                                         \
+    const char* _ck_model_path = std::getenv("LITERT_MODEL_PATH");            \
+    if (!_ck_model_path || !std::filesystem::exists(_ck_model_path)) {        \
+      MESSAGE("LITERT_MODEL_PATH unset or file absent — skipping");            \
+      return;                                                                   \
+    }                                                                          \
   } while (false)
 
-#define SKIP_IF_NO_MODEL_B()                                         \
-  do {                                                               \
-    if (!std::getenv("LITERT_MODEL_B_PATH")) {                       \
-      MESSAGE("LITERT_MODEL_B_PATH unset — skipping");               \
-      return;                                                         \
-    }                                                                 \
+#define SKIP_IF_NO_MODEL_B()                                                   \
+  do {                                                                         \
+    const char* _ck_model_path = std::getenv("LITERT_MODEL_B_PATH");          \
+    if (!_ck_model_path || !std::filesystem::exists(_ck_model_path)) {        \
+      MESSAGE("LITERT_MODEL_B_PATH unset or file absent — skipping");          \
+      return;                                                                   \
+    }                                                                          \
   } while (false)
 
-#define SKIP_IF_NO_IMAGE()                                           \
-  do {                                                               \
-    if (!std::getenv("LITERT_IMAGE_PATH")) {                         \
-      MESSAGE("LITERT_IMAGE_PATH unset — skipping");                 \
-      return;                                                         \
-    }                                                                 \
+#define SKIP_IF_NO_IMAGE()                                                     \
+  do {                                                                         \
+    const char* _ck_img_path = std::getenv("LITERT_IMAGE_PATH");              \
+    if (!_ck_img_path || !std::filesystem::exists(_ck_img_path)) {            \
+      MESSAGE("LITERT_IMAGE_PATH unset or file absent — skipping");            \
+      return;                                                                   \
+    }                                                                          \
   } while (false)
 
-#define SKIP_IF_NO_AUDIO()                                           \
-  do {                                                               \
-    if (!std::getenv("LITERT_AUDIO_PATH")) {                         \
-      MESSAGE("LITERT_AUDIO_PATH unset — skipping");                 \
-      return;                                                         \
-    }                                                                 \
+#define SKIP_IF_NO_AUDIO()                                                     \
+  do {                                                                         \
+    const char* _ck_audio_path = std::getenv("LITERT_AUDIO_PATH");            \
+    if (!_ck_audio_path || !std::filesystem::exists(_ck_audio_path)) {        \
+      MESSAGE("LITERT_AUDIO_PATH unset or file absent — skipping");            \
+      return;                                                                   \
+    }                                                                          \
   } while (false)
 // NOLINTEND(cppcoreguidelines-macro-usage)
 

@@ -164,8 +164,9 @@ test-tsan:
 test-android-compile:
 	cmake -S test -B build/test-android \
 		-DCMAKE_TOOLCHAIN_FILE=$(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake \
-		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
-		-DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF
+		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+		-DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DCK_LITERTLM_PLATFORM=ANDROID
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-android
 	cmake --build build/test-android $(CMAKE_BUILD_PARALLEL)
 
