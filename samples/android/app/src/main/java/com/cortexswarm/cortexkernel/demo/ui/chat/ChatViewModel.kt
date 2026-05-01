@@ -1,12 +1,18 @@
 package com.cortexswarm.cortexkernel.demo.ui.chat
 
+import android.annotation.SuppressLint
 import android.app.Application
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
@@ -42,8 +48,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _isRecording = MutableLiveData(false)
     val isRecording: LiveData<Boolean> = _isRecording
 
-    private var mediaRecorder: MediaRecorder? = null
-    private var audioFile: File? = null
+    private var audioRecord: AudioRecord? = null
+    private var recordingThread: Thread? = null
+    private val pcmSamples = ByteArrayOutputStream()
+    @Volatile private var keepRecording = false
 
     private val weatherTool = ToolDefinition(
         "get_weather",
@@ -94,69 +102,76 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         enqueueMessage(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap()), text)
     }
 
-    // MARK: - Audio recording
+    // MARK: - Audio recording (AudioRecord → 16 kHz mono PCM → WAV file → audioUrl)
 
+    @SuppressLint("MissingPermission")
     fun startRecording() {
-        val file = File(getApplication<Application>().cacheDir, "ck_audio_input.m4a")
-        audioFile = file
-        val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(getApplication())
-        } else {
-            @Suppress("DEPRECATION")
-            MediaRecorder()
+        val sampleRate = 16000
+        val minBuf = AudioRecord.getMinBufferSize(
+            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        val ar = AudioRecord(
+            MediaRecorder.AudioSource.MIC, sampleRate,
+            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 4
+        )
+        if (ar.state != AudioRecord.STATE_INITIALIZED) {
+            ar.release()
+            _status.value = "Mic error: AudioRecord failed to initialize"
+            return
         }
-        try {
-            recorder.apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setAudioSamplingRate(16000)
-                setOutputFile(file.absolutePath)
-                prepare()
-                start()
+        pcmSamples.reset()
+        keepRecording = true
+        ar.startRecording()
+        audioRecord = ar
+        _isRecording.value = true
+        _status.value = "Recording… tap mic to stop"
+
+        val buf = ByteArray(minBuf)
+        recordingThread = Thread {
+            while (keepRecording) {
+                val n = ar.read(buf, 0, buf.size)
+                if (n > 0) pcmSamples.write(buf, 0, n)
             }
-            mediaRecorder = recorder
-            _isRecording.value = true
-            _status.value = "Recording… tap mic to stop"
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start recording", e)
-            recorder.release()
-            _status.value = "Mic error: ${e.message}"
-        }
+        }.also { it.isDaemon = true; it.start() }
     }
 
     fun stopRecordingAndSend() {
-        val recorder = mediaRecorder ?: return
-        try {
-            recorder.stop()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error stopping recorder", e)
-        } finally {
-            recorder.release()
-            mediaRecorder = null
-        }
+        keepRecording = false
+        val ar = audioRecord ?: return
+        audioRecord = null
         _isRecording.value = false
+        _status.value = "Processing audio…"
 
-        val file = audioFile ?: return
-        audioFile = null
-        val bytes = runCatching { file.readBytes() }.getOrNull()
-        if (bytes == null || bytes.isEmpty()) {
-            _status.value = "Failed to read audio recording"
-            return
+        worker.execute {
+            recordingThread?.join(2000)
+            recordingThread = null
+            ar.stop()
+            ar.release()
+
+            val pcm = pcmSamples.toByteArray()
+            if (pcm.isEmpty()) {
+                _status.postValue("No audio captured")
+                return@execute
+            }
+
+            val wavFile = File(getApplication<Application>().cacheDir, "ck_audio_input.wav")
+            writeWavFile(wavFile, pcm, sampleRate = 16000, channels = 1, bitsPerSample = 16)
+
+            val part = ContentPart(ContentPartType.AUDIO, emptyMap())
+            part.audioUrl = wavFile.absolutePath
+            val userMsg = ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
+
+            Handler(Looper.getMainLooper()).post {
+                enqueueMessage(userMsg, "[Audio]")
+            }
         }
-
-        val part = ContentPart(ContentPartType.AUDIO, emptyMap())
-        part.audioBytes = bytes.toList()
-        enqueueMessage(
-            ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap()),
-            "[Audio]"
-        )
     }
 
     override fun onCleared() {
         super.onCleared()
-        mediaRecorder?.release()
-        mediaRecorder = null
+        keepRecording = false
+        audioRecord?.release()
+        audioRecord = null
     }
 
     // MARK: - Shared inference dispatch
@@ -167,12 +182,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         _isBusy.value = true
         _status.value = "Running on-device inference…"
-        chatHistory.add(userMsg)
+        // Audio in past history causes empty responses — store a text placeholder instead
+        val isAudio = userMsg.parts.firstOrNull()?.let { it.audioUrl != null || it.audioBytes != null } == true
+        chatHistory.add(if (isAudio) makeTextMsg(ChatRole.USER, "[Audio]") else userMsg)
         displayLines.add(ChatLine("user", displayText))
         _transcript.postValue(formatTranscript())
 
         worker.execute {
             try {
+                // Build request history: restore real audio for current turn
+                val requestHistory = if (isAudio)
+                    chatHistory.dropLast(1) + listOf(userMsg)
+                else
+                    chatHistory.toList()
+
                 val connector = connectorForPath(modelPath)
                 val tools = if (_toolsEnabled.value == true) listOf(weatherTool) else emptyList()
                 val exec = ExecutionSettings(0.2f, 512, 0.95f, emptyList(), 1, tools)
@@ -183,7 +206,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                 while (!done && iterations < maxIterations) {
                     iterations++
-                    val result = connector.runCompletion(chatHistory.toList(), exec)
+                    val result = connector.runCompletion(if (iterations == 1) requestHistory else chatHistory.toList(), exec)
 
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.ifEmpty { "(empty response)" }
@@ -269,6 +292,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 }
+
+private fun writeWavFile(file: File, pcm: ByteArray, sampleRate: Int, channels: Int, bitsPerSample: Int) {
+    val byteRate = sampleRate * channels * bitsPerSample / 8
+    val blockAlign = channels * bitsPerSample / 8
+    file.outputStream().use { out ->
+        out.write("RIFF".toByteArray())
+        out.writeLE32(36 + pcm.size)
+        out.write("WAVE".toByteArray())
+        out.write("fmt ".toByteArray())
+        out.writeLE32(16)
+        out.writeLE16(1)            // PCM
+        out.writeLE16(channels)
+        out.writeLE32(sampleRate)
+        out.writeLE32(byteRate)
+        out.writeLE16(blockAlign)
+        out.writeLE16(bitsPerSample)
+        out.write("data".toByteArray())
+        out.writeLE32(pcm.size)
+        out.write(pcm)
+    }
+}
+
+private fun OutputStream.writeLE16(v: Int) { write(v and 0xFF); write((v shr 8) and 0xFF) }
+private fun OutputStream.writeLE32(v: Int) { write(v and 0xFF); write((v shr 8) and 0xFF); write((v shr 16) and 0xFF); write((v shr 24) and 0xFF) }
 
 private fun makeTextMsg(role: ChatRole, text: String): ChatMessage {
     val part = ContentPart(ContentPartType.TEXT, emptyMap())
