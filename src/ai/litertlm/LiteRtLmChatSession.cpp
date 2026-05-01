@@ -178,6 +178,11 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::error
   return result;
 }
 
+bool LiteRtLmChatSession::responseContainsToolCall(
+    const ::litert::lm::Message& response) {
+  return response.contains("tool_calls") && !response["tool_calls"].empty();
+}
+
 bool LiteRtLmChatSession::reset() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (streaming_active_.load(std::memory_order_acquire)) {
@@ -186,6 +191,7 @@ bool LiteRtLmChatSession::reset() {
     return false;
   }
   conv_.reset();
+  pre_tool_snapshot_.reset();
   tracker_.reset();
   lease_.reset();
   return true;
@@ -204,17 +210,40 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
     return errorResult(std::string(s.message()));
   }
 
-  auto diff = tracker_.diff(history);
-  // Force RECREATION when delivering a tool result. The model's stop token
-  // (<start_function_response>) can appear in the accumulated response text and
-  // end up in the internal LiteRT history, causing the diff computation to
-  // render the assistant message with the stop token before tool_calls — the
-  // opposite order from what is actually in the KV-cache.  Rebuilding from
-  // scratch avoids this KV-cache ordering mismatch entirely.
-  const bool lastIsTool = !history.empty() &&
-                          history.back().role == com::cortexswarm::cortexkernel::core::ChatRole::TOOL;
+  auto diff = tracker_.diffWithLiteRtConversion(history);
   bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) || !conv_ ||
-                      !last_settings_.matches(settings) || lastIsTool;
+                      !last_settings_.matches(settings);
+
+  if (!needRecreate) {
+    // Send intermediate messages [0..N-2] to advance the KV-cache state.
+    // The last message in diff.newMessages is the one we want a response to;
+    // the earlier ones are context messages (e.g. tool results) that need to
+    // be fed through SendMessage before the final user turn.
+    for (std::size_t i = 0; i + 1 < diff.newMessages.size(); ++i) {
+      auto r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
+      if (!r.ok()) {
+        const std::string err(r.status().message());
+        const bool is_template_err =
+            err.find("does not start with the previous") != std::string::npos ||
+            err.find("template string") != std::string::npos;
+        if (is_template_err && pre_tool_snapshot_) {
+          // Restore the snapshot taken before the tool call and retry.
+          conv_ = std::move(pre_tool_snapshot_);
+          conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
+            tracker_.syncFromLiteRtHistory(msgs);
+          });
+          r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
+        }
+        if (!r.ok()) {
+          needRecreate = true;
+          break;
+        }
+      }
+      conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
+        tracker_.syncFromLiteRtHistory(msgs);
+      });
+    }
+  }
 
   if (needRecreate) {
     std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> preface;
@@ -224,21 +253,49 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
     if (auto s = recreateConversation(preface, settings); !s.ok()) {
       return errorResult(std::string(s.message()));
     }
+    pre_tool_snapshot_.reset();
   }
 
+  // Send the final message and generate a response.
   ::litert::lm::OptionalArgs sendArgs;
   sendArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
   auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()), std::move(sendArgs));
+
   if (!response.ok()) {
-    conv_.reset();
-    tracker_.reset();
-    return errorResult(std::string(response.status().message()));
+    const std::string err(response.status().message());
+    const bool is_template_err =
+        err.find("does not start with the previous") != std::string::npos ||
+        err.find("template string") != std::string::npos;
+    if (is_template_err && pre_tool_snapshot_) {
+      conv_ = std::move(pre_tool_snapshot_);
+      conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
+        tracker_.syncFromLiteRtHistory(msgs);
+      });
+      ::litert::lm::OptionalArgs retryArgs;
+      retryArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
+      response = conv_->SendMessage(ToLiteRtLmMessage(history.back()), std::move(retryArgs));
+    }
+    if (!response.ok()) {
+      conv_.reset();
+      tracker_.reset();
+      pre_tool_snapshot_.reset();
+      return errorResult(std::string(response.status().message()));
+    }
   }
 
-  auto asst = responseToAssistantMessage(*response);
-  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> full = history;
-  full.push_back(std::move(asst));
-  tracker_.update(full);
+  // Sync tracker from LiteRT-LM's authoritative internal history.
+  conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
+    tracker_.syncFromLiteRtHistory(msgs);
+  });
+
+  // Clone a CoW snapshot if a tool call was detected so we can recover
+  // from template-string errors on the next round-trip.
+  if (responseContainsToolCall(*response)) {
+    auto clone = conv_->Clone();
+    pre_tool_snapshot_ = clone.ok() ? std::move(*clone) : nullptr;
+  } else {
+    pre_tool_snapshot_.reset();
+  }
 
   return MessageToInferenceResult(*response);
 }
@@ -268,13 +325,13 @@ void LiteRtLmChatSession::run_completion_streaming(
         return;
       }
 
-      auto diff = session->tracker_.diff(history);
-      const bool lastIsTool = !history.empty() &&
-                              history.back().role == core::ChatRole::TOOL;
+      auto diff = session->tracker_.diffWithLiteRtConversion(history);
+      // Streaming only handles the simple +1 case; if there are multiple new
+      // messages (e.g. tool result + user follow-up in one shot) we recreate.
       bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
                           !session->conv_ ||
                           !session->last_settings_.matches(settings) ||
-                          lastIsTool;
+                          diff.newMessages.size() > 1;
 
       if (needRecreate) {
         std::vector<core::ChatMessage> preface;
@@ -285,6 +342,7 @@ void LiteRtLmChatSession::run_completion_streaming(
           context->on_wait_complete(s);
           return;
         }
+        session->pre_tool_snapshot_.reset();
       }
 
       if (context->is_cancelled()) return;
@@ -321,20 +379,15 @@ void LiteRtLmChatSession::run_completion_streaming(
       session->streaming_active_.store(false, std::memory_order_release);
 
       if (wait_status.ok() && !context->is_cancelled()) {
-        // Get the complete response from conversation history to capture
-        // tool_calls metadata in the tracker (same as sync path).
-        ::litert::lm::Message lastResponse;
+        // Sync tracker from LiteRT-LM's authoritative internal history.
         session->conv_->AccessHistory(
-            [&lastResponse](const std::vector<::litert::lm::Message>& h) {
-              if (!h.empty()) lastResponse = h.back();
+            [&session](const std::vector<::litert::lm::Message>& msgs) {
+              session->tracker_.syncFromLiteRtHistory(msgs);
             });
-        core::ChatMessage asst = session->responseToAssistantMessage(lastResponse);
-        auto full = history;
-        full.push_back(std::move(asst));
-        session->tracker_.update(full);
       } else {
         session->conv_.reset();
         session->tracker_.reset();
+        session->pre_tool_snapshot_.reset();
       }
     }
 

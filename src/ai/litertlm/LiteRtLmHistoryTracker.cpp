@@ -5,6 +5,10 @@
 
 #include <functional>
 
+#ifdef CK_WITH_LITERTLM
+#include "LiteRtLmChatMapping.h"
+#endif
+
 namespace cortexkernel::litertlm {
 
 namespace {
@@ -57,7 +61,7 @@ std::size_t LiteRtLmHistoryTracker::fingerprint(
 PrefixDiffResult LiteRtLmHistoryTracker::diff(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& incoming) const {
   if (fingerprints_.empty()) {
-    return {PrefixDiffKind::FIRST_CALL};
+    return {PrefixDiffKind::FIRST_CALL, {}};
   }
 
   // EXTENSION: exactly one new message beyond the fully-matching cached prefix.
@@ -70,11 +74,11 @@ PrefixDiffResult LiteRtLmHistoryTracker::diff(
       }
     }
     if (match) {
-      return {PrefixDiffKind::EXTENSION};
+      return {PrefixDiffKind::EXTENSION, {incoming.back()}};
     }
   }
 
-  return {PrefixDiffKind::RECREATION};
+  return {PrefixDiffKind::RECREATION, {}};
 }
 
 void LiteRtLmHistoryTracker::update(
@@ -84,8 +88,61 @@ void LiteRtLmHistoryTracker::update(
   for (const auto& msg : history) {
     fingerprints_.push_back(fingerprint(msg));
   }
+  litert_history_size_ = fingerprints_.size();
 }
 
-void LiteRtLmHistoryTracker::reset() { fingerprints_.clear(); }
+void LiteRtLmHistoryTracker::reset() {
+  fingerprints_.clear();
+  litert_history_size_ = 0;
+}
+
+#ifdef CK_WITH_LITERTLM
+
+std::size_t LiteRtLmHistoryTracker::fingerprintLiteRtMessage(
+    const ::litert::lm::Message& msg) {
+  // Use the deterministic JSON dump of the ordered_json message as the
+  // fingerprint source. dump() is stable for ordered_json.
+  return std::hash<std::string>{}(msg.dump());
+}
+
+void LiteRtLmHistoryTracker::syncFromLiteRtHistory(
+    const std::vector<::litert::lm::Message>& msgs) {
+  fingerprints_.clear();
+  fingerprints_.reserve(msgs.size());
+  for (const auto& msg : msgs) {
+    fingerprints_.push_back(fingerprintLiteRtMessage(msg));
+  }
+  litert_history_size_ = fingerprints_.size();
+}
+
+PrefixDiffResult LiteRtLmHistoryTracker::diffWithLiteRtConversion(
+    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& incoming) const {
+  // No cached state at all → FIRST_CALL.
+  if (litert_history_size_ == 0 && fingerprints_.empty()) {
+    return {PrefixDiffKind::FIRST_CALL, {}};
+  }
+
+  // Incoming must have more messages than are currently in the LiteRT-LM cache.
+  if (incoming.size() <= litert_history_size_) {
+    return {PrefixDiffKind::RECREATION, {}};
+  }
+
+  // Verify the prefix [0, litert_history_size_) matches by converting each
+  // ChatMessage to a LiteRT-LM Message and fingerprinting it.
+  for (std::size_t i = 0; i < litert_history_size_; ++i) {
+    const auto lm_msg = ToLiteRtLmMessage(incoming[i]);
+    if (fingerprintLiteRtMessage(lm_msg) != fingerprints_[i]) {
+      return {PrefixDiffKind::RECREATION, {}};
+    }
+  }
+
+  // Prefix matches — the new messages are everything beyond the cached boundary.
+  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> newMsgs(
+      incoming.begin() + static_cast<std::ptrdiff_t>(litert_history_size_),
+      incoming.end());
+  return {PrefixDiffKind::EXTENSION, std::move(newMsgs)};
+}
+
+#endif  // CK_WITH_LITERTLM
 
 }  // namespace cortexkernel::litertlm

@@ -13,7 +13,8 @@ add_executable(
   ChatCompletionIntegrationTest.cpp
   StreamingIntegrationTest.cpp
   ToolCallingIntegrationTest.cpp
-  MultimodalIntegrationTest.cpp)
+  MultimodalIntegrationTest.cpp
+  SessionReuseTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 

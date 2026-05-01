@@ -253,3 +253,168 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
   }
 
 }  // TEST_SUITE
+
+// ---------------------------------------------------------------------------
+// Tests for CK_WITH_LITERTLM-gated APIs: syncFromLiteRtHistory,
+// diffWithLiteRtConversion, and litert_history_size.
+// ---------------------------------------------------------------------------
+
+#ifdef CK_WITH_LITERTLM
+
+#include "LiteRtLmChatMapping.h"
+
+TEST_SUITE("LiteRtLmHistoryTracker — LiteRT-LM sync APIs") {
+
+  TEST_CASE("syncFromLiteRtHistory stores fingerprints and updates litert_history_size") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    CHECK(t.litert_history_size() == 0);
+
+    auto u1 = makeMsg(R::USER, "hello");
+    auto a1 = makeMsg(R::ASSISTANT, "world");
+
+    // Build LiteRT-LM messages via the mapping function used in production.
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(a1),
+    };
+
+    t.syncFromLiteRtHistory(lmMsgs);
+
+    CHECK(t.litert_history_size() == 2);
+    CHECK(t.cached_size() == 2);
+  }
+
+  TEST_CASE("litert_history_size updated by syncFromLiteRtHistory reflects message count") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "ping");
+
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+    CHECK(t.litert_history_size() == 1);
+
+    // Sync again with more messages.
+    auto a1 = makeMsg(R::ASSISTANT, "pong");
+    lmMsgs.push_back(cortexkernel::litertlm::ToLiteRtLmMessage(a1));
+    t.syncFromLiteRtHistory(lmMsgs);
+    CHECK(t.litert_history_size() == 2);
+  }
+
+  TEST_CASE("reset clears litert_history_size") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "hi");
+
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+    REQUIRE(t.litert_history_size() == 1);
+
+    t.reset();
+    CHECK(t.litert_history_size() == 0);
+    CHECK(t.cached_size() == 0);
+  }
+
+  TEST_CASE("diffWithLiteRtConversion — FIRST_CALL when tracker is empty") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto r = t.diffWithLiteRtConversion({makeMsg(R::USER, "hello")});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
+    CHECK(r.newMessages.empty());
+  }
+
+  TEST_CASE("diffWithLiteRtConversion — EXTENSION for exactly +1 new message") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "turn1");
+    auto a1 = makeMsg(R::ASSISTANT, "reply1");
+
+    // Simulate what syncFromLiteRtHistory would store after SendMessage(u1) → a1.
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(a1),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+
+    auto u2 = makeMsg(R::USER, "turn2");
+    auto r = t.diffWithLiteRtConversion({u1, a1, u2});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
+    REQUIRE(r.newMessages.size() == 1);
+  }
+
+  TEST_CASE("diffWithLiteRtConversion — EXTENSION for +3 new messages") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "turn1");
+    auto a1 = makeMsg(R::ASSISTANT, "reply1");
+
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(a1),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+
+    auto asst_tc = makeToolCallMsg(R::ASSISTANT);
+    auto tr = makeToolResultMsg("get_weather", R"({"temp":"72"})");
+    auto u2 = makeMsg(R::USER, "and tomorrow?");
+
+    auto r = t.diffWithLiteRtConversion({u1, a1, asst_tc, tr, u2});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
+    CHECK(r.newMessages.size() == 3);
+  }
+
+  TEST_CASE("diffWithLiteRtConversion — RECREATION when incoming shorter than litert_history_size") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "u1");
+    auto a1 = makeMsg(R::ASSISTANT, "a1");
+    auto u2 = makeMsg(R::USER, "u2");
+
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(a1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(u2),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+
+    // Pass only 2 messages — shorter than the cached 3.
+    auto r = t.diffWithLiteRtConversion({u1, a1});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+    CHECK(r.newMessages.empty());
+  }
+
+  TEST_CASE("diffWithLiteRtConversion — RECREATION on prefix mismatch") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "original");
+    auto a1 = makeMsg(R::ASSISTANT, "reply");
+
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(a1),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+
+    // Swap u1 for a different message — prefix mismatch.
+    auto u1_alt = makeMsg(R::USER, "different");
+    auto u2 = makeMsg(R::USER, "follow-up");
+    auto r = t.diffWithLiteRtConversion({u1_alt, a1, u2});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+    CHECK(r.newMessages.empty());
+  }
+
+  TEST_CASE("diffWithLiteRtConversion — same size as litert_history_size yields RECREATION") {
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER, "hello");
+    auto a1 = makeMsg(R::ASSISTANT, "world");
+
+    std::vector<::litert::lm::Message> lmMsgs = {
+        cortexkernel::litertlm::ToLiteRtLmMessage(u1),
+        cortexkernel::litertlm::ToLiteRtLmMessage(a1),
+    };
+    t.syncFromLiteRtHistory(lmMsgs);
+
+    // Incoming same size as cached — not an extension.
+    auto r = t.diffWithLiteRtConversion({u1, a1});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+  }
+
+}  // TEST_SUITE
+
+#endif  // CK_WITH_LITERTLM

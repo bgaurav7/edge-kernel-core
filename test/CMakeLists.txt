@@ -125,6 +125,9 @@ add_subdirectory(integration)
 
 if(CK_WITH_LITERTLM)
   target_compile_definitions(CortexKernelIntegrationTests PRIVATE CK_WITH_LITERTLM=1)
+  # Integration tests include LiteRT-LM internal headers directly; link litert_lm so
+  # its INTERFACE_COMPILE_OPTIONS (-isystem paths) propagate to the test binary.
+  target_link_libraries(CortexKernelIntegrationTests PRIVATE litert_lm)
 endif()
 
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
