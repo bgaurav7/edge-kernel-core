@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
-
-#ifdef CK_WITH_LITERTLM
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -97,10 +96,7 @@ static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector() {
 TEST_SUITE("KV-cache reuse [integration]") {
 
   TEST_CASE("tool call round trip does not force recreation") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
@@ -131,10 +127,7 @@ TEST_SUITE("KV-cache reuse [integration]") {
   }
 
   TEST_CASE("multi-turn tool calling — no crash") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
@@ -189,10 +182,7 @@ TEST_SUITE("KV-cache reuse [integration]") {
     // is produced. It documents that internal LiteRT-LM history state is
     // managed by syncFromLiteRtHistory (not directly observable here since
     // tracker_ and conv_ are private).
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
@@ -231,5 +221,3 @@ TEST_SUITE("KV-cache reuse [integration]") {
   }
 
 }  // TEST_SUITE
-
-#endif  // CK_WITH_LITERTLM

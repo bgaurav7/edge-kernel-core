@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
-
-#ifdef CK_WITH_LITERTLM
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -97,10 +96,7 @@ static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector() {
 TEST_SUITE("ToolCalling [integration]") {
 
   TEST_CASE("full round trip — model calls get_weather, receives result, replies") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
@@ -130,10 +126,7 @@ TEST_SUITE("ToolCalling [integration]") {
   }
 
   TEST_CASE("tool result is_error — model gracefully handles error response") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
@@ -159,10 +152,7 @@ TEST_SUITE("ToolCalling [integration]") {
   }
 
   TEST_CASE("ToolChoice NONE — model produces text even when tools registered") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
@@ -176,5 +166,3 @@ TEST_SUITE("ToolCalling [integration]") {
     CHECK(!result.text.empty());
   }
 }
-
-#endif  // CK_WITH_LITERTLM

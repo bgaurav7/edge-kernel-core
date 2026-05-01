@@ -1,7 +1,5 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
-
 #include "LiteRtLmStreamingContext.h"
 
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
@@ -215,5 +213,3 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     CHECK(ctx.is_terminated());
   }
 }
-
-#endif  // CK_WITH_LITERTLM

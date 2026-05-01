@@ -22,7 +22,8 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 
 target_include_directories(
   ${PROJECT_NAME}
-  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm")
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
+          "${CMAKE_CURRENT_LIST_DIR}/..")
 
 target_compile_definitions(
   ${PROJECT_NAME}

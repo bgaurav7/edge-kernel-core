@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
-
-#ifdef CK_WITH_LITERTLM
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmEngineConfig.h"
 #include "LiteRtLmChatCompletion.h"
@@ -139,7 +138,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Image from path ───────────────────────────────────────────────────────
 
   TEST_CASE("image from path — non-empty response") {
-    if (modelPath().empty() || imagePath().empty()) return;
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_IMAGE();
     auto c = makeConnector(true, false);
     auto r = c->run_completion(
         {makeUserMsgWithImagePath("What do you see in this image?", imagePath())},
@@ -151,7 +151,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Image from blob ───────────────────────────────────────────────────────
 
   TEST_CASE("image from blob — non-empty response") {
-    if (modelPath().empty() || imagePath().empty()) return;
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_IMAGE();
     auto bytes = readFileBytes(imagePath());
     REQUIRE(!bytes.empty());
     auto c = makeConnector(true, false);
@@ -165,7 +166,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Multiple images in one message ────────────────────────────────────────
 
   TEST_CASE("multiple images in one message — no crash") {
-    if (modelPath().empty() || imagePath().empty()) return;
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_IMAGE();
     ck_core::ChatMessage msg;
     msg.role = ck_core::ChatRole::USER;
     ck_core::ContentPart text;
@@ -184,7 +186,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Streaming with image ──────────────────────────────────────────────────
 
   TEST_CASE("streaming with image — chunks arrive") {
-    if (modelPath().empty() || imagePath().empty()) return;
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_IMAGE();
     std::string accumulated;
     std::atomic<int> chunkCount{0};
     std::mutex mtx;
@@ -220,7 +223,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Validation: image without enableVision ────────────────────────────────
 
   TEST_CASE("IMAGE in history, enableVision=false → clear error") {
-    if (modelPath().empty() || imagePath().empty()) return;
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_IMAGE();
     auto c = makeConnector(false, false);
     auto r = c->run_completion(
         {makeUserMsgWithImagePath("Describe:", imagePath())},
@@ -233,7 +237,7 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Validation: audio without enableAudio ─────────────────────────────────
 
   TEST_CASE("AUDIO in history, enableAudio=false → clear error") {
-    if (modelPath().empty()) return;
+    SKIP_IF_NO_MODEL();
     auto c = makeConnector(false, false);
     ck_core::ChatMessage msg;
     msg.role = ck_core::ChatRole::USER;
@@ -250,7 +254,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── Audio from path ───────────────────────────────────────────────────────
 
   TEST_CASE("audio from path — non-empty response") {
-    if (modelPath().empty() || audioPath().empty()) return;
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_AUDIO();
     auto c = makeConnector(false, true);
     auto r = c->run_completion(
         {makeUserMsgWithAudioPath("Transcribe this audio:", audioPath())},
@@ -262,7 +267,7 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   // ─── fetchModelInfo reflects flags ─────────────────────────────────────────
 
   TEST_CASE("fetchModelInfo reflects enableVision=true") {
-    if (modelPath().empty()) return;
+    SKIP_IF_NO_MODEL();
     auto c = makeConnector(true, false);
     auto info = c->fetch_model_info();
     CHECK(info.attributes.at("supports_vision") == "true");
@@ -271,7 +276,7 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   }
 
   TEST_CASE("fetchModelInfo reflects enableVision=false enableAudio=false") {
-    if (modelPath().empty()) return;
+    SKIP_IF_NO_MODEL();
     auto c = makeConnector(false, false);
     auto info = c->fetch_model_info();
     CHECK(info.attributes.at("supports_vision") == "false");
@@ -279,5 +284,3 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
     CHECK(info.attributes.at("multimodal") == "false");
   }
 }
-
-#endif  // CK_WITH_LITERTLM

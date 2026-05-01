@@ -1,7 +1,5 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
-
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmEnginePool.h"
 #include "LiteRtLmMultimodalMapping.h"
@@ -362,5 +360,3 @@ TEST_SUITE("LiteRtLmEngineKey — multimodal key fields") {
     CHECK(key.audioAccelerator == lm_idl::LiteRtLmAccelerator::CPU);
   }
 }
-
-#endif  // CK_WITH_LITERTLM

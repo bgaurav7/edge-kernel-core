@@ -138,6 +138,35 @@ test:
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
 	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
 
+.PHONY: test-tsan
+# TSan and UBSan are mutually exclusive; ENABLE_SANITIZERS=OFF disables the UBSan block.
+test-tsan:
+	cmake -S test -B build/test-tsan -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -g" \
+		-DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
+	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-tsan
+	cmake --build build/test-tsan $(CMAKE_BUILD_PARALLEL)
+	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) cmake --build build/test-tsan $(CMAKE_BUILD_PARALLEL) --target test
+
+.PHONY: test-android-compile
+# Compile-only cross-build to detect Android NDK issues early.
+# Requires ANDROID_NDK_HOME to point to a valid NDK installation, e.g.:
+#   export ANDROID_NDK_HOME=$$ANDROID_HOME/ndk/28.1.13356709
+test-android-compile:
+	cmake -S test -B build/test-android \
+		-DCMAKE_TOOLCHAIN_FILE=$(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake \
+		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
+		-DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF
+	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-android
+	cmake --build build/test-android $(CMAKE_BUILD_PARALLEL)
+
+.PHONY: test-ios-device-compile test-ios-sim-compile test-ios-compile
+# TODO: cmake/ios.toolchain.cmake does not yet exist in this repo.
+# Vendor an ios-cmake or polly toolchain under cmake/ before enabling these targets.
+test-ios-device-compile test-ios-sim-compile test-ios-compile:
+	@echo "ERROR: cmake/ios.toolchain.cmake is not yet vendored; cannot cross-compile tests for iOS." >&2
+	@exit 1
+
 .PHONY: dev a i litert litertlm _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
 a:

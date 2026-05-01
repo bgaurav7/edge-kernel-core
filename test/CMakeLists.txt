@@ -7,7 +7,7 @@ project(CortexKernelTests LANGUAGES CXX)
 option(ENABLE_TEST_COVERAGE "Enable test coverage" OFF)
 option(ENABLE_SANITIZERS "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
-option(CK_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)" OFF)
+option(CK_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)" ON)
 
 # --- Import tools ----
 
@@ -74,7 +74,8 @@ else()
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 target_include_directories(${PROJECT_NAME}
-                           PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm")
+                           PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm"
+                                   "${CMAKE_CURRENT_SOURCE_DIR}")
 
 target_compile_definitions(
   ${PROJECT_NAME}

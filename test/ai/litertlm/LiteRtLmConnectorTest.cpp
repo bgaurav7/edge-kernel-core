@@ -1,4 +1,5 @@
 #include <doctest/doctest.h>
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEmbedding.h"
@@ -41,13 +42,9 @@ TEST_CASE("LiteRtLmFactories — Embedding stub returns empty without real model
 // Runtime tests — require $LITERT_MODEL_PATH and a full CK_WITH_LITERTLM build.
 // ─────────────────────────────────────────────────────────────────────────────
 
-#ifdef CK_WITH_LITERTLM
 TEST_CASE("LiteRtLmEngine lifecycle") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (modelPath == nullptr) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping engine lifecycle tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   cortexkernel::litertlm::EngineConfig cfg;
   cfg.modelPath = modelPath;
@@ -74,14 +71,10 @@ TEST_CASE("LiteRtLmEngine lifecycle") {
     e2.reset();
   }
 }
-#endif  // CK_WITH_LITERTLM
 
 TEST_CASE("LiteRtLmFactories — model_id preserved through Lime constructor") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (modelPath == nullptr) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping factory mapping tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
@@ -100,11 +93,8 @@ TEST_CASE("LiteRtLmFactories — model_id preserved through Lime constructor") {
 }
 
 TEST_CASE("LiteRtLmFactories — ChatCompletion attributes reflect EngineConfig fields") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (modelPath == nullptr) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping attributes test");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
@@ -118,11 +108,8 @@ TEST_CASE("LiteRtLmFactories — ChatCompletion attributes reflect EngineConfig 
 }
 
 TEST_CASE("LiteRtLmChatCompletion single-turn completion") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (modelPath == nullptr) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping completion tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
