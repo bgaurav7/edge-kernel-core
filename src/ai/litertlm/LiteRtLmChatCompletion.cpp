@@ -20,6 +20,14 @@ LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config) : config_(c
 #endif
 }
 
+#ifdef CK_WITH_LITERTLM
+LiteRtLmChatCompletion::LiteRtLmChatCompletion(
+    const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
+    : config_(config), engine_(std::move(engine)) {
+  session_ = std::make_shared<LiteRtLmChatSession>(engine_);
+}
+#endif
+
 std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attributes() {

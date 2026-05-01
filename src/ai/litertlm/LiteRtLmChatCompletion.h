@@ -23,6 +23,9 @@ class LiteRtLmChatCompletion final
   };
 
   explicit LiteRtLmChatCompletion(const Config& config);
+#ifdef CK_WITH_LITERTLM
+  LiteRtLmChatCompletion(const Config& config, std::shared_ptr<LiteRtLmEngine> engine);
+#endif
   ~LiteRtLmChatCompletion() override = default;
 
   std::string fetch_model_id() override;
