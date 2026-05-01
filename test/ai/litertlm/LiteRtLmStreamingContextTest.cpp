@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "LiteRtLmStreamingContext.h"
+#include "testutil/FakeStreamingListener.h"
 
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
@@ -17,25 +18,6 @@ namespace ck_lm = cortexkernel::litertlm;
 
 namespace {
 
-class RecordingListener : public ck_core::StreamingListener {
- public:
-  std::vector<std::string> chunks;
-  int complete_count = 0;
-  int error_count = 0;
-  std::string last_error;
-
-  void on_chunk(const ck_core::StreamChunk& chunk) override {
-    chunks.push_back(chunk.text);
-  }
-  void on_complete(const std::optional<ck_core::TokenUsage>&) override {
-    ++complete_count;
-  }
-  void on_error(const std::string& message) override {
-    ++error_count;
-    last_error = message;
-  }
-};
-
 ::litert::lm::Message textChunk(const std::string& text) {
   return ::litert::lm::Message{{"role", "model"}, {"content", text}};
 }
@@ -45,7 +27,7 @@ class RecordingListener : public ck_core::StreamingListener {
 TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
 
   TEST_CASE("on_chunk fires for each non-empty delta") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(textChunk("He"));
@@ -63,7 +45,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("StreamChunk.text is delta not accumulated") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(textChunk("He"));
@@ -81,7 +63,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("empty Message fires on_complete exactly once") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(textChunk("hi"));
@@ -93,7 +75,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("second empty Message does not fire on_complete twice") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(::litert::lm::Message{});
@@ -103,7 +85,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("chunks after completion are ignored") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(::litert::lm::Message{});
@@ -114,7 +96,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("error status fires on_error not on_complete") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(absl::InternalError("inference failed"));
@@ -125,7 +107,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("on_error fires only once on multiple errors") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(absl::InternalError("error 1"));
@@ -135,7 +117,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("cancel fires on_error, subsequent chunks ignored") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(textChunk("He"));
@@ -150,7 +132,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("on_wait_complete timeout fires on_error with message") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(textChunk("He"));
@@ -162,7 +144,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("on_wait_complete ok after completion signal is no-op") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(::litert::lm::Message{});       // fires on_complete
@@ -173,7 +155,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("on_wait_complete ok fires on_complete as safety-net") {
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(textChunk("hi"));
@@ -205,7 +187,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
 
     constexpr int kRaceIterations = 100;
     for (int i = 0; i < kRaceIterations; ++i) {
-      auto listener = std::make_shared<RecordingListener>();
+      auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
       ck_lm::LiteRtLmStreamingContext ctx(listener);
 
       std::promise<void> go;
@@ -227,7 +209,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     // RUN UNDER: make test
     // Reason: cancel() before first on_litert_chunk must set terminal state without forwarding any chunk
 
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.cancel();
@@ -242,7 +224,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     // RUN UNDER: make test
     // Reason: cancel() after on_complete must be a no-op; fire_error's CAS must fail on already-terminated context
 
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.on_litert_chunk(::litert::lm::Message{});  // EOS — fires on_complete, terminated_=true
@@ -260,7 +242,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     // RUN UNDER: make test
     // Reason: EOS with no prior chunks must synchronously fire on_complete without hanging
 
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     auto f = std::async(std::launch::async, [&] {

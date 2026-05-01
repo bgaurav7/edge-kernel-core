@@ -9,13 +9,15 @@ add_executable(
   memory_ai_flow.cpp
   full_pipeline.cpp
   gluecodium_boundary.cpp
-  LiteRtLmEnginePoolIntegrationTest.cpp
-  ChatCompletionIntegrationTest.cpp
-  StreamingIntegrationTest.cpp
-  ToolCallingIntegrationTest.cpp
-  MultimodalIntegrationTest.cpp
-  SessionReuseTest.cpp
-  TextGenerationIntegrationTest.cpp)
+  litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
+  litertlm/ChatCompletionIntegrationTest.cpp
+  litertlm/StreamingIntegrationTest.cpp
+  litertlm/ToolCallingIntegrationTest.cpp
+  litertlm/MultimodalIntegrationTest.cpp
+  litertlm/SessionReuseTest.cpp
+  litertlm/TextGenerationIntegrationTest.cpp
+  ../core/ai/ChatCompletionContractTest.cpp
+  ../core/ai/TextGenerationContractTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 
