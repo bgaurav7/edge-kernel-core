@@ -14,7 +14,8 @@ add_executable(
   StreamingIntegrationTest.cpp
   ToolCallingIntegrationTest.cpp
   MultimodalIntegrationTest.cpp
-  SessionReuseTest.cpp)
+  SessionReuseTest.cpp
+  TextGenerationIntegrationTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 
