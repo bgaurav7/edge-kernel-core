@@ -65,6 +65,7 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmMultimodalMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTextGenerationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ConnectorFactoryTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(

@@ -13,6 +13,7 @@
 #include <doctest/doctest.h>
 
 #include "LiteRtLmTextGeneration.h"
+#include "testutil/FakeStreamingListener.h"
 
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>

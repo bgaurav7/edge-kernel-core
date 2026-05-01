@@ -1,4 +1,5 @@
 #include <doctest/doctest.h>
+#include "testutil/FakeStreamingListener.h"
 #include "testutil/ModelGuard.h"
 
 #include "LiteRtLmChatCompletion.h"

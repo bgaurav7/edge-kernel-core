@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmChatCompletion.h"
+#include "testutil/FakeStreamingListener.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEnginePool.h"
 
@@ -72,17 +73,6 @@ struct CountingFailCreator {
       return absl::NotFoundError("no model in component test");
     };
   }
-};
-
-// Listener that records callback types for streaming assertions.
-struct RecordingListener final : public core::StreamingListener {
-  std::atomic<int> chunk_count{0};
-  std::atomic<int> complete_count{0};
-  std::atomic<int> error_count{0};
-
-  void on_chunk(const core::StreamChunk&) override { ++chunk_count; }
-  void on_complete(const std::optional<core::TokenUsage>&) override { ++complete_count; }
-  void on_error(const std::string&) override { ++error_count; }
 };
 
 ck::EngineConfig minimalEngineConfig() {
@@ -198,7 +188,7 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
     auto engine = makeFailEngine(cc);
     ck::LiteRtLmChatCompletion chat(chatConfig(), engine);
 
-    auto listener = std::make_shared<RecordingListener>();
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
 
     // Empty history — pre-pool check fires synchronously inside run_completion_streaming.
     chat.run_completion_streaming({}, defaultSettings(), listener);

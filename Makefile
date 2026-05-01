@@ -27,6 +27,7 @@ MODELS_ROOT ?= third_party/models
 MODEL_DIR_NAME ?= $(subst /,__,$(MODEL_REPO))
 # Same layout as `make download-model` / MODEL_* (keep in sync with default in main.cpp)
 DEV_MODEL_PATH ?= $(MODELS_ROOT)/$(MODEL_DIR_NAME)/$(MODEL_FILES)
+LLAMA_MODEL_PATH ?= third_party/models/llama/model.gguf
 
 # Default args for `make dev` (standalone CLI run; see platforms/standalone/src/main.cpp / cxxopts)
 DEV_ARGS ?= --mode chat --model-path $(DEV_MODEL_PATH) --accelerator auto
@@ -145,7 +146,7 @@ test: check-model
 	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
-	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
+	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
 
 .PHONY: test-tsan
 # TSan and UBSan are mutually exclusive; ENABLE_SANITIZERS=OFF disables the UBSan block.
