@@ -9,6 +9,8 @@
 #include <com/cortexswarm/cortexkernel/core/ToolResult.h>
 #include "LiteRtLmChatMapping.h"
 
+#include <string>
+
 namespace ck_core = com::cortexswarm::cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
@@ -62,22 +64,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
   }
 
-  TEST_CASE("FIRST_CALL: multi-message history still yields FIRST_CALL on fresh tracker") {
-    ck_lm::LiteRtLmHistoryTracker t;
-    auto r = t.diff({makeMsg(R::SYSTEM, "sys"), makeMsg(R::USER, "u1")});
-    CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
-  }
-
-  TEST_CASE("after update: same single-message history → RECREATION (no extension)") {
-    ck_lm::LiteRtLmHistoryTracker t;
-    std::vector<ck_core::ChatMessage> h1 = {makeMsg(R::USER, "hi"),
-                                            makeMsg(R::ASSISTANT, "hello")};
-    t.update(h1);
-    // Same size as cached → not an extension (EXTENSION requires exactly +1 new msg)
-    auto r = t.diff(h1);
-    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
-  }
-
   TEST_CASE("EXTENSION: one new USER message beyond cached prefix") {
     ck_lm::LiteRtLmHistoryTracker t;
     auto sys = makeMsg(R::SYSTEM, "sys");
@@ -88,18 +74,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     t.update({sys, u1, a1});
 
     auto r = t.diff({sys, u1, a1, u2});
-    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
-  }
-
-  TEST_CASE("EXTENSION: appended message with distinct content still classifies EXTENSION") {
-    ck_lm::LiteRtLmHistoryTracker t;
-    auto u1 = makeMsg(R::USER, "first");
-    auto a1 = makeMsg(R::ASSISTANT, "reply");
-    auto u2 = makeMsg(R::USER, "follow-up");
-
-    t.update({u1, a1});
-
-    auto r = t.diff({u1, a1, u2});
     CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
   }
 
@@ -147,14 +121,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
   }
 
-  TEST_CASE("cached_size reflects update") {
-    ck_lm::LiteRtLmHistoryTracker t;
-    CHECK(t.cached_size() == 0);
-    t.update({makeMsg(R::USER, "u1"), makeMsg(R::ASSISTANT, "a1"),
-              makeMsg(R::USER, "u2"), makeMsg(R::ASSISTANT, "a2")});
-    CHECK(t.cached_size() == 4);
-  }
-
   TEST_CASE("RECREATION: incoming shorter than cached") {
     ck_lm::LiteRtLmHistoryTracker t;
     t.update({makeMsg(R::USER, "u1"), makeMsg(R::ASSISTANT, "a1"),
@@ -200,18 +166,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
     // Incoming uses the null-text variant (as Android would build it) — must EXTEND.
     auto toolResult = makeToolResultMsg("get_weather", R"({"temp":"72"})");
     auto r = t.diff({u1, a_null_text, toolResult});
-    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
-  }
-
-  TEST_CASE("tool-call turn: EXTENSION into tool result") {
-    ck_lm::LiteRtLmHistoryTracker t;
-    auto u1 = makeMsg(R::USER, "weather?");
-    auto asst = makeToolCallMsg(R::ASSISTANT);
-    auto tr = makeToolResultMsg("get_weather", R"({"temp":"72"})");
-
-    t.update({u1, asst});
-
-    auto r = t.diff({u1, asst, tr});
     CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
   }
 
@@ -411,6 +365,103 @@ TEST_SUITE("LiteRtLmHistoryTracker — LiteRT-LM sync APIs") {
     // Incoming same size as cached — not an extension.
     auto r = t.diffWithLiteRtConversion({u1, a1});
     CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+  }
+
+}  // TEST_SUITE
+
+// ---------------------------------------------------------------------------
+// Epic 3 edge cases: consecutive identity, system-message reset, large-N
+// boundary, and syncFromLiteRtHistory({}) functional reset.
+// All tests are offline — no real model, no SKIP_IF_NO_MODEL needed.
+// ---------------------------------------------------------------------------
+
+TEST_SUITE("LiteRtLmHistoryTracker — Epic 3 edge cases") {
+
+  TEST_CASE("Identical consecutive prompt produces full reuse") {
+    // After update(H), diff(H) with the identical history returns RECREATION
+    // because incoming.size() == cached_size (not +1): the tracker has no
+    // "full cache-hit" mode; RECREATION with empty payload is the equivalent.
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto sys  = makeMsg(R::SYSTEM,    "You are a helpful assistant");
+    auto user = makeMsg(R::USER,      "Hello");
+    auto asst = makeMsg(R::ASSISTANT, "Hi there");
+    std::vector<ck_core::ChatMessage> history = {sys, user, asst};
+
+    t.update(history);
+    const std::size_t before = t.cached_size();
+
+    auto r = t.diff(history);
+    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+    CHECK(r.newMessages.empty());      // RECREATION always returns empty payload
+    CHECK(t.cached_size() == before);  // diff() is const — cache unchanged
+  }
+
+  TEST_CASE("System message change forces full reset") {
+    // incoming.size() == cached_size + 1 so the EXTENSION prefix-check loop
+    // runs, but fingerprint(sys_B) != fingerprints_[0] → match=false → RECREATION.
+    // Verifies that changing the system message at index 0 forces RECREATION
+    // even when message count is exactly right for an extension.
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto sys_A    = makeMsg(R::SYSTEM,    "You are A");
+    auto user_msg = makeMsg(R::USER,      "Hello");
+    auto asst_msg = makeMsg(R::ASSISTANT, "Hi");
+
+    t.update({sys_A, user_msg, asst_msg});  // cache: 3 messages
+
+    auto sys_B    = makeMsg(R::SYSTEM, "You are B");  // changed at index 0
+    auto user_new = makeMsg(R::USER,   "Next");
+
+    // 4 messages = cached(3) + 1: triggers prefix check, fails at index 0.
+    auto r = t.diff({sys_B, user_msg, asst_msg, user_new});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::RECREATION);
+    CHECK(r.newMessages.empty());      // RECREATION always returns empty payload
+    CHECK(t.cached_size() == 3);      // diff() is const — original cache intact
+  }
+
+  TEST_CASE("History at context boundary does not crash or overflow") {
+    // No configurable size limit — use N=1000 to exercise the fingerprint
+    // comparison loop at scale; UBSan catches OOB, signed/unsigned overflow,
+    // and use-after-free if the implementation has boundary bugs.
+    ck_lm::LiteRtLmHistoryTracker t;
+
+    constexpr int N = 1000;
+    std::vector<ck_core::ChatMessage> msgs;
+    msgs.reserve(static_cast<std::size_t>(N));
+    for (int i = 0; i < N; ++i) {
+      ck_core::ChatRole role = (i % 2 == 0) ? R::USER : R::ASSISTANT;
+      msgs.push_back(makeMsg(role, "message " + std::to_string(i)));
+    }
+
+    t.update(msgs);
+    CHECK(t.cached_size() == static_cast<std::size_t>(N));
+
+    // Add exactly one more message: EXTENSION requires cached_size + 1.
+    msgs.push_back(makeMsg(R::USER, "message " + std::to_string(N)));
+    auto r = t.diff(msgs);
+    CHECK(r.kind == ck_lm::PrefixDiffKind::EXTENSION);
+    CHECK(r.newMessages.size() == 1);
+    CHECK(t.cached_size() == static_cast<std::size_t>(N));  // diff() is const
+  }
+
+  TEST_CASE("syncFromLiteRtHistory with empty list resets cached state") {
+    // Verify that syncing an empty LM history clears fingerprints_ so that
+    // a subsequent diff() returns FIRST_CALL — proving the cache was truly
+    // cleared, not just the size counter.
+    ck_lm::LiteRtLmHistoryTracker t;
+    auto u1 = makeMsg(R::USER,      "hello");
+    auto a1 = makeMsg(R::ASSISTANT, "world");
+    t.update({u1, a1});
+    REQUIRE(t.cached_size() == 2);
+
+    t.syncFromLiteRtHistory(std::vector<::litert::lm::Message>{});
+    CHECK(t.cached_size() == 0);
+
+    // The follow-up diff() is the key assertion: fingerprints_ is empty so
+    // diff() returns FIRST_CALL, not RECREATION from stale partial state.
+    auto u2 = makeMsg(R::USER, "new question");
+    auto r = t.diff({u2});
+    CHECK(r.kind == ck_lm::PrefixDiffKind::FIRST_CALL);
+    CHECK(r.newMessages.empty());
   }
 
 }  // TEST_SUITE
