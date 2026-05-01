@@ -406,5 +406,18 @@ TEST_SUITE("LiteRtLmEngineKey — multimodal key fields") {
     EngineConfig cfg_c = cfg_a;
     EngineConfig cfg_d = cfg_a;
     CHECK(LiteRtLmEngineKey::fromConfig(cfg_c) == LiteRtLmEngineKey::fromConfig(cfg_d));
+
+    // Scenario C: enableAudio differs → keys not equal
+    EngineConfig cfg_e;
+    cfg_e.modelPath = "model.litertlm";
+    cfg_e.enableVision = false;
+    cfg_e.enableAudio = true;
+
+    EngineConfig cfg_f;
+    cfg_f.modelPath = "model.litertlm";
+    cfg_f.enableVision = false;
+    cfg_f.enableAudio = false;
+
+    CHECK(!(LiteRtLmEngineKey::fromConfig(cfg_e) == LiteRtLmEngineKey::fromConfig(cfg_f)));
   }
 }

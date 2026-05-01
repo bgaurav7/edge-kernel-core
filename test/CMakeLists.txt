@@ -64,7 +64,6 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmMultimodalMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTextGenerationTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
@@ -88,6 +87,10 @@ target_compile_definitions(
 if(CK_WITH_LITERTLM)
   target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
   target_link_libraries(${PROJECT_NAME} PRIVATE litert_lm)
+  # LiteRtLmChatCompletionComponentTest uses litert::lm::Engine and
+  # LiteRT-LM internal types that only exist when CK_WITH_LITERTLM is ON.
+  target_sources(${PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp)
 endif()
 
 # Warnings: same bar on in-tree libraries and the test executable.
