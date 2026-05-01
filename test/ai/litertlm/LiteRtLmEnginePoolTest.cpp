@@ -61,6 +61,18 @@ ck::LiteRtLmEnginePool::EngineCreator makeFailFactory() {
   };
 }
 
+// Factory that sleeps for `delay` before succeeding — used to force LOADING state
+// to remain observable while a concurrent acquireEngine call is in flight.
+ck::LiteRtLmEnginePool::EngineCreator makeSlowCountingFactory(
+    std::atomic<int>& counter, std::chrono::milliseconds delay) {
+  return [&counter, delay](const ck::EngineConfig&)
+             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+    std::this_thread::sleep_for(delay);
+    ++counter;
+    return std::make_unique<MinimalFakeEngine>();
+  };
+}
+
 ck::LiteRtLmEngineKey cpuKey(const std::string& model) {
   return {model, Accel::CPU, false, false};
 }
@@ -262,6 +274,100 @@ TEST_SUITE("LiteRtLmEnginePool") {
     auto lease = pool.acquireEngine(key, cpuConfig("model_a"));
     REQUIRE(lease.ok());
     CHECK(createCount.load() == 1);
+  }
+
+  // ── Gap tests: branches not covered by the 11 cases above ─────────────────
+
+  TEST_CASE("1.1 evictEngine on IDLE — immediate UNLOADED, no deferral") {
+    // Tests the case IDLE: branch in evictEngine() — immediate removal.
+    // None of the existing tests call evictEngine() on an IDLE engine.
+    std::atomic<int> createCount{0};
+    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 3}, makeCountingFactory(createCount));
+    auto key = cpuKey("model_a");
+
+    { auto lease = pool.acquireEngine(key, cpuConfig("model_a")); }
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::IDLE);
+
+    pool.evictEngine(key);
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::UNLOADED);
+    CHECK(pool.loadedEngineKeys().empty());
+  }
+
+  TEST_CASE("1.2 evictAllIdle while lease held — no pendingEviction, release → IDLE") {
+    // evictAllIdle() skips LOADED engines and does NOT set pendingEviction.
+    // Releasing the lease afterward must transition to IDLE, not UNLOADED.
+    std::atomic<int> createCount{0};
+    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 3}, makeCountingFactory(createCount));
+    auto key = cpuKey("model_a");
+
+    auto leaseResult = pool.acquireEngine(key, cpuConfig("model_a"));
+    REQUIRE(leaseResult.ok());
+    auto lease = std::move(*leaseResult);
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+
+    pool.evictAllIdle();  // no IDLE engines — LOADED engine untouched
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+
+    lease = {};  // release — pendingEviction was never set, so → IDLE
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::IDLE);
+  }
+
+  TEST_CASE("1.3 evictEngine while lease held — lease stays valid, engine accessible") {
+    // Extends the existing deferred-eviction test to verify that the lease
+    // handle remains valid and the engine pointer is non-null after evictEngine().
+    std::atomic<int> createCount{0};
+    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 3}, makeCountingFactory(createCount));
+    auto key = cpuKey("model_a");
+
+    auto leaseResult = pool.acquireEngine(key, cpuConfig("model_a"));
+    REQUIRE(leaseResult.ok());
+    auto lease = std::move(*leaseResult);
+
+    pool.evictEngine(key);
+
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+    CHECK(lease.valid());
+    CHECK(lease.engine() != nullptr);
+    CHECK(pool.engineRefCount(key) == 1);
+
+    lease = {};
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::UNLOADED);
+  }
+
+  TEST_CASE("1.4 concurrent preload and acquire — single creator call") {
+    // preloadEngine() holds mutex while setting state=LOADING, so by the time
+    // it returns the entry is in the map. acquireEngine() then finds state==LOADING
+    // and waits on the shared loadFuture rather than spawning a second load.
+    std::atomic<int> createCount{0};
+    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 3},
+                                 makeSlowCountingFactory(createCount,
+                                                         std::chrono::milliseconds(50)));
+    auto key = cpuKey("model_a");
+
+    pool.preloadEngine(key, cpuConfig("model_a"));
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADING);
+
+    auto lease = pool.acquireEngine(key, cpuConfig("model_a"));
+    REQUIRE(lease.ok());
+    CHECK(createCount.load() == 1);
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+  }
+
+  TEST_CASE("1.5 preload on already-LOADED key — no second creator call") {
+    // preloadEngine() is a no-op when state is LOADING, LOADED, or IDLE.
+    // Verifies the guard for the LOADED case specifically.
+    std::atomic<int> createCount{0};
+    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 3}, makeCountingFactory(createCount));
+    auto key = cpuKey("model_a");
+
+    auto lease = pool.acquireEngine(key, cpuConfig("model_a"));
+    REQUIRE(lease.ok());
+    CHECK(createCount.load() == 1);
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+
+    pool.preloadEngine(key, cpuConfig("model_a"));
+    CHECK(createCount.load() == 1);
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
   }
 
 }  // TEST_SUITE
