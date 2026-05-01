@@ -166,10 +166,9 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
 
   ::litert::lm::JsonPreface Jp;
   Jp.messages = std::move(Messages);
-  // When ToolChoiceMode::NONE, omit tools entirely so the model cannot call any.
-  if (!suppressTools) {
-    Jp.tools = ToToolsJson(Settings.tools);
-  }
+  // When ToolChoiceMode::NONE, pass an empty tool list so the Jinja template
+  // sees a valid (empty) array and cannot call any tool.
+  Jp.tools = suppressTools ? nlohmann::ordered_json::array() : ToToolsJson(Settings.tools);
   nlohmann::ordered_json ExtraCtx = nlohmann::ordered_json::object();
   if (Settings.tool_choice.has_value()) {
     switch (Settings.tool_choice->mode) {

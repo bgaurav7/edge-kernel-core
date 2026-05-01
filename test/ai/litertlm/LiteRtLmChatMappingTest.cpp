@@ -159,7 +159,7 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
              {"type", "function"},
              {"function",
               {{"name", "get_weather"},
-               {"arguments", {{"location", "<|\"|>Mumbai<|\"|>"}, {"unit", "celsius"}}}}}}}})}};
+               {"arguments", {{"location", "<|\"|>Mumbai<|\"|>"}, {"unit", "celsius"}}}}}}})}};
     auto result = ck_lm::MessageToInferenceResult(response);
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];
@@ -167,7 +167,7 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     CHECK(call.arguments.at("unit") == "celsius");
   }
 
-  TEST_CASE("TOOL role — single JSON result → object with name+response") {
+  TEST_CASE("TOOL role — single JSON result → array with name+response") {
     ck_core::ChatMessage msg;
     msg.role = ck_core::ChatRole::TOOL;
     ck_core::ToolResult tr;
@@ -177,11 +177,12 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
 
     auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_object());
-    CHECK(json["content"]["name"] == "get_weather");
-    REQUIRE(json["content"]["response"].is_object());
-    CHECK(json["content"]["response"]["temperature"] == "72");
-    CHECK(json["content"]["response"]["unit"] == "F");
+    REQUIRE(json["content"].is_array());
+    REQUIRE(json["content"].size() == 1);
+    CHECK(json["content"][0]["name"] == "get_weather");
+    REQUIRE(json["content"][0]["response"].is_object());
+    CHECK(json["content"][0]["response"]["temperature"] == "72");
+    CHECK(json["content"][0]["response"]["unit"] == "F");
   }
 
   TEST_CASE("TOOL role — non-JSON result wrapped as {result:...} object") {
@@ -194,10 +195,11 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
 
     auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_object());
-    CHECK(json["content"]["name"] == "say_hello");
-    REQUIRE(json["content"]["response"].is_object());
-    CHECK(json["content"]["response"]["result"] == "Hello, world!");
+    REQUIRE(json["content"].is_array());
+    REQUIRE(json["content"].size() == 1);
+    CHECK(json["content"][0]["name"] == "say_hello");
+    REQUIRE(json["content"][0]["response"].is_object());
+    CHECK(json["content"][0]["response"]["result"] == "Hello, world!");
   }
 
   TEST_CASE("TOOL role — multiple results → array of {name,response} objects") {
@@ -257,10 +259,11 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
 
     auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_object());
-    CHECK(json["content"]["name"] == "get_weather");
-    CHECK(json["content"]["response"]["is_error"] == true);
-    CHECK(json["content"]["response"]["temperature"] == "72");
+    REQUIRE(json["content"].is_array());
+    REQUIRE(json["content"].size() == 1);
+    CHECK(json["content"][0]["name"] == "get_weather");
+    CHECK(json["content"][0]["response"]["is_error"] == true);
+    CHECK(json["content"][0]["response"]["temperature"] == "72");
   }
 
   TEST_CASE("TOOL role — isError=true on non-JSON result wraps and sets is_error") {
@@ -274,20 +277,28 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
 
     auto json = ck_lm::ToLiteRtLmMessage(msg);
     CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_object());
-    CHECK(json["content"]["name"] == "compute");
-    CHECK(json["content"]["response"]["is_error"] == true);
-    CHECK(json["content"]["response"]["result"] == "division by zero");
+    REQUIRE(json["content"].is_array());
+    REQUIRE(json["content"].size() == 1);
+    CHECK(json["content"][0]["name"] == "compute");
+    CHECK(json["content"][0]["response"]["is_error"] == true);
+    CHECK(json["content"][0]["response"]["result"] == "division by zero");
   }
 
-  TEST_CASE("BuildLiteRtLmPreface — ToolChoice NONE sets extra_context.tool_choice=none") {
+  TEST_CASE("BuildLiteRtLmPreface — ToolChoice NONE omits tools and tool_choice key") {
     ck_core::ExecutionSettings settings;
     settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::NONE);
+    ck_core::ToolDefinition td;
+    td.name = "get_weather";
+    td.description = "Returns weather";
+    settings.tools = {td};
     std::vector<ck_core::ChatMessage> history = {makeMsg(ck_core::ChatRole::USER, "hi")};
     auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
-    REQUIRE(jp.extra_context.is_object());
-    CHECK(jp.extra_context["tool_choice"] == "none");
+    // Tools suppressed: empty array so Jinja template sees a valid sequence.
+    REQUIRE(jp.tools.is_array());
+    CHECK(jp.tools.empty());
+    // No tool_choice key injected into extra_context.
+    CHECK_FALSE(jp.extra_context.contains("tool_choice"));
   }
 
   TEST_CASE("BuildLiteRtLmPreface — ToolChoice REQUIRED sets extra_context.tool_choice=required") {
