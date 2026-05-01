@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
-
-#ifdef CK_WITH_LITERTLM
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -79,11 +78,8 @@ class LatchListener : public lime_core::StreamingListener {
 }  // namespace
 
 TEST_CASE("Streaming — on_chunk fires at least once") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (!modelPath) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping streaming tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
@@ -106,11 +102,8 @@ TEST_CASE("Streaming — on_chunk fires at least once") {
 }
 
 TEST_CASE("Streaming — on_complete fires exactly once, on_error zero times") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (!modelPath) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping streaming tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
@@ -131,11 +124,8 @@ TEST_CASE("Streaming — on_complete fires exactly once, on_error zero times") {
 }
 
 TEST_CASE("Streaming — accumulated text matches blocking result") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (!modelPath) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping streaming tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
@@ -167,11 +157,8 @@ TEST_CASE("Streaming — accumulated text matches blocking result") {
 }
 
 TEST_CASE("Streaming — empty history fires on_error") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (!modelPath) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping streaming tests");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
 
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
@@ -187,5 +174,3 @@ TEST_CASE("Streaming — empty history fires on_error") {
   CHECK(r.error_count.load() == 1);
   CHECK(r.complete_count.load() == 0);
 }
-
-#endif  // CK_WITH_LITERTLM

@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
-
-#ifdef CK_WITH_LITERTLM
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmEnginePool.h"
 #include "LiteRtLmEngineLease.h"
@@ -40,10 +39,7 @@ ck::EngineConfig cpuConfig(const std::string& path) {
 TEST_SUITE("LiteRtLmEnginePool [integration]") {
 
   TEST_CASE("load real model — engine is functional and state is LOADED") {
-    if (primaryModelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
     auto key = cpuKey(primaryModelPath());
@@ -56,10 +52,7 @@ TEST_SUITE("LiteRtLmEnginePool [integration]") {
   }
 
   TEST_CASE("release → IDLE, re-acquire → LOADED without reload") {
-    if (primaryModelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
 
     ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
     auto key = cpuKey(primaryModelPath());
@@ -80,10 +73,8 @@ TEST_SUITE("LiteRtLmEnginePool [integration]") {
   }
 
   TEST_CASE("two models concurrent load and eviction") {
-    if (primaryModelPath().empty() || secondaryModelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH or LITERT_MODEL_B_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_MODEL_B();
 
     ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2, .idleEvictionSeconds = 1});
     auto keyA = cpuKey(primaryModelPath());
@@ -135,5 +126,3 @@ TEST_SUITE("LiteRtLmEnginePool [integration]") {
   }
 
 }  // TEST_SUITE
-
-#endif  // CK_WITH_LITERTLM

@@ -1,7 +1,5 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
-
 #include "LiteRtLmChatMapping.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
@@ -372,5 +370,3 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     CHECK(tool["function"]["parameters"]["properties"]["location"]["type"] == "string");
   }
 }
-
-#endif  // CK_WITH_LITERTLM

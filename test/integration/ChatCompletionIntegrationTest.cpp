@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
-
-#ifdef CK_WITH_LITERTLM
+#include "testutil/ModelGuard.h"
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -70,10 +69,7 @@ static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector() {
 TEST_SUITE("LiteRtLmChatCompletion [integration]") {
 
   TEST_CASE("single turn — non-empty response, STOP") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
     auto result =
         connector->run_completion({makeUserMsg("Say hello.")}, ck_core::ExecutionSettings{});
@@ -82,10 +78,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
   }
 
   TEST_CASE("multi-turn — 3 turns, response references prior context") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
 
     auto r1 = connector->run_completion({makeUserMsg("My name is Alex.")},
@@ -111,10 +104,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
   }
 
   TEST_CASE("SYSTEM message — placed in Preface") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
     auto result = connector->run_completion(
         {makeSystemMsg("You are a helpful assistant."), makeUserMsg("How are you?")},
@@ -124,10 +114,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
   }
 
   TEST_CASE("maxTokens bounds response length") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
     settings.max_tokens = 10;
@@ -140,10 +127,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
   }
 
   TEST_CASE("temperature and top_p — non-empty response, no crash") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
     ck_core::ExecutionSettings settings;
     settings.temperature = 0.8f;
@@ -154,10 +138,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
   }
 
   TEST_CASE("empty history — returns error InferenceResult, no crash") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
     auto result = connector->run_completion({}, ck_core::ExecutionSettings{});
     CHECK(result.finish_reason == ck_core::FinishReason::OTHER);
@@ -166,10 +147,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
   }
 
   TEST_CASE("fetchModelInfo — non-empty modelId, expected attributes") {
-    if (modelPath().empty()) {
-      MESSAGE("LITERT_MODEL_PATH unset — skipping");
-      return;
-    }
+    SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
     auto info = connector->fetch_model_info();
     CHECK(!info.model_id.empty());
@@ -177,5 +155,3 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
     CHECK(info.attributes.count("supports_vision") > 0);
   }
 }
-
-#endif  // CK_WITH_LITERTLM

@@ -1,7 +1,5 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
-
 #include "LiteRtLmConstraintMapping.h"
 
 #include <com/cortexswarm/cortexkernel/core/ConstrainedDecoding.h>
@@ -66,5 +64,3 @@ TEST_SUITE("LiteRtLmConstraintMapping") {
     CHECK(arg.constraint_string == "start: \"yes\" | \"no\"");
   }
 }
-
-#endif  // CK_WITH_LITERTLM

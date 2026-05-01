@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 // Pool unit tests require the internal C++ types.
-#ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmEnginePool.h"
 #include "LiteRtLmEngineLease.h"
@@ -266,5 +265,3 @@ TEST_SUITE("LiteRtLmEnginePool") {
   }
 
 }  // TEST_SUITE
-
-#endif  // CK_WITH_LITERTLM

@@ -7,6 +7,7 @@
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
 #include <com/cortexswarm/cortexkernel/core/ToolResult.h>
+#include "LiteRtLmChatMapping.h"
 
 namespace ck_core = com::cortexswarm::cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
@@ -259,9 +260,6 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
 // diffWithLiteRtConversion, and litert_history_size.
 // ---------------------------------------------------------------------------
 
-#ifdef CK_WITH_LITERTLM
-
-#include "LiteRtLmChatMapping.h"
 
 TEST_SUITE("LiteRtLmHistoryTracker — LiteRT-LM sync APIs") {
 
@@ -416,5 +414,3 @@ TEST_SUITE("LiteRtLmHistoryTracker — LiteRT-LM sync APIs") {
   }
 
 }  // TEST_SUITE
-
-#endif  // CK_WITH_LITERTLM
