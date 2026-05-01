@@ -2,6 +2,9 @@ package com.cortexswarm.cortexkernel.demo.ui
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import com.cortexswarm.cortexkernel.demo.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +47,17 @@ fun MainScreen(
     Scaffold(
         topBar = {
             @OptIn(ExperimentalMaterial3Api::class)
-            TopAppBar(title = { Text("CortexKernel Bench") })
+            TopAppBar(
+                title = { Text("CortexKernel Bench") },
+                navigationIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_logo_cortexswarm),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp).padding(start = 12.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            )
         },
         bottomBar = {
             if (state.mode == AppMode.RUN) {

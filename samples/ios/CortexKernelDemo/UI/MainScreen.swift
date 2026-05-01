@@ -42,23 +42,32 @@ struct MainScreen: View {
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            List {
-                Section {
-                    ModeToggleView(mode: $vm.mode)
-                    if vm.mode == .run {
-                        BenchOptionsView(
-                            iterations: $vm.benchIterations,
-                            warmup: $vm.benchWarmup
-                        )
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    VStack(spacing: 8) {
+                        ModeToggleView(mode: $vm.mode)
+                        if vm.mode == .run {
+                            BenchOptionsView(
+                                iterations: $vm.benchIterations,
+                                warmup: $vm.benchWarmup
+                            )
+                        }
                     }
-                }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
 
-                Section("TESTS") {
+                    Text("TESTS")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
+
                     if vm.rows.isEmpty {
                         Text("No tests registered yet")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, 32)
                     } else {
                         ForEach($vm.rows) { $row in
                             TestRowView(
@@ -76,14 +85,28 @@ struct MainScreen: View {
                                     }
                                 }
                             )
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 4)
                         }
                     }
                 }
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("CortexKernel Bench")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        Image("Logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 24, height: 24)
+                            .foregroundStyle(Color.accentColor)
+                        Text("CortexKernel Bench")
+                            .font(.headline)
+                    }
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 if vm.mode == .run {
                     VStack(spacing: 0) {
@@ -251,14 +274,12 @@ struct TestRowView: View {
             }
         }
         .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(
             row.expanded
                 ? (preflightIsError(row.preflight) ? Color.red : Color.accentColor)
                 : Color(.separator),
             lineWidth: 0.5))
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
     }
 
     private func preflightIsError(_ p: PreflightResult) -> Bool {
