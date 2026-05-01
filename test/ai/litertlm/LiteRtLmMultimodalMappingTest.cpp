@@ -312,6 +312,29 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     CHECK(json["content"].size() == 1);
     CHECK(json["content"][0]["type"] == "image");
   }
+
+  // ── Test 7.5 ────────────────────────────────────────────────────────────────
+  // Deeper than existing "invalid IMAGE part skipped" test: adds INPUT
+  // classification assertions (isMultimodal + containsImage) that are missing
+  // from the existing test which only checks the output shape.
+
+  TEST_CASE("7.5 invalid image part skipped — isMultimodal on input is true, output count 1") {
+    auto invalid_img = makeInvalidImagePart();
+    auto text_part = makeTextPart("Describe this image");
+    std::vector<ck_core::ContentPart> parts = {text_part, invalid_img};
+
+    // Input classification: an IMAGE part (even invalid) is multimodal
+    CHECK(ck_lm::LiteRtLmMultimodalMapping::isMultimodal(invalid_img));
+    // Input classification: the parts list contains an IMAGE
+    CHECK(ck_lm::LiteRtLmMultimodalMapping::containsImage(parts));
+
+    // Output: invalid image skipped, only text survives — count == 1
+    auto msg = makeMsg(ck_core::ChatRole::USER, parts);
+    auto json = ck_lm::ToLiteRtLmMessage(msg);
+    REQUIRE(json["content"].is_array());
+    CHECK(json["content"].size() == 1);
+    CHECK(json["content"][0]["type"] == "text");
+  }
 }
 
 // ─── LiteRtLmEngineKey multimodal fields ─────────────────────────────────────
@@ -358,5 +381,30 @@ TEST_SUITE("LiteRtLmEngineKey — multimodal key fields") {
     CHECK(key.enableAudio);
     CHECK(key.visionAccelerator == lm_idl::LiteRtLmAccelerator::GPU);
     CHECK(key.audioAccelerator == lm_idl::LiteRtLmAccelerator::CPU);
+  }
+
+  // ── Test 7.6 ────────────────────────────────────────────────────────────────
+  // Deeper than existing accelerator-field tests: verifies the boolean
+  // enableVision/enableAudio flags participate in key equality, and that two
+  // identical configs produce equal keys.
+
+  TEST_CASE("7.6 engine key equality reflects vision and audio flags") {
+    // Scenario A: enableVision differs → keys not equal
+    EngineConfig cfg_a;
+    cfg_a.modelPath = "model.litertlm";
+    cfg_a.enableVision = true;
+    cfg_a.enableAudio = false;
+
+    EngineConfig cfg_b;
+    cfg_b.modelPath = "model.litertlm";
+    cfg_b.enableVision = false;
+    cfg_b.enableAudio = false;
+
+    CHECK(!(LiteRtLmEngineKey::fromConfig(cfg_a) == LiteRtLmEngineKey::fromConfig(cfg_b)));
+
+    // Scenario B: identical configs → keys equal
+    EngineConfig cfg_c = cfg_a;
+    EngineConfig cfg_d = cfg_a;
+    CHECK(LiteRtLmEngineKey::fromConfig(cfg_c) == LiteRtLmEngineKey::fromConfig(cfg_d));
   }
 }
