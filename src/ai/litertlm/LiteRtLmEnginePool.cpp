@@ -9,6 +9,7 @@
 #include "absl/log/log.h"
 
 #include <cassert>
+#include <optional>
 #include <stdexcept>
 #include <thread>
 
@@ -162,7 +163,14 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
   entry->loadFuture = shared;
 
   std::thread([this, entry, p = std::move(promise)]() mutable {
-    absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> result = creator_(entry->config);
+    absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> result;
+    try {
+      result = creator_(entry->config);
+    } catch (const std::bad_optional_access&) {
+      result = absl::InternalError("engine creation threw bad_optional_access");
+    } catch (const std::exception& ex) {
+      result = absl::InternalError(std::string("engine creation threw: ") + ex.what());
+    }
 
     absl::Status finalStatus;
     {

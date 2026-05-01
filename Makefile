@@ -149,13 +149,16 @@ test: check-model
 
 .PHONY: test-tsan
 # TSan and UBSan are mutually exclusive; ENABLE_SANITIZERS=OFF disables the UBSan block.
+# LITERT_MODEL_PATH is intentionally omitted: the prebuilt LiteRT-LM library is not
+# TSan-instrumented and its internal optionals throw bad_optional_access under TSan.
+# SKIP_IF_NO_MODEL() guards skip all model-dependent tests automatically.
 test-tsan:
 	cmake -S test -B build/test-tsan -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
 		-DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -g" \
 		-DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-tsan
 	cmake --build build/test-tsan $(CMAKE_BUILD_PARALLEL)
-	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) cmake --build build/test-tsan $(CMAKE_BUILD_PARALLEL) --target test
+	CTEST_OUTPUT_ON_FAILURE=1 cmake --build build/test-tsan $(CMAKE_BUILD_PARALLEL) --target test
 
 .PHONY: test-android-compile
 # Compile-only cross-build to detect Android NDK issues early.
