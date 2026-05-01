@@ -79,7 +79,7 @@ struct ChatView: View {
             .padding()
             .onAppear { viewModel.refreshStatus() }
             .navigationTitle("Chat")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 6) {
@@ -102,16 +102,20 @@ struct ChatView: View {
             HStack {
                 Spacer()
                 Text(line.text)
-                    .padding(8)
+                    .font(.body)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .background(Color.blue.opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         case "assistant":
             HStack {
-                Text(line.text)
-                    .padding(8)
+                markdownText(line.text)
+                    .font(.body)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 Spacer()
             }
         case "tool_call":
@@ -126,8 +130,23 @@ struct ChatView: View {
                 .padding(.horizontal, 4)
         default:
             Text("Error: \(line.text)")
+                .font(.caption)
                 .foregroundStyle(.red)
                 .padding(.horizontal, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func markdownText(_ raw: String) -> some View {
+        if let attributed = try? AttributedString(
+            markdown: raw,
+            options: AttributedString.MarkdownParsingOptions(
+                interpretedSyntax: .inlineOnlyPreservingWhitespace
+            )
+        ) {
+            Text(attributed)
+        } else {
+            Text(raw)
         }
     }
 }
