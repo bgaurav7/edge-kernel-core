@@ -20,7 +20,24 @@ object EngineHolder {
                 else   -> LiteRtLmAccelerator.CPU
             }
             settings.waitTimeoutSeconds = 120
-            LiteRtLmChatCompletion(path, settings)
+            try {
+                LiteRtLmChatCompletion(path, settings)
+            } catch (ex: Throwable) {
+                val isCpu = settings.accelerator == LiteRtLmAccelerator.CPU
+                if (!isCpu) {
+                    android.util.Log.w(
+                        "CortexKernel",
+                        "Backend ${settings.accelerator} init failed: ${ex.message}. " +
+                        "Retrying with CPU."
+                    )
+                    val fallbackSettings = LiteRtLmSettings(path)
+                    fallbackSettings.accelerator = LiteRtLmAccelerator.CPU
+                    fallbackSettings.waitTimeoutSeconds = 120
+                    LiteRtLmChatCompletion(path, fallbackSettings)
+                } else {
+                    throw ex
+                }
+            }
         }
     }
 

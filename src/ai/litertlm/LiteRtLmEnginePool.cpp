@@ -6,6 +6,8 @@
 #include "runtime/engine/engine_factory.h"
 #include "runtime/engine/engine_settings.h"
 
+#include "absl/log/log.h"
+
 #include <cassert>
 #include <stdexcept>
 #include <thread>
@@ -69,13 +71,19 @@ static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> defaultCreator(
   absl::Status primaryErr = result.status();
 
   if (cfg.allowFallback && primary != ::litert::lm::Backend::CPU) {
-#if defined(__APPLE__) && TARGET_OS_OSX
     auto fallback = create(::litert::lm::Backend::CPU);
-    if (fallback.ok()) return fallback;
-    return absl::Status(primaryErr.code(),
-                        std::string(primaryErr.message()) + " | CPU fallback: " +
-                            std::string(fallback.status().message()));
-#endif
+    if (fallback.ok()) {
+      ABSL_LOG(WARNING)
+          << "[CortexKernel] Primary backend failed ("
+          << primaryErr.message()
+          << "); allowFallback=true, retrying with CPU.";
+      return fallback;
+    }
+    return absl::Status(
+        primaryErr.code(),
+        std::string(primaryErr.message()) +
+            " | CPU fallback also failed: " +
+            std::string(fallback.status().message()));
   }
 
   return primaryErr;
