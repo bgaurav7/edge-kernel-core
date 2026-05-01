@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -112,7 +113,7 @@ fun ReportScreen(onBack: () -> Unit = {}) {
                              fontWeight = FontWeight.Medium,
                              modifier = Modifier.padding(vertical = 6.dp))
                     }
-                    items(entries, key = { it.name }) { entry ->
+                    itemsIndexed(entries, key = { i, e -> "${e.name}_$i" }) { _, entry ->
                         ReportEntryRow(
                             entry = entry,
                             expanded = entry.name in expandedEntries,

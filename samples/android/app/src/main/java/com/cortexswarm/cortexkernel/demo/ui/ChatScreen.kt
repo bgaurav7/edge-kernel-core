@@ -4,9 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,9 +46,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.cortexswarm.cortexkernel.demo.ui.chat.ChatLine
 import com.cortexswarm.cortexkernel.demo.ui.chat.ChatViewModel
 
 private val green = Color(0xFF639922)
@@ -55,7 +66,7 @@ private val orange = Color(0xFFEF9F27)
 @Composable
 fun ChatScreen(modifier: Modifier = Modifier) {
     val vm: ChatViewModel = viewModel()
-    val transcript by vm.transcript.observeAsState("")
+    val chatLines by vm.lines.observeAsState(emptyList())
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
@@ -100,23 +111,20 @@ fun ChatScreen(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
                 .fillMaxSize()
         ) {
-            val lines = transcript.lines().filter { it.isNotEmpty() }
             val listState = rememberLazyListState()
-            LaunchedEffect(lines.size) {
-                if (lines.isNotEmpty()) listState.animateScrollToItem(lines.size - 1)
+            LaunchedEffect(chatLines.size) {
+                if (chatLines.isNotEmpty()) listState.animateScrollToItem(chatLines.size - 1)
             }
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(lines) { line ->
-                    ChatTranscriptLine(line)
-                    Spacer(Modifier.height(4.dp))
-                }
+                items(chatLines) { line -> ChatBubble(line) }
             }
 
             Spacer(Modifier.height(4.dp))
@@ -142,7 +150,6 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                 )
                 Spacer(Modifier.width(8.dp))
 
-                // Show Send when field is focused or has text; mic button otherwise.
                 if (isFieldFocused || input.isNotBlank()) {
                     Button(
                         onClick = {
@@ -186,61 +193,148 @@ fun ChatScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChatTranscriptLine(line: String) {
-    when {
-        line.startsWith("You: ") -> {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Spacer(Modifier.weight(1f))
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        line.removePrefix("You: "),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+private fun ChatBubble(line: ChatLine) {
+    val bodyStyle = MaterialTheme.typography.bodyLarge
+    when (line.tag) {
+        "user" -> Row(modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.weight(1f))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    line.text,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = bodyStyle
+                )
             }
         }
-        line.startsWith("Assistant: ") -> {
-            Row(modifier = Modifier.fillMaxWidth()) {
+        "assistant" -> Row(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                MarkdownBlock(
+                    text = line.text,
+                    baseStyle = bodyStyle,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+            Spacer(Modifier.weight(1f))
+        }
+        "tool_call" -> Text(
+            "→ Calling ${line.text}",
+            style = MaterialTheme.typography.bodySmall,
+            color = orange,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        "tool_result" -> Text(
+            "← Result: ${line.text}",
+            style = MaterialTheme.typography.bodySmall,
+            color = green,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        else -> Text(
+            "Error: ${line.text}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+    }
+}
+
+// ── Markdown rendering ────────────────────────────────────────────────────────
+
+@Composable
+private fun MarkdownBlock(text: String, baseStyle: TextStyle, modifier: Modifier = Modifier) {
+    val segments = remember(text) { parseMarkdownSegments(text) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for ((isCode, content) in segments) {
+            if (isCode) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = RoundedCornerShape(4.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
                 ) {
                     Text(
-                        line.removePrefix("Assistant: "),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium
+                        content,
+                        fontFamily = FontFamily.Monospace,
+                        style = baseStyle.copy(fontSize = baseStyle.fontSize * 0.88f),
+                        modifier = Modifier.padding(8.dp).fillMaxWidth()
                     )
                 }
-                Spacer(Modifier.weight(1f))
+            } else {
+                for (line in content.lines()) {
+                    when {
+                        line.startsWith("### ") ->
+                            Text(inlineAnnotated(line.drop(4)), style = MaterialTheme.typography.titleMedium)
+                        line.startsWith("## ") ->
+                            Text(inlineAnnotated(line.drop(3)), style = MaterialTheme.typography.titleLarge)
+                        line.startsWith("# ") ->
+                            Text(inlineAnnotated(line.drop(2)), style = MaterialTheme.typography.headlineSmall)
+                        line.startsWith("- ") || line.startsWith("* ") ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("•", style = baseStyle)
+                                Text(inlineAnnotated(line.drop(2)), style = baseStyle)
+                            }
+                        line.matches(Regex("^\\d+\\. .*")) ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                val dot = line.indexOf(". ")
+                                Text("${line.substring(0, dot + 1)}", style = baseStyle)
+                                Text(inlineAnnotated(line.drop(dot + 2)), style = baseStyle)
+                            }
+                        line.startsWith("> ") ->
+                            Text(
+                                inlineAnnotated(line.drop(2)),
+                                style = baseStyle,
+                                color = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        line.isEmpty() -> Spacer(Modifier.height(4.dp))
+                        else -> Text(inlineAnnotated(line), style = baseStyle)
+                    }
+                }
             }
-        }
-        line.startsWith("→ Calling ") -> {
-            Text(
-                line,
-                style = MaterialTheme.typography.bodySmall,
-                color = orange,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-        line.startsWith("← Result: ") -> {
-            Text(
-                line,
-                style = MaterialTheme.typography.bodySmall,
-                color = green,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-        else -> {
-            Text(
-                line,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 4.dp)
-            )
         }
     }
+}
+
+private val inlineRegex = Regex("\\*\\*(.+?)\\*\\*|\\*(.+?)\\*|`(.+?)`")
+
+private fun inlineAnnotated(raw: String) = buildAnnotatedString {
+    var last = 0
+    inlineRegex.findAll(raw).forEach { m ->
+        if (m.range.first > last) append(raw.substring(last, m.range.first))
+        when {
+            m.groupValues[1].isNotEmpty() ->
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[1]) }
+            m.groupValues[2].isNotEmpty() ->
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[2]) }
+            m.groupValues[3].isNotEmpty() ->
+                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x22000000))) {
+                    append(m.groupValues[3])
+                }
+        }
+        last = m.range.last + 1
+    }
+    if (last < raw.length) append(raw.substring(last))
+}
+
+// Splits text around ``` code fences. Returns list of (isCodeBlock, content).
+private fun parseMarkdownSegments(text: String): List<Pair<Boolean, String>> {
+    val result = mutableListOf<Pair<Boolean, String>>()
+    val fenceRegex = Regex("```[a-zA-Z]*\\n?")
+    var remaining = text
+    var inCode = false
+    while (remaining.isNotEmpty()) {
+        val m = fenceRegex.find(remaining)
+        if (m == null) {
+            result.add(Pair(inCode, remaining))
+            break
+        }
+        val before = remaining.substring(0, m.range.first)
+        if (before.isNotEmpty()) result.add(Pair(inCode, before))
+        inCode = !inCode
+        remaining = remaining.substring(m.range.last + 1)
+    }
+    return result
 }

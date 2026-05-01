@@ -72,6 +72,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _transcript = MutableLiveData("")
     val transcript: LiveData<String> = _transcript
 
+    private val _lines = MutableLiveData<List<ChatLine>>(emptyList())
+    val lines: LiveData<List<ChatLine>> = _lines
+
     private val _status = MutableLiveData("")
     val status: LiveData<String> = _status
 
@@ -186,7 +189,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val isAudio = userMsg.parts.firstOrNull()?.let { it.audioUrl != null || it.audioBytes != null } == true
         chatHistory.add(if (isAudio) makeTextMsg(ChatRole.USER, "[Audio]") else userMsg)
         displayLines.add(ChatLine("user", displayText))
-        _transcript.postValue(formatTranscript())
+        postLines()
 
         worker.execute {
             try {
@@ -223,11 +226,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 call.arguments.entries.joinToString(", ") { "${it.key}=${it.value}" }
                             })"
                             displayLines.add(ChatLine("tool_call", callDesc))
-                            _transcript.postValue(formatTranscript())
+                            postLines()
 
                             val resultJson = fakeWeather(call.arguments)
                             displayLines.add(ChatLine("tool_result", resultJson))
-                            _transcript.postValue(formatTranscript())
+                            postLines()
 
                             val part = ContentPart(ContentPartType.TEXT, emptyMap())
                             chatHistory.add(
@@ -243,7 +246,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 Log.e(TAG, "inference failed", e)
                 displayLines.add(ChatLine("error", e.message ?: "unknown error"))
             } finally {
-                _transcript.postValue(formatTranscript())
+                postLines()
                 _isBusy.postValue(false)
                 refreshModelStatusOnMain()
             }
@@ -275,6 +278,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val cond = conditions.random()
         val temp = if (unit == "fahrenheit") tempC * 9 / 5 + 32 else tempC
         return """{"location":"$location","temperature":"$temp","unit":"$unit","condition":"$cond","humidity":"$humidity%"}"""
+    }
+
+    private fun postLines() {
+        _transcript.postValue(formatTranscript())
+        _lines.postValue(displayLines.toList())
     }
 
     private fun refreshModelStatusOnMain() {

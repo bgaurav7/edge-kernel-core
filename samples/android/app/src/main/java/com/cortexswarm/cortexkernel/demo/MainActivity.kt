@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -88,11 +89,16 @@ private fun RootScreen() {
             }
         }
     ) { paddingValues ->
+        // padding() shifts content; consumeWindowInsets() marks those insets as consumed so inner
+        // Scaffolds don't double-apply them (e.g. status bar in TopAppBar).
+        val tabModifier = Modifier
+            .padding(paddingValues)
+            .consumeWindowInsets(paddingValues)
         when (selectedTab) {
             0 -> TestsTab(paddingValues)
-            1 -> ChatScreen(modifier = Modifier.padding(paddingValues))
-            2 -> StructuredOutputScreen(modifier = Modifier.padding(paddingValues))
-            3 -> VisionScreen(modifier = Modifier.padding(paddingValues))
+            1 -> ChatScreen(modifier = tabModifier)
+            2 -> StructuredOutputScreen(modifier = tabModifier)
+            3 -> VisionScreen(modifier = tabModifier)
         }
     }
 }
@@ -106,7 +112,9 @@ private fun TestsTab(paddingValues: PaddingValues) {
     NavHost(
         navController = navController,
         startDestination = "main",
-        modifier = Modifier.padding(paddingValues)
+        modifier = Modifier
+            .padding(paddingValues)
+            .consumeWindowInsets(paddingValues)
     ) {
         composable("main") {
             MainScreen(
