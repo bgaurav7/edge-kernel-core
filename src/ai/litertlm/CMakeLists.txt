@@ -116,7 +116,7 @@ gluecodium_target_lime_sources(
 target_include_directories(CortexKernelAiLiteRtLm PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}")
 if(CK_WITH_LITERTLM)
-  target_include_directories(CortexKernelAiLiteRtLm PRIVATE "${LITERT_LM_DIR}")
+  target_include_directories(CortexKernelAiLiteRtLm SYSTEM PRIVATE "${LITERT_LM_DIR}")
 endif()
 
 target_link_libraries(CortexKernelAiLiteRtLm PRIVATE CortexKernelCore)

@@ -160,14 +160,20 @@ std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
     Messages.push_back(ToLiteRtLmMessage(History[I]));
   }
 
+  const bool suppressTools =
+      Settings.tool_choice.has_value() &&
+      Settings.tool_choice->mode == ToolChoiceMode::NONE;
+
   ::litert::lm::JsonPreface Jp;
   Jp.messages = std::move(Messages);
-  Jp.tools = ToToolsJson(Settings.tools);
+  // When ToolChoiceMode::NONE, omit tools entirely so the model cannot call any.
+  if (!suppressTools) {
+    Jp.tools = ToToolsJson(Settings.tools);
+  }
   nlohmann::ordered_json ExtraCtx = nlohmann::ordered_json::object();
   if (Settings.tool_choice.has_value()) {
     switch (Settings.tool_choice->mode) {
       case ToolChoiceMode::NONE:
-        ExtraCtx["tool_choice"] = "none";
         break;
       case ToolChoiceMode::REQUIRED:
         ExtraCtx["tool_choice"] = "required";

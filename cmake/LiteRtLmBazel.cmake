@@ -550,9 +550,12 @@ if __name__ == "__main__":
   # → race condition → CMake error. Use INTERFACE_COMPILE_OPTIONS (-I flags) instead:
   # those are NOT path-validated by CMake.
   set(_litert_lm_interface_includes "${_litert_lm_src_dir}")
+  # Use -isystem for Bazel-generated and external (third-party) include paths so that
+  # compilers suppress warnings from headers in those directories (e.g. absl nullability
+  # and gcc-compat extensions that fire under -Wpedantic -Werror).
   set(_litert_lm_generated_include_flags
-      "-I${_litert_lm_bazel_bin_include}"
-      "-I${_litert_lm_bazel_bin_include}/external/litert")
+      "-isystem${_litert_lm_bazel_bin_include}"
+      "-isystem${_litert_lm_bazel_bin_include}/external/litert")
   if(DEFINED CK_BAZEL_EXEC_ROOT AND IS_DIRECTORY "${CK_BAZEL_EXEC_ROOT}/external")
     foreach(_litert_lm_ext_tail IN ITEMS com_google_absl
                                        com_google_protobuf/src
@@ -566,7 +569,7 @@ if __name__ == "__main__":
                                        litert)
       set(_litert_lm_ext_inc "${CK_BAZEL_EXEC_ROOT}/external/${_litert_lm_ext_tail}")
       if(IS_DIRECTORY "${_litert_lm_ext_inc}")
-        list(APPEND _litert_lm_generated_include_flags "-I${_litert_lm_ext_inc}")
+        list(APPEND _litert_lm_generated_include_flags "-isystem${_litert_lm_ext_inc}")
       endif()
     endforeach()
   endif()

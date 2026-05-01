@@ -26,8 +26,9 @@
 namespace cortexkernel::litertlm {
 
 // Owns a single Conversation across multiple calls to reuse its KV-cache.
-// diff() in LiteRtLmHistoryTracker decides whether to extend the current
-// Conversation (EXTENSION) or recreate from scratch (FIRST_CALL/RECREATION).
+// diffWithLiteRtConversion() in LiteRtLmHistoryTracker decides whether to
+// extend the current Conversation (EXTENSION) or recreate from scratch
+// (FIRST_CALL/RECREATION).
 //
 // Thread safety: mutex_ serialises access to conv_, tracker_, lease_, and
 // last_settings_. Streaming calls narrow the lock to setup + SendMessageAsync
@@ -100,9 +101,16 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   static com::cortexswarm::cortexkernel::core::InferenceResult errorResult(
       const std::string& message);
 
+  // Returns true if the LiteRT-LM response contains at least one tool call.
+  static bool responseContainsToolCall(const ::litert::lm::Message& response);
+
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::optional<LiteRtLmEngineLease> lease_;
   std::unique_ptr<::litert::lm::Conversation> conv_;
+  // CoW snapshot of conv_ captured immediately after a tool-call response.
+  // Restored if the subsequent SendMessage fails with a template error,
+  // avoiding a full recreateConversation() in the common case.
+  std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
   LiteRtLmHistoryTracker tracker_;
   SettingsSnapshot last_settings_;
   mutable std::mutex mutex_;
