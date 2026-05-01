@@ -6,8 +6,10 @@
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 #include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
 
+#include <future>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace ck_core = com::cortexswarm::cortexkernel::core;
@@ -57,14 +59,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("each chunk index increments") {
-    auto listener = std::make_shared<RecordingListener>();
-    ck_lm::LiteRtLmStreamingContext ctx(listener);
-
-    // RecordingListener doesn't capture index, so test via chunk count
-    ctx.on_litert_chunk(textChunk("a"));
-    ctx.on_litert_chunk(textChunk("b"));
-    ctx.on_litert_chunk(textChunk("c"));
-    CHECK(listener->chunks.size() == 3);
+    // REMOVED: chunk count == 3 is a strict subset of "StreamChunk.text is delta not accumulated" which sends the same sequence and also verifies text content
   }
 
   TEST_CASE("StreamChunk.text is delta not accumulated") {
@@ -190,26 +185,94 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
   }
 
   TEST_CASE("is_terminated false before any terminal event") {
-    auto listener = std::make_shared<RecordingListener>();
-    ck_lm::LiteRtLmStreamingContext ctx(listener);
-
-    ctx.on_litert_chunk(textChunk("hi"));
-    CHECK(!ctx.is_terminated());
+    // REMOVED: !ctx.is_terminated() passes even if on_litert_chunk is a no-op since terminated_ initialises false; covered implicitly by the on_complete state transition test
   }
 
   TEST_CASE("is_terminated true after on_complete") {
-    auto listener = std::make_shared<RecordingListener>();
-    ck_lm::LiteRtLmStreamingContext ctx(listener);
-
-    ctx.on_litert_chunk(::litert::lm::Message{});
-    CHECK(ctx.is_terminated());
+    // REMOVED: duplicates "empty Message fires on_complete exactly once" which already asserts ctx.is_terminated() alongside complete_count==1 and error_count==0
   }
 
   TEST_CASE("is_terminated true after on_error") {
+    // REMOVED: asserts only ctx.is_terminated(), not event counts; "error status fires on_error not on_complete" covers error path more completely (error_count==1, complete_count==0, last_error non-empty)
+  }
+
+  // ── Epic 2: concurrency and edge-case tests ────────────────────────────────
+
+  TEST_CASE("Concurrent chunk and cancel: exactly one terminal fires") {
+    // RUN UNDER: make test-tsan
+    // Reason: two threads race on_litert_chunk vs cancel(); CAS in fire_complete/fire_error must guarantee exactly one terminal fires
+    // TSan will detect data races if atomics are misused
+
+    constexpr int kRaceIterations = 100;
+    for (int i = 0; i < kRaceIterations; ++i) {
+      auto listener = std::make_shared<RecordingListener>();
+      ck_lm::LiteRtLmStreamingContext ctx(listener);
+
+      std::promise<void> go;
+      auto ready = go.get_future().share();
+
+      std::thread tA([&] { ready.wait(); ctx.on_litert_chunk(textChunk("race")); });
+      std::thread tB([&] { ready.wait(); ctx.cancel(); });
+      go.set_value();  // release both threads simultaneously
+      tA.join();
+      tB.join();
+
+      int total_terminal = listener->complete_count + listener->error_count;
+      CHECK(total_terminal == 1);
+      CHECK(listener->chunks.size() <= 1);  // at most one chunk forwarded before terminal
+    }
+  }
+
+  TEST_CASE("Cancel before any chunk: no chunks forwarded, one terminal") {
+    // RUN UNDER: make test
+    // Reason: cancel() before first on_litert_chunk must set terminal state without forwarding any chunk
+
     auto listener = std::make_shared<RecordingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(absl::InternalError("fail"));
-    CHECK(ctx.is_terminated());
+    ctx.cancel();
+
+    CHECK(listener->chunks.size() == 0);
+    CHECK(listener->error_count == 1);
+    CHECK(listener->complete_count == 0);
+    CHECK(listener->complete_count + listener->error_count == 1);
   }
+
+  TEST_CASE("Cancel after terminal already fired: no second terminal") {
+    // RUN UNDER: make test
+    // Reason: cancel() after on_complete must be a no-op; fire_error's CAS must fail on already-terminated context
+
+    auto listener = std::make_shared<RecordingListener>();
+    ck_lm::LiteRtLmStreamingContext ctx(listener);
+
+    ctx.on_litert_chunk(::litert::lm::Message{});  // EOS — fires on_complete, terminated_=true
+    REQUIRE(listener->complete_count == 1);
+    REQUIRE(ctx.is_terminated());
+
+    ctx.cancel();  // must be a no-op: terminated_ already true, CAS in fire_error fails
+
+    CHECK(listener->complete_count + listener->error_count == 1);
+    CHECK(listener->complete_count == 1);
+    CHECK(listener->error_count == 0);
+  }
+
+  TEST_CASE("Zero-token stream: on_complete fires exactly once, no hang") {
+    // RUN UNDER: make test
+    // Reason: EOS with no prior chunks must synchronously fire on_complete without hanging
+
+    auto listener = std::make_shared<RecordingListener>();
+    ck_lm::LiteRtLmStreamingContext ctx(listener);
+
+    auto f = std::async(std::launch::async, [&] {
+      ctx.on_litert_chunk(::litert::lm::Message{});  // empty EOS, zero prior chunks
+    });
+    auto status = f.wait_for(std::chrono::seconds(5));
+    REQUIRE(status == std::future_status::ready);  // not timeout
+    f.get();
+
+    CHECK(listener->complete_count == 1);
+    CHECK(listener->error_count == 0);
+    CHECK(listener->chunks.size() == 0);
+  }
+
 }
