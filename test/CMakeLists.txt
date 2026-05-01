@@ -80,6 +80,7 @@ target_compile_definitions(
 
 if(CK_WITH_LITERTLM)
   target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
+  target_link_libraries(${PROJECT_NAME} PRIVATE litert_lm)
 endif()
 
 # Warnings: same bar on in-tree libraries and the test executable.

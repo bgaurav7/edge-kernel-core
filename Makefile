@@ -131,10 +131,10 @@ gluecodium-maven-local-standalone:
 	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
 .PHONY: test
 test:
-	cmake -S test -B $(TEST_BUILD)
+	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
-	CTEST_OUTPUT_ON_FAILURE=1 cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
+	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
 
 .PHONY: dev a i litert litertlm _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)

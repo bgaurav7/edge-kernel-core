@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmChatMapping.h"
+#include "LiteRtLmEnginePool.h"
 #include "LiteRtLmMultimodalMapping.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
