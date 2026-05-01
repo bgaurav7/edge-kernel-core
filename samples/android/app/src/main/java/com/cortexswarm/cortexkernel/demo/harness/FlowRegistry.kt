@@ -11,7 +11,7 @@ object FlowRegistry {
 
     @Synchronized
     fun register(type: String, step: FlowStep) {
-        check(type !in steps) { "FlowRegistry: duplicate registration for '$type'" }
+        if (type in steps) return
         steps[type] = step
     }
 
