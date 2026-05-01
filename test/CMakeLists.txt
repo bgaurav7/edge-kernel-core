@@ -5,6 +5,7 @@ project(CortexKernelTests LANGUAGES CXX)
 # ---- Options ----
 
 option(ENABLE_TEST_COVERAGE "Enable test coverage" OFF)
+option(ENABLE_SANITIZERS "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
 option(CK_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)" OFF)
 
@@ -109,6 +110,25 @@ enable_testing()
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 doctest_discover_tests(${PROJECT_NAME})
 
+# Sanitizers: UBSan on in-tree libraries and the unit test binary.
+# ASan is excluded: the prebuilt LiteRT-LM static library uses absl internally
+# with a negative-offset control-byte layout that is incompatible with ASan's
+# redzone allocator, producing false heap-buffer-overflow reports that cannot be
+# suppressed at runtime.  UBSan does not intercept the global allocator and is
+# safe to use with prebuilt third-party libraries.
+# Integration test binary flags are applied after add_subdirectory(integration).
+if(ENABLE_SANITIZERS AND NOT TEST_INSTALLED_VERSION)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    set(_san_flags -fsanitize=undefined -fno-omit-frame-pointer -g)
+    foreach(_lib IN LISTS _CK_TEST_LIBS)
+      target_compile_options(${_lib} PUBLIC ${_san_flags})
+      target_link_options(${_lib} PUBLIC -fsanitize=undefined)
+    endforeach()
+    target_compile_options(${PROJECT_NAME} PRIVATE ${_san_flags})
+    target_link_options(${PROJECT_NAME} PRIVATE -fsanitize=undefined)
+  endif()
+endif()
+
 # Code coverage: instrument libraries and the test driver.
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
   foreach(_lib IN LISTS _CK_TEST_LIBS)
@@ -129,6 +149,14 @@ if(CK_WITH_LITERTLM)
   # Integration tests include LiteRT-LM internal headers directly; link litert_lm so
   # its INTERFACE_COMPILE_OPTIONS (-isystem paths) propagate to the test binary.
   target_link_libraries(CortexKernelIntegrationTests PRIVATE litert_lm)
+endif()
+
+if(ENABLE_SANITIZERS AND NOT TEST_INSTALLED_VERSION)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    target_compile_options(CortexKernelIntegrationTests PRIVATE
+                           -fsanitize=undefined -fno-omit-frame-pointer -g)
+    target_link_options(CortexKernelIntegrationTests PRIVATE -fsanitize=undefined)
+  endif()
 endif()
 
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)

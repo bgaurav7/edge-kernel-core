@@ -130,8 +130,10 @@ gluecodium-maven-local-test:
 gluecodium-maven-local-standalone:
 	$(call GLUECODIUM_PUBLISH,$(STANDALONE_BUILD))
 .PHONY: test
+ENABLE_SANITIZERS ?= ON
+
 test:
-	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON
+	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
 	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
