@@ -66,15 +66,22 @@ std::string urlToPath(const std::string& url) {
       return ::litert::lm::Backend::NPU;
     case LiteRtLmAccelerator::GPU:
 #if defined(__APPLE__) && TARGET_OS_OSX
-      return ::litert::lm::Backend::GPU;
+      return ::litert::lm::Backend::GPU;   // macOS: Metal via ML Drift
+#elif defined(__ANDROID__)
+      return ::litert::lm::Backend::GPU;   // Android: OpenCL via ML Drift
 #else
-      // GPU delegate for this module is macOS-only; keep other platforms on CPU.
+      // GPU not yet validated on this platform (Linux/Windows/Embedded).
+      // EnginePool will fall back to CPU if GPU init fails and allowFallback=true.
       return ::litert::lm::Backend::CPU;
 #endif
     case LiteRtLmAccelerator::AUTO:
-      // Prefer CPU so hosts without a working LiteRT GPU delegate (common on
-      // macOS dev) do not fail EngineFactory::CreateDefault / compiled-model init.
+#if (defined(__APPLE__) && TARGET_OS_OSX) || defined(__ANDROID__)
+      // Prefer GPU on platforms where it is supported; EnginePool handles
+      // failure and falls back to CPU when allowFallback = true.
+      return ::litert::lm::Backend::GPU;
+#else
       return ::litert::lm::Backend::CPU;
+#endif
   }
   return ::litert::lm::Backend::CPU;
 }

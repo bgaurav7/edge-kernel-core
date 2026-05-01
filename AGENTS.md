@@ -39,6 +39,33 @@ cortexkernel/
 
 ---
 
+## Backend Behaviour — LiteRT-LM (src/ai/litertlm/)
+
+Effective after fix applied to LiteRtLmUtils.cpp and LiteRtLmEnginePool.cpp:
+
+| Accelerator (caller sets) | Android        | macOS (Metal)  | Linux / Windows | Embedded |
+|---------------------------|----------------|----------------|-----------------|----------|
+| `CPU`                     | CPU            | CPU            | CPU             | CPU      |
+| `GPU`                     | GPU (OpenCL)   | GPU (Metal)    | CPU (no-op)     | CPU      |
+| `NPU`                     | NPU            | CPU (no-op)    | CPU (no-op)     | CPU      |
+| `AUTO`                    | GPU → CPU †    | GPU → CPU †    | CPU             | CPU      |
+
+† AUTO resolves to GPU on Android and macOS. If GPU engine creation fails and
+`allowFallback = true` (the default in LiteRtLmSettings.lime), the engine
+pool retries with CPU automatically on ALL platforms (not macOS-only).
+
+### Android GPU requirements
+GPU on Android requires `libOpenCL.so` at runtime. Both AndroidManifest.xml
+files (library + sample) declare it with `android:required="false"` so the
+app installs on non-OpenCL devices; EnginePool falls back to CPU on those.
+
+### Known incompatible chipsets
+Samsung Exynos with ANGLE-CL (e.g. Xclipse 960) fails at GPU kernel
+compilation. If Exynos devices are in scope, add a chipset denylist in
+EngineHolder.kt before attempting GPU init.
+
+---
+
 ## How to Read This Codebase
 
 ### Entry Points
@@ -52,7 +79,7 @@ cortexkernel/
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
-| Tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/litert.cpp`, `test/main.cpp` |
+| Tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
 
 ### Key Abstractions
 
