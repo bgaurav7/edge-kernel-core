@@ -11,8 +11,8 @@ struct ModelLifecycleTest: BaseTest {
                    choices:      ["litertlm/gemma-4-E2B-it.litertlm"],
                    defaultValue: "litertlm/gemma-4-E2B-it.litertlm"),
         TestOption(key: "backend", label: "Backend",
-                   choices:      ["cpu", "auto"],
-                   defaultValue: "cpu")
+                   choices:      ["auto", "cpu", "gpu", "npu"],
+                   defaultValue: "auto")
     ]
 
     func preflight(

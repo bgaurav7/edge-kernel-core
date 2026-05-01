@@ -26,6 +26,12 @@ class AccuracyTest : BaseTest {
             label   = "Model",
             choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
             default = "litertlm/gemma-4-E2B-it.litertlm"
+        ),
+        TestOption(
+            key     = "backend",
+            label   = "Backend",
+            choices = listOf("auto", "cpu", "gpu", "npu"),
+            default = "auto"
         )
     )
 

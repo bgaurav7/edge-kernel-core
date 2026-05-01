@@ -36,8 +36,8 @@ class ConnectorTest : BaseTest {
         TestOption(
             key     = "backend",
             label   = "Backend",
-            choices = listOf("cpu", "auto"),
-            default = "cpu"
+            choices = listOf("auto", "cpu", "gpu", "npu"),
+            default = "auto"
         ),
         TestOption(
             key     = "max_tokens",

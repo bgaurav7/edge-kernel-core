@@ -32,6 +32,12 @@ class ToolUseTest : BaseTest {
             default = "litertlm/gemma-4-E2B-it.litertlm"
         ),
         TestOption(
+            key     = "backend",
+            label   = "Backend",
+            choices = listOf("auto", "cpu", "gpu", "npu"),
+            default = "auto"
+        ),
+        TestOption(
             key     = "tools",
             label   = "Tools",
             choices = listOf("get_weather", "get_weather,get_time"),
