@@ -32,11 +32,18 @@ target_compile_definitions(
 
 if(NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wpedantic -Wextra -Werror)
+    target_compile_options(${PROJECT_NAME} PRIVATE
+      -Wall -Wpedantic -Wextra -Werror
+      -Wno-unused-parameter   # Gluecodium JNI: _jinstance unused by JNI convention
+      -Wno-sign-compare       # Gluecodium common: JniCallbackErrorChecking int/size_t loop
+      -Wno-c++20-designator   # LiteRtLmEnginePoolConfig{.x=y} used as C++17 Clang extension
+    )
   elseif(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
     target_compile_definitions(${PROJECT_NAME} PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
   endif()
 endif()
 
-doctest_discover_tests(${PROJECT_NAME})
+if(NOT CMAKE_CROSSCOMPILING)
+  doctest_discover_tests(${PROJECT_NAME})
+endif()

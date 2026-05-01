@@ -165,20 +165,57 @@ test-tsan:
 # Requires ANDROID_NDK_HOME to point to a valid NDK installation, e.g.:
 #   export ANDROID_NDK_HOME=$$ANDROID_HOME/ndk/28.1.13356709
 test-android-compile:
+	@test -n "$(ANDROID_NDK_HOME)" || { \
+	  echo "ERROR: ANDROID_NDK_HOME is not set."; \
+	  echo "Set it to your NDK installation directory, e.g.:"; \
+	  echo "  export ANDROID_NDK_HOME=\$$ANDROID_HOME/ndk/28.1.13356709"; \
+	  exit 1; \
+	}
+	@test -f "$(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake" || { \
+	  echo "ERROR: Android toolchain not found at $(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake"; \
+	  echo "Check that ANDROID_NDK_HOME points to a valid NDK (r25+)."; \
+	  exit 1; \
+	}
 	cmake -S test -B build/test-android \
 		-DCMAKE_TOOLCHAIN_FILE=$(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake \
 		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
 		-DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
-		-DCK_LITERTLM_PLATFORM=ANDROID
+		-DCK_LITERTLM_PLATFORM=ANDROID \
+		"-DCMAKE_CXX_FLAGS=-Wno-unused-parameter -Wno-sign-compare"
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-android
 	cmake --build build/test-android $(CMAKE_BUILD_PARALLEL)
 
 .PHONY: test-ios-device-compile test-ios-sim-compile test-ios-compile
-# TODO: cmake/ios.toolchain.cmake does not yet exist in this repo.
-# Vendor an ios-cmake or polly toolchain under cmake/ before enabling these targets.
-test-ios-device-compile test-ios-sim-compile test-ios-compile:
-	@echo "ERROR: cmake/ios.toolchain.cmake is not yet vendored; cannot cross-compile tests for iOS." >&2
-	@exit 1
+# Compile-only cross-builds to detect iOS SDK issues early.
+# Requires macOS + Xcode (no separate toolchain file: CMake 3.14+ has native iOS support).
+# CMAKE_CROSSCOMPILING=TRUE suppresses doctest_discover_tests so no binary execution on host.
+test-ios-sim-compile:
+	@uname -s | grep -q Darwin || { echo "ERROR: iOS cross-compile requires macOS."; exit 1; }
+	@xcode-select -p >/dev/null 2>&1 || { echo "ERROR: Xcode not found. Install Xcode and run 'sudo xcode-select --switch /Applications/Xcode.app'."; exit 1; }
+	cmake -S test -B build/test-ios-sim \
+		-DCMAKE_SYSTEM_NAME=iOS \
+		-DCMAKE_OSX_SYSROOT=iphonesimulator \
+		-DCMAKE_OSX_ARCHITECTURES=arm64 \
+		-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+		-DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DCK_LITERTLM_PLATFORM=IOS_SIM
+	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-ios-sim
+	cmake --build build/test-ios-sim $(CMAKE_BUILD_PARALLEL)
+
+test-ios-device-compile:
+	@uname -s | grep -q Darwin || { echo "ERROR: iOS cross-compile requires macOS."; exit 1; }
+	@xcode-select -p >/dev/null 2>&1 || { echo "ERROR: Xcode not found. Install Xcode and run 'sudo xcode-select --switch /Applications/Xcode.app'."; exit 1; }
+	cmake -S test -B build/test-ios-device \
+		-DCMAKE_SYSTEM_NAME=iOS \
+		-DCMAKE_OSX_SYSROOT=iphoneos \
+		-DCMAKE_OSX_ARCHITECTURES=arm64 \
+		-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+		-DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DCK_LITERTLM_PLATFORM=IOS_DEVICE
+	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-ios-device
+	cmake --build build/test-ios-device $(CMAKE_BUILD_PARALLEL)
+
+test-ios-compile: test-ios-sim-compile test-ios-device-compile
 
 .PHONY: dev a i litert litertlm _dev-cli
 # Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
