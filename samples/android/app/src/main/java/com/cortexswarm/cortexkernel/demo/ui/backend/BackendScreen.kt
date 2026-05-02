@@ -177,7 +177,7 @@ fun BackendScreen(config: ResolvedConfig) {
             }
         }
 
-        val backends = listOf("cpu", "gpu", "npu")
+        val backends = listOf("cpu", "gpu", "npu", "auto")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             backends.forEach { backend ->
                 Button(
