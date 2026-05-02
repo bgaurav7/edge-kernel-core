@@ -123,11 +123,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                 while (!done && iterations < maxIterations) {
                     iterations++
-                    val result = runStreaming(
-                        connector,
-                        if (iterations == 1) requestHistory else chatHistory.toList(),
-                        exec
-                    )
+                    // Iteration 1: stream for responsive UX.
+                    // Iterations 2+: blocking completion avoids "streaming already in progress"
+                    // race where the chunk-callback unblocks Kotlin before C++ Phase 3 clears
+                    // streaming_active_, causing the next runCompletionStreaming to fail.
+                    val result = if (iterations == 1) {
+                        runStreaming(connector, requestHistory, exec)
+                    } else {
+                        val r = connector.runCompletion(chatHistory.toList(), exec)
+                        if (r.finishReason == FinishReason.OTHER) {
+                            throw RuntimeException(r.metadata["error"] ?: "inference failed")
+                        }
+                        r
+                    }
 
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.ifEmpty { "(empty response)" }

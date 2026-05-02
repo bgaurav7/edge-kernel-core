@@ -11,6 +11,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -44,6 +45,14 @@ class LiteRtLmStreamingContext {
   bool is_cancelled() const noexcept;
   bool is_terminated() const noexcept;
 
+  // Called exactly once, just before listener_->on_complete/on_error fires.
+  // Intended for the session to clear streaming_active_ before Kotlin/Swift
+  // wakes from its latch, eliminating the "streaming already in progress" race
+  // when the tool-call loop immediately starts the next streaming call.
+  // The fn is invoked from whichever thread fires first (chunk callback or
+  // on_wait_complete), so it must be thread-safe.
+  void set_pre_terminate_fn(std::function<void()> fn);
+
  private:
   void fire_complete();
   void fire_error(const std::string& message);
@@ -52,6 +61,7 @@ class LiteRtLmStreamingContext {
   std::atomic<bool> terminated_{false};
   std::atomic<bool> cancelled_{false};
   std::atomic<int32_t> chunk_index_{0};
+  std::function<void()> pre_terminate_fn_;
 };
 
 }  // namespace cortexkernel::litertlm

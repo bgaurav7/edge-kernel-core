@@ -114,9 +114,16 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   LiteRtLmHistoryTracker tracker_;
   SettingsSnapshot last_settings_;
   mutable std::mutex mutex_;
-  // True between SendMessageAsync return and WaitUntilDone completion.
-  // Guards conv_ and lease_ from concurrent reset/run_completion.
+  // True between SendMessageAsync return and streaming_active_ clearance.
+  // Cleared by LiteRtLmStreamingContext::pre_terminate_fn_ just before the
+  // listener's on_complete/on_error fires, so callers never see the flag still
+  // set when they wake from their latch.
   std::atomic<bool> streaming_active_{false};
+  // Monotonically increasing; incremented each time a new streaming call
+  // commits (i.e. SendMessageAsync succeeds). Used by Phase 3 cleanup to
+  // detect whether a newer call has taken ownership of conv_/tracker_ before
+  // the old call's WaitUntilDone returns.
+  std::atomic<uint64_t> session_gen_{0};
 };
 
 }  // namespace cortexkernel::litertlm

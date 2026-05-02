@@ -100,15 +100,21 @@ bool LiteRtLmStreamingContext::is_terminated() const noexcept {
   return terminated_.load();
 }
 
+void LiteRtLmStreamingContext::set_pre_terminate_fn(std::function<void()> fn) {
+  pre_terminate_fn_ = std::move(fn);
+}
+
 void LiteRtLmStreamingContext::fire_complete() {
   bool expected = false;
   if (!terminated_.compare_exchange_strong(expected, true)) return;
+  if (pre_terminate_fn_) pre_terminate_fn_();
   listener_->on_complete(std::nullopt);
 }
 
 void LiteRtLmStreamingContext::fire_error(const std::string& message) {
   bool expected = false;
   if (!terminated_.compare_exchange_strong(expected, true)) return;
+  if (pre_terminate_fn_) pre_terminate_fn_();
   listener_->on_error(message);
 }
 

@@ -311,6 +311,7 @@ void LiteRtLmChatSession::run_completion_streaming(
     namespace core = com::cortexswarm::cortexkernel::core;
 
     // Phase 1: Setup — hold mutex to access/modify session state and start async.
+    uint64_t my_gen = 0;
     {
       std::lock_guard<std::mutex> lock(session->mutex_);
 
@@ -363,9 +364,19 @@ void LiteRtLmChatSession::run_completion_streaming(
         return;
       }
 
-      // Mark streaming active before releasing lock so reset/run_completion
-      // see it immediately.
+      // Mark streaming active and capture generation. Register the
+      // pre_terminate_fn while still under the mutex — before
+      // SendMessageAsync's callback thread could conceivably fire — so
+      // there is no window where fire_complete runs with no hook set.
       session->streaming_active_.store(true, std::memory_order_release);
+      my_gen = session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
+      context->set_pre_terminate_fn([session, my_gen]() {
+        std::lock_guard<std::mutex> lock(session->mutex_);
+        // Only clear if we still own the session (no newer call started).
+        if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
+          session->streaming_active_.store(false, std::memory_order_release);
+        }
+      });
     }
     // Lock released — WaitUntilDone runs without blocking other callers.
 
@@ -373,21 +384,28 @@ void LiteRtLmChatSession::run_completion_streaming(
     auto wait_status = session->lease_->engine()->WaitUntilDone(
         absl::Seconds(session->engine_->config().waitTimeoutSeconds));
 
-    // Phase 3: Update state — re-acquire mutex.
+    // Phase 3: Sync state after WaitUntilDone — re-acquire mutex.
+    // streaming_active_ was already cleared by pre_terminate_fn before the
+    // listener was notified. Skip state update entirely if a newer call has
+    // taken ownership of conv_/tracker_ (gen mismatch).
     {
       std::lock_guard<std::mutex> lock(session->mutex_);
-      session->streaming_active_.store(false, std::memory_order_release);
+      if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
+        // Ensure streaming_active_ is cleared even if pre_terminate_fn_ ran via
+        // the on_wait_complete safety-net path (no prior chunk callback).
+        session->streaming_active_.store(false, std::memory_order_release);
 
-      if (wait_status.ok() && !context->is_cancelled()) {
-        // Sync tracker from LiteRT-LM's authoritative internal history.
-        session->conv_->AccessHistory(
-            [&session](const std::vector<::litert::lm::Message>& msgs) {
-              session->tracker_.syncFromLiteRtHistory(msgs);
-            });
-      } else {
-        session->conv_.reset();
-        session->tracker_.reset();
-        session->pre_tool_snapshot_.reset();
+        if (wait_status.ok() && !context->is_cancelled()) {
+          // Sync tracker from LiteRT-LM's authoritative internal history.
+          session->conv_->AccessHistory(
+              [&session](const std::vector<::litert::lm::Message>& msgs) {
+                session->tracker_.syncFromLiteRtHistory(msgs);
+              });
+        } else {
+          session->conv_.reset();
+          session->tracker_.reset();
+          session->pre_tool_snapshot_.reset();
+        }
       }
     }
 
