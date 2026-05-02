@@ -24,10 +24,15 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.res.painterResource
+import com.cortexswarm.cortexkernel.demo.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VisionScreen(
     modifier: Modifier = Modifier,
@@ -73,14 +79,30 @@ fun VisionScreen(
 
     val isLoading = state is VisionUiState.Loading
 
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text("Vision") },
+                navigationIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_logo_cortexswarm),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp).padding(start = 12.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            )
+        }
+    ) { innerPadding ->
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .padding(innerPadding)
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Vision Demo", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Select an image and ask the model about it.",
             style = MaterialTheme.typography.bodySmall,
@@ -158,4 +180,5 @@ fun VisionScreen(
             is VisionUiState.Loading -> {}
         }
     }
+    } // Scaffold
 }

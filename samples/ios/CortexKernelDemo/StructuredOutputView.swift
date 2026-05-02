@@ -105,7 +105,20 @@ struct StructuredOutputView: View {
         .padding()
         .onAppear { viewModel.refreshStatus() }
         .navigationTitle("Structured Output")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 8) {
+                    Image("Logo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .foregroundStyle(Color.accentColor)
+                    Text("Structured Output")
+                        .font(.headline)
+                }
+            }
+        }
     }
 }
 
