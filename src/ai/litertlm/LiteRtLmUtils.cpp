@@ -70,8 +70,9 @@ std::string urlToPath(const std::string& url) {
 #elif defined(__ANDROID__)
       return ::litert::lm::Backend::GPU;   // Android: OpenCL via ML Drift
 #else
-      // GPU not yet validated on this platform (Linux/Windows/Embedded).
-      // EnginePool will fall back to CPU if GPU init fails and allowFallback=true.
+      // GPU not validated on iOS, Linux, Windows, or Embedded.
+      // iOS falls here intentionally: resolveProbeMultimodal disables probe,
+      // and ENGINE fallback to CPU is handled by allowFallback=true.
       return ::litert::lm::Backend::CPU;
 #endif
     case LiteRtLmAccelerator::AUTO:
@@ -80,6 +81,7 @@ std::string urlToPath(const std::string& url) {
       // failure and falls back to CPU when allowFallback = true.
       return ::litert::lm::Backend::GPU;
 #else
+      // iOS, Linux, Windows, Embedded: default to CPU.
       return ::litert::lm::Backend::CPU;
 #endif
   }

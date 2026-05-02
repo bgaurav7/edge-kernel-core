@@ -22,6 +22,8 @@ final class VisionViewModel: ObservableObject {
     @Published var state: State = .idle
     @Published var selectedImage: UIImage?
 
+    private var cachedConnector: LiteRtLmChatCompletion?
+
     private var modelPath: String {
         let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         return doc.appendingPathComponent(kModelRelativePath).path
@@ -79,19 +81,30 @@ final class VisionViewModel: ObservableObject {
     }
 
     private func runInference(history: [ChatMessage], modelPath: String) async -> State {
-        let settings = LiteRtLmSettings(
-            modelPath: modelPath,
-            accelerator: .auto,
-            numThreads: 4,
-            enableVision: true,
-            enableAudio: false,
-            visionAccelerator: .gpu,
-            audioAccelerator: .cpu,
-            allowFallback: true,
-            waitTimeoutSeconds: 120,
-            maxBatchSize: 1,
-            normalizeEmbeddings: true)
-        let connector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        if cachedConnector == nil {
+            let settings = LiteRtLmSettings(
+                modelPath: modelPath,
+                accelerator: .auto,
+                numThreads: 4,
+                enableVision: true,
+                enableAudio: false,
+                visionAccelerator: .gpu,
+                audioAccelerator: .cpu,
+                allowFallback: true,
+                waitTimeoutSeconds: 120,
+                maxBatchSize: 1,
+                normalizeEmbeddings: true)
+            cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        }
+        guard let connector = cachedConnector else {
+            return .error("Failed to create connector")
+        }
+
+        let info = connector.fetchModelInfo()
+        guard info.attributes["visionAvailable"] == "true" else {
+            return .error("Vision not available on this device — GPU backend failed or model lacks vision weights.")
+        }
+
         let result = connector.runCompletion(
             history: history,
             settings: ExecutionSettings(

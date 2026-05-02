@@ -53,6 +53,10 @@ class LiteRtLmEngine {
   // Before the engine loads, returns the configured intent (enableAudio).
   bool audioAvailable() const;
 
+  // Returns true if the vision probe actually executed during engine creation.
+  // False before the engine loads, and false for CPU-vision or text-only engines.
+  bool probeActuallyRan() const;
+
  private:
   EngineConfig config_;
   LiteRtLmEngineKey key_;

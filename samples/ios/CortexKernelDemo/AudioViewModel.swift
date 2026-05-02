@@ -33,6 +33,8 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
     private var audioRecorder: AVAudioRecorder?
     private var recorderDelegate: AudioRecorderDelegate?
 
+    private var cachedConnector: LiteRtLmChatCompletion?
+
     private var modelPath: String {
         let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         return doc.appendingPathComponent(kAudioModelRelativePath).path
@@ -120,24 +122,28 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
     private func dispatch(audioUrl: String) {
         guard !busy else { return }
         guard FileManager.default.fileExists(atPath: modelPath) else { refreshStatus(); return }
-        busy = true
-        status = "Transcribing…"
 
         let modelPath = self.modelPath
-        let settings = LiteRtLmSettings(
-            modelPath: modelPath,
-            accelerator: .auto,
-            numThreads: 4,
-            enableVision: false,
-            enableAudio: true,
-            visionAccelerator: .gpu,
-            audioAccelerator: .cpu,
-            allowFallback: true,
-            waitTimeoutSeconds: 120,
-            maxBatchSize: 1,
-            normalizeEmbeddings: true
-        )
-        let connector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        if cachedConnector == nil {
+            let settings = LiteRtLmSettings(
+                modelPath: modelPath,
+                accelerator: .auto,
+                numThreads: 4,
+                enableVision: false,
+                enableAudio: true,
+                visionAccelerator: .gpu,
+                audioAccelerator: .cpu,
+                allowFallback: true,
+                waitTimeoutSeconds: 120,
+                maxBatchSize: 1,
+                normalizeEmbeddings: true
+            )
+            cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        }
+        let connector = cachedConnector!
+
+        busy = true
+        status = "Transcribing… (audio runs on CPU — may be slow on device)"
 
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
@@ -169,10 +175,16 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
             )
 
             let result = connector.runCompletion(history: [userMsg], settings: exec)
-            let text = result.text.isEmpty ? "(empty response)" : result.text
 
             await MainActor.run {
-                self.lines.append(AudioLine(tag: "assistant", text: text))
+                switch result.finishReason {
+                case .stop:
+                    let text = result.text.isEmpty ? "(empty response)" : result.text
+                    self.lines.append(AudioLine(tag: "assistant", text: text))
+                default:
+                    let errText = result.metadata["error"] ?? "Transcription failed"
+                    self.lines.append(AudioLine(tag: "error", text: errText))
+                }
                 self.busy = false
                 self.refreshStatus()
             }

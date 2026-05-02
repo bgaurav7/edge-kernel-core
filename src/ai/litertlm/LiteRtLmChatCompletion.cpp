@@ -11,6 +11,20 @@
 #include "LiteRtLmMultimodalMapping.h"
 #endif
 
+namespace {
+const char* acceleratorName(
+    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator acc) {
+  using Acc = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  switch (acc) {
+    case Acc::CPU:  return "CPU";
+    case Acc::GPU:  return "GPU";
+    case Acc::NPU:  return "NPU";
+    case Acc::AUTO: return "AUTO";
+  }
+  return "UNKNOWN";
+}
+}  // namespace
+
 namespace cortexkernel::litertlm {
 
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config) : config_(config) {
@@ -30,15 +44,28 @@ LiteRtLmChatCompletion::LiteRtLmChatCompletion(
 
 std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 
+// Prefer fetchModelInfo() for the complete diagnostic attribute set.
+// This method is retained for backward compatibility.
 std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attributes() {
 #ifdef CK_WITH_LITERTLM
+  const bool vision = engine_->visionAvailable();
+  const bool audio  = engine_->audioAvailable();
   return {{"streaming_capability", "TOKEN"},
-          {"supports_vision", engine_->visionAvailable() ? "true" : "false"},
-          {"supports_audio", engine_->audioAvailable() ? "true" : "false"}};
+          {"supports_vision",  vision ? "true" : "false"},
+          {"supports_audio",   audio  ? "true" : "false"},
+          {"visionAvailable",  vision ? "true" : "false"},
+          {"audioAvailable",   audio  ? "true" : "false"},
+          {"multimodal",      (vision || audio) ? "true" : "false"},
+          {"accelerator",      acceleratorName(config_.engineConfig.accelerator)},
+          {"connector",        "LiteRtLmChatCompletion"}};
 #else
   return {{"streaming_capability", "TOKEN"},
-          {"supports_vision", "false"},
-          {"supports_audio", "false"}};
+          {"supports_vision",  "false"},
+          {"supports_audio",   "false"},
+          {"visionAvailable",  "false"},
+          {"audioAvailable",   "false"},
+          {"multimodal",       "false"},
+          {"connector",        "LiteRtLmChatCompletion"}};
 #endif
 }
 
@@ -98,9 +125,9 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
   const bool audio = engine_->audioAvailable();
   std::string tier;
   switch (engine_->creationTier()) {
-    case EngineCreationTier::REQUESTED:      tier = "requested";    break;
-    case EngineCreationTier::CPU_MODALITIES: tier = "cpu_fallback"; break;
-    case EngineCreationTier::TEXT_ONLY:      tier = "text_only";    break;
+    case EngineCreationTier::REQUESTED:      tier = "requested (Tier 1)";      break;
+    case EngineCreationTier::CPU_MODALITIES: tier = "CPU modalities (Tier 2)"; break;
+    case EngineCreationTier::TEXT_ONLY:      tier = "text-only (Tier 3)";      break;
   }
   info.attributes = {
       {"streaming_capability", "TOKEN"},
@@ -110,7 +137,9 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
       {"audioAvailable", audio ? "true" : "false"},
       {"multimodal", (vision || audio) ? "true" : "false"},
       {"backendTier", tier},
-      {"probeRan", config_.engineConfig.probeMultimodalOnInit ? "true" : "false"},
+      {"probeRan", engine_->probeActuallyRan() ? "true" : "false"},
+      {"accelerator", acceleratorName(config_.engineConfig.accelerator)},
+      {"connector", "LiteRtLmChatCompletion"},
   };
 #else
   info.attributes = {
@@ -142,24 +171,38 @@ LiteRtLmChatCompletion::validateMultimodalSupport(
   const bool vision_ok = engine_->visionAvailable();
   const bool audio_ok = engine_->audioAvailable();
 
+  const char* tier = "unknown tier";
+  switch (engine_->creationTier()) {
+    case EngineCreationTier::REQUESTED:      tier = "Tier 1 (requested)";    break;
+    case EngineCreationTier::CPU_MODALITIES: tier = "Tier 2 (CPU)";          break;
+    case EngineCreationTier::TEXT_ONLY:      tier = "Tier 3 (text-only)";    break;
+  }
+
   for (const auto& msg : history) {
     if (LiteRtLmMultimodalMapping::containsImage(msg.parts) && !vision_ok) {
       const bool was_requested = config_.engineConfig.enableVision;
       return errorResult(was_requested
-          ? "Message contains IMAGE content but vision executor is unavailable on "
-            "this device. Engine creation fell back due to GPU/backend failure. "
-            "Check device GPU/OpenCL support."
+          ? std::string("Message contains IMAGE content but vision executor is unavailable on "
+              "this device (current backend: ") + tier + "). Engine creation fell back due to "
+              "GPU/backend failure. Check device GPU/OpenCL support."
           : "Message contains IMAGE content but connector was created with "
             "enableVision=false. Recreate with LiteRtLmSettings(enableVision=true).");
     }
     if (LiteRtLmMultimodalMapping::containsAudio(msg.parts) && !audio_ok) {
       const bool was_requested = config_.engineConfig.enableAudio;
       return errorResult(was_requested
-          ? "Message contains AUDIO content but audio executor is unavailable on "
-            "this device. Engine creation fell back due to GPU/backend failure. "
-            "Check device audio backend support."
+          ? std::string("Message contains AUDIO content but audio executor is unavailable on "
+              "this device (current backend: ") + tier + "). Engine creation fell back due to "
+              "backend failure."
           : "Message contains AUDIO content but connector was created with "
             "enableAudio=false. Recreate with LiteRtLmSettings(enableAudio=true).");
+    }
+    // WAV format check — runs regardless of audio_ok so callers with a working
+    // audio engine still get a clear error instead of an opaque LiteRT-LM decode failure.
+    for (const auto& part : msg.parts) {
+      if (auto err = LiteRtLmMultimodalMapping::validateWavFormat(part)) {
+        return errorResult(*err);
+      }
     }
   }
   return std::nullopt;

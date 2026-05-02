@@ -73,6 +73,7 @@ struct LiteRtLmEngineEntry {
   EngineCreationTier creationTier = EngineCreationTier::REQUESTED;
   bool visionAvailable = false;
   bool audioAvailable = false;
+  bool probeActuallyRan = false;
 };
 
 struct LiteRtLmEnginePoolConfig {
@@ -89,6 +90,8 @@ struct EngineCreationResult {
   EngineCreationTier tier = EngineCreationTier::REQUESTED;
   bool visionAvailable = false;
   bool audioAvailable = false;
+  // True only when the vision probe code path actually executed (Tier 1 + GPU vision + probeMultimodalOnInit).
+  bool probeActuallyRan = false;
 };
 
 class LiteRtLmEnginePool {
@@ -132,6 +135,7 @@ class LiteRtLmEnginePool {
   EngineCreationTier creationTier(const LiteRtLmEngineKey& key) const;
   bool visionAvailable(const LiteRtLmEngineKey& key, bool configDefault) const;
   bool audioAvailable(const LiteRtLmEngineKey& key, bool configDefault) const;
+  bool probeActuallyRan(const LiteRtLmEngineKey& key) const;
 
  private:
   // Internal creator type — returns EngineCreationResult with tier metadata.

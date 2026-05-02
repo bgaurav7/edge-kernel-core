@@ -19,6 +19,9 @@ enum LiteRtLmToolResultFormat {
 struct LiteRtLmSettings {
     modelPath: String
     accelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.AUTO
+    // Note: numThreads is not forwarded to EngineSettings for chat/text-generation
+    // connectors (LiteRtLmChatCompletion, LiteRtLmTextGeneration). The field is
+    // reserved for future use; the runtime uses its own default thread count.
     numThreads: Int = 4
     enableVision: Boolean = false
     enableAudio: Boolean = false
@@ -29,8 +32,12 @@ struct LiteRtLmSettings {
     audioAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.CPU
     allowFallback: Boolean = true
     waitTimeoutSeconds: Int = 30
+    // Note: maxBatchSize is not forwarded to EngineSettings for chat/text-generation
+    // connectors. The field is reserved for future use; LiteRT-LM uses batch size 1.
     maxBatchSize: Int = 1
     normalizeEmbeddings: Boolean = true
+    // Note: toolResultFormat is not forwarded to EngineSettings; tool result
+    // serialisation format is determined automatically from the loaded model.
     toolResultFormat: LiteRtLmToolResultFormat?
     // Controls whether Tier 2 (CPU modalities) and Tier 3 (text-only) are
     // attempted when the requested vision/audio backend fails.

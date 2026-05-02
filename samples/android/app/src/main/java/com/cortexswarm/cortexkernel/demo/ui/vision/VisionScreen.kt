@@ -6,10 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,17 +21,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.res.painterResource
+import androidx.core.content.FileProvider
 import com.cortexswarm.cortexkernel.demo.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +80,12 @@ fun VisionScreen(
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? -> selectedImageUri = uri }
+
+    // Camera: create a FileProvider URI for the captured photo.
+    var cameraImageUri by remember { mutableStateOf<Uri?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success: Boolean -> if (success) selectedImageUri = cameraImageUri }
 
     val isLoading = state is VisionUiState.Loading
 
@@ -104,7 +114,7 @@ fun VisionScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            "Select an image and ask the model about it.",
+            "Select an image from gallery or take a photo, then ask the model about it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -113,8 +123,7 @@ fun VisionScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
-                .clickable(enabled = !isLoading) { imagePickerLauncher.launch("image/*") },
+                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
             contentAlignment = Alignment.Center
         ) {
             val bitmap = selectedImageBitmap
@@ -133,8 +142,41 @@ fun VisionScreen(
                         modifier = Modifier.size(48.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("Tap to select image", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No image selected", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { imagePickerLauncher.launch("image/*") },
+                enabled = !isLoading,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null,
+                    modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Gallery")
+            }
+            OutlinedButton(
+                onClick = {
+                    val dir = File(context.filesDir, "camera").also { it.mkdirs() }
+                    val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
+                    val uri = FileProvider.getUriForFile(
+                        context, "${context.packageName}.fileprovider", file)
+                    cameraImageUri = uri
+                    cameraLauncher.launch(uri)
+                },
+                enabled = !isLoading,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.CameraAlt, contentDescription = null,
+                    modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Camera")
             }
         }
 
