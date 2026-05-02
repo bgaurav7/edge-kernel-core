@@ -59,6 +59,7 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
+    val streamingText by vm.streamingText.observeAsState(null)
     var input by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.refreshModelStatus() }
@@ -105,8 +106,11 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                 .fillMaxSize()
         ) {
             val listState = rememberLazyListState()
-            LaunchedEffect(chatLines.size) {
-                if (chatLines.isNotEmpty()) listState.animateScrollToItem(chatLines.size - 1)
+
+            // Scroll to bottom when new lines arrive or streaming starts.
+            LaunchedEffect(chatLines.size, streamingText != null) {
+                val itemCount = chatLines.size + if (streamingText != null) 1 else 0
+                if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
             }
 
             LazyColumn(
@@ -115,14 +119,23 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(chatLines) { line -> ChatBubble(line) }
+
+                // Live streaming bubble — shown while the assistant is generating.
+                streamingText?.let { text ->
+                    item(key = "streaming") {
+                        ChatBubble(ChatLine(tag = "assistant", text = "$text▌"))
+                    }
+                }
             }
 
             Spacer(Modifier.height(4.dp))
+
             Text(
                 text = status,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline
             )
+
             Spacer(Modifier.height(8.dp))
 
             Row(verticalAlignment = Alignment.Bottom) {
@@ -169,18 +182,29 @@ private fun ChatBubble(line: ChatLine) {
                 )
             }
         }
-        "assistant" -> Row(modifier = Modifier.fillMaxWidth()) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                MarkdownBlock(
-                    text = line.text,
-                    baseStyle = bodyStyle,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        "assistant" -> Column(modifier = Modifier.fillMaxWidth()) {
+            Row {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    MarkdownBlock(
+                        text = line.text,
+                        baseStyle = bodyStyle,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            if (line.metrics.isNotEmpty()) {
+                Text(
+                    text = line.metrics,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
                 )
             }
-            Spacer(Modifier.weight(1f))
         }
         "tool_call" -> Text(
             "→ Calling ${line.text}",

@@ -34,7 +34,7 @@ import com.cortexswarm.cortexkernel.demo.ui.home.SampleModelPaths
 
 private const val TAG = "ToolsDemo"
 
-data class ChatLine(val tag: String, val text: String)
+data class ChatLine(val tag: String, val text: String, val metrics: String = "")
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -72,6 +72,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isBusy = MutableLiveData(false)
     val isBusy: LiveData<Boolean> = _isBusy
+
+    private val _streamingText = MutableLiveData<String?>(null)
+    val streamingText: LiveData<String?> = _streamingText
 
     fun modelAbsolutePath(): String =
         File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
@@ -127,19 +130,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // Iterations 2+: blocking completion avoids "streaming already in progress"
                     // race where the chunk-callback unblocks Kotlin before C++ Phase 3 clears
                     // streaming_active_, causing the next runCompletionStreaming to fail.
-                    val result = if (iterations == 1) {
+                    val (result, iterMetrics) = if (iterations == 1) {
                         runStreaming(connector, requestHistory, exec)
                     } else {
                         val r = connector.runCompletion(chatHistory.toList(), exec)
                         if (r.finishReason == FinishReason.OTHER) {
                             throw RuntimeException(r.metadata["error"] ?: "inference failed")
                         }
-                        r
+                        Pair(r, "")
                     }
 
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.ifEmpty { "(empty response)" }
-                        displayLines.add(ChatLine("assistant", answer))
+                        displayLines.add(ChatLine("assistant", answer, iterMetrics))
                         chatHistory.add(makeTextMsg(ChatRole.ASSISTANT, answer))
                         done = true
                     } else {
@@ -183,7 +186,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         connector: LiteRtLmChatCompletion,
         history: List<ChatMessage>,
         exec: ExecutionSettings
-    ): InferenceResult {
+    ): Pair<InferenceResult, String> {
         data class ToolCallAccum(var id: String, var name: String, val args: StringBuilder)
 
         val textBuilder = StringBuilder()
@@ -192,6 +195,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         var lastMetadata: Map<String, String> = emptyMap()
         var errorMsg: String? = null
         val latch = CountDownLatch(1)
+
+        var firstChunkMs = 0L
+        var tokenCount = 0
+        var computedMetrics = ""
 
         connector.runCompletionStreaming(history, exec, object : StreamingListener {
             override fun onChunk(chunk: StreamChunk) {
@@ -203,15 +210,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (tcc.name != null) accum.name = tcc.name!!
                     accum.args.append(tcc.argumentsDelta)
                 }
-                if (chunk.text.isNotEmpty()) textBuilder.append(chunk.text)
+                if (chunk.text.isNotEmpty()) {
+                    if (firstChunkMs == 0L) firstChunkMs = System.currentTimeMillis()
+                    tokenCount++
+                    textBuilder.append(chunk.text)
+                    _streamingText.postValue(textBuilder.toString())
+                }
                 chunk.finishReason?.let { lastFinishReason = it }
                 if (chunk.metadata.isNotEmpty()) lastMetadata = chunk.metadata
             }
 
-            override fun onComplete(usage: TokenUsage?) { latch.countDown() }
+            override fun onComplete(usage: TokenUsage?) {
+                if (firstChunkMs > 0L) {
+                    val elapsedSec = (System.currentTimeMillis() - firstChunkMs) / 1000.0
+                    val tps = if (elapsedSec > 0.0) tokenCount / elapsedSec else 0.0
+                    computedMetrics = String.format(java.util.Locale.US, "%d tok · %.1f tok/s", tokenCount, tps)
+                }
+                latch.countDown()
+            }
             override fun onError(message: String) { errorMsg = message; latch.countDown() }
         })
         latch.await()
+        _streamingText.postValue(null)
 
         errorMsg?.let { throw RuntimeException(it) }
 
@@ -235,12 +255,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             val metadata = lastMetadata.toMutableMap()
             metadata["_tool_calls_json"] = jsonArr.toString()
-            return InferenceResult(textBuilder.toString(), FinishReason.TOOL_CALL, toolCalls, metadata)
+            return Pair(InferenceResult(textBuilder.toString(), FinishReason.TOOL_CALL, toolCalls, metadata), computedMetrics)
         }
 
         val text = textBuilder.toString()
         val finishReason = lastFinishReason ?: if (text.isNotEmpty()) FinishReason.STOP else FinishReason.OTHER
-        return InferenceResult(text, finishReason, emptyList(), lastMetadata)
+        return Pair(InferenceResult(text, finishReason, emptyList(), lastMetadata), computedMetrics)
     }
 
     private fun parseArgsJson(argsStr: String): Map<String, String> {

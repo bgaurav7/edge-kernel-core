@@ -24,11 +24,31 @@ struct ChatView: View {
                             ForEach(viewModel.lines) { line in
                                 lineView(for: line)
                             }
+
+                            // Live streaming bubble — visible while the assistant is generating.
+                            if let streaming = viewModel.streamingText {
+                                HStack {
+                                    markdownText(streaming + "▌")
+                                        .font(.body)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(Color.gray.opacity(0.1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    Spacer()
+                                }
+                                .id("streaming")
+                            }
+
                             Color.clear.frame(height: 1).id("bottom")
                         }
                         .padding(.horizontal, 4)
                     }
+                    // Scroll to bottom when a new line is committed.
                     .onChange(of: viewModel.lines.count) {
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
+                    // Scroll to bottom when streaming starts (stays pinned until done).
+                    .onChange(of: viewModel.streamingText == nil) {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
                 }
@@ -120,14 +140,23 @@ struct ChatView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         case "assistant":
-            HStack {
-                markdownText(line.text)
-                    .font(.body)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                Spacer()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    markdownText(line.text)
+                        .font(.body)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.gray.opacity(0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    Spacer()
+                }
+                if !line.metrics.isEmpty {
+                    Text(line.metrics)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fontDesign(.monospaced)
+                        .padding(.leading, 4)
+                }
             }
         case "tool_call":
             Text("→ Calling \(line.text)")

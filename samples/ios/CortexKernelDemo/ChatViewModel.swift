@@ -20,9 +20,26 @@ struct ChatLine: Identifiable {
     let id = UUID()
     let tag: String    // "user" | "assistant" | "tool_call" | "tool_result" | "error"
     let text: String
+    var metrics: String = ""
 }
 
 typealias ToolLine = ChatLine
+
+// MARK: - StreamCollector
+
+private final class StreamCollector: StreamingListener {
+    private let chunkFn: (StreamChunk) -> Void
+    private let completeFn: (TokenUsage?) -> Void
+    private let errorFn: (String) -> Void
+    init(chunk: @escaping (StreamChunk) -> Void,
+         complete: @escaping (TokenUsage?) -> Void,
+         error: @escaping (String) -> Void) {
+        chunkFn = chunk; completeFn = complete; errorFn = error
+    }
+    func onChunk(chunk: StreamChunk) { chunkFn(chunk) }
+    func onComplete(usage: TokenUsage?) { completeFn(usage) }
+    func onError(message: String) { errorFn(message) }
+}
 
 // MARK: - ViewModel
 
@@ -32,8 +49,11 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     @Published var busy: Bool = false
     @Published var toolsEnabled: Bool = true
     @Published var isRecording: Bool = false
+    @Published var streamingText: String? = nil
 
     private var chatHistory: [ChatMessage] = []
+    private var cachedConnector: LiteRtLmChatCompletion?
+    private var streamListener: (any StreamingListener)?
 
     private var modelPath: String {
         let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -152,29 +172,132 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
         dispatchMessage(userMsg)
     }
 
+    // MARK: - Streaming helpers
+
+    private static func parseArgsJson(_ raw: String) -> [String: String] {
+        guard !raw.isEmpty,
+              let data = raw.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return raw.isEmpty ? [:] : ["_raw": raw] }
+        return obj.mapValues { "\($0)" }
+    }
+
+    private static func buildStreamResult(
+        text: String,
+        toolCalls: [Int32: (id: String, name: String, args: String)],
+        finishReason: FinishReason?,
+        metadata: [String: String],
+        usage: TokenUsage?
+    ) -> InferenceResult {
+        if !toolCalls.isEmpty, finishReason == .toolCall {
+            let sorted = toolCalls.sorted { $0.key < $1.key }
+            let calls = sorted.map { (_, tc) in
+                ToolCall(id: tc.id, name: tc.name, arguments: parseArgsJson(tc.args))
+            }
+            var meta = metadata
+            let jsonArr = sorted.map { (_, tc) -> [String: Any] in
+                ["type": "function", "id": tc.id, "function": ["name": tc.name, "arguments": tc.args]]
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: jsonArr),
+               let str = String(data: data, encoding: .utf8) {
+                meta["_tool_calls_json"] = str
+            }
+            return InferenceResult(text: text, finishReason: .toolCall, usage: usage, toolCalls: calls, metadata: meta)
+        }
+        let fr = finishReason ?? (text.isEmpty ? .other : .stop)
+        return InferenceResult(text: text, finishReason: fr, usage: usage, toolCalls: [], metadata: metadata)
+    }
+
+    private func streamFirst(
+        connector: LiteRtLmChatCompletion,
+        history: [ChatMessage],
+        exec: ExecutionSettings
+    ) async -> (InferenceResult, String) {
+        return await withCheckedContinuation { continuation in
+            var textBuffer = ""
+            var toolCallMap: [Int32: (id: String, name: String, args: String)] = [:]
+            var lastFinishReason: FinishReason? = nil
+            var lastMetadata: [String: String] = [:]
+            var firstChunkTime: Date? = nil
+            var tokenCount = 0
+            var resumed = false
+
+            let collector = StreamCollector(
+                chunk: { [weak self] chunk in
+                    if !chunk.text.isEmpty {
+                        if firstChunkTime == nil { firstChunkTime = Date() }
+                        tokenCount += 1
+                        textBuffer += chunk.text
+                        let snapshot = textBuffer
+                        Task { @MainActor [weak self] in self?.streamingText = snapshot }
+                    }
+                    if let tcc = chunk.toolCallChunk {
+                        var entry = toolCallMap[tcc.index] ?? (id: tcc.id ?? "", name: tcc.name ?? "", args: "")
+                        if let id = tcc.id, !id.isEmpty { entry.id = id }
+                        if let name = tcc.name, !name.isEmpty { entry.name = name }
+                        entry.args += tcc.argumentsDelta
+                        toolCallMap[tcc.index] = entry
+                    }
+                    if let fr = chunk.finishReason { lastFinishReason = fr }
+                    if !chunk.metadata.isEmpty { lastMetadata = chunk.metadata }
+                },
+                complete: { usage in
+                    guard !resumed else { return }
+                    resumed = true
+                    var metricsStr = ""
+                    if let start = firstChunkTime {
+                        let elapsed = Date().timeIntervalSince(start)
+                        let tps = elapsed > 0 ? Double(tokenCount) / elapsed : 0
+                        metricsStr = String(format: "%d tok · %.1f tok/s", tokenCount, tps)
+                    }
+                    let result = ChatViewModel.buildStreamResult(
+                        text: textBuffer, toolCalls: toolCallMap,
+                        finishReason: lastFinishReason, metadata: lastMetadata, usage: usage
+                    )
+                    continuation.resume(returning: (result, metricsStr))
+                },
+                error: { message in
+                    guard !resumed else { return }
+                    resumed = true
+                    continuation.resume(returning: (InferenceResult(
+                        text: "", finishReason: .other, usage: nil, toolCalls: [],
+                        metadata: ["error": message]
+                    ), ""))
+                }
+            )
+
+            self.streamListener = collector
+            connector.runCompletionStreaming(history: history, settings: exec, listener: collector)
+        }
+    }
+
     // MARK: - Shared inference dispatch
 
     private func dispatchMessage(_ userMsg: ChatMessage) {
         busy = true
+        streamingText = nil
+        metrics = ""
         status = "Running on-device inference…"
-        // Audio in past history causes empty responses — store a text placeholder instead
         let isAudio = userMsg.parts.first?.type == .audio
         chatHistory.append(isAudio ? makeTextMessage(role: .user, text: "[Audio]") : userMsg)
 
-        let settings = LiteRtLmSettings(
-            modelPath: modelPath,
-            accelerator: .auto,
-            numThreads: 4,
-            enableVision: false,
-            enableAudio: true,
-            visionAccelerator: .gpu,
-            audioAccelerator: .cpu,
-            allowFallback: true,
-            waitTimeoutSeconds: 120,
-            maxBatchSize: 1,
-            normalizeEmbeddings: true
-        )
-        let connector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        if cachedConnector == nil {
+            let settings = LiteRtLmSettings(
+                modelPath: modelPath,
+                accelerator: .auto,
+                numThreads: 4,
+                enableVision: false,
+                enableAudio: true,
+                visionAccelerator: .gpu,
+                audioAccelerator: .cpu,
+                allowFallback: true,
+                waitTimeoutSeconds: 120,
+                maxBatchSize: 1,
+                normalizeEmbeddings: true
+            )
+            cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+        }
+        let connector = cachedConnector!
         let tools: [ToolDefinition] = toolsEnabled ? [weatherTool] : []
         let exec = ExecutionSettings(
             temperature: 0.2,
@@ -197,18 +320,40 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
 
             while iterations < maxIterations {
                 iterations += 1
-                let result = connector.runCompletion(history: history, settings: exec)
+
+                let result: InferenceResult
+                var iterMetrics = ""
+                if iterations == 1 {
+                    (result, iterMetrics) = await self.streamFirst(connector: connector, history: history, exec: exec)
+                } else {
+                    let r = connector.runCompletion(history: history, settings: exec)
+                    if r.finishReason == .other {
+                        let errMsg = r.metadata["error"] ?? "inference failed"
+                        await MainActor.run {
+                            self.streamingText = nil
+                            self.lines.append(ChatLine(tag: "error", text: errMsg))
+                            self.busy = false
+                            self.refreshStatus()
+                        }
+                        return
+                    }
+                    result = r
+                }
 
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
                     let finalText = result.text.isEmpty ? "(empty response)" : result.text
+                    let metricsSnapshot = iterMetrics
                     await MainActor.run {
-                        self.lines.append(ChatLine(tag: "assistant", text: finalText))
+                        self.streamingText = nil
+                        self.lines.append(ChatLine(tag: "assistant", text: finalText, metrics: metricsSnapshot))
                         self.chatHistory.append(self.makeTextMessage(role: .assistant, text: finalText))
                         self.busy = false
                         self.refreshStatus()
                     }
                     return
                 }
+
+                await MainActor.run { self.streamingText = nil }
 
                 let assistantToolMsg = makeAssistantToolCallMessage(metadata: result.metadata)
                 history.append(assistantToolMsg)
@@ -228,6 +373,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             }
 
             await MainActor.run {
+                self.streamingText = nil
                 self.lines.append(ChatLine(tag: "error", text: "Max tool iterations reached"))
                 self.busy = false
                 self.refreshStatus()
