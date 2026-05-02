@@ -11,6 +11,7 @@
 @preconcurrency import CortexKernelCore
 import AVFoundation
 import Foundation
+import UIKit
 
 private let kModelRelativePath = "litertlm/gemma-4-E2B-it.litertlm"
 
