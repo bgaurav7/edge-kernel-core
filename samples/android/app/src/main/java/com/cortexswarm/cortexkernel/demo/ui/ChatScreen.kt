@@ -1,22 +1,34 @@
 package com.cortexswarm.cortexkernel.demo.ui
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.painterResource
 import com.cortexswarm.cortexkernel.demo.R
@@ -31,11 +43,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -47,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cortexswarm.cortexkernel.demo.ui.chat.ChatLine
 import com.cortexswarm.cortexkernel.demo.ui.chat.ChatViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val green = Color(0xFF639922)
 private val orange = Color(0xFFEF9F27)
@@ -61,6 +81,25 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
     val streamingText by vm.streamingText.observeAsState(null)
     var input by remember { mutableStateOf("") }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    val context = LocalContext.current
+
+    // Decode thumbnail for the input preview area.
+    var inputThumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(selectedImageUri) {
+        inputThumbnail = selectedImageUri?.let { uri ->
+            withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openInputStream(uri)
+                        ?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                } catch (_: Exception) { null }
+            }
+        }
+    }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? -> selectedImageUri = uri }
 
     LaunchedEffect(Unit) { vm.refreshModelStatus() }
 
@@ -107,7 +146,6 @@ fun ChatScreen(modifier: Modifier = Modifier) {
         ) {
             val listState = rememberLazyListState()
 
-            // Scroll to bottom when new lines arrive or streaming starts.
             LaunchedEffect(chatLines.size, streamingText != null) {
                 val itemCount = chatLines.size + if (streamingText != null) 1 else 0
                 if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
@@ -120,7 +158,6 @@ fun ChatScreen(modifier: Modifier = Modifier) {
             ) {
                 items(chatLines) { line -> ChatBubble(line) }
 
-                // Live streaming bubble — shown while the assistant is generating.
                 streamingText?.let { text ->
                     item(key = "streaming") {
                         ChatBubble(ChatLine(tag = "assistant", text = "$text▌"))
@@ -138,7 +175,47 @@ fun ChatScreen(modifier: Modifier = Modifier) {
 
             Spacer(Modifier.height(8.dp))
 
+            // Thumbnail preview with dismiss button.
+            inputThumbnail?.let { bmp ->
+                Box(modifier = Modifier.padding(bottom = 6.dp)) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = "Attached image",
+                        modifier = Modifier
+                            .heightIn(max = 90.dp)
+                            .widthIn(max = 120.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    IconButton(
+                        onClick = { selectedImageUri = null },
+                        modifier = Modifier
+                            .size(22.dp)
+                            .align(Alignment.TopEnd)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Remove image",
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
             Row(verticalAlignment = Alignment.Bottom) {
+                IconButton(
+                    onClick = { imagePickerLauncher.launch("image/*") },
+                    enabled = !busy
+                ) {
+                    Icon(
+                        Icons.Default.AddPhotoAlternate,
+                        contentDescription = "Attach image",
+                        tint = if (selectedImageUri != null) MaterialTheme.colorScheme.primary
+                               else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
@@ -153,10 +230,12 @@ fun ChatScreen(modifier: Modifier = Modifier) {
 
                 Button(
                     onClick = {
-                        vm.sendUserMessage(input.trim())
+                        val uri = selectedImageUri
+                        vm.sendUserMessage(input.trim(), uri)
                         input = ""
+                        selectedImageUri = null
                     },
-                    enabled = !busy && input.isNotBlank()
+                    enabled = !busy && (input.isNotBlank() || selectedImageUri != null)
                 ) {
                     Text(if (busy) "…" else "Send")
                 }
@@ -168,18 +247,46 @@ fun ChatScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun ChatBubble(line: ChatLine) {
     val bodyStyle = MaterialTheme.typography.bodyLarge
+    val context = LocalContext.current
     when (line.tag) {
-        "user" -> Row(modifier = Modifier.fillMaxWidth()) {
-            Spacer(Modifier.weight(1f))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Text(
-                    line.text,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    style = bodyStyle
-                )
+        "user" -> {
+            val imageBitmap by produceState<ImageBitmap?>(null, line.imageUri) {
+                if (line.imageUri != null) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            context.contentResolver.openInputStream(line.imageUri)
+                                ?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                        } catch (_: Exception) { null }
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        imageBitmap?.let { bmp ->
+                            Image(
+                                bitmap = bmp,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .widthIn(max = 220.dp)
+                                    .heightIn(max = 160.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            if (line.text.isNotEmpty()) Spacer(Modifier.height(4.dp))
+                        }
+                        if (line.text.isNotEmpty()) {
+                            Text(line.text, style = bodyStyle)
+                        }
+                    }
+                }
             }
         }
         "assistant" -> Column(modifier = Modifier.fillMaxWidth()) {
