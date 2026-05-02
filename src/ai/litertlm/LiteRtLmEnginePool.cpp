@@ -3,15 +3,28 @@
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmUtils.h"
 
+#include "runtime/conversation/conversation.h"
 #include "runtime/engine/engine_factory.h"
 #include "runtime/engine/engine_settings.h"
 
 #include "absl/log/log.h"
+#include <nlohmann/json.hpp>
 
 #include <cassert>
+#include <cerrno>
+#include <cstring>
 #include <optional>
 #include <stdexcept>
 #include <thread>
+
+#if defined(__unix__) || defined(__APPLE__)
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+#if defined(__linux__)
+#include <sys/prctl.h>
+#include <time.h>
+#endif
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -44,50 +57,299 @@ std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const 
   return h;
 }
 
-// ─── Default EngineCreator ───────────────────────────────────────────────────
+// ─── Engine creation helpers ─────────────────────────────────────────────────
 
-static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> defaultCreator(
-    const EngineConfig& cfg) {
-  auto create = [&](::litert::lm::Backend backend)
-      -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    auto assets = ::litert::lm::ModelAssets::Create(cfg.modelPath);
-    if (!assets.ok()) return assets.status();
+// Build EngineSettings for a specific combination of backend flags.
+// Uses std::optional<Backend> for vision/audio so the 3-tier fallback can
+// pass std::nullopt to get text-only settings without a separate overload.
+static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
+    const std::string& model_path,
+    ::litert::lm::Backend text_backend,
+    bool enable_vision,
+    ::litert::lm::Backend vision_backend,
+    bool enable_audio,
+    ::litert::lm::Backend audio_backend) {
+  auto assets = ::litert::lm::ModelAssets::Create(model_path);
+  if (!assets.ok()) return assets.status();
 
-    absl::StatusOr<::litert::lm::EngineSettings> settings;
-    if (cfg.enableVision || cfg.enableAudio) {
-      settings = ::litert::lm::EngineSettings::CreateDefault(
-          std::move(*assets), backend, toBackend(cfg.visionAccelerator),
-          toBackend(cfg.audioAccelerator));
-    } else {
-      settings = ::litert::lm::EngineSettings::CreateDefault(std::move(*assets), backend);
-    }
-    if (!settings.ok()) return settings.status();
-    return ::litert::lm::EngineFactory::CreateDefault(std::move(*settings));
-  };
+  std::optional<::litert::lm::Backend> vision_opt =
+      enable_vision ? std::optional<::litert::lm::Backend>{vision_backend} : std::nullopt;
+  std::optional<::litert::lm::Backend> audio_opt =
+      enable_audio ? std::optional<::litert::lm::Backend>{audio_backend} : std::nullopt;
 
-  ::litert::lm::Backend primary = toBackend(cfg.accelerator);
-  auto result = create(primary);
-  if (result.ok()) return result;
+  return ::litert::lm::EngineSettings::CreateDefault(
+      std::move(*assets), text_backend, vision_opt, audio_opt);
+}
 
-  absl::Status primaryErr = result.status();
+// ─── Vision probe — catches Fail-mode-B ──────────────────────────────────────
+// Fail-mode-B: Engine::CreateEngine returns ok but inference silently fails
+// (e.g. Pixel 8 Pro / Tensor G3: no OpenCL, GPU executor initialises but
+// SIGSEGV's at first SendMessage). CreateEngine status check alone is not enough.
+//
+// The probe creates a temporary Conversation, sends a 1×1 JPEG image, and
+// checks whether the vision executor returns a valid response. The probe
+// Conversation is discarded immediately after; it does not affect inference state.
+//
+// Audio executor is NOT probed — it always runs on CPU, and CPU failures are
+// caught at Engine::CreateEngine time (no silent-failure mode for CPU audio).
+// CPU vision executors are similarly safe: not probed (see probeVisionExecutor).
+//
+// Probe image: minimal 1×1 white JPEG (JFIF 1.01, 72dpi, 3-component baseline).
+// Verified with: echo "<base64>" | base64 -d | file -
+static const char kProbeImageBase64[] =
+    "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDB"
+    "kSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBD"
+    "AQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMj"
+    "IyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFgABAQEAAAAA"
+    "AAAAAAAAAAAAAAcH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAA"
+    "AAAAAAAAAAP/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AKwAB/9k=";
 
-  if (cfg.allowFallback && primary != ::litert::lm::Backend::CPU) {
-    auto fallback = create(::litert::lm::Backend::CPU);
-    if (fallback.ok()) {
-      ABSL_LOG(WARNING)
-          << "[CortexKernel] Primary backend failed ("
-          << primaryErr.message()
-          << "); allowFallback=true, retrying with CPU.";
-      return fallback;
-    }
-    return absl::Status(
-        primaryErr.code(),
-        std::string(primaryErr.message()) +
-            " | CPU fallback also failed: " +
-            std::string(fallback.status().message()));
+// Inner probe: runs inline in the calling process. On Android/Linux this is
+// wrapped by probeVisionExecutor() (below) which isolates it in a subprocess.
+static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
+  ::litert::lm::SessionConfig sc = ::litert::lm::SessionConfig::CreateDefault();
+  sc.SetVisionModalityEnabled(true);
+
+  auto conv_config = ::litert::lm::ConversationConfig::Builder()
+                         .SetSessionConfig(sc)
+                         .Build(engine);
+  if (!conv_config.ok()) {
+    return absl::InternalError(
+        std::string("vision probe: ConversationConfig build failed: ") +
+        std::string(conv_config.status().message()));
   }
 
-  return primaryErr;
+  auto conv = ::litert::lm::Conversation::Create(engine, *conv_config);
+  if (!conv.ok()) {
+    return absl::InternalError(
+        std::string("vision probe: Conversation::Create failed: ") +
+        std::string(conv.status().message()));
+  }
+
+  ::litert::lm::Message probe_msg;
+  probe_msg["role"] = "user";
+  probe_msg["content"] = nlohmann::ordered_json::array();
+  probe_msg["content"].push_back({{"type", "text"}, {"text", "x"}});
+  probe_msg["content"].push_back({{"type", "image"}, {"blob", kProbeImageBase64}});
+
+  auto result = (*conv)->SendMessage(probe_msg);
+  if (!result.ok()) {
+    return absl::InternalError(
+        std::string("vision probe: inference failed: ") +
+        std::string(result.status().message()));
+  }
+
+  return absl::OkStatus();
+}
+
+// Safe probe wrapper.
+//
+// On Android/Linux, runs probeVisionExecutorInner in a forked subprocess so a
+// GPU driver SIGSEGV (Fail-mode-B) does not kill the host process.  The child
+// calls _exit() immediately after the probe — no destructors, no JVM interaction.
+//
+// Fork safety rationale:
+//   • The engine has zero active inference threads here (freshly created by
+//     EngineFactory::CreateDefault; all init locks released before this call).
+//     No engine-internal mutexes are held by foreign threads → no child deadlock.
+//   • probeVisionExecutorInner is pure C++ (no JNI calls), so the JVM's
+//     internal threads and locks do not affect it.
+//   • Tombstone generation is suppressed in the child via PR_SET_DUMPABLE.
+//   • A 15 s watchdog kills the child if the GPU driver deadlocks.
+//
+// On macOS/iOS (Metal) and non-POSIX platforms the probe runs inline — GPU
+// driver crashes at inference time are not expected there.
+//
+// CPU vision executors are NOT probed here: CPU failures are caught at
+// EngineFactory::CreateDefault time; Fail-mode-B only occurs with GPU executors.
+static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
+#if defined(__linux__)
+  pid_t pid = ::fork();
+  if (pid < 0) {
+    ABSL_LOG(WARNING)
+        << "[CortexKernel] vision probe: fork() failed (" << ::strerror(errno)
+        << "); running probe inline — a GPU driver SIGSEGV here will kill the process.";
+    return probeVisionExecutorInner(engine);
+  }
+  if (pid == 0) {
+    // Child: suppress tombstones, die if parent dies, run probe, exit immediately.
+    ::prctl(PR_SET_DUMPABLE, 0);
+    ::prctl(PR_SET_PDEATHSIG, SIGKILL);
+    auto s = probeVisionExecutorInner(engine);
+    ::_exit(s.ok() ? 0 : 1);
+  }
+  // Parent: poll waitpid up to 15 s — handles GPU driver deadlocks.
+  constexpr int kTimeoutMs = 15000;
+  constexpr int kPollIntervalMs = 50;
+  for (int elapsed = 0; elapsed < kTimeoutMs; elapsed += kPollIntervalMs) {
+    int wstatus = 0;
+    pid_t w = ::waitpid(pid, &wstatus, WNOHANG);
+    if (w == pid) {
+      if (WIFSIGNALED(wstatus)) {
+        return absl::InternalError(
+            "vision probe: GPU executor crashed (signal " +
+            std::to_string(WTERMSIG(wstatus)) +
+            ") — GPU vision unavailable on this device (no OpenCL / broken driver).");
+      }
+      return (WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0)
+                 ? absl::OkStatus()
+                 : absl::InternalError("vision probe: inference failed in subprocess.");
+    }
+    if (w < 0 && errno != EINTR) {
+      ::kill(pid, SIGKILL);
+      ::waitpid(pid, nullptr, 0);
+      return absl::InternalError("vision probe: waitpid error.");
+    }
+    ::timespec ts{0, static_cast<long>(kPollIntervalMs) * 1'000'000L};
+    ::nanosleep(&ts, nullptr);
+  }
+  ABSL_LOG(WARNING)
+      << "[CortexKernel] vision probe: subprocess timed out after "
+      << kTimeoutMs << " ms — killing and falling back to CPU vision.";
+  ::kill(pid, SIGKILL);
+  ::waitpid(pid, nullptr, 0);
+  return absl::InternalError("vision probe: timed out (GPU driver may be deadlocked).");
+#else
+  // macOS/iOS and other non-Linux POSIX: inline probe.
+  return probeVisionExecutorInner(engine);
+#endif  // defined(__linux__)
+}
+
+// ─── Default EngineCreator (3-tier fallback with Fail-mode-B probe) ──────────
+
+static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& cfg) {
+  const ::litert::lm::Backend text_primary = toBackend(cfg.accelerator);
+  const ::litert::lm::Backend text_cpu = ::litert::lm::Backend::CPU;
+  const ::litert::lm::Backend vision_requested = toBackend(cfg.visionAccelerator);
+  // Audio executor always runs on CPU — there is no GPU audio path in LiteRT-LM.
+  // Warn and override if a non-CPU accelerator is requested for audio.
+  if (cfg.enableAudio &&
+      cfg.audioAccelerator !=
+          com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU) {
+    ABSL_LOG(WARNING)
+        << "[CortexKernel] audioAccelerator is not CPU, but the LiteRT-LM audio executor "
+        << "always runs on CPU. Overriding to CPU. Update LiteRtLmSettings.audioAccelerator "
+        << "to suppress this warning.";
+  }
+  // Always CPU for audio — ignore audioAccelerator regardless of what was set.
+  const ::litert::lm::Backend audio_effective = ::litert::lm::Backend::CPU;
+
+  // Attempt engine construction with text-backend CPU fallback (allowFallback).
+  auto tryCreate = [&](bool vision, ::litert::lm::Backend vb,
+                       bool audio, ::litert::lm::Backend ab)
+      -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+    auto attempt = [&](::litert::lm::Backend text_backend)
+        -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+      auto settings = buildEngineSettings(
+          cfg.modelPath, text_backend, vision, vb, audio, ab);
+      if (!settings.ok()) return settings.status();
+      return ::litert::lm::EngineFactory::CreateDefault(std::move(*settings));
+    };
+
+    auto result = attempt(text_primary);
+    if (result.ok()) return result;
+
+    absl::Status primary_err = result.status();
+    if (cfg.allowFallback && text_primary != text_cpu) {
+      auto fallback = attempt(text_cpu);
+      if (fallback.ok()) {
+        ABSL_LOG(WARNING) << "[CortexKernel] Primary text backend failed ("
+                          << primary_err.message()
+                          << "); allowFallback=true, retrying with CPU.";
+        return fallback;
+      }
+      return absl::Status(
+          primary_err.code(),
+          std::string(primary_err.message()) +
+              " | CPU fallback also failed: " +
+              std::string(fallback.status().message()));
+    }
+    return primary_err;
+  };
+
+  // ── Tier 1: exactly as configured ──────────────────────────────────────────
+  absl::Status last_err;
+  do {
+    auto engine = tryCreate(
+        cfg.enableVision, vision_requested, cfg.enableAudio, audio_effective);
+    if (!engine.ok()) {
+      last_err = engine.status();
+      ABSL_LOG(WARNING) << "[CortexKernel] Tier 1 (requested backends) failed: "
+                        << last_err.message();
+      break;
+    }
+    // Probe for Fail-mode-B: GPU executor initialises but breaks at inference.
+    // Skip when vision uses CPU — CPU failures are caught at CreateDefault time.
+    const bool visionUsesGpu = (vision_requested != text_cpu);
+    if (cfg.enableVision && cfg.probeMultimodalOnInit && visionUsesGpu) {
+      auto probe = probeVisionExecutor(**engine);
+      if (!probe.ok()) {
+        last_err = probe;
+        ABSL_LOG(WARNING)
+            << "[CortexKernel] Tier 1 vision probe failed ("
+            << probe.message()
+            << "). GPU may be unavailable at inference time (e.g. Pixel 8 Pro "
+            << "/ Tensor G3 without OpenCL). Attempting Tier 2 (CPU modalities).";
+        break;
+      }
+    }
+    ABSL_LOG(INFO) << "[CortexKernel] Engine created with requested backends (Tier 1).";
+    return EngineCreationResult{std::move(*engine), EngineCreationTier::REQUESTED,
+                                cfg.enableVision, cfg.enableAudio};
+  } while (false);
+
+  // Stop here if no vision/audio was requested or modality fallback is disabled.
+  if (!(cfg.enableVision || cfg.enableAudio) || !cfg.allowModalityFallback) {
+    return last_err;
+  }
+
+  // TODO(E12): Concurrent creation race during fallback.
+  // Two threads requesting the same engine key simultaneously may both attempt
+  // Tier 1, both fail, and both create separate Tier 2 engines. The loadFuture
+  // deduplication only covers exact-key matches.
+  // Fix: hold pool mutex through entire fallback sequence, not just the initial
+  // entry creation. Deferred to E12 (multi-backend concurrency).
+
+  // TODO(E12): Pool state machine during fallback retry.
+  // If Tier 1 fails and Tier 2 starts, the pool entry is in LOADING state with
+  // a failed future. Waiters on that future receive the Tier 1 error rather than
+  // waiting for Tier 2 to complete.
+  // Fix: support re-setting the loadFuture on tier transition. Deferred to E12.
+
+  // ── Tier 2: same modalities, CPU for vision/audio backends ─────────────────
+  // CPU vision executors are not probed: CPU failures are caught at
+  // EngineFactory::CreateDefault time (no Fail-mode-B for CPU).
+  do {
+    auto engine2 = tryCreate(cfg.enableVision, text_cpu, cfg.enableAudio, text_cpu);
+    if (!engine2.ok()) {
+      ABSL_LOG(WARNING) << "[CortexKernel] Tier 2 (CPU modalities) failed: "
+                        << engine2.status().message();
+      last_err = engine2.status();
+      break;
+    }
+    ABSL_LOG(WARNING)
+        << "[CortexKernel] Tier 1 failed. Using CPU backends for modalities (Tier 2). "
+        << "Vision/audio performance may be reduced.";
+    return EngineCreationResult{std::move(*engine2), EngineCreationTier::CPU_MODALITIES,
+                                cfg.enableVision, cfg.enableAudio};
+  } while (false);
+
+  // ── Tier 3: text only ──────────────────────────────────────────────────────
+  auto engine3 = tryCreate(false, text_cpu, false, text_cpu);
+  if (engine3.ok()) {
+    ABSL_LOG(WARNING)
+        << "[CortexKernel] Multimodal backends unavailable. Running in text-only mode "
+        << "(Tier 3). Image and audio content will be rejected at inference time. "
+        << "Check device GPU/OpenCL support.";
+    return EngineCreationResult{std::move(*engine3), EngineCreationTier::TEXT_ONLY,
+                                false, false};
+  }
+  ABSL_LOG(ERROR)
+      << "[CortexKernel] Tier 3 (text-only) also failed: "
+      << engine3.status().message()
+      << " — model file may be corrupt or incompatible.";
+
+  return last_err;
 }
 
 // ─── LiteRtLmEnginePool ────────────────────────────────────────────────────────
@@ -95,8 +357,17 @@ static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> defaultCreator(
 LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config)
     : config_(config), creator_(defaultCreator) {}
 
+// Backward-compatible constructor: wraps the public EngineCreator (returns unique_ptr<Engine>)
+// into the internal EngineCreatorEx (returns EngineCreationResult with REQUESTED tier).
 LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config, EngineCreator creator)
-    : config_(config), creator_(std::move(creator)) {}
+    : config_(config),
+      creator_([c = std::move(creator)](const EngineConfig& cfg)
+               -> absl::StatusOr<EngineCreationResult> {
+        auto result = c(cfg);
+        if (!result.ok()) return result.status();
+        return EngineCreationResult{std::move(*result), EngineCreationTier::REQUESTED,
+                                    cfg.enableVision, cfg.enableAudio};
+      }) {}
 
 LiteRtLmEnginePool::~LiteRtLmEnginePool() {
   // Collect all in-flight load futures before tearing down. Detached threads
@@ -163,7 +434,7 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
   entry->loadFuture = shared;
 
   std::thread([this, entry, p = std::move(promise)]() mutable {
-    absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> result;
+    absl::StatusOr<EngineCreationResult> result;
     try {
       result = creator_(entry->config);
     } catch (const std::bad_optional_access&) {
@@ -177,7 +448,10 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
       std::lock_guard<std::mutex> lk(mutex_);
       bool cancelled = entry->pendingEviction;
       if (result.ok() && !cancelled) {
-        entry->engine = std::move(*result);
+        entry->engine = std::move(result->engine);
+        entry->creationTier = result->tier;
+        entry->visionAvailable = result->visionAvailable;
+        entry->audioAvailable = result->audioAvailable;
         entry->state = LiteRtLmEngineState::IDLE;
         entry->lastUsed = std::chrono::steady_clock::now();
         entry->loadFuture = {};
@@ -401,6 +675,37 @@ std::vector<LiteRtLmEngineKey> LiteRtLmEnginePool::loadedEngineKeys() const {
     }
   }
   return keys;
+}
+
+EngineCreationTier LiteRtLmEnginePool::creationTier(const LiteRtLmEngineKey& key) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = entries_.find(key);
+  if (it == entries_.end()) return EngineCreationTier::REQUESTED;
+  return it->second->creationTier;
+}
+
+bool LiteRtLmEnginePool::visionAvailable(
+    const LiteRtLmEngineKey& key, bool configDefault) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = entries_.find(key);
+  if (it == entries_.end()) return configDefault;
+  const auto& e = *it->second;
+  if (e.state == LiteRtLmEngineState::LOADED || e.state == LiteRtLmEngineState::IDLE) {
+    return e.visionAvailable;
+  }
+  return configDefault;
+}
+
+bool LiteRtLmEnginePool::audioAvailable(
+    const LiteRtLmEngineKey& key, bool configDefault) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = entries_.find(key);
+  if (it == entries_.end()) return configDefault;
+  const auto& e = *it->second;
+  if (e.state == LiteRtLmEngineState::LOADED || e.state == LiteRtLmEngineState::IDLE) {
+    return e.audioAvailable;
+  }
+  return configDefault;
 }
 
 }  // namespace cortexkernel::litertlm

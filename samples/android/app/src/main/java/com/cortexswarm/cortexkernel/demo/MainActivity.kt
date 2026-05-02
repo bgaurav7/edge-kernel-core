@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import com.cortexswarm.cortexkernel.demo.ui.ReportScreen
 import com.cortexswarm.cortexkernel.demo.ui.StructuredOutputScreen
 import com.cortexswarm.cortexkernel.demo.ui.TestRegistry
 import com.cortexswarm.cortexkernel.demo.ui.ChatScreen
+import com.cortexswarm.cortexkernel.demo.ui.audio.AudioScreen
 import com.cortexswarm.cortexkernel.demo.ui.vision.VisionScreen
 
 class MainActivity : ComponentActivity() {
@@ -86,6 +88,12 @@ private fun RootScreen() {
                     icon = { Icon(Icons.Default.RemoveRedEye, contentDescription = null) },
                     label = { Text("Vision") }
                 )
+                NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = { Icon(Icons.Default.Mic, contentDescription = null) },
+                    label = { Text("Audio") }
+                )
             }
         }
     ) { paddingValues ->
@@ -99,6 +107,7 @@ private fun RootScreen() {
             1 -> ChatScreen(modifier = tabModifier)
             2 -> StructuredOutputScreen(modifier = tabModifier)
             3 -> VisionScreen(modifier = tabModifier)
+            4 -> AudioScreen(modifier = tabModifier)
         }
     }
 }

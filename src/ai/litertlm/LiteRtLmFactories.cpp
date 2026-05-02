@@ -7,7 +7,24 @@
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace com::cortexswarm::cortexkernel::ai::litertlm {
+
+namespace {
+// Metal prebuilt packaging on iOS has the wrong architecture, so probe always
+// fails. Disable it by default on iOS; users can re-enable if needed.
+bool resolveProbeMultimodal(bool requested) {
+#if defined(__APPLE__) && defined(TARGET_OS_IOS) && TARGET_OS_IOS
+  (void)requested;
+  return false;
+#else
+  return requested;
+#endif
+}
+}  // namespace
 
 std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
     const std::string& model_id, const LiteRtLmSettings& settings) {
@@ -17,7 +34,9 @@ std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
           settings.model_path, settings.accelerator, settings.allow_fallback,
           settings.enable_vision, settings.enable_audio,
           settings.vision_accelerator, settings.audio_accelerator,
-          static_cast<int>(settings.wait_timeout_seconds)}};
+          static_cast<int>(settings.wait_timeout_seconds),
+          settings.allow_modality_fallback,
+          resolveProbeMultimodal(settings.probe_multimodal_on_init)}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmChatCompletion>(config);
 }
 
@@ -29,7 +48,9 @@ std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
           settings.model_path, settings.accelerator, settings.allow_fallback,
           settings.enable_vision, settings.enable_audio,
           settings.vision_accelerator, settings.audio_accelerator,
-          static_cast<int>(settings.wait_timeout_seconds)}};
+          static_cast<int>(settings.wait_timeout_seconds),
+          settings.allow_modality_fallback,
+          resolveProbeMultimodal(settings.probe_multimodal_on_init)}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmTextGeneration>(config);
 }
 

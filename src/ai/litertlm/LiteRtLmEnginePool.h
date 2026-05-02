@@ -52,6 +52,14 @@ enum class LiteRtLmEngineState {
   EVICTING    // transitioning IDLE → UNLOADED
 };
 
+// Which fallback tier was used during engine creation.
+// Surfaced via fetchModelInfo() attributes for diagnostics.
+enum class EngineCreationTier {
+  REQUESTED,        // Tier 1 — exactly as configured
+  CPU_MODALITIES,   // Tier 2 — vision/audio on CPU (GPU unavailable)
+  TEXT_ONLY         // Tier 3 — no vision, no audio (all modality backends failed)
+};
+
 struct LiteRtLmEngineEntry {
   LiteRtLmEngineKey key;
   EngineConfig config;
@@ -61,6 +69,10 @@ struct LiteRtLmEngineEntry {
   std::chrono::steady_clock::time_point lastUsed;
   std::shared_future<absl::Status> loadFuture;
   bool pendingEviction = false;
+  // Set by the creator after successful load; reflects actual post-fallback state.
+  EngineCreationTier creationTier = EngineCreationTier::REQUESTED;
+  bool visionAvailable = false;
+  bool audioAvailable = false;
 };
 
 struct LiteRtLmEnginePoolConfig {
@@ -69,8 +81,21 @@ struct LiteRtLmEnginePoolConfig {
   bool evictOnMemoryPressure = true;
 };
 
+// Extended creation result returned by the internal creator.
+// Carries the engine plus the tier that was actually used and which
+// modalities are functional after fallback.
+struct EngineCreationResult {
+  std::unique_ptr<::litert::lm::Engine> engine;
+  EngineCreationTier tier = EngineCreationTier::REQUESTED;
+  bool visionAvailable = false;
+  bool audioAvailable = false;
+};
+
 class LiteRtLmEnginePool {
  public:
+  // Public creator type — backward-compatible with existing tests.
+  // Returns just a unique_ptr<Engine>; the pool records REQUESTED tier and
+  // uses config flags for vision/audio availability.
   using EngineCreator = std::function<
       absl::StatusOr<std::unique_ptr<::litert::lm::Engine>>(const EngineConfig&)>;
 
@@ -102,7 +127,17 @@ class LiteRtLmEnginePool {
   int engineRefCount(const LiteRtLmEngineKey& key) const;
   std::vector<LiteRtLmEngineKey> loadedEngineKeys() const;
 
+  // Tier and modality availability — populated after engine loads.
+  // Returns REQUESTED / configDefault when the engine is not yet loaded.
+  EngineCreationTier creationTier(const LiteRtLmEngineKey& key) const;
+  bool visionAvailable(const LiteRtLmEngineKey& key, bool configDefault) const;
+  bool audioAvailable(const LiteRtLmEngineKey& key, bool configDefault) const;
+
  private:
+  // Internal creator type — returns EngineCreationResult with tier metadata.
+  using EngineCreatorEx = std::function<
+      absl::StatusOr<EngineCreationResult>(const EngineConfig&)>;
+
   // Called by LiteRtLmEngineLease destructor.
   void releaseLease(LiteRtLmEngineEntry* entry);
 
@@ -123,7 +158,7 @@ class LiteRtLmEnginePool {
   LiteRtLmEngineEntry* findLruIdleEntryLocked() const;
 
   LiteRtLmEnginePoolConfig config_;
-  EngineCreator creator_;
+  EngineCreatorEx creator_;
   mutable std::mutex mutex_;
   std::unordered_map<LiteRtLmEngineKey,
                      std::unique_ptr<LiteRtLmEngineEntry>,
