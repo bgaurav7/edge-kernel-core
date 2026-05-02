@@ -17,7 +17,8 @@ namespace cortexkernel::litertlm {
 #ifdef CK_WITH_LITERTLM
 
 // Converts IMAGE and AUDIO ContentParts to LiteRT-LM JsonMessage content
-// array items. Purely functional — no engine, no I/O, no LiteRT-LM types.
+// array items. No engine or LiteRT-LM types used.
+// validateWavFormat performs minimal file I/O (reads 12 bytes) for URL parts.
 class LiteRtLmMultimodalMapping {
  public:
   // IMAGE ContentPart → {"type":"image","path":"..."} or {"type":"image","blob":"..."}
@@ -28,6 +29,13 @@ class LiteRtLmMultimodalMapping {
   // AUDIO ContentPart → {"type":"audio","path":"..."} or {"type":"audio","blob":"..."}
   // Path takes priority over blob. Returns nullopt if part has neither.
   static std::optional<nlohmann::ordered_json> toAudioPart(
+      const com::cortexswarm::cortexkernel::core::ContentPart& part);
+
+  // Validates that an AUDIO ContentPart contains a complete WAV file
+  // (RIFF/WAVE magic at bytes 0-3 and 8-11). Returns an error string if
+  // invalid, nullopt if valid or if the part is not AUDIO.
+  // For audioUrl parts, opens the file and reads the first 12 bytes.
+  static std::optional<std::string> validateWavFormat(
       const com::cortexswarm::cortexkernel::core::ContentPart& part);
 
   static bool isMultimodal(
