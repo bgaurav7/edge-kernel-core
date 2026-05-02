@@ -1,15 +1,9 @@
 package com.cortexswarm.cortexkernel.demo.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,13 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.painterResource
 import com.cortexswarm.cortexkernel.demo.R
@@ -45,9 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -56,7 +44,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cortexswarm.cortexkernel.demo.ui.chat.ChatLine
 import com.cortexswarm.cortexkernel.demo.ui.chat.ChatViewModel
@@ -72,14 +59,7 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
-    val isRecording by vm.isRecording.observeAsState(false)
     var input by remember { mutableStateOf("") }
-    var isFieldFocused by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) vm.startRecording() }
 
     LaunchedEffect(Unit) { vm.refreshModelStatus() }
 
@@ -149,53 +129,23 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { isFieldFocused = it.isFocused },
+                    modifier = Modifier.weight(1f),
                     placeholder = {
                         Text(if (toolsEnabled) "Ask about weather…" else "Ask anything…")
                     },
-                    enabled = !busy && !isRecording,
+                    enabled = !busy,
                     maxLines = 4
                 )
                 Spacer(Modifier.width(8.dp))
 
-                if (isFieldFocused || input.isNotBlank()) {
-                    Button(
-                        onClick = {
-                            vm.sendUserMessage(input.trim())
-                            input = ""
-                        },
-                        enabled = !busy && input.isNotBlank()
-                    ) {
-                        Text(if (busy) "…" else "Send")
-                    }
-                } else {
-                    IconButton(
-                        onClick = {
-                            if (isRecording) {
-                                vm.stopRecordingAndSend()
-                            } else {
-                                if (ContextCompat.checkSelfPermission(
-                                        context, Manifest.permission.RECORD_AUDIO
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    vm.startRecording()
-                                } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            }
-                        },
-                        enabled = !busy
-                    ) {
-                        Icon(
-                            imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                            contentDescription = if (isRecording) "Stop recording" else "Record audio",
-                            modifier = Modifier.size(28.dp),
-                            tint = if (isRecording) MaterialTheme.colorScheme.error
-                                   else MaterialTheme.colorScheme.primary
-                        )
-                    }
+                Button(
+                    onClick = {
+                        vm.sendUserMessage(input.trim())
+                        input = ""
+                    },
+                    enabled = !busy && input.isNotBlank()
+                ) {
+                    Text(if (busy) "…" else "Send")
                 }
             }
         }

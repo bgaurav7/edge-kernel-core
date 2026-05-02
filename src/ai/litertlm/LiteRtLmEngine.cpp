@@ -24,6 +24,18 @@ void LiteRtLmEngine::preload() { pool_->preloadEngine(key_, config_); }
 
 LiteRtLmEnginePool& LiteRtLmEngine::pool() { return *pool_; }
 
+EngineCreationTier LiteRtLmEngine::creationTier() const {
+  return pool_->creationTier(key_);
+}
+
+bool LiteRtLmEngine::visionAvailable() const {
+  return pool_->visionAvailable(key_, config_.enableVision);
+}
+
+bool LiteRtLmEngine::audioAvailable() const {
+  return pool_->audioAvailable(key_, config_.enableAudio);
+}
+
 }  // namespace cortexkernel::litertlm
 
 #endif  // CK_WITH_LITERTLM

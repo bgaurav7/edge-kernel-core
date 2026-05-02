@@ -41,6 +41,18 @@ class LiteRtLmEngine {
 
   const EngineConfig& config() const { return config_; }
 
+  // Returns which fallback tier was used during engine creation.
+  // Returns REQUESTED when the engine is not yet loaded.
+  EngineCreationTier creationTier() const;
+
+  // Returns whether vision is actually available after fallback.
+  // Before the engine loads, returns the configured intent (enableVision).
+  bool visionAvailable() const;
+
+  // Returns whether audio is actually available after fallback.
+  // Before the engine loads, returns the configured intent (enableAudio).
+  bool audioAvailable() const;
+
  private:
   EngineConfig config_;
   LiteRtLmEngineKey key_;

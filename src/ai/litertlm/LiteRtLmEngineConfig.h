@@ -17,6 +17,15 @@ struct EngineConfig {
   com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator audioAccelerator =
       com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
   int waitTimeoutSeconds = 30;
+  // Whether to attempt Tier 2 (CPU modalities) and Tier 3 (text-only) when the
+  // requested vision/audio backend fails. When false, creation fails immediately
+  // if Tier 1 fails rather than degrading silently.
+  bool allowModalityFallback = true;
+  // Whether to run a short probe inference after vision engine creation to catch
+  // silent GPU failures (Fail-mode-B: Engine::CreateEngine returns ok but
+  // inference fails at runtime, e.g. Pixel 8 Pro / Tensor G3 without OpenCL).
+  // Set false to skip probe and save ~200-500ms init time on known-good devices.
+  bool probeMultimodalOnInit = true;
 };
 
 }  // namespace cortexkernel::litertlm

@@ -21,6 +21,11 @@ struct ContentView: View {
                 .tabItem { Label("Structured", systemImage: "curlybraces") }
             NavigationStack { VisionView() }
                 .tabItem { Label("Vision", systemImage: "eye") }
+            // Note: LiteRT-LM audio executor runs on CPU only (no GPU audio path).
+            // audioAccelerator is always .cpu. End-to-end verified on device is
+            // pending — test with a 16 kHz mono WAV before enabling in production.
+            AudioView()
+                .tabItem { Label("Audio", systemImage: "waveform") }
         }
     }
 }

@@ -31,9 +31,15 @@ LiteRtLmChatCompletion::LiteRtLmChatCompletion(
 std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attributes() {
+#ifdef CK_WITH_LITERTLM
   return {{"streaming_capability", "TOKEN"},
-          {"supports_vision", config_.engineConfig.enableVision ? "true" : "false"},
-          {"supports_audio", config_.engineConfig.enableAudio ? "true" : "false"}};
+          {"supports_vision", engine_->visionAvailable() ? "true" : "false"},
+          {"supports_audio", engine_->audioAvailable() ? "true" : "false"}};
+#else
+  return {{"streaming_capability", "TOKEN"},
+          {"supports_vision", "false"},
+          {"supports_audio", "false"}};
+#endif
 }
 
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::run_completion(
@@ -87,13 +93,34 @@ void LiteRtLmChatCompletion::run_completion_streaming(
 com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   com::cortexswarm::cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
+#ifdef CK_WITH_LITERTLM
+  const bool vision = engine_->visionAvailable();
+  const bool audio = engine_->audioAvailable();
+  std::string tier;
+  switch (engine_->creationTier()) {
+    case EngineCreationTier::REQUESTED:      tier = "requested";    break;
+    case EngineCreationTier::CPU_MODALITIES: tier = "cpu_fallback"; break;
+    case EngineCreationTier::TEXT_ONLY:      tier = "text_only";    break;
+  }
   info.attributes = {
       {"streaming_capability", "TOKEN"},
-      {"supports_vision", config_.engineConfig.enableVision ? "true" : "false"},
-      {"supports_audio", config_.engineConfig.enableAudio ? "true" : "false"},
-      {"multimodal",
-       (config_.engineConfig.enableVision || config_.engineConfig.enableAudio) ? "true" : "false"},
+      {"supports_vision", vision ? "true" : "false"},
+      {"supports_audio", audio ? "true" : "false"},
+      {"visionAvailable", vision ? "true" : "false"},
+      {"audioAvailable", audio ? "true" : "false"},
+      {"multimodal", (vision || audio) ? "true" : "false"},
+      {"backendTier", tier},
+      {"probeRan", config_.engineConfig.probeMultimodalOnInit ? "true" : "false"},
   };
+#else
+  info.attributes = {
+      {"streaming_capability", "TOKEN"},
+      {"supports_vision", "false"},
+      {"supports_audio", "false"},
+      {"multimodal", "false"},
+      {"backendTier", "stub"},
+  };
+#endif
   return info;
 }
 
@@ -110,18 +137,29 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::er
 std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
 LiteRtLmChatCompletion::validateMultimodalSupport(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const {
+  // Use actual post-fallback availability when the engine is loaded;
+  // falls back to config intent while the engine is still initializing.
+  const bool vision_ok = engine_->visionAvailable();
+  const bool audio_ok = engine_->audioAvailable();
+
   for (const auto& msg : history) {
-    if (LiteRtLmMultimodalMapping::containsImage(msg.parts) &&
-        !config_.engineConfig.enableVision) {
-      return errorResult(
-          "Message contains IMAGE content but connector was created with "
-          "enableVision=false. Recreate with LiteRtLmSettings(enableVision=true).");
+    if (LiteRtLmMultimodalMapping::containsImage(msg.parts) && !vision_ok) {
+      const bool was_requested = config_.engineConfig.enableVision;
+      return errorResult(was_requested
+          ? "Message contains IMAGE content but vision executor is unavailable on "
+            "this device. Engine creation fell back due to GPU/backend failure. "
+            "Check device GPU/OpenCL support."
+          : "Message contains IMAGE content but connector was created with "
+            "enableVision=false. Recreate with LiteRtLmSettings(enableVision=true).");
     }
-    if (LiteRtLmMultimodalMapping::containsAudio(msg.parts) &&
-        !config_.engineConfig.enableAudio) {
-      return errorResult(
-          "Message contains AUDIO content but connector was created with "
-          "enableAudio=false. Recreate with LiteRtLmSettings(enableAudio=true).");
+    if (LiteRtLmMultimodalMapping::containsAudio(msg.parts) && !audio_ok) {
+      const bool was_requested = config_.engineConfig.enableAudio;
+      return errorResult(was_requested
+          ? "Message contains AUDIO content but audio executor is unavailable on "
+            "this device. Engine creation fell back due to GPU/backend failure. "
+            "Check device audio backend support."
+          : "Message contains AUDIO content but connector was created with "
+            "enableAudio=false. Recreate with LiteRtLmSettings(enableAudio=true).");
     }
   }
   return std::nullopt;

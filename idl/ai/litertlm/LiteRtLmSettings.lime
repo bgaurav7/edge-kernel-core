@@ -23,10 +23,22 @@ struct LiteRtLmSettings {
     enableVision: Boolean = false
     enableAudio: Boolean = false
     visionAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.GPU
+    // Audio executor always runs on CPU in LiteRT-LM — there is no GPU audio path.
+    // Setting this to GPU has no effect and may trigger incorrect engine initialisation
+    // on Android devices without proper OpenCL support. Do not change this default.
     audioAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.CPU
     allowFallback: Boolean = true
     waitTimeoutSeconds: Int = 30
     maxBatchSize: Int = 1
     normalizeEmbeddings: Boolean = true
     toolResultFormat: LiteRtLmToolResultFormat?
+    // Controls whether Tier 2 (CPU modalities) and Tier 3 (text-only) are
+    // attempted when the requested vision/audio backend fails.
+    allowModalityFallback: Boolean = true
+    // Whether to run a short probe inference after vision engine creation to
+    // detect silent GPU failures (e.g. Pixel 8 Pro / Tensor G3: CreateEngine
+    // succeeds but inference fails). Set false to skip probe and save init time
+    // on known-good devices. Defaults to false on iOS (Metal prebuilt packaging
+    // issue causes probe to always fail).
+    probeMultimodalOnInit: Boolean = true
 }

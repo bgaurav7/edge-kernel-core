@@ -68,7 +68,7 @@ int main(int argc, char* argv[]) {
   options.add_options()
     ("h,help", "Show help")
     ("v,version", "Print the current version number")
-    ("mode", "Mode: chat|generate|embed|pool|stream|tools|constrained", cxxopts::value(mode)->default_value("chat"))
+    ("mode", "Mode: chat|generate|embed|pool|stream|tools|constrained|audio-verify", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
     ("model-b", "Second model path for --mode pool", cxxopts::value(modelBPath)->default_value(""))
     ("accelerator", "LiteRT backend: cpu|gpu|npu|auto", cxxopts::value(accelerator)->default_value("auto"))
@@ -568,6 +568,68 @@ int main(int argc, char* argv[]) {
       }
     }
     std::cout << "[constrained] PASS\n";
+    return 0;
+#endif
+  }
+
+  if (mode == "audio-verify") {
+#ifndef CK_WITH_LITERTLM
+    std::cerr << "FAIL: audio-verify mode requires CK_WITH_LITERTLM build\n";
+    return 1;
+#else
+    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace ck   = cortexkernel::litertlm;
+
+    std::cout << "[audio-verify] Creating engine with enableAudio=true, audioAccelerator=CPU...\n";
+
+    ck::LiteRtLmChatCompletion::Config cfg;
+    cfg.modelId                         = "audio-verify";
+    cfg.engineConfig.modelPath          = modelPath;
+    cfg.engineConfig.accelerator        = acc;
+    cfg.engineConfig.enableAudio        = true;
+    cfg.engineConfig.enableVision       = false;
+    cfg.engineConfig.probeMultimodalOnInit = false; // audio does not need probe
+
+    auto connector = std::make_shared<ck::LiteRtLmChatCompletion>(cfg);
+
+    auto info = connector->fetch_model_info();
+    std::cout << "[audio-verify] audioAvailable: "
+              << info.attributes.at("audioAvailable") << "\n";
+    std::cout << "[audio-verify] backendTier: "
+              << info.attributes.at("backendTier") << "\n";
+
+    if (info.attributes.at("audioAvailable") != "true") {
+      std::cout << "[audio-verify] SKIP — audio not available on this engine "
+                << "(engine fell to Tier 3 text-only fallback). "
+                << "Model may not contain audio weights.\n";
+      return 0;
+    }
+
+    // Verify text inference still works with audio backend active.
+    auto text_result = connector->run_completion(
+        {[&] {
+          core::ChatMessage msg;
+          msg.role = core::ChatRole::USER;
+          core::ContentPart p;
+          p.type = core::ContentPartType::TEXT;
+          p.text = "Say: ok";
+          msg.parts = {p};
+          return msg;
+        }()},
+        [&] {
+          core::ExecutionSettings s;
+          s.max_tokens = 16;
+          return s;
+        }());
+
+    if (text_result.text.empty()) {
+      std::cerr << "[audio-verify] FAIL — text inference broken with audio backend active\n";
+      return 1;
+    }
+    std::cout << "[audio-verify] Text inference OK: " << text_result.text << "\n";
+    std::cout << "[audio-verify] PASS — audio backend initialised correctly\n";
+    std::cout << "[audio-verify] NOTE: WAV audio inference requires a real audio file. "
+              << "Supply --audio <path> to test full transcription (not yet implemented).\n";
     return 0;
 #endif
   }

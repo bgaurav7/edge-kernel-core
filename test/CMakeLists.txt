@@ -91,7 +91,8 @@ if(CK_WITH_LITERTLM)
   # LiteRtLmChatCompletionComponentTest uses litert::lm::Engine and
   # LiteRT-LM internal types that only exist when CK_WITH_LITERTLM is ON.
   target_sources(${PROJECT_NAME} PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineCreationTierTest.cpp)
 endif()
 
 # Warnings: same bar on in-tree libraries and the test executable.
