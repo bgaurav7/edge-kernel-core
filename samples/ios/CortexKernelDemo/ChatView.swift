@@ -8,12 +8,15 @@
 //  - Toggle "Tools" in the nav bar to enable/disable the weather tool.
 //
 
+import PhotosUI
 import SwiftUI
 
 struct ChatView: View {
     @StateObject private var viewModel = ChatViewModel()
     @State private var input = ""
     @FocusState private var isFieldFocused: Bool
+    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var selectedImage: UIImage?
 
     var body: some View {
         NavigationStack {
@@ -57,7 +60,42 @@ struct ChatView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                // Thumbnail preview with dismiss button.
+                if let img = selectedImage {
+                    ZStack(alignment: .topTrailing) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 90, height: 70)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        Button {
+                            selectedImage = nil
+                            selectedPhotoItem = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(.white, Color.black.opacity(0.6))
+                        }
+                        .padding(2)
+                    }
+                }
+
                 HStack(alignment: .bottom) {
+                    // Attach image from gallery.
+                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                        Image(systemName: "photo.badge.plus")
+                            .font(.title2)
+                            .foregroundStyle(selectedImage != nil ? Color.accentColor : Color.secondary)
+                    }
+                    .disabled(viewModel.busy || viewModel.isRecording)
+                    .onChange(of: selectedPhotoItem) { item in
+                        Task {
+                            guard let data = try? await item?.loadTransferable(type: Data.self),
+                                  let img = UIImage(data: data) else { return }
+                            await MainActor.run { selectedImage = img }
+                        }
+                    }
+
                     TextField(
                         viewModel.toolsEnabled ? "Ask about weather…" : "Ask anything…",
                         text: $input,
@@ -68,17 +106,20 @@ struct ChatView: View {
                     .focused($isFieldFocused)
                     .disabled(viewModel.busy || viewModel.isRecording)
 
-                    // Show Send when field is focused or has text; mic otherwise.
-                    if isFieldFocused || !input.isEmpty {
+                    // Show Send when field focused, has text, or image attached; mic otherwise.
+                    if isFieldFocused || !input.isEmpty || selectedImage != nil {
                         Button(viewModel.busy ? "…" : "Send") {
                             let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let img = selectedImage
                             input = ""
+                            selectedImage = nil
+                            selectedPhotoItem = nil
                             isFieldFocused = false
-                            viewModel.send(text)
+                            viewModel.send(text, image: img)
                         }
                         .disabled(
                             viewModel.busy ||
-                            input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            (input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedImage == nil)
                         )
                     } else {
                         Button {
@@ -132,12 +173,22 @@ struct ChatView: View {
         case "user":
             HStack {
                 Spacer()
-                Text(line.text)
-                    .font(.body)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.blue.opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let img = line.image {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: 220, maxHeight: 160)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    if !line.text.isEmpty {
+                        Text(line.text).font(.body)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.blue.opacity(0.15))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         case "assistant":
             VStack(alignment: .leading, spacing: 2) {

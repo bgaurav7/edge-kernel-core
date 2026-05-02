@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.demo.ui.chat
 
 import android.app.Application
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
@@ -34,7 +35,7 @@ import com.cortexswarm.cortexkernel.demo.ui.home.SampleModelPaths
 
 private const val TAG = "ToolsDemo"
 
-data class ChatLine(val tag: String, val text: String, val metrics: String = "")
+data class ChatLine(val tag: String, val text: String, val metrics: String = "", val imageUri: Uri? = null)
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -90,31 +91,70 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _status.value = if (File(path).isFile) "Ready." else "Model missing at $path."
     }
 
-    // MARK: - Text send
+    // MARK: - Text / multimodal send
 
-    fun sendUserMessage(raw: String) {
+    fun sendUserMessage(raw: String, imageUri: Uri? = null) {
         val text = raw.trim()
-        if (text.isEmpty()) return
-        val part = ContentPart(ContentPartType.TEXT, emptyMap())
-        part.text = text
-        enqueueMessage(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap()), text)
+        if (text.isEmpty() && imageUri == null) return
+
+        val parts = mutableListOf<ContentPart>()
+        if (text.isNotEmpty()) {
+            val textPart = ContentPart(ContentPartType.TEXT, emptyMap())
+            textPart.text = text
+            parts.add(textPart)
+        }
+        if (imageUri != null) {
+            try {
+                val bytes = getApplication<Application>().contentResolver
+                    .openInputStream(imageUri)?.use { it.readBytes() }
+                if (bytes != null) {
+                    val imgPart = ContentPart(ContentPartType.IMAGE, emptyMap())
+                    imgPart.imageBytes = bytes.toList()
+                    parts.add(imgPart)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to read image for chat", e)
+            }
+        }
+
+        enqueueMessage(
+            ChatMessage(ChatRole.USER, parts, emptyList(), emptyMap()),
+            text,
+            imageUri
+        )
     }
 
     // MARK: - Shared inference dispatch
 
-    private fun enqueueMessage(userMsg: ChatMessage, displayText: String) {
+    private fun enqueueMessage(userMsg: ChatMessage, displayText: String, imageUri: Uri? = null) {
         val modelPath = modelAbsolutePath()
         if (!File(modelPath).isFile) { refreshModelStatus(); return }
 
         _isBusy.value = true
         _status.value = "Running on-device inference…"
-        chatHistory.add(userMsg)
-        displayLines.add(ChatLine("user", displayText))
+
+        // Store text-only placeholder in history for image messages — same pattern as audio.
+        // Re-sending raw image bytes every turn causes "less images than expected" errors
+        // because the C++ prompt counts ALL image slots across all messages.
+        val hasImage = userMsg.parts.any { it.type == ContentPartType.IMAGE }
+        val historyMsg = if (hasImage) {
+            val textPart = userMsg.parts.firstOrNull { it.type == ContentPartType.TEXT }
+                ?: ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = "[Image]" }
+            ChatMessage(ChatRole.USER, listOf(textPart), emptyList(), emptyMap())
+        } else userMsg
+
+        chatHistory.add(historyMsg)
+        displayLines.add(ChatLine("user", displayText, imageUri = imageUri))
         postLines()
 
         worker.execute {
             try {
-                val requestHistory = chatHistory.toList()
+                // Restore the real message (with image bytes) as the last entry for this request.
+                val requestHistory = if (hasImage) {
+                    chatHistory.dropLast(1) + listOf(userMsg)
+                } else {
+                    chatHistory.toList()
+                }
 
                 val connector = connectorForPath(modelPath)
                 val tools = if (_toolsEnabled.value == true) listOf(weatherTool) else emptyList()
@@ -282,6 +322,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (cached != null && modelPathRef.get() == modelPath) return cached
         val settings = LiteRtLmSettings(modelPath)
         settings.accelerator = LiteRtLmAccelerator.AUTO
+        settings.enableVision = true
+        settings.visionAccelerator = LiteRtLmAccelerator.GPU
         settings.allowFallback = true
         settings.waitTimeoutSeconds = 120
         val created = LiteRtLmChatCompletion(modelPath, settings)

@@ -21,6 +21,7 @@ struct ChatLine: Identifiable {
     let tag: String    // "user" | "assistant" | "tool_call" | "tool_result" | "error"
     let text: String
     var metrics: String = ""
+    var image: UIImage? = nil
 }
 
 typealias ToolLine = ChatLine
@@ -96,15 +97,27 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
         if chatHistory.isEmpty { setupSystemMessage() }
     }
 
-    // MARK: - Text send
+    // MARK: - Text / multimodal send
 
-    func send(_ userText: String) {
-        guard !userText.isEmpty else { return }
+    func send(_ userText: String, image: UIImage? = nil) {
+        let text = userText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty || image != nil else { return }
         guard FileManager.default.fileExists(atPath: modelPath) else { refreshStatus(); return }
 
-        let part = ContentPart(type: .text, text: userText, metadata: [:])
-        let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
-        lines.append(ChatLine(tag: "user", text: userText))
+        var parts: [ContentPart] = []
+        if !text.isEmpty {
+            parts.append(ContentPart(type: .text, text: text, metadata: [:]))
+        }
+        if let img = image, let jpegData = img.jpegData(compressionQuality: 0.8) {
+            parts.append(ContentPart(
+                type: .image,
+                imageBytes: jpegData.map { Int8(bitPattern: $0) },
+                metadata: [:]
+            ))
+        }
+
+        let userMsg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
+        lines.append(ChatLine(tag: "user", text: text, image: image))
         dispatchMessage(userMsg)
     }
 
@@ -276,17 +289,29 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     private func dispatchMessage(_ userMsg: ChatMessage) {
         busy = true
         streamingText = nil
-        metrics = ""
         status = "Running on-device inference…"
         let isAudio = userMsg.parts.first?.type == .audio
-        chatHistory.append(isAudio ? makeTextMessage(role: .user, text: "[Audio]") : userMsg)
+        let hasImage = userMsg.parts.contains { $0.type == .image }
+
+        // Store text-only placeholder for audio and image messages — re-sending raw bytes on
+        // every turn causes "less images/audio than expected" errors from the C++ prompt counter.
+        let historyMsg: ChatMessage
+        if isAudio {
+            historyMsg = makeTextMessage(role: .user, text: "[Audio]")
+        } else if hasImage {
+            let text = userMsg.parts.first(where: { $0.type == .text })?.text ?? "[Image]"
+            historyMsg = makeTextMessage(role: .user, text: text)
+        } else {
+            historyMsg = userMsg
+        }
+        chatHistory.append(historyMsg)
 
         if cachedConnector == nil {
             let settings = LiteRtLmSettings(
                 modelPath: modelPath,
                 accelerator: .auto,
                 numThreads: 4,
-                enableVision: false,
+                enableVision: true,
                 enableAudio: true,
                 visionAccelerator: .gpu,
                 audioAccelerator: .cpu,
@@ -313,8 +338,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             var history = await MainActor.run { self.chatHistory }
-            // Restore real audio part for the current request (history stores text placeholder)
-            if isAudio { history[history.count - 1] = userMsg }
+            // Restore real message (with bytes) as the last entry for this request.
+            if isAudio || hasImage { history[history.count - 1] = userMsg }
             var iterations = 0
             let maxIterations = 5
 
