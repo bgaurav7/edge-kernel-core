@@ -13,7 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import com.cortexswarm.cortexkernel.demo.R
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -56,7 +60,19 @@ fun StructuredOutputScreen(modifier: Modifier = Modifier) {
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Structured Output") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("Structured Output") },
+                navigationIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_logo_cortexswarm),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp).padding(start = 12.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier

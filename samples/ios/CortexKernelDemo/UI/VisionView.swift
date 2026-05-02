@@ -88,6 +88,20 @@ struct VisionView: View {
             .padding()
         }
         .navigationTitle("Vision")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 8) {
+                    Image("Logo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .foregroundStyle(Color.accentColor)
+                    Text("Vision")
+                        .font(.headline)
+                }
+            }
+        }
     }
 }
 

@@ -28,6 +28,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.painterResource
+import com.cortexswarm.cortexkernel.demo.R
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -86,6 +88,14 @@ fun ChatScreen(modifier: Modifier = Modifier) {
         topBar = {
             TopAppBar(
                 title = { Text("Chat") },
+                navigationIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_logo_cortexswarm),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp).padding(start = 12.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
                 actions = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
