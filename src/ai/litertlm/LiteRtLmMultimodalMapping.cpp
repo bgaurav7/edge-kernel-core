@@ -5,6 +5,7 @@
 #include "LiteRtLmUtils.h"
 
 #include <algorithm>
+#include <fstream>
 #include <iostream>
 
 namespace cortexkernel::litertlm {
@@ -57,6 +58,53 @@ std::optional<nlohmann::ordered_json> LiteRtLmMultimodalMapping::toAudioPart(
 
   std::cerr << "LiteRtLmMultimodalMapping::toAudioPart: AUDIO part has neither "
                "audioUrl nor audioBytes\n";
+  return std::nullopt;
+}
+
+std::optional<std::string> LiteRtLmMultimodalMapping::validateWavFormat(
+    const ContentPart& part) {
+  if (part.type != ContentPartType::AUDIO) return std::nullopt;
+
+  // RIFF/WAVE magic: bytes 0-3 = "RIFF", bytes 8-11 = "WAVE".
+  // Bytes 4-7 are the file size and are not checked.
+  auto isWavMagic = [](const uint8_t* b) -> bool {
+    return b[0]=='R' && b[1]=='I' && b[2]=='F' && b[3]=='F'
+        && b[8]=='W' && b[9]=='A' && b[10]=='V' && b[11]=='E';
+  };
+
+  if (part.audio_bytes.has_value()) {
+    const auto& bytes = *part.audio_bytes;
+    if (bytes.size() < 12) {
+      return "AUDIO part audioBytes is too short to be a valid WAV file (< 12 bytes). "
+             "Only 16 kHz mono PCM WAV is supported.";
+    }
+    const uint8_t hdr[12] = {
+      static_cast<uint8_t>(bytes[0]),  static_cast<uint8_t>(bytes[1]),
+      static_cast<uint8_t>(bytes[2]),  static_cast<uint8_t>(bytes[3]),
+      0, 0, 0, 0,
+      static_cast<uint8_t>(bytes[8]),  static_cast<uint8_t>(bytes[9]),
+      static_cast<uint8_t>(bytes[10]), static_cast<uint8_t>(bytes[11])
+    };
+    if (!isWavMagic(hdr)) {
+      return "AUDIO part audioBytes does not have a RIFF/WAVE header. "
+             "Only 16 kHz mono PCM WAV is supported.";
+    }
+  } else if (part.audio_url.has_value() && !part.audio_url->empty()) {
+    const std::string path = urlToPath(*part.audio_url);
+    std::ifstream f(path, std::ios::binary);
+    if (!f.is_open()) {
+      return "AUDIO part audioUrl file not found or not readable: " + path;
+    }
+    uint8_t hdr[12] = {};
+    f.read(reinterpret_cast<char*>(hdr), 12);
+    if (f.gcount() < 12) {
+      return "AUDIO part audioUrl file is too short to be a valid WAV file: " + path;
+    }
+    if (!isWavMagic(hdr)) {
+      return "AUDIO part audioUrl file does not have a RIFF/WAVE header. "
+             "Only 16 kHz mono PCM WAV is supported. File: " + path;
+    }
+  }
   return std::nullopt;
 }
 

@@ -36,6 +36,10 @@ bool LiteRtLmEngine::audioAvailable() const {
   return pool_->audioAvailable(key_, config_.enableAudio);
 }
 
+bool LiteRtLmEngine::probeActuallyRan() const {
+  return pool_->probeActuallyRan(key_);
+}
+
 }  // namespace cortexkernel::litertlm
 
 #endif  // CK_WITH_LITERTLM

@@ -176,9 +176,12 @@ struct AudioView: View {
                 viewModel.sendAudioFile(at: tempUrl)
             } catch {
                 url.stopAccessingSecurityScopedResource()
+                viewModel.lines.append(AudioLine(tag: "error",
+                    text: "Failed to import file: \(error.localizedDescription)"))
             }
-        case .failure:
-            break
+        case .failure(let error):
+            viewModel.lines.append(AudioLine(tag: "error",
+                text: "Failed to open file: \(error.localizedDescription)"))
         }
     }
 }

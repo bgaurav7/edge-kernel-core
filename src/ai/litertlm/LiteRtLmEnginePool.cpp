@@ -269,6 +269,7 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
 
   // ── Tier 1: exactly as configured ──────────────────────────────────────────
   absl::Status last_err;
+  bool probeActuallyRan = false;
   do {
     auto engine = tryCreate(
         cfg.enableVision, vision_requested, cfg.enableAudio, audio_effective);
@@ -282,6 +283,7 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     // Skip when vision uses CPU — CPU failures are caught at CreateDefault time.
     const bool visionUsesGpu = (vision_requested != text_cpu);
     if (cfg.enableVision && cfg.probeMultimodalOnInit && visionUsesGpu) {
+      probeActuallyRan = true;
       auto probe = probeVisionExecutor(**engine);
       if (!probe.ok()) {
         last_err = probe;
@@ -295,7 +297,7 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     }
     ABSL_LOG(INFO) << "[CortexKernel] Engine created with requested backends (Tier 1).";
     return EngineCreationResult{std::move(*engine), EngineCreationTier::REQUESTED,
-                                cfg.enableVision, cfg.enableAudio};
+                                cfg.enableVision, cfg.enableAudio, probeActuallyRan};
   } while (false);
 
   // Stop here if no vision/audio was requested or modality fallback is disabled.
@@ -303,18 +305,13 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     return last_err;
   }
 
-  // TODO(E12): Concurrent creation race during fallback.
-  // Two threads requesting the same engine key simultaneously may both attempt
-  // Tier 1, both fail, and both create separate Tier 2 engines. The loadFuture
-  // deduplication only covers exact-key matches.
-  // Fix: hold pool mutex through entire fallback sequence, not just the initial
-  // entry creation. Deferred to E12 (multi-backend concurrency).
-
-  // TODO(E12): Pool state machine during fallback retry.
-  // If Tier 1 fails and Tier 2 starts, the pool entry is in LOADING state with
-  // a failed future. Waiters on that future receive the Tier 1 error rather than
-  // waiting for Tier 2 to complete.
-  // Fix: support re-setting the loadFuture on tier transition. Deferred to E12.
+  // Concurrency note: concurrent requests for the SAME key are properly
+  // serialised — the second caller sees the LOADING entry and waits on
+  // loadFuture, which resolves once defaultCreator finishes all tiers.
+  // Requests for semantically equivalent but DIFFERENT keys (e.g. GPU key vs
+  // CPU key that both end up at Tier 2) produce separate pool entries and
+  // separate engine instances. This is acceptable: pool eviction keeps at most
+  // maxLoadedModels engines resident.
 
   // ── Tier 2: same modalities, CPU for vision/audio backends ─────────────────
   // CPU vision executors are not probed: CPU failures are caught at
@@ -452,6 +449,7 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
         entry->creationTier = result->tier;
         entry->visionAvailable = result->visionAvailable;
         entry->audioAvailable = result->audioAvailable;
+        entry->probeActuallyRan = result->probeActuallyRan;
         entry->state = LiteRtLmEngineState::IDLE;
         entry->lastUsed = std::chrono::steady_clock::now();
         entry->loadFuture = {};
@@ -706,6 +704,13 @@ bool LiteRtLmEnginePool::audioAvailable(
     return e.audioAvailable;
   }
   return configDefault;
+}
+
+bool LiteRtLmEnginePool::probeActuallyRan(const LiteRtLmEngineKey& key) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = entries_.find(key);
+  if (it == entries_.end()) return false;
+  return it->second->probeActuallyRan;
 }
 
 }  // namespace cortexkernel::litertlm

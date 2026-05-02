@@ -104,6 +104,15 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val connector = connectorForPath(modelPath)
+
+        val info = withContext(Dispatchers.IO) { connector.fetchModelInfo() }
+        if (info.attributes["visionAvailable"] != "true") {
+            _state.value = VisionUiState.Error(
+                "Vision not available on this device — GPU backend failed or model lacks vision weights."
+            )
+            return
+        }
+
         val exec = ExecutionSettings(0.2f, 512, 0.95f, emptyList(), 1, emptyList())
         val result = withContext(Dispatchers.IO) {
             connector.runCompletion(history, exec)
