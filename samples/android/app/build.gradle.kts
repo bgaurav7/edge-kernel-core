@@ -34,12 +34,12 @@ fun semverToAndroidVersionCode(semver: String): Int {
 }
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.demo"
+    namespace = "com.cortexswarm.cortexkernel.bench"
     compileSdk = 36
 
     defaultConfig {
         val cortexKernelVersion = cortexKernelVersion()
-        applicationId = "com.cortexswarm.cortexkernel.demo"
+        applicationId = "com.cortexswarm.cortexkernel.bench"
         minSdk = 24
         targetSdk = 36
         versionCode = semverToAndroidVersionCode(cortexKernelVersion)
