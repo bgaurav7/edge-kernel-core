@@ -1,0 +1,51 @@
+package com.cortexswarm.cortexkernel.bench.ui.perf
+
+import androidx.compose.runtime.Composable
+import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
+import com.cortexswarm.cortexkernel.bench.harness.BaseTest
+import com.cortexswarm.cortexkernel.bench.harness.FlowRegistry
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
+import com.cortexswarm.cortexkernel.bench.harness.PreflightResult
+import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
+import com.cortexswarm.cortexkernel.bench.harness.TestOption
+import com.cortexswarm.cortexkernel.bench.harness.TestTag
+import com.cortexswarm.cortexkernel.bench.harness.steps.BenchGenerateStep
+import com.cortexswarm.cortexkernel.bench.harness.steps.MeasurePrefillStep
+import com.cortexswarm.cortexkernel.bench.harness.steps.RecordPerfMetricsStep
+
+class PerformanceBenchTest : BaseTest {
+    override val id          = "perf_bench"
+    override val name        = "Performance Benchmark"
+    override val description = "TTFT · tok/s · prefill · memory across iterations"
+    override val tags        = listOf(TestTag.BENCH)
+    override val options     = listOf(
+        TestOption(key = "model", label = "Model",
+            choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
+            default = "litertlm/gemma-4-E2B-it.litertlm"),
+        TestOption(key = "backend", label = "Backend",
+            choices = listOf("auto", "cpu", "gpu", "npu"), default = "auto"),
+        TestOption(key = "iterations", label = "Iterations",
+            choices = listOf("5", "10", "20"), default = "10"),
+        TestOption(key = "prompt_type", label = "Prompt",
+            choices = listOf("short", "long"), default = "short")
+    )
+
+    override suspend fun preflight(config: ResolvedConfig, onProgress: (PreflightResult) -> Unit): PreflightResult {
+        onProgress(PreflightResult.Checking("Checking model file…"))
+        val rel = config.model.takeIf { it != "default" } ?: "litertlm/gemma-4-E2B-it.litertlm"
+        val app = AppContextHolder.app
+        return if (ModelPathResolver.exists(app, rel)) PreflightResult.Ready
+               else PreflightResult.Error("Model not found: ${ModelPathResolver.resolve(app, rel)}")
+    }
+
+    override fun registerSteps() {
+        FlowRegistry.register("perf.generate",        BenchGenerateStep())
+        FlowRegistry.register("perf.measure_prefill", MeasurePrefillStep())
+        FlowRegistry.register("perf.record_metrics",  RecordPerfMetricsStep())
+    }
+
+    @Composable
+    override fun ManualScreen(config: ResolvedConfig) { PerfBenchScreen(config = config) }
+
+    override fun flowFiles() = listOf("perf_token_gen.json", "perf_token_gen_long.json")
+}

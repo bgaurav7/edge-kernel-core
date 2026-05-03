@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT="${ROOT}/samples/ios/CortexKernel.xcodeproj"
 SCHEME="CortexKernelDemo"
-BUNDLE_ID="com.cortexswarm.cortexkernel.demo"
+BUNDLE_ID="com.cortexswarm.cortexkernel.bench"
 DERIVED="${ROOT}/build/ios-sample"
 PREFER_SIM_NAME="${IOS_SIMULATOR_NAME:-}"
 

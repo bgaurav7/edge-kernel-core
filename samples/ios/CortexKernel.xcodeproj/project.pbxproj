@@ -298,7 +298,7 @@
 				);
 				MARKETING_VERSION = "0.0.1";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cortexswarm.cortexkernel.demo;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cortexswarm.cortexkernel.bench;
 				PRODUCT_MODULE_NAME = CortexKernelDemo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -332,7 +332,7 @@
 				);
 				MARKETING_VERSION = "0.0.1";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cortexswarm.cortexkernel.demo;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cortexswarm.cortexkernel.bench;
 				PRODUCT_MODULE_NAME = CortexKernelDemo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

@@ -6,7 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-APP_ID="com.cortexswarm.cortexkernel.demo"
+APP_ID="com.cortexswarm.cortexkernel.bench"
 MAIN_ACTIVITY="${APP_ID}/.MainActivity"
 SAMPLE_ANDROID="${ROOT}/samples/android"
 
