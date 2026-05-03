@@ -60,4 +60,38 @@ final class EngineHolder: @unchecked Sendable {
     }
 
     func keyFor(path: String, backend: String) -> String { "\(path):\(backend)" }
+
+    func loadForVision(path: String) -> LiteRtLmChatCompletion {
+        cacheEngine(key: "\(path):vision") {
+            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: .auto, numThreads: 4,
+                enableVision: true, enableAudio: false,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: true, waitTimeoutSeconds: 120,
+                maxBatchSize: 1, normalizeEmbeddings: true))
+        }
+    }
+
+    func loadForAudio(path: String) -> LiteRtLmChatCompletion {
+        cacheEngine(key: "\(path):audio") {
+            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: .auto, numThreads: 4,
+                enableVision: false, enableAudio: true,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: true, waitTimeoutSeconds: 120,
+                maxBatchSize: 1, normalizeEmbeddings: true))
+        }
+    }
+
+    private func cacheEngine(key: String, build: () -> LiteRtLmChatCompletion) -> LiteRtLmChatCompletion {
+        lock.lock()
+        if let existing = engines[key] { lock.unlock(); return existing }
+        lock.unlock()
+        let engine = build()
+        lock.lock(); engines[key] = engine; lock.unlock()
+        return engine
+    }
+
+    func supportsVision() -> Bool { true }
+    func supportsAudio() -> Bool { true }
 }

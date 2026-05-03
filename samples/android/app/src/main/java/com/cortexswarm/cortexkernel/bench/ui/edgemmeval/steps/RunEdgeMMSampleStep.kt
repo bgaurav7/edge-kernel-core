@@ -1,0 +1,309 @@
+package com.cortexswarm.cortexkernel.bench.ui.edgemmeval.steps
+
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
+import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
+import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
+import com.cortexswarm.cortexkernel.bench.harness.FlowContext
+import com.cortexswarm.cortexkernel.bench.harness.FlowStep
+import com.cortexswarm.cortexkernel.bench.harness.StepResult
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMEvalDataset
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMEvalScorer
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMResult
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMSample
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMToolDef
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMTurn
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+
+class RunEdgeMMSampleStep : FlowStep {
+
+    override val name = "connector.run_edgemm_sample"
+
+    override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
+        val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
+            ?: return fail("No engine loaded — run lifecycle.load_model first")
+        val engine = EngineHolder.get(key)
+            ?: return fail("Engine '$key' not found in EngineHolder")
+        val modelPath = ctx.data[ContextKeys.ENGINE_PATH] as? String ?: ""
+
+        val dataset = ctx.data[ContextKeys.EDGEMM_DATASET] as? EdgeMMEvalDataset
+            ?: return fail("No dataset — run dataset.load_edgemmeval first")
+
+        @Suppress("UNCHECKED_CAST")
+        val resultsList = ctx.data[ContextKeys.EDGEMM_RESULTS] as? MutableList<EdgeMMResult>
+            ?: return fail("Results list missing — ensure load_edgemmeval ran")
+
+        val exec = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+
+        for (sample in dataset.entries) {
+            val t0         = System.currentTimeMillis()
+            var output     = ""
+            var skipped    = false
+            var skipReason: String? = null
+
+            when {
+                sample.needsImage && !EngineHolder.supportsVision() -> {
+                    skipped    = true
+                    skipReason = "vision_not_supported"
+                }
+                sample.needsAudio && !EngineHolder.supportsAudio() -> {
+                    skipped    = true
+                    skipReason = "audio_not_supported"
+                }
+            }
+
+            if (!skipped) {
+                output = try {
+                    when (sample.modality) {
+                        "text"              -> runText(sample, engine, exec)
+                        "structured_output" -> runStructuredOutput(sample, engine, exec)
+                        "tool_call"         -> runToolCall(sample, engine)
+                        "multiturn"         -> runMultiTurn(sample, engine, exec)
+                        "combination"       -> runMultiTurn(sample, engine, exec)
+                        "image" -> {
+                            val out = runImage(sample, modelPath)
+                            if (out.startsWith("__SKIP_")) { skipped = true; skipReason = out.removePrefix("__SKIP_") }
+                            out
+                        }
+                        "audio" -> {
+                            val out = runAudio(sample, modelPath)
+                            if (out.startsWith("__SKIP_")) { skipped = true; skipReason = out.removePrefix("__SKIP_") }
+                            out
+                        }
+                        else               -> runText(sample, engine, exec)
+                    }
+                } catch (e: Exception) {
+                    "__ERROR__: ${e.message}"
+                }
+            }
+
+            val durationMs  = (System.currentTimeMillis() - t0).toDouble()
+            val (score, passed, metric) =
+                if (skipped) Triple(0.0, false, "skipped")
+                else EdgeMMEvalScorer.score(sample, output)
+
+            resultsList.add(
+                EdgeMMResult(
+                    sample     = sample,
+                    output     = output,
+                    score      = score,
+                    passed     = passed,
+                    metric     = metric,
+                    durationMs = durationMs,
+                    skipped    = skipped,
+                    skipReason = skipReason,
+                )
+            )
+        }
+
+        val scored  = resultsList.count { !it.skipped }
+        val correct = resultsList.count { it.passed && !it.skipped }
+        return StepResult(
+            stepName   = "run_edgemm_sample",
+            stepType   = name,
+            durationMs = 0.0,
+            passed     = true,
+            metadata   = mapOf(
+                "total"   to dataset.size,
+                "scored"  to scored,
+                "passed"  to correct,
+                "skipped" to resultsList.count { it.skipped },
+            )
+        )
+    }
+
+    private suspend fun runText(
+        sample: EdgeMMSample,
+        engine: LiteRtLmChatCompletion,
+        exec: ExecutionSettings,
+    ): String {
+        val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ""
+        val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        val history  = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
+        val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+        return result?.text?.trim() ?: "__TIMEOUT__"
+    }
+
+    private suspend fun runStructuredOutput(
+        sample: EdgeMMSample,
+        engine: LiteRtLmChatCompletion,
+        exec: ExecutionSettings,
+    ): String {
+        val prompt     = sample.prompt ?: return ""
+        val ct         = sample.constraint_type ?: ""
+        val constraint = sample.constraint ?: ""
+
+        val systemHint = when (ct) {
+            "JSON_SCHEMA" ->
+                "Respond with valid JSON only matching this schema: $constraint. " +
+                "No markdown, no explanation."
+            "REGEX"       ->
+                "Your response must match this pattern: $constraint. Respond only with the matching text."
+            "GRAMMAR"     ->
+                "Respond using ONLY tokens allowed by this grammar: $constraint. No extra words."
+            else -> ""
+        }
+
+        val fullPrompt = if (systemHint.isNotBlank()) "$systemHint\n\n$prompt" else prompt
+        val userPart   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = fullPrompt }
+        val history    = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
+        val result     = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+        return result?.text?.trim() ?: "__TIMEOUT__"
+    }
+
+    private suspend fun runMultiTurn(
+        sample: EdgeMMSample,
+        engine: LiteRtLmChatCompletion,
+        exec: ExecutionSettings,
+    ): String {
+        val turns    = sample.turns ?: return runText(sample, engine, exec)
+        val evalTurn = sample.eval_turn ?: turns.size
+
+        val history      = mutableListOf<ChatMessage>()
+        var lastResponse = ""
+
+        for (turn in turns.sortedBy { it.turn }) {
+            when (turn.role) {
+                "system" -> {
+                    val sysPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
+                    history.add(ChatMessage(ChatRole.SYSTEM, listOf(sysPart), emptyList(), emptyMap()))
+                }
+                "user" -> {
+                    val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
+                    history.add(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
+                    val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history.toList(), exec) }
+                    lastResponse = result?.text?.trim() ?: "__TIMEOUT__"
+                    val asstPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = lastResponse }
+                    history.add(ChatMessage(ChatRole.ASSISTANT, listOf(asstPart), emptyList(), emptyMap()))
+                    if (turn.turn == evalTurn) return lastResponse
+                }
+            }
+        }
+        return lastResponse
+    }
+
+    private suspend fun runImage(sample: EdgeMMSample, modelPath: String): String {
+        if (modelPath.isEmpty()) return "__SKIP_no_model_path"
+        val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return "__SKIP_no_file_name"
+        val bytes = try {
+            AppContextHolder.app.assets.open("datasets/edgemmeval/$fileName").use { it.readBytes() }
+        } catch (e: Exception) {
+            return "__SKIP_image_not_found"
+        }
+        val engine = EngineHolder.loadForVision(modelPath)
+        val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
+            ?: return "__SKIP_fetchModelInfo_timeout"
+        if (info.attributes["visionAvailable"] != "true") return "__SKIP_vision_not_available"
+
+        val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
+        val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text        = prompt }
+        val imagePart = ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes  = bytes.toList() }
+        val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap()))
+        val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+        val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+            ?: return "__TIMEOUT__"
+        return result.text.trim()
+    }
+
+    private suspend fun runAudio(sample: EdgeMMSample, modelPath: String): String {
+        if (modelPath.isEmpty()) return "__SKIP_no_model_path"
+        val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return "__SKIP_no_file_name"
+        val bytes = try {
+            AppContextHolder.app.assets.open("datasets/edgemmeval/$fileName").use { it.readBytes() }
+        } catch (e: Exception) {
+            return "__SKIP_audio_not_found"
+        }
+        val engine = EngineHolder.loadForAudio(modelPath)
+        val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
+            ?: return "__SKIP_fetchModelInfo_timeout"
+        if (info.attributes["audioAvailable"] != "true") return "__SKIP_audio_not_available"
+        val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
+        val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+        val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
+        val audioPart = ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() }
+        val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, audioPart), emptyList(), emptyMap()))
+        val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+            ?: return "__TIMEOUT__"
+        return result.text.trim()
+    }
+
+    private suspend fun runToolCall(
+        sample: EdgeMMSample,
+        engine: LiteRtLmChatCompletion,
+    ): String {
+        val tools = toToolDefinitions(sample.tools ?: emptyList())
+        val exec  = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, tools)
+
+        // Build history: multi-turn uses scripted turns, single-turn uses prompt
+        val history: List<ChatMessage> = if (sample.turns != null) {
+            val evalTurn = sample.eval_turn ?: sample.turns.size
+            sample.turns.sortedBy { it.turn }
+                .filter { it.turn <= evalTurn }
+                .map { turn ->
+                    val content = if (turn.role == "tool") "[Tool result]: ${turn.content ?: ""}" else (turn.content ?: "")
+                    val role    = when (turn.role) {
+                        "system"    -> ChatRole.SYSTEM
+                        "assistant" -> ChatRole.ASSISTANT
+                        else        -> ChatRole.USER
+                    }
+                    val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = content }
+                    ChatMessage(role, listOf(p), emptyList(), emptyMap())
+                }
+        } else {
+            val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ""
+            val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+            listOf(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
+        }
+
+        val result = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+            ?: return "__TIMEOUT__"
+        if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
+            return result.text.trim()
+        }
+        return try {
+            val callsArr = JSONArray()
+            result.toolCalls.forEach { call ->
+                val fnObj = JSONObject()
+                fnObj.put("name", call.name)
+                fnObj.put("arguments", JSONObject(call.arguments.toMap()))
+                callsArr.put(JSONObject().apply { put("function", fnObj) })
+            }
+            JSONObject().apply { put("tool_calls", callsArr) }.toString()
+        } catch (e: Exception) {
+            result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: ""
+        }
+    }
+
+    private fun toToolDefinitions(defs: List<EdgeMMToolDef>): List<ToolDefinition> =
+        defs.mapNotNull { d ->
+            val fn       = d.fn ?: return@mapNotNull null
+            val props    = fn.parameters?.properties ?: emptyMap()
+            val required = fn.parameters?.required?.toSet() ?: emptySet()
+            val params   = props.map { (pname, prop) ->
+                ToolParameter(
+                    pname,
+                    prop.description ?: "",
+                    ToolParameterType.STRING,
+                    pname in required,
+                    prop.enumValues ?: emptyList(),
+                )
+            }
+            ToolDefinition(fn.name ?: "", fn.description ?: "", params)
+        }
+
+    private fun fail(msg: String) = StepResult(
+        stepName = "run_edgemm_sample", stepType = name,
+        durationMs = 0.0, passed = false, error = msg
+    )
+}

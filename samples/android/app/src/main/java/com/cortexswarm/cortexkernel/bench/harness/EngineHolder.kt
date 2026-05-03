@@ -53,4 +53,36 @@ object EngineHolder {
     fun isLoaded(key: String): Boolean = key in engines
 
     fun keyFor(path: String, backend: String): String = "$path:$backend"
+
+    @Synchronized
+    fun loadForVision(path: String): LiteRtLmChatCompletion {
+        val key = "$path:vision"
+        return engines.getOrPut(key) {
+            val settings = LiteRtLmSettings(path)
+            settings.accelerator      = LiteRtLmAccelerator.AUTO
+            settings.enableVision     = true
+            settings.visionAccelerator = LiteRtLmAccelerator.GPU
+            settings.allowFallback    = true
+            settings.waitTimeoutSeconds = 120
+            LiteRtLmChatCompletion(path, settings)
+        }
+    }
+
+    @Synchronized
+    fun loadForAudio(path: String): LiteRtLmChatCompletion {
+        val key = "$path:audio"
+        return engines.getOrPut(key) {
+            val settings = LiteRtLmSettings(path)
+            settings.accelerator      = LiteRtLmAccelerator.AUTO
+            settings.enableAudio      = true
+            settings.enableVision     = false
+            settings.audioAccelerator = LiteRtLmAccelerator.CPU
+            settings.allowFallback    = true
+            settings.waitTimeoutSeconds = 120
+            LiteRtLmChatCompletion(path, settings)
+        }
+    }
+
+    fun supportsVision(): Boolean = true
+    fun supportsAudio(): Boolean = true
 }

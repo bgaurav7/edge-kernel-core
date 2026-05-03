@@ -30,4 +30,9 @@ object ContextKeys {
     const val PREFILL_MS_PER_TOKEN   = "prefill_ms_per_token"
     // Epic 5 — Backend Benchmark
     const val BACKEND_METRICS        = "backend_metrics"
+    // EdgeMMEval
+    const val EDGEMM_DATASET         = "edgemm_dataset"
+    const val EDGEMM_RESULTS         = "edgemm_results"
+    const val EDGEMM_CURRENT_IDX     = "edgemm_current_idx"
+    const val EDGEMM_MODALITY_STATS  = "edgemm_modality_stats"
 }

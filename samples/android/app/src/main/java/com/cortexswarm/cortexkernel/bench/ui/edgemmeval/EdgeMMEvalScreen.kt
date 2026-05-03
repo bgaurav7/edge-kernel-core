@@ -1,0 +1,655 @@
+package com.cortexswarm.cortexkernel.bench.ui.edgemmeval
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
+import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
+import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
+import org.json.JSONArray
+import org.json.JSONObject
+import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
+import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+
+private val MODALITY_ORDER = listOf(
+    "text", "structured_output", "tool_call",
+    "image", "audio", "multiturn", "combination"
+)
+
+@Composable
+fun EdgeMMEvalScreen(config: ResolvedConfig) {
+    val scope      = rememberCoroutineScope()
+    val app        = AppContextHolder.app
+    val scrollState = rememberScrollState()
+
+    var isRunning  by remember { mutableStateOf(false) }
+    var progress   by remember { mutableIntStateOf(0) }
+    var total      by remember { mutableIntStateOf(0) }
+    var status     by remember { mutableStateOf("Press Run to start.") }
+    var errorMsg   by remember { mutableStateOf<String?>(null) }
+
+    val results    = remember { mutableStateListOf<EdgeMMResult>() }
+    val statsMap   = remember { mutableStateOf(mapOf<String, EdgeMMModalityStats>()) }
+
+    var selectedModality by remember { mutableStateOf("all (200)") }
+    val modalityChoices = listOf(
+        "all (200)", "text (39)", "image (34)", "audio (33)",
+        "multiturn (24)", "combination (28)", "structured_output (30)", "tool_call (12)"
+    )
+
+    fun buildStats(current: List<EdgeMMResult>): Map<String, EdgeMMModalityStats> =
+        current.groupBy { it.sample.modality }.mapValues { (mod, rs) ->
+            val scored = rs.filter { !it.skipped }
+            EdgeMMModalityStats(
+                modality = mod,
+                total    = rs.size,
+                passed   = scored.count { it.passed },
+                skipped  = rs.count { it.skipped },
+                avgScore = if (scored.isNotEmpty()) scored.sumOf { it.score } / scored.size else 0.0,
+            )
+        }
+
+    fun runBenchmark() {
+        isRunning = true
+        errorMsg  = null
+        results.clear()
+        progress  = 0
+        status    = "Loading dataset…"
+
+        scope.launch(Dispatchers.IO) {
+            // --- Load dataset ---
+            val jsonFmt = Json { ignoreUnknownKeys = true }
+            val rawText: String = try {
+                app.assets.open("datasets/edgemmeval/metadata.jsonl").bufferedReader().readText()
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    errorMsg  = "Dataset not found: datasets/edgemmeval/metadata.jsonl"
+                    isRunning = false
+                }
+                return@launch
+            }
+            val allEntries: List<EdgeMMSample> = try {
+                rawText.lines().filter { it.isNotBlank() }
+                    .map { jsonFmt.decodeFromString<EdgeMMSample>(it) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    errorMsg  = "Failed to parse dataset: ${e.message}"
+                    isRunning = false
+                }
+                return@launch
+            }
+
+            val modFilter = selectedModality
+                .split(" (").first()
+                .replace(" ", "_")
+                .let { if (it == "all") emptyList<String>() else listOf(it) }
+
+            val entries = if (modFilter.isEmpty()) allEntries
+                          else allEntries.filter { it.modality in modFilter }
+
+            withContext(Dispatchers.Main) {
+                total  = entries.size
+                status = "Loaded ${entries.size} samples. Loading model…"
+            }
+
+            // --- Load engine ---
+            val relativePath = config.model.takeIf { it != "default" }
+                ?: "litertlm/gemma-4-E2B-it.litertlm"
+            val modelPath    = ModelPathResolver.resolve(app, relativePath)
+            val settings     = LiteRtLmSettings(modelPath)
+            settings.accelerator        = when (config.backend.lowercase()) {
+                "gpu"  -> LiteRtLmAccelerator.GPU
+                "npu"  -> LiteRtLmAccelerator.NPU
+                "auto" -> LiteRtLmAccelerator.AUTO
+                else   -> LiteRtLmAccelerator.CPU
+            }
+            settings.waitTimeoutSeconds = 120
+
+            val engine: LiteRtLmChatCompletion = try {
+                LiteRtLmChatCompletion(modelPath, settings)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    errorMsg  = "Failed to load model: ${e.message}"
+                    isRunning = false
+                }
+                return@launch
+            }
+
+            val exec = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+
+            // --- Run samples ---
+            for ((idx, sample) in entries.withIndex()) {
+                withContext(Dispatchers.Main) {
+                    status = "[${idx + 1}/${entries.size}] ${sample.test_id} · ${sample.modality}"
+                }
+
+                val t0         = System.currentTimeMillis()
+                var output     = ""
+                var skipped    = false
+                var skipReason: String? = null
+
+                when {
+                    sample.needsImage && !EngineHolder.supportsVision() -> { skipped = true; skipReason = "vision_not_supported" }
+                    sample.needsAudio && !EngineHolder.supportsAudio()  -> { skipped = true; skipReason = "audio_not_supported" }
+                }
+
+                if (!skipped) {
+                    output = try {
+                        when (sample.modality) {
+                            "text"              -> inferText(sample, engine, exec)
+                            "structured_output" -> inferStructured(sample, engine, exec)
+                            "tool_call"         -> inferToolCall(sample, engine)
+                            "multiturn"         -> inferMultiTurn(sample, engine, exec)
+                            "combination"       -> inferMultiTurn(sample, engine, exec)
+                            "image"             -> inferImage(sample, modelPath)
+                            "audio"             -> inferAudio(sample, modelPath)
+                            else               -> inferText(sample, engine, exec)
+                        }
+                    } catch (e: Exception) {
+                        "__ERROR__: ${e.message}"
+                    }
+                    if (output.startsWith("__SKIP_")) {
+                        skipped    = true
+                        skipReason = output.removePrefix("__SKIP_")
+                        output     = ""
+                    }
+                }
+
+                val durationMs = (System.currentTimeMillis() - t0).toDouble()
+                val (score, passed, metric) =
+                    if (skipped) Triple(0.0, false, "skipped")
+                    else EdgeMMEvalScorer.score(sample, output)
+
+                val result = EdgeMMResult(
+                    sample     = sample,
+                    output     = output,
+                    score      = score,
+                    passed     = passed,
+                    metric     = metric,
+                    durationMs = durationMs,
+                    skipped    = skipped,
+                    skipReason = skipReason,
+                )
+
+                withContext(Dispatchers.Main) {
+                    results.add(result)
+                    progress        = idx + 1
+                    statsMap.value  = buildStats(results)
+                }
+            }
+
+            val scored  = results.count { !it.skipped }
+            val correct = results.count { it.passed && !it.skipped }
+            val pct     = if (scored > 0) correct * 100 / scored else 0
+
+            withContext(Dispatchers.Main) {
+                status    = "Done · $pct% pass rate ($correct/$scored)"
+                isRunning = false
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("EdgeMMEval — $selectedModality", style = MaterialTheme.typography.titleMedium)
+        Text(
+            config.model,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        HorizontalDivider()
+
+        // Modality picker
+        if (!isRunning) {
+            Text("Modality", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf("all (200)", "text (39)", "structured_output (30)", "tool_call (12)").forEach { choice ->
+                    val active = selectedModality == choice
+                    OutlinedButton(
+                        onClick  = { selectedModality = choice },
+                        border   = BorderStroke(
+                            1.dp,
+                            if (active) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outline
+                        ),
+                        colors   = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (active) MaterialTheme.colorScheme.primaryContainer
+                                             else MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            choice.split(" (").first().replace("_", " "),
+                            style    = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf("image (34)", "audio (33)", "multiturn (24)", "combination (28)").forEach { choice ->
+                    val active = selectedModality == choice
+                    OutlinedButton(
+                        onClick  = { selectedModality = choice },
+                        border   = BorderStroke(
+                            1.dp,
+                            if (active) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outline
+                        ),
+                        colors   = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (active) MaterialTheme.colorScheme.primaryContainer
+                                             else MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            choice.split(" (").first(),
+                            style    = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Progress
+        if (total > 0) {
+            val frac = progress.toFloat() / total.toFloat()
+            LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+
+            val scored  = results.count { !it.skipped }
+            val correct = results.count { it.passed && !it.skipped }
+            val pct     = if (scored > 0) correct * 100 / scored else 0
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("$progress / $total", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "$pct% overall",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = passRateColor(pct),
+                )
+            }
+        }
+
+        // Per-modality bars
+        val stats = statsMap.value
+        if (stats.isNotEmpty()) {
+            Text("By modality", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+            MODALITY_ORDER.filter { it in stats }.forEach { mod ->
+                stats[mod]?.let { ModalityRow(mod, it) }
+            }
+        }
+
+        // Status / error
+        Text(status, style = MaterialTheme.typography.bodySmall,
+             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        errorMsg?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.error)
+        }
+
+        // Skipped note
+        val skippedList = results.filter { it.skipped }
+        if (skippedList.isNotEmpty()) {
+            val visionSkipped = skippedList.count { it.skipReason == "vision_not_supported" }
+            val audioSkipped  = skippedList.count { it.skipReason == "audio_not_supported" }
+            Text(
+                "${skippedList.size} skipped — $visionSkipped vision, $audioSkipped audio",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        HorizontalDivider()
+
+        // Run button
+        Button(
+            onClick  = { runBenchmark() },
+            enabled  = !isRunning,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (isRunning) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Running $progress / $total…")
+            } else {
+                Text("Run $selectedModality")
+            }
+        }
+
+        // Failed samples
+        val failed = results.filter { !it.passed && !it.skipped }
+        if (failed.isNotEmpty()) {
+            HorizontalDivider()
+            Text(
+                "Failed (${failed.size})",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            failed.forEach { FailedRow(it) }
+        }
+    }
+}
+
+@Composable
+private fun ModalityRow(modality: String, stats: EdgeMMModalityStats) {
+    val pct       = (stats.passRate * 100).toInt()
+    val filled    = (pct / 5).coerceIn(0, 20)
+    val color     = passRateColor(pct)
+
+    Row(
+        modifier              = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            modality.replace("_", " "),
+            style    = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.width(120.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "█".repeat(filled) + "░".repeat(20 - filled),
+            style      = MaterialTheme.typography.bodySmall,
+            color      = color,
+            fontFamily = FontFamily.Monospace,
+            modifier   = Modifier.weight(1f),
+        )
+        Text(
+            "$pct%",
+            style      = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace,
+            color      = color,
+            modifier   = Modifier.width(36.dp),
+        )
+        val scored = stats.total - stats.skipped
+        Text(
+            "(${stats.passed}/$scored${if (stats.skipped > 0) "+${stats.skipped}s" else ""})",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(80.dp),
+        )
+    }
+}
+
+@Composable
+private fun FailedRow(result: EdgeMMResult) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "${result.sample.test_id} [${result.sample.modality}]",
+                style      = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color      = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "%.2f".format(result.score),
+                style      = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color      = Color(0xFFE24B4A),
+            )
+        }
+        Text(
+            "expected: ${result.sample.reference?.take(60) ?: ""}",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF639922),
+        )
+        Text(
+            "got:      ${result.output.take(60)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFE24B4A),
+        )
+    }
+}
+
+private fun passRateColor(pct: Int): Color = when {
+    pct >= 80 -> Color(0xFF639922)
+    pct >= 60 -> Color(0xFFBA7517)
+    else      -> Color(0xFFE24B4A)
+}
+
+// ── Inference helpers ─────────────────────────────────────────────────────────
+
+private suspend fun inferImage(
+    sample: EdgeMMSample,
+    modelPath: String,
+): String {
+    if (modelPath.isEmpty()) return "__SKIP_no_model_path"
+    val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return "__SKIP_no_file_name"
+    val bytes = try {
+        AppContextHolder.app.assets.open("datasets/edgemmeval/$fileName").use { it.readBytes() }
+    } catch (e: Exception) {
+        return "__SKIP_image_not_found"
+    }
+    val engine = EngineHolder.loadForVision(modelPath)
+    val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
+        ?: return "__SKIP_fetchModelInfo_timeout"
+    if (info.attributes["visionAvailable"] != "true") return "__SKIP_vision_not_available"
+    val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
+    val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+    val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
+    val imagePart = ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() }
+    val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap()))
+    val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+        ?: return "__TIMEOUT__"
+    return result.text.trim()
+}
+
+private suspend fun inferAudio(
+    sample: EdgeMMSample,
+    modelPath: String,
+): String {
+    if (modelPath.isEmpty()) return "__SKIP_no_model_path"
+    val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return "__SKIP_no_file_name"
+    val bytes = try {
+        AppContextHolder.app.assets.open("datasets/edgemmeval/$fileName").use { it.readBytes() }
+    } catch (e: Exception) {
+        return "__SKIP_audio_not_found"
+    }
+    val engine = EngineHolder.loadForAudio(modelPath)
+    val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
+        ?: return "__SKIP_fetchModelInfo_timeout"
+    if (info.attributes["audioAvailable"] != "true") return "__SKIP_audio_not_available"
+    val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
+    val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+    val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
+    val audioPart = ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() }
+    val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, audioPart), emptyList(), emptyMap()))
+    val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+        ?: return "__TIMEOUT__"
+    return result.text.trim()
+}
+
+private suspend fun inferText(
+    sample: EdgeMMSample,
+    engine: LiteRtLmChatCompletion,
+    exec: ExecutionSettings,
+): String {
+    val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ""
+    val part   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+    val result = withTimeoutOrNull(30_000L) {
+        engine.runCompletion(listOf(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())), exec)
+    }
+    return result?.text?.trim() ?: "__TIMEOUT__"
+}
+
+private suspend fun inferStructured(
+    sample: EdgeMMSample,
+    engine: LiteRtLmChatCompletion,
+    exec: ExecutionSettings,
+): String {
+    val prompt     = sample.prompt ?: return ""
+    val ct         = sample.constraint_type ?: ""
+    val constraint = sample.constraint ?: ""
+    val hint = when (ct) {
+        "JSON_SCHEMA" -> "Respond with valid JSON only matching: $constraint. No markdown."
+        "REGEX"       -> "Your response must match: $constraint. Only the matching text."
+        "GRAMMAR"     -> "Use ONLY grammar tokens: $constraint."
+        else          -> ""
+    }
+    val fullPrompt = if (hint.isNotBlank()) "$hint\n\n$prompt" else prompt
+    val part   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = fullPrompt }
+    val result = withTimeoutOrNull(30_000L) {
+        engine.runCompletion(listOf(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())), exec)
+    }
+    return result?.text?.trim() ?: "__TIMEOUT__"
+}
+
+private suspend fun inferMultiTurn(
+    sample: EdgeMMSample,
+    engine: LiteRtLmChatCompletion,
+    exec: ExecutionSettings,
+): String {
+    val turns    = sample.turns ?: return inferText(sample, engine, exec)
+    val evalTurn = sample.eval_turn ?: turns.size
+    val history  = mutableListOf<ChatMessage>()
+    var last     = ""
+
+    for (turn in turns.sortedBy { it.turn }) {
+        when (turn.role) {
+            "system" -> {
+                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
+                history.add(ChatMessage(ChatRole.SYSTEM, listOf(p), emptyList(), emptyMap()))
+            }
+            "user" -> {
+                val p      = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content }
+                history.add(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
+                val result = withTimeoutOrNull(30_000L) { engine.runCompletion(history.toList(), exec) }
+                last       = result?.text?.trim() ?: "__TIMEOUT__"
+                val ap     = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = last }
+                history.add(ChatMessage(ChatRole.ASSISTANT, listOf(ap), emptyList(), emptyMap()))
+                if (turn.turn == evalTurn) return last
+            }
+        }
+    }
+    return last
+}
+
+private suspend fun inferToolCall(
+    sample: EdgeMMSample,
+    engine: LiteRtLmChatCompletion,
+): String {
+    val tools = toScreenToolDefs(sample.tools ?: emptyList())
+    val exec  = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, tools)
+
+    val history: List<ChatMessage> = if (sample.turns != null) {
+        val evalTurn = sample.eval_turn ?: sample.turns.size
+        sample.turns.sortedBy { it.turn }
+            .filter { it.turn <= evalTurn }
+            .map { turn ->
+                val content = if (turn.role == "tool") "[Tool result]: ${turn.content ?: ""}" else (turn.content ?: "")
+                val role    = when (turn.role) {
+                    "system"    -> ChatRole.SYSTEM
+                    "assistant" -> ChatRole.ASSISTANT
+                    else        -> ChatRole.USER
+                }
+                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = content }
+                ChatMessage(role, listOf(p), emptyList(), emptyMap())
+            }
+    } else {
+        val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ""
+        val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        listOf(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
+    }
+
+    val result = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
+        ?: return "__TIMEOUT__"
+    if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
+        return result.text.trim()
+    }
+    return try {
+        val callsArr = JSONArray()
+        result.toolCalls.forEach { call ->
+            val fnObj = JSONObject()
+            fnObj.put("name", call.name)
+            fnObj.put("arguments", JSONObject(call.arguments.toMap()))
+            callsArr.put(JSONObject().apply { put("function", fnObj) })
+        }
+        JSONObject().apply { put("tool_calls", callsArr) }.toString()
+    } catch (e: Exception) {
+        result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: ""
+    }
+}
+
+private fun toScreenToolDefs(defs: List<EdgeMMToolDef>): List<ToolDefinition> =
+    defs.mapNotNull { d ->
+        val fn       = d.fn ?: return@mapNotNull null
+        val props    = fn.parameters?.properties ?: emptyMap()
+        val required = fn.parameters?.required?.toSet() ?: emptySet()
+        val params   = props.map { (pname, prop) ->
+            ToolParameter(
+                pname,
+                prop.description ?: "",
+                ToolParameterType.STRING,
+                pname in required,
+                prop.enumValues ?: emptyList(),
+            )
+        }
+        ToolDefinition(fn.name ?: "", fn.description ?: "", params)
+    }

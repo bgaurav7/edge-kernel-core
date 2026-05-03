@@ -57,3 +57,6 @@ external/
 
 # Third party dependencies
 third_party/
+
+# Downloaded datasets
+samples/shared/datasets/edgemmeval/

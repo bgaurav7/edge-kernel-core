@@ -70,6 +70,7 @@ help:
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make setup-deps [ai [litertlm]] download dependency groups (scalable scoped setup)"
 	@echo "  make download-model      download Hugging Face model files into third_party/models/<model-dir>"
+	@echo "  make download-dataset    download EdgeMMEval benchmark dataset via scripts/download_edgemmeval.py"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -276,7 +277,7 @@ _platform-ios:
 		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DCK_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
-.PHONY: setup-deps ai download-model _warn-model-missing
+.PHONY: setup-deps ai download-model download-dataset _warn-model-missing
 ai:
 	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
 	  printf '%s\n' "Use: make setup-deps ai [litertlm]" >&2; exit 1; fi
@@ -295,6 +296,9 @@ setup-deps:
 
 download-model:
 	@MODEL_REPO="$(MODEL_REPO)" MODEL_FILES="$(MODEL_FILES)" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" MODEL_DIR_NAME="$(MODEL_DIR_NAME)" bash scripts/download-model.sh
+
+download-dataset:
+	@"$(VENV_PY)" scripts/download_edgemmeval.py
 
 _warn-model-missing:
 	@set -e; \

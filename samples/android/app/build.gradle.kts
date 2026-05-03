@@ -40,7 +40,7 @@ android {
     defaultConfig {
         val cortexKernelVersion = cortexKernelVersion()
         applicationId = "com.cortexswarm.cortexkernel.bench"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = semverToAndroidVersionCode(cortexKernelVersion)
         versionName = cortexKernelVersion
