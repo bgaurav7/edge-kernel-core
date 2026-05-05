@@ -22,6 +22,7 @@ struct EdgeMMSample: Codable, Sendable {
     let reference_tool:     String?
     let reference_args:     [String: String]?
     let modalities_used:    [String]?
+    let scoring_mode:       String?
     let constraint_type:    String?
     let constraint:         String?
     let input_modality:     String?
@@ -32,8 +33,8 @@ struct EdgeMMSample: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case test_id, modality, file_name, prompt, reference, reference_variants,
              tags, concern, status, task, note, eval_turn, turns, tools,
-             reference_tool, reference_args, modalities_used, constraint_type,
-             constraint, input_modality, sample_rate, duration_s
+             reference_tool, reference_args, modalities_used, scoring_mode,
+             constraint_type, constraint, input_modality, sample_rate, duration_s
     }
 
     init(from decoder: Decoder) throws {
@@ -55,6 +56,7 @@ struct EdgeMMSample: Codable, Sendable {
         reference_tool     = try c.decodeIfPresent(String.self, forKey: .reference_tool)
         reference_args     = try c.decodeIfPresent([String: String].self, forKey: .reference_args)
         modalities_used    = try c.decodeIfPresent([String].self, forKey: .modalities_used)
+        scoring_mode       = try c.decodeIfPresent(String.self, forKey: .scoring_mode)
         constraint_type    = try c.decodeIfPresent(String.self, forKey: .constraint_type)
         constraint         = try c.decodeIfPresent(String.self, forKey: .constraint)
         input_modality     = try c.decodeIfPresent(String.self, forKey: .input_modality)

@@ -21,7 +21,7 @@ object EngineHolder {
                 else   -> LiteRtLmAccelerator.CPU
             }
             settings.waitTimeoutSeconds = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
             try {
                 LiteRtLmChatCompletion(path, settings)
             } catch (ex: Throwable) {
@@ -35,7 +35,7 @@ object EngineHolder {
                     val fallbackSettings = LiteRtLmSettings(path)
                     fallbackSettings.accelerator = LiteRtLmAccelerator.CPU
                     fallbackSettings.waitTimeoutSeconds = 120
-                    fallbackSettings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+                    fallbackSettings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
                     LiteRtLmChatCompletion(path, fallbackSettings)
                 } else {
                     throw ex
@@ -62,12 +62,12 @@ object EngineHolder {
         val key = "$path:vision"
         return engines.getOrPut(key) {
             val settings = LiteRtLmSettings(path)
-            settings.accelerator      = LiteRtLmAccelerator.AUTO
-            settings.enableVision     = true
-            settings.visionAccelerator = LiteRtLmAccelerator.GPU
-            settings.allowFallback    = true
-            settings.waitTimeoutSeconds = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+            settings.accelerator           = LiteRtLmAccelerator.AUTO
+            settings.enableVision          = true
+            settings.visionAccelerator     = LiteRtLmAccelerator.GPU
+            settings.allowFallback         = true
+            settings.waitTimeoutSeconds    = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }
@@ -77,13 +77,30 @@ object EngineHolder {
         val key = "$path:audio"
         return engines.getOrPut(key) {
             val settings = LiteRtLmSettings(path)
-            settings.accelerator      = LiteRtLmAccelerator.AUTO
-            settings.enableAudio      = true
-            settings.enableVision     = false
-            settings.audioAccelerator = LiteRtLmAccelerator.CPU
-            settings.allowFallback    = true
-            settings.waitTimeoutSeconds = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+            settings.accelerator           = LiteRtLmAccelerator.AUTO
+            settings.enableAudio           = true
+            settings.enableVision          = false
+            settings.audioAccelerator      = LiteRtLmAccelerator.CPU
+            settings.allowFallback         = true
+            settings.waitTimeoutSeconds    = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            LiteRtLmChatCompletion(path, settings)
+        }
+    }
+
+    @Synchronized
+    fun loadForVisionAndAudio(path: String): LiteRtLmChatCompletion {
+        val key = "$path:vision+audio"
+        return engines.getOrPut(key) {
+            val settings = LiteRtLmSettings(path)
+            settings.accelerator           = LiteRtLmAccelerator.AUTO
+            settings.enableVision          = true
+            settings.enableAudio           = true
+            settings.visionAccelerator     = LiteRtLmAccelerator.GPU
+            settings.audioAccelerator      = LiteRtLmAccelerator.CPU
+            settings.allowFallback         = true
+            settings.waitTimeoutSeconds    = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }

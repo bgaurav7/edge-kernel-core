@@ -177,8 +177,8 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
             case "text":              return try await inferText(sample, engine: engine, exec: exec)
             case "structured_output": return try await inferStructured(sample, engine: engine, exec: exec)
             case "tool_call":         return await inferToolCall(sample, engine: engine)
-            case "multiturn":         return try await inferMultiTurn(sample, engine: engine, exec: exec)
-            case "combination":       return try await inferMultiTurn(sample, engine: engine, exec: exec)
+            case "multiturn":         return try await inferMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
+            case "combination":       return try await inferMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
             case "image":             return await inferImage(sample, modelPath: modelPath, exec: exec)
             case "audio":             return await inferAudio(sample, modelPath: modelPath, exec: exec)
             default:                  return try await inferText(sample, engine: engine, exec: exec)
@@ -361,51 +361,80 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
     private func inferMultiTurn(
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
-        exec: ExecutionSettings
+        exec: ExecutionSettings,
+        modelPath: String
     ) async throws -> String {
         guard let turns = sample.turns else { return try await inferText(sample, engine: engine, exec: exec) }
         let evalTurn = sample.eval_turn ?? turns.count
-        // Store history as Sendable tuples — ChatMessage is built inside the task (SE-0414)
-        var history: [(role: String, content: String)] = []
+
+        let multiEngine: LiteRtLmChatCompletion
+        if sample.needsImage && sample.needsAudio {
+            multiEngine = EngineHolder.shared.loadForVisionAndAudio(path: modelPath)
+        } else if sample.needsImage {
+            multiEngine = EngineHolder.shared.loadForVision(path: modelPath)
+        } else if sample.needsAudio {
+            multiEngine = EngineHolder.shared.loadForAudio(path: modelPath)
+        } else {
+            multiEngine = engine
+        }
+
+        // RichTurn is Sendable — ChatMessage built inside the task (SE-0414)
+        typealias RichTurn = (role: String, content: String, mediaPath: String?, mediaType: String?)
+        var history: [RichTurn] = []
         var last = ""
 
         for turn in turns.sorted(by: { $0.turn < $1.turn }) {
             switch turn.role {
             case "system":
-                history.append((role: "system", content: turn.content ?? ""))
+                history.append((role: "system", content: turn.content ?? "", mediaPath: nil, mediaType: nil))
             case "user":
-                history.append((role: "user", content: turn.content ?? ""))
-                last = await inferHistory(history, engine: engine, exec: exec)
-                history.append((role: "assistant", content: last))
-                if turn.turn == evalTurn { return last }
+                let mediaPath = turn.media.map { Bundle.main.bundlePath + "/datasets/edgemmeval/" + $0 }
+                history.append((role: "user", content: turn.content ?? "", mediaPath: mediaPath, mediaType: turn.media_type))
+                if turn.turn == evalTurn {
+                    last = await inferRichHistory(history, engine: multiEngine, exec: exec)
+                    return last
+                }
+            case "assistant":
+                if turn.content == "__PLACEHOLDER__" {
+                    last = await inferRichHistory(history, engine: multiEngine, exec: exec)
+                    history.append((role: "assistant", content: last, mediaPath: nil, mediaType: nil))
+                } else {
+                    history.append((role: "assistant", content: turn.content ?? "", mediaPath: nil, mediaType: nil))
+                }
+            case "tool":
+                history.append((role: "user", content: "[Tool result]: \(turn.content ?? "")", mediaPath: nil, mediaType: nil))
             default: break
             }
         }
         return last
     }
 
-    // history as Sendable [(role,content)] tuples — ChatMessage rebuilt inside the task (SE-0414)
-    private func inferHistory(
-        _ history: [(role: String, content: String)],
+    // Builds ChatMessage list with optional media inside the task to satisfy SE-0414
+    private func inferRichHistory(
+        _ history: [(role: String, content: String, mediaPath: String?, mediaType: String?)],
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
     ) async -> String {
         await withTaskGroup(of: String?.self) { group in
             group.addTask {
                 let msgs = history.map { entry -> ChatMessage in
-                    let part = ContentPart(type: .text, text: entry.content, metadata: [:])
+                    var parts: [ContentPart] = [ContentPart(type: .text, text: entry.content, metadata: [:])]
+                    if let mp = entry.mediaPath, FileManager.default.fileExists(atPath: mp) {
+                        switch entry.mediaType {
+                        case "image": parts.append(ContentPart(type: .image, imageUrl: mp, metadata: [:]))
+                        case "audio": parts.append(ContentPart(type: .audio, audioUrl: mp, metadata: [:]))
+                        default: break
+                        }
+                    }
                     let role: ChatRole = entry.role == "system"    ? .system
                                        : entry.role == "assistant" ? .assistant
                                        : .user
-                    return ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:])
+                    return ChatMessage(role: role, parts: parts, toolResults: [], metadata: [:])
                 }
                 return engine.runCompletion(history: msgs, settings: exec).text
                     .trimmingCharacters(in: .whitespacesAndNewlines)
             }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: kSampleTimeout)
-                return nil
-            }
+            group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeout); return nil }
             let first = await group.next()!
             group.cancelAll()
             return first ?? "__TIMEOUT__"
@@ -461,7 +490,7 @@ struct EdgeMMEvalScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("EdgeMMEval").font(.headline)
-                Text(config.model).font(.caption).foregroundStyle(.secondary)
+                Text("\(config.model) · \(config.backend.uppercased())").font(.caption).foregroundStyle(.secondary)
 
                 Divider()
 

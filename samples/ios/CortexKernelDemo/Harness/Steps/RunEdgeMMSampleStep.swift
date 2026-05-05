@@ -52,8 +52,8 @@ struct RunEdgeMMSampleStep: FlowStep {
                     case "text":              output = try await runText(sample, engine: engine, exec: exec)
                     case "structured_output": output = try await runStructuredOutput(sample, engine: engine, exec: exec)
                     case "tool_call":         output = await runToolCall(sample, engine: engine)
-                    case "multiturn":         output = try await runMultiTurn(sample, engine: engine, exec: exec)
-                    case "combination":       output = try await runMultiTurn(sample, engine: engine, exec: exec)
+                    case "multiturn":         output = try await runMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
+                    case "combination":       output = try await runMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
                     case "image":
                         output = await runImage(sample, modelPath: modelPath)
                         if output.hasPrefix("__SKIP_") { skipped = true; skipReason = String(output.dropFirst(7)) }
@@ -292,33 +292,102 @@ struct RunEdgeMMSampleStep: FlowStep {
         return await inference(prompt: fullPrompt, engine: engine, exec: exec)
     }
 
+    // RichTurn — Sendable tuple carrying optional media path for multi-turn samples (SE-0414)
+    private typealias RichTurn = (role: String, content: String, mediaPath: String?, mediaType: String?)
+
     private func runMultiTurn(
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
-        exec: ExecutionSettings
+        exec: ExecutionSettings,
+        modelPath: String
     ) async throws -> String {
         guard let turns = sample.turns else {
             return try await runText(sample, engine: engine, exec: exec)
         }
         let evalTurn = sample.eval_turn ?? turns.count
-        // Store history as Sendable tuples — ChatMessage is built inside the task (SE-0414)
-        var history: [(role: String, content: String)] = []
-        var last = ""
+
+        let multiEngine: LiteRtLmChatCompletion = {
+            if sample.needsImage && sample.needsAudio {
+                return EngineHolder.shared.loadForVisionAndAudio(path: modelPath)
+            } else if sample.needsImage {
+                return EngineHolder.shared.loadForVision(path: modelPath)
+            } else if sample.needsAudio {
+                return EngineHolder.shared.loadForAudio(path: modelPath)
+            }
+            return engine
+        }()
+
+        var history: [RichTurn] = []
 
         for turn in turns.sorted(by: { $0.turn < $1.turn }) {
             switch turn.role {
             case "system":
-                history.append((role: "system", content: turn.content ?? ""))
+                history.append((role: "system", content: turn.content ?? "", mediaPath: nil, mediaType: nil))
+
             case "user":
-                history.append((role: "user", content: turn.content ?? ""))
-                last = await inferenceWithHistory(history: history, engine: engine, exec: exec)
-                history.append((role: "assistant", content: last))
-                if turn.turn == evalTurn { return last }
+                let mediaPath: String? = turn.media.flatMap { m -> String? in
+                    guard !m.isEmpty else { return nil }
+                    return Bundle.main.bundlePath + "/datasets/edgemmeval/" + m
+                }
+                history.append((role: "user", content: turn.content ?? "",
+                                 mediaPath: mediaPath, mediaType: turn.media_type))
+                if turn.turn == evalTurn {
+                    return await inferenceWithRichHistory(history: history, engine: multiEngine, exec: exec)
+                }
+
+            case "assistant":
+                let response: String
+                if turn.content == "__PLACEHOLDER__" {
+                    response = await inferenceWithRichHistory(history: history, engine: multiEngine, exec: exec)
+                } else {
+                    response = turn.content ?? ""
+                }
+                history.append((role: "assistant", content: response, mediaPath: nil, mediaType: nil))
+
+            case "tool":
+                history.append((role: "user", content: "[Tool result]: \(turn.content ?? "")",
+                                 mediaPath: nil, mediaType: nil))
+
             default:
                 break
             }
         }
-        return last
+
+        // evalTurn was never reached — run on accumulated history
+        return await inferenceWithRichHistory(history: history, engine: multiEngine, exec: exec)
+    }
+
+    private func inferenceWithRichHistory(
+        history: [RichTurn],
+        engine: LiteRtLmChatCompletion,
+        exec: ExecutionSettings
+    ) async -> String {
+        await withTaskGroup(of: String?.self) { group in
+            group.addTask {
+                let msgs = history.map { entry -> ChatMessage in
+                    var parts: [ContentPart] = [
+                        ContentPart(type: .text, text: entry.content, metadata: [:])
+                    ]
+                    if let path = entry.mediaPath, let mt = entry.mediaType {
+                        switch mt {
+                        case "image": parts.append(ContentPart(type: .image, imageUrl: path, metadata: [:]))
+                        case "audio": parts.append(ContentPart(type: .audio, audioUrl: path, metadata: [:]))
+                        default: break
+                        }
+                    }
+                    let role: ChatRole = entry.role == "system"    ? .system
+                                       : entry.role == "assistant" ? .assistant
+                                       : .user
+                    return ChatMessage(role: role, parts: parts, toolResults: [], metadata: [:])
+                }
+                return engine.runCompletion(history: msgs, settings: exec).text
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
+            let first = await group.next()!
+            group.cancelAll()
+            return first ?? "__TIMEOUT__"
+        }
     }
 
     // MARK: - Inference helpers

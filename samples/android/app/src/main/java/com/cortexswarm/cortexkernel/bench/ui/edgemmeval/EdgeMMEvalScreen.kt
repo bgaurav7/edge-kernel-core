@@ -35,10 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
@@ -145,18 +142,8 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
             val relativePath = config.model.takeIf { it != "default" }
                 ?: "litertlm/gemma-4-E2B-it.litertlm"
             val modelPath    = ModelPathResolver.resolve(app, relativePath)
-            val settings     = LiteRtLmSettings(modelPath)
-            settings.accelerator        = when (config.backend.lowercase()) {
-                "gpu"  -> LiteRtLmAccelerator.GPU
-                "npu"  -> LiteRtLmAccelerator.NPU
-                "auto" -> LiteRtLmAccelerator.AUTO
-                else   -> LiteRtLmAccelerator.CPU
-            }
-            settings.waitTimeoutSeconds = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
-
             val engine: LiteRtLmChatCompletion = try {
-                LiteRtLmChatCompletion(modelPath, settings)
+                EngineHolder.load(modelPath, config.backend)
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     errorMsg  = "Failed to load model: ${e.message}"
@@ -189,8 +176,8 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
                             "text"              -> inferText(sample, engine, exec)
                             "structured_output" -> inferStructured(sample, engine, exec)
                             "tool_call"         -> inferToolCall(sample, engine)
-                            "multiturn"         -> inferMultiTurn(sample, engine, exec)
-                            "combination"       -> inferMultiTurn(sample, engine, exec)
+                            "multiturn"         -> inferMultiTurn(sample, engine, exec, modelPath)
+                            "combination"       -> inferMultiTurn(sample, engine, exec, modelPath)
                             "image"             -> inferImage(sample, modelPath)
                             "audio"             -> inferAudio(sample, modelPath)
                             else               -> inferText(sample, engine, exec)
@@ -248,7 +235,7 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
     ) {
         Text("EdgeMMEval — $selectedModality", style = MaterialTheme.typography.titleMedium)
         Text(
-            config.model,
+            "${config.model} · ${config.backend.uppercase()}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -567,11 +554,19 @@ private suspend fun inferMultiTurn(
     sample: EdgeMMSample,
     engine: LiteRtLmChatCompletion,
     exec: ExecutionSettings,
+    modelPath: String,
 ): String {
     val turns    = sample.turns ?: return inferText(sample, engine, exec)
     val evalTurn = sample.eval_turn ?: turns.size
-    val history  = mutableListOf<ChatMessage>()
-    var last     = ""
+
+    val multiEngine = when {
+        sample.needsImage && sample.needsAudio -> EngineHolder.loadForVisionAndAudio(modelPath)
+        sample.needsImage                      -> EngineHolder.loadForVision(modelPath)
+        sample.needsAudio                      -> EngineHolder.loadForAudio(modelPath)
+        else                                   -> engine
+    }
+
+    val history = mutableListOf<ChatMessage>()
 
     for (turn in turns.sortedBy { it.turn }) {
         when (turn.role) {
@@ -580,17 +575,48 @@ private suspend fun inferMultiTurn(
                 history.add(ChatMessage(ChatRole.SYSTEM, listOf(p), emptyList(), emptyMap()))
             }
             "user" -> {
-                val p      = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content }
+                history.add(ChatMessage(ChatRole.USER, buildScreenTurnParts(turn), emptyList(), emptyMap()))
+                if (turn.turn == evalTurn) {
+                    val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
+                    return result?.text?.trim() ?: "__TIMEOUT__"
+                }
+            }
+            "assistant" -> {
+                val response = if (turn.content == "__PLACEHOLDER__") {
+                    val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
+                    result?.text?.trim() ?: "__TIMEOUT__"
+                } else {
+                    turn.content ?: ""
+                }
+                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = response }
+                history.add(ChatMessage(ChatRole.ASSISTANT, listOf(p), emptyList(), emptyMap()))
+            }
+            "tool" -> {
+                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also {
+                    it.text = "[Tool result]: ${turn.content ?: ""}"
+                }
                 history.add(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
-                val result = withTimeoutOrNull(30_000L) { engine.runCompletion(history.toList(), exec) }
-                last       = result?.text?.trim() ?: "__TIMEOUT__"
-                val ap     = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = last }
-                history.add(ChatMessage(ChatRole.ASSISTANT, listOf(ap), emptyList(), emptyMap()))
-                if (turn.turn == evalTurn) return last
             }
         }
     }
-    return last
+    val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
+    return result?.text?.trim() ?: "__TIMEOUT__"
+}
+
+private fun buildScreenTurnParts(turn: EdgeMMTurn): List<ContentPart> {
+    val parts = mutableListOf<ContentPart>()
+    parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" })
+    val media = turn.media?.takeIf { it.isNotBlank() } ?: return parts
+    return try {
+        val bytes = AppContextHolder.app.assets.open("datasets/edgemmeval/$media").use { it.readBytes() }
+        when (turn.media_type) {
+            "image" -> parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
+            "audio" -> parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+        }
+        parts
+    } catch (e: Exception) {
+        parts
+    }
 }
 
 private suspend fun inferToolCall(

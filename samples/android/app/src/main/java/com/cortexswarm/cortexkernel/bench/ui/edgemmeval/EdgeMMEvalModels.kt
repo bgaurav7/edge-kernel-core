@@ -22,6 +22,7 @@ data class EdgeMMSample(
     val reference_tool:     String?              = null,
     val reference_args:     Map<String, String>? = null,
     val modalities_used:    List<String>?        = null,
+    val scoring_mode:       String?              = null,
     val constraint_type:    String?              = null,
     val constraint:         String?              = null,
     val input_modality:     String?              = null,

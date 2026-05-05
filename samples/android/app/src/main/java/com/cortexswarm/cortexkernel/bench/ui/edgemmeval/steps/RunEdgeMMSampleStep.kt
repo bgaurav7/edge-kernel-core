@@ -69,8 +69,8 @@ class RunEdgeMMSampleStep : FlowStep {
                         "text"              -> runText(sample, engine, exec)
                         "structured_output" -> runStructuredOutput(sample, engine, exec)
                         "tool_call"         -> runToolCall(sample, engine)
-                        "multiturn"         -> runMultiTurn(sample, engine, exec)
-                        "combination"       -> runMultiTurn(sample, engine, exec)
+                        "multiturn"         -> runMultiTurn(sample, engine, exec, modelPath)
+                        "combination"       -> runMultiTurn(sample, engine, exec, modelPath)
                         "image" -> {
                             val out = runImage(sample, modelPath)
                             if (out.startsWith("__SKIP_")) { skipped = true; skipReason = out.removePrefix("__SKIP_") }
@@ -166,31 +166,71 @@ class RunEdgeMMSampleStep : FlowStep {
         sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
+        modelPath: String,
     ): String {
         val turns    = sample.turns ?: return runText(sample, engine, exec)
         val evalTurn = sample.eval_turn ?: turns.size
 
-        val history      = mutableListOf<ChatMessage>()
-        var lastResponse = ""
+        val multiEngine: LiteRtLmChatCompletion = when {
+            sample.needsImage && sample.needsAudio -> EngineHolder.loadForVisionAndAudio(modelPath)
+            sample.needsImage                      -> EngineHolder.loadForVision(modelPath)
+            sample.needsAudio                      -> EngineHolder.loadForAudio(modelPath)
+            else                                   -> engine
+        }
+
+        val history = mutableListOf<ChatMessage>()
 
         for (turn in turns.sortedBy { it.turn }) {
             when (turn.role) {
                 "system" -> {
-                    val sysPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
-                    history.add(ChatMessage(ChatRole.SYSTEM, listOf(sysPart), emptyList(), emptyMap()))
+                    val part = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
+                    history.add(ChatMessage(ChatRole.SYSTEM, listOf(part), emptyList(), emptyMap()))
                 }
                 "user" -> {
-                    val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
-                    history.add(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
-                    val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history.toList(), exec) }
-                    lastResponse = result?.text?.trim() ?: "__TIMEOUT__"
-                    val asstPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = lastResponse }
-                    history.add(ChatMessage(ChatRole.ASSISTANT, listOf(asstPart), emptyList(), emptyMap()))
-                    if (turn.turn == evalTurn) return lastResponse
+                    history.add(ChatMessage(ChatRole.USER, buildTurnParts(turn), emptyList(), emptyMap()))
+                    if (turn.turn == evalTurn) {
+                        val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
+                        return result?.text?.trim() ?: "__TIMEOUT__"
+                    }
+                }
+                "assistant" -> {
+                    val response: String = if (turn.content == "__PLACEHOLDER__") {
+                        val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
+                        result?.text?.trim() ?: "__TIMEOUT__"
+                    } else {
+                        turn.content ?: ""
+                    }
+                    val part = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = response }
+                    history.add(ChatMessage(ChatRole.ASSISTANT, listOf(part), emptyList(), emptyMap()))
+                }
+                "tool" -> {
+                    val part = ContentPart(ContentPartType.TEXT, emptyMap()).also {
+                        it.text = "[Tool result]: ${turn.content ?: ""}"
+                    }
+                    history.add(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap()))
                 }
             }
         }
-        return lastResponse
+
+        // evalTurn was never reached — run inference on accumulated history
+        val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
+        return result?.text?.trim() ?: "__TIMEOUT__"
+    }
+
+    private fun buildTurnParts(turn: EdgeMMTurn): List<ContentPart> {
+        val parts = mutableListOf<ContentPart>()
+        parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" })
+        val media = turn.media?.takeIf { it.isNotBlank() } ?: return parts
+        return try {
+            val bytes = AppContextHolder.app.assets.open("datasets/edgemmeval/$media").use { it.readBytes() }
+            when (turn.media_type) {
+                "image" -> parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
+                "audio" -> parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+            }
+            parts
+        } catch (e: Exception) {
+            parts // media not found — continue with text only
+        }
     }
 
     private suspend fun runImage(sample: EdgeMMSample, modelPath: String): String {

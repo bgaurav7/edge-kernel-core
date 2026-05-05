@@ -35,7 +35,7 @@ final class EngineHolder: @unchecked Sendable {
             waitTimeoutSeconds:    120,
             maxBatchSize:          1,
             normalizeEmbeddings:   true,
-            historyOverflowPolicy: .stop
+            historyOverflowPolicy: .rollingWindow
         )
         let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
 
@@ -70,7 +70,7 @@ final class EngineHolder: @unchecked Sendable {
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
                 maxBatchSize: 1, normalizeEmbeddings: true,
-                historyOverflowPolicy: .stop))
+                historyOverflowPolicy: .rollingWindow))
         }
     }
 
@@ -82,7 +82,19 @@ final class EngineHolder: @unchecked Sendable {
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
                 maxBatchSize: 1, normalizeEmbeddings: true,
-                historyOverflowPolicy: .stop))
+                historyOverflowPolicy: .rollingWindow))
+        }
+    }
+
+    func loadForVisionAndAudio(path: String) -> LiteRtLmChatCompletion {
+        cacheEngine(key: "\(path):vision+audio") {
+            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: .auto, numThreads: 4,
+                enableVision: true, enableAudio: true,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: true, waitTimeoutSeconds: 120,
+                maxBatchSize: 1, normalizeEmbeddings: true,
+                historyOverflowPolicy: .rollingWindow))
         }
     }
 
