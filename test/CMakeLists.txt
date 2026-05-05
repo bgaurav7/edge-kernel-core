@@ -65,6 +65,8 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmMultimodalMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTextGenerationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ConnectorFactoryTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
@@ -185,4 +187,60 @@ if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
                                                               -fprofile-arcs -ftest-coverage)
   target_link_options(CortexKernelIntegrationTests PRIVATE -fprofile-arcs
                                                            -ftest-coverage)
+endif()
+
+# ---- EdgeMMEval quality benchmark — separate from unit/integration tests ----
+# Run with: make test-edgemmeval
+
+if(CK_WITH_LITERTLM)
+  add_executable(CortexKernelEdgeMMEvalTests
+    edgemmeval/main.cpp
+    edgemmeval/EdgeMMEvalTest.cpp
+    "${CMAKE_CURRENT_LIST_DIR}/../third_party/litert_lm/LiteRT-LM-0.10.2/c/litert_lm_logging.cc")
+
+  target_include_directories(CortexKernelEdgeMMEvalTests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/testutil
+    ${CMAKE_CURRENT_SOURCE_DIR}/edgemmeval
+    "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm")
+
+  target_link_libraries(CortexKernelEdgeMMEvalTests
+    PRIVATE
+    doctest::doctest
+    ${_CK_TEST_LIBS}
+    litert_lm)
+
+  target_compile_definitions(CortexKernelEdgeMMEvalTests PRIVATE CK_WITH_LITERTLM=1)
+  set_target_properties(CortexKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 17)
+
+  if(NOT TEST_INSTALLED_VERSION)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE
+        -Wall -Wpedantic -Wextra -Werror
+        -Wno-unused-parameter
+        -Wno-sign-compare
+        -Wno-c++20-designator
+        -Wno-old-style-cast)
+    elseif(MSVC)
+      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE /W4 /WX)
+      target_compile_definitions(CortexKernelEdgeMMEvalTests
+                                 PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
+    endif()
+  endif()
+
+  # UBSan only — ASan excluded (same reason as other test targets)
+  if(ENABLE_SANITIZERS AND NOT TEST_INSTALLED_VERSION)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE
+                             -fsanitize=undefined -fno-omit-frame-pointer -g)
+      target_link_options(CortexKernelEdgeMMEvalTests PRIVATE -fsanitize=undefined)
+    endif()
+  endif()
+
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME EdgeMMEvalTests
+      COMMAND CortexKernelEdgeMMEvalTests
+      WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    set_tests_properties(EdgeMMEvalTests PROPERTIES LABELS "edgemmeval")
+  endif()
 endif()

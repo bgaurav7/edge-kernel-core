@@ -80,6 +80,7 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
     val streamingText by vm.streamingText.observeAsState(null)
+    val truncationNotice by vm.truncationNotice.observeAsState(null)
     var input by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     val context = LocalContext.current
@@ -174,6 +175,15 @@ fun ChatScreen(modifier: Modifier = Modifier) {
             )
 
             Spacer(Modifier.height(8.dp))
+
+            truncationNotice?.let { notice ->
+                Text(
+                    text = notice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
 
             // Thumbnail preview with dismiss button.
             inputThumbnail?.let { bmp ->

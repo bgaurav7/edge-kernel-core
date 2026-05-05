@@ -133,12 +133,9 @@ function(setup_litert_lm PLATFORM)
     set(_bazel_env "${CMAKE_COMMAND}" -E env)
   endif()
 
-  if(PLATFORM STREQUAL "MACOS" AND CK_LITERTLM_MACOS_METAL_GPU)
-    # Build the macOS GPU dylib alongside LiteRT-LM so Metal-backed delegate
-    # artifacts are present in the Bazel output tree used by this integration.
-    list(APPEND _bazel_targets "//tflite/delegates/gpu:tensorflow_lite_gpu_dylib")
-    message(STATUS "LiteRT-LM: enabling macOS GPU delegate artifact build")
-  endif()
+  # Note: the Metal GPU delegate (libLiteRtMetalAccelerator.dylib) is shipped as
+  # a prebuilt in prebuilt/macos_arm64/ and does NOT need to be built via Bazel.
+  # At runtime, DYLD_LIBRARY_PATH points to the prebuilt dir so dlopen finds it.
 
   list(APPEND _bazel_args ${_bazel_targets})
 

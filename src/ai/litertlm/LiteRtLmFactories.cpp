@@ -36,7 +36,9 @@ std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
           settings.vision_accelerator, settings.audio_accelerator,
           static_cast<int>(settings.wait_timeout_seconds),
           settings.allow_modality_fallback,
-          resolveProbeMultimodal(settings.probe_multimodal_on_init)}};
+          resolveProbeMultimodal(settings.probe_multimodal_on_init),
+          settings.history_overflow_policy,
+          static_cast<int>(settings.max_history_tokens)}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmChatCompletion>(config);
 }
 

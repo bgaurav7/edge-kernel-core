@@ -121,7 +121,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
     // Build a message with an image URL (file need not exist — we test validation path).
     core::ContentPart img_part(core::ContentPartType::IMAGE, {});
-    img_part.imageUrl = "/tmp/test_image.jpg";
+    img_part.image_url = "/tmp/test_image.jpg";
     core::ChatMessage img_msg(core::ChatRole::USER, {img_part}, {}, {});
 
     auto result = connector.run_completion({img_msg}, minimalExec());

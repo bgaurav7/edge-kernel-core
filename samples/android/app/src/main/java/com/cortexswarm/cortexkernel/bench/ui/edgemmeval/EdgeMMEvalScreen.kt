@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
@@ -152,6 +153,7 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
                 else   -> LiteRtLmAccelerator.CPU
             }
             settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
 
             val engine: LiteRtLmChatCompletion = try {
                 LiteRtLmChatCompletion(modelPath, settings)

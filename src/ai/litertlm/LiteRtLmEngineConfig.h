@@ -26,6 +26,12 @@ struct EngineConfig {
   // inference fails at runtime, e.g. Pixel 8 Pro / Tensor G3 without OpenCL).
   // Set false to skip probe and save ~200-500ms init time on known-good devices.
   bool probeMultimodalOnInit = true;
+  // KV cache overflow policy — applied before every SendMessage call.
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy
+      historyOverflowPolicy =
+          com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy::STOP;
+  // Maximum safe prefill tokens (0 = use LiteRtLmTokenEstimator::kSafePrefillBudget).
+  int maxHistoryTokens = 0;
 };
 
 }  // namespace cortexkernel::litertlm

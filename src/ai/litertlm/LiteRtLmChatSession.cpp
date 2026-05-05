@@ -113,9 +113,15 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   auto sc = buildSessionConfig(settings);
   auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
 
+  // Pre-fill only when there are actual preface messages (e.g. multiturn with
+  // media). With an empty preface, setting true causes the GPU template engine
+  // to lose the tools/extra_context by the time SendMessage is called, producing
+  // "Failed to apply template: undefined value" on GPU backends.
+  const bool prefillPreface = !preface.empty();
   auto builder = ::litert::lm::ConversationConfig::Builder()
                      .SetSessionConfig(sc)
-                     .SetPreface(preface_obj);
+                     .SetPreface(preface_obj)
+                     .SetPrefillPrefaceOnInit(prefillPreface);
   if (settings.constrained_decoding.has_value()) {
     builder.SetEnableConstrainedDecoding(true)
            .SetConstraintProviderConfig(::litert::lm::LlGuidanceConfig{});

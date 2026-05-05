@@ -3,6 +3,13 @@
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmUtils.h"
 
+#ifdef CK_LITERTLM_SHARED
+#include "c/litert_lm_logging.h"
+#if defined(__ANDROID__)
+#include <jni.h>
+#endif
+#endif
+
 #include "runtime/conversation/conversation.h"
 #include "runtime/engine/engine_factory.h"
 #include "runtime/engine/engine_settings.h"
@@ -714,5 +721,31 @@ bool LiteRtLmEnginePool::probeActuallyRan(const LiteRtLmEngineKey& key) const {
 }
 
 }  // namespace cortexkernel::litertlm
+
+// ─── Default log level for shared-library builds ─────────────────────────────
+// Suppress verbose LiteRT-LM initialisation output (jinja_prompt_template,
+// section listings, threadpool messages) on Android and iOS, where this library
+// is loaded as a shared library by the host application.
+//
+// Android: JNI_OnLoad fires when System.loadLibrary completes — before any
+// engine creation, so the level is set before the first noisy log line.
+//
+// iOS / other Apple (Xcode builds): __attribute__((constructor)) fires at
+// dynamic-library load time, providing the same guarantee.
+//
+// macOS cmake builds produce a static library.  The eval binary (and any other
+// binary that cares about log level) sets the level explicitly in its main().
+#ifdef CK_LITERTLM_SHARED
+#if defined(__ANDROID__)
+extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
+  litert_lm_set_min_log_level(2);  // ERROR — suppress INFO/WARNING by default
+  return JNI_VERSION_1_6;
+}
+#else
+__attribute__((constructor)) static void CortexKernelInitLiteRtLmLogLevel() {
+  litert_lm_set_min_log_level(2);  // ERROR — suppress INFO/WARNING by default
+}
+#endif
+#endif  // CK_LITERTLM_SHARED
 
 #endif  // CK_WITH_LITERTLM

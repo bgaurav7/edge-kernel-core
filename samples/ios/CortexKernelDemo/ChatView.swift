@@ -60,6 +60,12 @@ struct ChatView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                if let notice = viewModel.truncationNotice {
+                    Text(notice)
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                }
+
                 // Thumbnail preview with dismiss button.
                 if let img = selectedImage {
                     ZStack(alignment: .topTrailing) {

@@ -53,6 +53,15 @@ class LiteRtLmChatCompletion final
   validateMultimodalSupport(
       const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const;
 
+  // Applies the configured historyOverflowPolicy to history.
+  // On STOP: returns an error InferenceResult (caller must return it immediately).
+  // On TRUNCATE_MIDDLE/ROLLING_WINDOW: modifies history in-place and populates
+  // truncation_meta with keys to merge into the final InferenceResult.metadata.
+  // Returns nullopt when history is within budget (no action taken).
+  std::optional<com::cortexswarm::cortexkernel::core::InferenceResult> applyBudgetPolicy(
+      std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+      std::unordered_map<std::string, std::string>& truncation_meta) const;
+
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::shared_ptr<LiteRtLmChatSession> session_;
 #endif

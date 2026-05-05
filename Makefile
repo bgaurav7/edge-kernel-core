@@ -71,6 +71,8 @@ help:
 	@echo "  make setup-deps [ai [litertlm]] download dependency groups (scalable scoped setup)"
 	@echo "  make download-model      download Hugging Face model files into third_party/models/<model-dir>"
 	@echo "  make download-dataset    download EdgeMMEval benchmark dataset via scripts/download_edgemmeval.py"
+	@echo "  make eval               run EdgeMMEval on all backends"
+	@echo "  make eval <gpu|cpu|npu|auto>  run EdgeMMEval on a specific backend only"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -147,7 +149,7 @@ test: check-model
 	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
-	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target test
+	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval
 
 .PHONY: test-tsan
 # TSan and UBSan are mutually exclusive; ENABLE_SANITIZERS=OFF disables the UBSan block.
@@ -315,6 +317,74 @@ _warn-model-missing:
 	  echo "Build will continue, but model-backed runtime flows may fail until models are downloaded."; \
 	  echo "Run: make download-model"; \
 	fi
+
+# ── EdgeMMEval quality benchmark ─────────────────────────────────────────────
+EDGEMMEVAL_DIR := samples/shared/datasets/edgemmeval
+
+.PHONY: check-edgemmeval
+check-edgemmeval:
+	@if [ -f "$(EDGEMMEVAL_DIR)/metadata.jsonl" ]; then \
+	  echo "EdgeMMEval dataset found: $(EDGEMMEVAL_DIR)"; \
+	else \
+	  echo "EdgeMMEval dataset not found at $(EDGEMMEVAL_DIR)/metadata.jsonl"; \
+	  echo "Tests will skip gracefully — dataset is optional."; \
+	fi
+
+# Detect backend argument from MAKECMDGOALS: make eval [gpu|cpu|npu|auto]
+# gpu/cpu/npu/auto are declared as no-op phony targets so Make doesn't error.
+_EVAL_ACCEL :=
+ifneq ($(filter gpu,$(MAKECMDGOALS)),)
+  _EVAL_ACCEL := GPU
+else ifneq ($(filter npu,$(MAKECMDGOALS)),)
+  _EVAL_ACCEL := NPU
+else ifneq ($(filter cpu,$(MAKECMDGOALS)),)
+  _EVAL_ACCEL := CPU
+else ifneq ($(filter auto,$(MAKECMDGOALS)),)
+  _EVAL_ACCEL := AUTO
+endif
+# no argument → no filter (run all backends)
+
+# macOS Metal GPU: enable if on Darwin and the prebuilt accelerator dylib exists.
+_LITERT_PREBUILT_DIR := $(abspath third_party/litert_lm/LiteRT-LM-0.10.2/prebuilt/macos_arm64)
+ifeq ($(shell uname),Darwin)
+  _EVAL_METAL_GPU_FLAG := -DCK_LITERTLM_MACOS_METAL_GPU=ON
+  _EVAL_DYLD_PREFIX    := DYLD_LIBRARY_PATH="$(_LITERT_PREBUILT_DIR):$$DYLD_LIBRARY_PATH"
+else
+  _EVAL_METAL_GPU_FLAG :=
+  _EVAL_DYLD_PREFIX    :=
+endif
+
+.PHONY: gpu cpu npu auto
+gpu cpu npu auto: ;
+
+.PHONY: eval
+eval: check-model check-edgemmeval
+	cmake -S test -B build/test-edgemmeval \
+		-DCK_WITH_LITERTLM=ON \
+		$(_EVAL_METAL_GPU_FLAG) \
+		-DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
+	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-edgemmeval
+	cmake --build build/test-edgemmeval $(CMAKE_BUILD_PARALLEL)
+	@_failed=0; \
+	_accel="$(_EVAL_ACCEL)"; \
+	for mod in text image audio multiturn structured_output tool_call combination; do \
+		if [ -n "$$_accel" ]; then \
+			$(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) \
+				TF_CPP_MIN_LOG_LEVEL=3 \
+				build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
+				--test-case="*$${mod}*$${_accel}*" 2>/dev/null || _failed=1; \
+		else \
+			$(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) \
+				TF_CPP_MIN_LOG_LEVEL=3 \
+				build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
+				--test-case="*$${mod}*" 2>/dev/null || _failed=1; \
+		fi; \
+	done; \
+	exit $$_failed
+
+# Backwards-compatible alias
+.PHONY: test-edgemmeval
+test-edgemmeval: eval
 
 .PHONY: docs
 docs: install-deps

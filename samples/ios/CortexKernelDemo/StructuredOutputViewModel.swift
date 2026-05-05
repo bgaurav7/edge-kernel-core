@@ -250,7 +250,8 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
                 allowFallback: true,
                 waitTimeoutSeconds: 120,
                 maxBatchSize: 1,
-                normalizeEmbeddings: true
+                normalizeEmbeddings: true,
+                historyOverflowPolicy: .stop
             )
             let connector = LiteRtLmChatCompletion(modelId: path, settings: lmSettings)
 
@@ -302,7 +303,8 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
                 allowFallback: true,
                 waitTimeoutSeconds: 120,
                 maxBatchSize: 1,
-                normalizeEmbeddings: true
+                normalizeEmbeddings: true,
+                historyOverflowPolicy: .stop
             )
             let connector = LiteRtLmChatCompletion(modelId: path, settings: lmSettings)
 

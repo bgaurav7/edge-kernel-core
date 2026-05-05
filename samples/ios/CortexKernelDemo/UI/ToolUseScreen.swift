@@ -25,17 +25,18 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
             return
         }
         let settings = LiteRtLmSettings(
-            modelPath:           path,
-            accelerator:         .auto,
-            numThreads:          4,
-            enableVision:        false,
-            enableAudio:         false,
-            visionAccelerator:   .gpu,
-            audioAccelerator:    .cpu,
-            allowFallback:       true,
-            waitTimeoutSeconds:  120,
-            maxBatchSize:        1,
-            normalizeEmbeddings: true
+            modelPath:              path,
+            accelerator:            .auto,
+            numThreads:             4,
+            enableVision:           false,
+            enableAudio:            false,
+            visionAccelerator:      .gpu,
+            audioAccelerator:       .cpu,
+            allowFallback:          true,
+            waitTimeoutSeconds:     120,
+            maxBatchSize:           1,
+            normalizeEmbeddings:    true,
+            historyOverflowPolicy:  .rollingWindow
         )
         connector = LiteRtLmChatCompletion(modelId: path, settings: settings)
         setupSystem()

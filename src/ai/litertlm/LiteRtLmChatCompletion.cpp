@@ -2,13 +2,16 @@
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
+#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 
 #include <iostream>
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
+#include "LiteRtLmHistoryTruncator.h"
 #include "LiteRtLmMultimodalMapping.h"
+#include "LiteRtLmTokenEstimator.h"
 #endif
 
 namespace {
@@ -86,7 +89,18 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
   if (auto err = validateMultimodalSupport(history); err.has_value()) {
     return *err;
   }
-  return session_->run_completion(history, settings);
+
+  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> effective_history = history;
+  std::unordered_map<std::string, std::string> truncation_meta;
+  if (auto err = applyBudgetPolicy(effective_history, truncation_meta); err.has_value()) {
+    return *err;
+  }
+
+  auto result = session_->run_completion(effective_history, settings);
+  for (const auto& kv : truncation_meta) {
+    result.metadata[kv.first] = kv.second;
+  }
+  return result;
 #endif
 }
 
@@ -113,7 +127,25 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     listener->on_error(it != err->metadata.end() ? it->second : "multimodal validation failed");
     return;
   }
-  session_->run_completion_streaming(history, settings, listener);
+
+  std::vector<core::ChatMessage> effective_history = history;
+  std::unordered_map<std::string, std::string> truncation_meta;
+  if (auto err = applyBudgetPolicy(effective_history, truncation_meta); err.has_value()) {
+    auto it = err->metadata.find("error");
+    listener->on_error(it != err->metadata.end() ? it->second : "KV cache budget exceeded");
+    return;
+  }
+
+  // Surface truncation metadata as a header chunk before streaming starts.
+  if (!truncation_meta.empty()) {
+    core::StreamChunk header_chunk;
+    header_chunk.text = "";
+    header_chunk.index = 0;
+    header_chunk.metadata = truncation_meta;
+    listener->on_chunk(header_chunk);
+  }
+
+  session_->run_completion_streaming(effective_history, settings, listener);
 #endif
 }
 
@@ -163,6 +195,72 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::er
 }
 
 #ifdef CK_WITH_LITERTLM
+std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
+LiteRtLmChatCompletion::applyBudgetPolicy(
+    std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+    std::unordered_map<std::string, std::string>& truncation_meta) const {
+  namespace core = com::cortexswarm::cortexkernel::core;
+  using Policy =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy;
+
+  const int budget =
+      LiteRtLmTokenEstimator::effectiveBudget(config_.engineConfig.maxHistoryTokens);
+  const int estimated = LiteRtLmTokenEstimator::estimatePrefill(history);
+
+  if (estimated <= budget) return std::nullopt;
+
+  switch (config_.engineConfig.historyOverflowPolicy) {
+    case Policy::STOP: {
+      int image_turns = 0;
+      for (const auto& msg : history) {
+        if (LiteRtLmHistoryTruncator::containsImage(msg)) image_turns++;
+      }
+      std::string hint = "KV cache budget exceeded. ";
+      if (image_turns > 0) {
+        hint += std::to_string(image_turns) + " image(s) at " +
+                std::to_string(LiteRtLmTokenEstimator::kImageTokens) +
+                " tokens each = " +
+                std::to_string(image_turns * LiteRtLmTokenEstimator::kImageTokens) +
+                " tokens. ";
+      }
+      hint += "Reduce history length or set historyOverflowPolicy=TRUNCATE_MIDDLE.";
+
+      core::InferenceResult err;
+      err.finish_reason = core::FinishReason::OTHER;
+      err.metadata["error"] = "KV cache budget exceeded";
+      err.metadata["estimatedTokens"] = std::to_string(estimated);
+      err.metadata["budget"] = std::to_string(budget);
+      err.metadata["compiledWindow"] =
+          std::to_string(LiteRtLmTokenEstimator::kCompiledKvWindow);
+      err.metadata["hint"] = std::move(hint);
+      return err;
+    }
+
+    case Policy::TRUNCATE_MIDDLE: {
+      auto result = LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+      history = std::move(result.history);
+      truncation_meta["truncated"] = "true";
+      truncation_meta["droppedTurns"] = std::to_string(result.droppedTurns);
+      truncation_meta["tokensAfter"] = std::to_string(result.estimatedTokens);
+      truncation_meta["tokensBefore"] = std::to_string(estimated);
+      return std::nullopt;
+    }
+
+    case Policy::ROLLING_WINDOW: {
+      auto result = LiteRtLmHistoryTruncator::rollingWindow(history, budget);
+      history = std::move(result.history);
+      if (result.wasTruncated) {
+        truncation_meta["truncated"] = "true";
+        truncation_meta["droppedTurns"] = std::to_string(result.droppedTurns);
+        truncation_meta["tokensAfter"] = std::to_string(result.estimatedTokens);
+        truncation_meta["tokensBefore"] = std::to_string(estimated);
+      }
+      return std::nullopt;
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
 LiteRtLmChatCompletion::validateMultimodalSupport(
     const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const {

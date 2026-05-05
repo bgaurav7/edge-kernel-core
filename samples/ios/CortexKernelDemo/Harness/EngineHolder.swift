@@ -24,17 +24,18 @@ final class EngineHolder: @unchecked Sendable {
         }
 
         let settings = LiteRtLmSettings(
-            modelPath:           path,
-            accelerator:         accelerator,
-            numThreads:          4,
-            enableVision:        false,
-            enableAudio:         false,
-            visionAccelerator:   .gpu,
-            audioAccelerator:    .cpu,
-            allowFallback:       true,
-            waitTimeoutSeconds:  120,
-            maxBatchSize:        1,
-            normalizeEmbeddings: true
+            modelPath:             path,
+            accelerator:           accelerator,
+            numThreads:            4,
+            enableVision:          false,
+            enableAudio:           false,
+            visionAccelerator:     .gpu,
+            audioAccelerator:      .cpu,
+            allowFallback:         true,
+            waitTimeoutSeconds:    120,
+            maxBatchSize:          1,
+            normalizeEmbeddings:   true,
+            historyOverflowPolicy: .stop
         )
         let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
 
@@ -68,7 +69,8 @@ final class EngineHolder: @unchecked Sendable {
                 enableVision: true, enableAudio: false,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
-                maxBatchSize: 1, normalizeEmbeddings: true))
+                maxBatchSize: 1, normalizeEmbeddings: true,
+                historyOverflowPolicy: .stop))
         }
     }
 
@@ -79,7 +81,8 @@ final class EngineHolder: @unchecked Sendable {
                 enableVision: false, enableAudio: true,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
-                maxBatchSize: 1, normalizeEmbeddings: true))
+                maxBatchSize: 1, normalizeEmbeddings: true,
+                historyOverflowPolicy: .stop))
         }
     }
 

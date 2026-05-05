@@ -136,7 +136,8 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
                 allowFallback: true,
                 waitTimeoutSeconds: 120,
                 maxBatchSize: 1,
-                normalizeEmbeddings: true
+                normalizeEmbeddings: true,
+                historyOverflowPolicy: .stop
             )
             cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
         }

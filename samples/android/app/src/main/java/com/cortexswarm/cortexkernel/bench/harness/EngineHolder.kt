@@ -2,6 +2,7 @@ package com.cortexswarm.cortexkernel.bench.harness
 
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 
 object EngineHolder {
@@ -20,6 +21,7 @@ object EngineHolder {
                 else   -> LiteRtLmAccelerator.CPU
             }
             settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
             try {
                 LiteRtLmChatCompletion(path, settings)
             } catch (ex: Throwable) {
@@ -33,6 +35,7 @@ object EngineHolder {
                     val fallbackSettings = LiteRtLmSettings(path)
                     fallbackSettings.accelerator = LiteRtLmAccelerator.CPU
                     fallbackSettings.waitTimeoutSeconds = 120
+                    fallbackSettings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
                     LiteRtLmChatCompletion(path, fallbackSettings)
                 } else {
                     throw ex
@@ -64,6 +67,7 @@ object EngineHolder {
             settings.visionAccelerator = LiteRtLmAccelerator.GPU
             settings.allowFallback    = true
             settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
             LiteRtLmChatCompletion(path, settings)
         }
     }
@@ -79,6 +83,7 @@ object EngineHolder {
             settings.audioAccelerator = LiteRtLmAccelerator.CPU
             settings.allowFallback    = true
             settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
             LiteRtLmChatCompletion(path, settings)
         }
     }

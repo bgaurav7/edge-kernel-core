@@ -83,6 +83,7 @@ val syncLiteRtLmRuntimeDeps by tasks.registering(Sync::class) {
     val outRoot = layout.buildDirectory.dir("litert-jni-libs")
     into(outRoot)
 
+    // Constraint provider (required — built by Bazel during setup-deps)
     from(
         liteRtLmRoot.resolve(
             "bazel-out/arm64-v8a-opt/bin/_solib_arm64-v8a/" +
@@ -99,6 +100,26 @@ val syncLiteRtLmRuntimeDeps by tasks.registering(Sync::class) {
                 "libGemmaModelConstraintProvider.so",
         ),
     ) {
+        into("x86_64")
+    }
+
+    // GPU accelerator plugins (optional — present in prebuilt after setup-deps).
+    // LiteRT-LM's auto_registration.cc tries dlopen("libLiteRtGpuAccelerator.so")
+    // etc. at runtime; packaging them here makes them findable in the APK's
+    // extracted lib directory so dlopen succeeds on device.
+    val gpuLibs = listOf(
+        "libLiteRtGpuAccelerator.so",
+        "libLiteRtOpenClAccelerator.so",
+        "libLiteRtWebGpuAccelerator.so",
+        "libLiteRtTopKOpenClSampler.so",
+        "libLiteRtTopKWebGpuSampler.so",
+    )
+    from(liteRtLmRoot.resolve("prebuilt/android_arm64")) {
+        include(gpuLibs)
+        into("arm64-v8a")
+    }
+    from(liteRtLmRoot.resolve("prebuilt/android_x86_64")) {
+        include(gpuLibs)
         into("x86_64")
     }
 

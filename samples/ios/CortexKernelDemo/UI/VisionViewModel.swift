@@ -93,7 +93,8 @@ final class VisionViewModel: ObservableObject {
                 allowFallback: true,
                 waitTimeoutSeconds: 120,
                 maxBatchSize: 1,
-                normalizeEmbeddings: true)
+                normalizeEmbeddings: true,
+                historyOverflowPolicy: .stop)
             cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
         }
         guard let connector = cachedConnector else {

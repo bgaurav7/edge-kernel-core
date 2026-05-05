@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
@@ -133,6 +134,7 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
                 settings.visionAccelerator = LiteRtLmAccelerator.GPU
                 settings.allowFallback = true
                 settings.waitTimeoutSeconds = 120
+                settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
                 LiteRtLmChatCompletion(modelPath, settings).also { cachedConnector = it }
             }
         }

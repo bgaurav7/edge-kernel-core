@@ -15,6 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
@@ -77,6 +78,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _streamingText = MutableLiveData<String?>(null)
     val streamingText: LiveData<String?> = _streamingText
 
+    private val _truncationNotice = MutableLiveData<String?>(null)
+    val truncationNotice: LiveData<String?> = _truncationNotice
+
     fun modelAbsolutePath(): String =
         File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
             .absolutePath
@@ -131,6 +135,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (!File(modelPath).isFile) { refreshModelStatus(); return }
 
         _isBusy.value = true
+        _truncationNotice.value = null
         _status.value = "Running on-device inference…"
 
         // Store text-only placeholder in history for image messages — same pattern as audio.
@@ -184,6 +189,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         val answer = result.text.ifEmpty { "(empty response)" }
                         displayLines.add(ChatLine("assistant", answer, iterMetrics))
                         chatHistory.add(makeTextMsg(ChatRole.ASSISTANT, answer))
+                        if (result.metadata["truncated"] == "true") {
+                            val dropped = result.metadata["droppedTurns"] ?: "?"
+                            _truncationNotice.postValue("Context trimmed: $dropped older turn(s) removed to fit model window.")
+                        }
                         done = true
                     } else {
                         val emptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
@@ -326,6 +335,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         settings.visionAccelerator = LiteRtLmAccelerator.GPU
         settings.allowFallback = true
         settings.waitTimeoutSeconds = 120
+        settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
         val created = LiteRtLmChatCompletion(modelPath, settings)
         modelPathRef.set(modelPath)
         connectorRef.set(created)
