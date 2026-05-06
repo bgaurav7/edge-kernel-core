@@ -31,7 +31,7 @@ final class EngineHolder: @unchecked Sendable {
             enableAudio:           false,
             visionAccelerator:     .gpu,
             audioAccelerator:      .cpu,
-            allowFallback:         true,
+            allowFallback:         backend.lowercased() == "auto",
             waitTimeoutSeconds:    120,
             maxBatchSize:          1,
             normalizeEmbeddings:   true,

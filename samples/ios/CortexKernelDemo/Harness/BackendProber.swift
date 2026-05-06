@@ -1,3 +1,5 @@
+@preconcurrency import CortexKernelAiLiteRtLm
+@preconcurrency import CortexKernelCore
 import Foundation
 
 struct BackendProbeResult: Sendable {
@@ -36,10 +38,25 @@ actor BackendProber {
 
         let result: BackendProbeResult
         do {
-            _ = EngineHolder.shared.load(path: path, backend: backend)
+            let engine = EngineHolder.shared.load(path: path, backend: backend)
+            // iOS init is non-throwing — run a 1-token inference to detect actual
+            // backend availability. If allowFallback is false and the hardware
+            // backend is unavailable, onError fires → runStreamingAsync throws.
+            let probe = ChatMessage(
+                role: .user,
+                parts: [ContentPart(type: .text, text: "Hi", metadata: [:])],
+                toolResults: [], metadata: [:]
+            )
+            let exec = ExecutionSettings(
+                temperature: 1.0, maxTokens: 1, topP: 1.0,
+                stopSequences: [], candidateCount: 1,
+                tools: [], toolChoice: nil, constrainedDecoding: nil
+            )
+            try await runStreamingAsync(engine: engine, history: [probe], settings: exec) { _ in }
             EngineHolder.shared.unload(key: key)
             result = BackendProbeResult(backend: backend, available: true)
         } catch {
+            EngineHolder.shared.unload(key: key)
             result = BackendProbeResult(backend: backend, available: false, error: error.localizedDescription)
         }
         cache[backend] = result

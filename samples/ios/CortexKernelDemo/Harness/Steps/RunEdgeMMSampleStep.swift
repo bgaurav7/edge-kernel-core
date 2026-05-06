@@ -4,6 +4,7 @@ import Foundation
 import QuartzCore
 
 private let kSampleTimeoutNs: UInt64 = 30_000_000_000  // 30 s
+private typealias InferOut = (text: String, promptTok: Int, completionTok: Int)
 
 struct RunEdgeMMSampleStep: FlowStep {
     let name = "connector.run_edgemm_sample"
@@ -37,6 +38,7 @@ struct RunEdgeMMSampleStep: FlowStep {
             var output     = ""
             var skipped    = false
             var skipReason: String? = nil
+            var inferOut: InferOut = (text: "", promptTok: 0, completionTok: 0)
 
             if sample.needsImage && !EngineHolder.shared.supportsVision() {
                 skipped    = true
@@ -49,23 +51,24 @@ struct RunEdgeMMSampleStep: FlowStep {
             if !skipped {
                 do {
                     switch sample.modality {
-                    case "text":              output = try await runText(sample, engine: engine, exec: exec)
-                    case "structured_output": output = try await runStructuredOutput(sample, engine: engine, exec: exec)
-                    case "tool_call":         output = await runToolCall(sample, engine: engine)
-                    case "multiturn":         output = try await runMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
-                    case "combination":       output = try await runMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
+                    case "text":              inferOut = try await runText(sample, engine: engine, exec: exec)
+                    case "structured_output": inferOut = try await runStructuredOutput(sample, engine: engine, exec: exec)
+                    case "tool_call":         inferOut = await runToolCall(sample, engine: engine)
+                    case "multiturn":         inferOut = try await runMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
+                    case "combination":       inferOut = try await runMultiTurn(sample, engine: engine, exec: exec, modelPath: modelPath)
                     case "image":
-                        output = await runImage(sample, modelPath: modelPath)
-                        if output.hasPrefix("__SKIP_") { skipped = true; skipReason = String(output.dropFirst(7)) }
+                        inferOut = await runImage(sample, modelPath: modelPath)
+                        if inferOut.text.hasPrefix("__SKIP_") { skipped = true; skipReason = String(inferOut.text.dropFirst(7)) }
                     case "audio":
-                        output = await runAudio(sample, modelPath: modelPath)
-                        if output.hasPrefix("__SKIP_") { skipped = true; skipReason = String(output.dropFirst(7)) }
+                        inferOut = await runAudio(sample, modelPath: modelPath)
+                        if inferOut.text.hasPrefix("__SKIP_") { skipped = true; skipReason = String(inferOut.text.dropFirst(7)) }
                     default:
-                        output = try await runText(sample, engine: engine, exec: exec)
+                        inferOut = try await runText(sample, engine: engine, exec: exec)
                     }
                 } catch {
-                    output = "__ERROR__: \(error.localizedDescription)"
+                    inferOut = (text: "__ERROR__: \(error.localizedDescription)", promptTok: 0, completionTok: 0)
                 }
+                output = inferOut.text
             }
 
             let durationMs = (CACurrentMediaTime() - t0) * 1_000
@@ -74,14 +77,16 @@ struct RunEdgeMMSampleStep: FlowStep {
                         : EdgeMMEvalScorer.score(sample, output: output)
 
             resultsList.append(EdgeMMResult(
-                sample:     sample,
-                output:     output,
-                score:      score,
-                passed:     passed,
-                metric:     metric,
-                durationMs: durationMs,
-                skipped:    skipped,
-                skipReason: skipReason
+                sample:           sample,
+                output:           output,
+                score:            score,
+                passed:           passed,
+                metric:           metric,
+                durationMs:       durationMs,
+                skipped:          skipped,
+                skipReason:       skipReason,
+                promptTokens:     skipped ? 0 : inferOut.promptTok,
+                completionTokens: skipped ? 0 : inferOut.completionTok
             ))
         }
 
@@ -101,23 +106,23 @@ struct RunEdgeMMSampleStep: FlowStep {
 
     // MARK: - Image / Audio runners
 
-    private func runImage(_ sample: EdgeMMSample, modelPath: String) async -> String {
-        guard !modelPath.isEmpty else { return "__SKIP_no_model_path" }
-        guard let fileName = sample.file_name, !fileName.isEmpty else { return "__SKIP_no_file_name" }
+    private func runImage(_ sample: EdgeMMSample, modelPath: String) async -> InferOut {
+        guard !modelPath.isEmpty else { return (text: "__SKIP_no_model_path", promptTok: 0, completionTok: 0) }
+        guard let fileName = sample.file_name, !fileName.isEmpty else { return (text: "__SKIP_no_file_name", promptTok: 0, completionTok: 0) }
         let filePath = Bundle.main.bundlePath + "/datasets/edgemmeval/" + fileName
         guard FileManager.default.fileExists(atPath: filePath) else {
-            return "__SKIP_image_not_found"
+            return (text: "__SKIP_image_not_found", promptTok: 0, completionTok: 0)
         }
         let engine = EngineHolder.shared.loadForVision(path: modelPath)
         let info   = engine.fetchModelInfo()
         guard info.attributes["visionAvailable"] == "true" else {
-            return "__SKIP_vision_not_available"
+            return (text: "__SKIP_vision_not_available", promptTok: 0, completionTok: 0)
         }
         let prompt = sample.prompt ?? "Describe this image."
         let exec = ExecutionSettings(
             temperature: 0.0, maxTokens: 512, topP: 1.0,
             stopSequences: [], candidateCount: 1, tools: [], toolChoice: nil, constrainedDecoding: nil)
-        return await withTaskGroup(of: String?.self) { group in
+        return await withTaskGroup(of: InferOut?.self) { group in
             group.addTask {
                 // Build history inside task — avoids SE-0414 region capture of non-Sendable [ChatMessage]
                 let parts: [ContentPart] = [
@@ -125,32 +130,34 @@ struct RunEdgeMMSampleStep: FlowStep {
                     ContentPart(type: .image, imageUrl: filePath, metadata: [:])
                 ]
                 let msg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
-                return engine.runCompletion(history: [msg], settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: [msg], settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
-    private func runAudio(_ sample: EdgeMMSample, modelPath: String) async -> String {
-        guard !modelPath.isEmpty else { return "__SKIP_no_model_path" }
-        guard let fileName = sample.file_name, !fileName.isEmpty else { return "__SKIP_no_file_name" }
+    private func runAudio(_ sample: EdgeMMSample, modelPath: String) async -> InferOut {
+        guard !modelPath.isEmpty else { return (text: "__SKIP_no_model_path", promptTok: 0, completionTok: 0) }
+        guard let fileName = sample.file_name, !fileName.isEmpty else { return (text: "__SKIP_no_file_name", promptTok: 0, completionTok: 0) }
         let filePath = Bundle.main.bundlePath + "/datasets/edgemmeval/" + fileName
         guard FileManager.default.fileExists(atPath: filePath) else {
-            return "__SKIP_audio_not_found"
+            return (text: "__SKIP_audio_not_found", promptTok: 0, completionTok: 0)
         }
         let engine = EngineHolder.shared.loadForAudio(path: modelPath)
         let info   = engine.fetchModelInfo()
         guard info.attributes["audioAvailable"] == "true" else {
-            return "__SKIP_audio_not_available"
+            return (text: "__SKIP_audio_not_available", promptTok: 0, completionTok: 0)
         }
         let exec = ExecutionSettings(
             temperature: 0.0, maxTokens: 512, topP: 1.0,
             stopSequences: [], candidateCount: 1, tools: [], toolChoice: nil, constrainedDecoding: nil)
-        return await withTaskGroup(of: String?.self) { group in
+        return await withTaskGroup(of: InferOut?.self) { group in
             group.addTask {
                 let prompt = sample.prompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 var parts: [ContentPart] = []
@@ -159,13 +166,15 @@ struct RunEdgeMMSampleStep: FlowStep {
                 }
                 parts.append(ContentPart(type: .audio, audioUrl: filePath, metadata: [:]))
                 let msg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
-                return engine.runCompletion(history: [msg], settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: [msg], settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -174,7 +183,7 @@ struct RunEdgeMMSampleStep: FlowStep {
     private func runToolCall(
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion
-    ) async -> String {
+    ) async -> InferOut {
         let tools = toolDefinitions(from: sample.tools ?? [])
         let exec  = ExecutionSettings(
             temperature:         0.0,
@@ -190,10 +199,10 @@ struct RunEdgeMMSampleStep: FlowStep {
         // Build history: multi-turn uses scripted turns, single-turn uses prompt
         // Validate early so we can return "" without entering the task group
         if sample.turns == nil {
-            guard let p = sample.prompt, !p.isEmpty else { return "" }
+            guard let p = sample.prompt, !p.isEmpty else { return (text: "", promptTok: 0, completionTok: 0) }
         }
 
-        return await withTaskGroup(of: String?.self) { group in
+        return await withTaskGroup(of: InferOut?.self) { group in
             group.addTask {
                 // Build msgs inside task — ChatMessage is non-Sendable (SE-0414)
                 let msgs: [ChatMessage]
@@ -216,8 +225,10 @@ struct RunEdgeMMSampleStep: FlowStep {
                     msgs = [ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])]
                 }
                 let result = engine.runCompletion(history: msgs, settings: exec)
+                let pt = Int(result.usage?.promptTokens ?? 0)
+                let ct = Int(result.usage?.completionTokens ?? 0)
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
-                    return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return (text: result.text.trimmingCharacters(in: .whitespacesAndNewlines), promptTok: pt, completionTok: ct)
                 }
                 var calls: [[String: Any]] = []
                 for call in result.toolCalls {
@@ -226,14 +237,15 @@ struct RunEdgeMMSampleStep: FlowStep {
                 }
                 guard let data = try? JSONSerialization.data(withJSONObject: ["tool_calls": calls] as [String: Any]),
                       let json = String(data: data, encoding: .utf8) else {
-                    return result.toolCalls.first.map { "__TOOL__:\($0.name)" } ?? ""
+                    let fallback = result.toolCalls.first.map { "__TOOL__:\($0.name)" } ?? ""
+                    return (text: fallback, promptTok: pt, completionTok: ct)
                 }
-                return json
+                return (text: json, promptTok: pt, completionTok: ct)
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -261,8 +273,8 @@ struct RunEdgeMMSampleStep: FlowStep {
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async throws -> String {
-        guard let prompt = sample.prompt, !prompt.isEmpty else { return "" }
+    ) async throws -> InferOut {
+        guard let prompt = sample.prompt, !prompt.isEmpty else { return (text: "", promptTok: 0, completionTok: 0) }
         return await inference(prompt: prompt, engine: engine, exec: exec)
     }
 
@@ -270,7 +282,7 @@ struct RunEdgeMMSampleStep: FlowStep {
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async throws -> String {
+    ) async throws -> InferOut {
         let prompt     = sample.prompt ?? ""
         let ct         = sample.constraint_type ?? ""
         let constraint = sample.constraint ?? ""
@@ -300,7 +312,7 @@ struct RunEdgeMMSampleStep: FlowStep {
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
         modelPath: String
-    ) async throws -> String {
+    ) async throws -> InferOut {
         guard let turns = sample.turns else {
             return try await runText(sample, engine: engine, exec: exec)
         }
@@ -338,7 +350,8 @@ struct RunEdgeMMSampleStep: FlowStep {
             case "assistant":
                 let response: String
                 if turn.content == "__PLACEHOLDER__" {
-                    response = await inferenceWithRichHistory(history: history, engine: multiEngine, exec: exec)
+                    // Intermediate inference — only text needed for history injection
+                    response = await inferenceWithRichHistory(history: history, engine: multiEngine, exec: exec).text
                 } else {
                     response = turn.content ?? ""
                 }
@@ -361,8 +374,8 @@ struct RunEdgeMMSampleStep: FlowStep {
         history: [RichTurn],
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async -> String {
-        await withTaskGroup(of: String?.self) { group in
+    ) async -> InferOut {
+        await withTaskGroup(of: InferOut?.self) { group in
             group.addTask {
                 let msgs = history.map { entry -> ChatMessage in
                     var parts: [ContentPart] = [
@@ -380,13 +393,15 @@ struct RunEdgeMMSampleStep: FlowStep {
                                        : .user
                     return ChatMessage(role: role, parts: parts, toolResults: [], metadata: [:])
                 }
-                return engine.runCompletion(history: msgs, settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: msgs, settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -396,7 +411,7 @@ struct RunEdgeMMSampleStep: FlowStep {
         prompt: String,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async -> String {
+    ) async -> InferOut {
         await inferenceWithHistory(history: [(role: "user", content: prompt)], engine: engine, exec: exec)
     }
 
@@ -405,8 +420,8 @@ struct RunEdgeMMSampleStep: FlowStep {
         history: [(role: String, content: String)],
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async -> String {
-        await withTaskGroup(of: String?.self) { group in
+    ) async -> InferOut {
+        await withTaskGroup(of: InferOut?.self) { group in
             group.addTask {
                 let msgs = history.map { entry -> ChatMessage in
                     let part = ContentPart(type: .text, text: entry.content, metadata: [:])
@@ -415,8 +430,10 @@ struct RunEdgeMMSampleStep: FlowStep {
                                        : .user
                     return ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:])
                 }
-                return engine.runCompletion(history: msgs, settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: msgs, settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask {
                 try? await Task.sleep(nanoseconds: kSampleTimeoutNs)
@@ -424,7 +441,7 @@ struct RunEdgeMMSampleStep: FlowStep {
             }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 

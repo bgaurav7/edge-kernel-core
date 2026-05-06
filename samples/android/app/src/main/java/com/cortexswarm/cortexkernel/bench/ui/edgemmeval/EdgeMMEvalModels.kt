@@ -85,22 +85,48 @@ data class EdgeMMTurn(
 )
 
 data class EdgeMMResult(
-    val sample:     EdgeMMSample,
-    val output:     String,
-    val score:      Double,
-    val passed:     Boolean,
-    val metric:     String,
-    val durationMs: Double,
-    val skipped:    Boolean = false,
-    val skipReason: String? = null,
-)
+    val sample:           EdgeMMSample,
+    val output:           String,
+    val score:            Double,
+    val passed:           Boolean,
+    val metric:           String,
+    val durationMs:       Double,
+    val skipped:          Boolean = false,
+    val skipReason:       String? = null,
+    val promptTokens:     Int     = 0,
+    val completionTokens: Int     = 0,
+) {
+    val failureMode: String? get() = when {
+        skipped                          -> null
+        output.startsWith("__ERROR__")   -> "error"
+        output.startsWith("__TIMEOUT__") -> "timeout"
+        else                             -> null
+    }
+
+    val tokensPerSec: Double get() {
+        val secs = durationMs / 1000.0
+        return if (completionTokens > 0 && secs > 0) completionTokens / secs else 0.0
+    }
+}
 
 data class EdgeMMModalityStats(
-    val modality: String,
-    val total:    Int,
-    val passed:   Int,
-    val skipped:  Int,
-    val avgScore: Double,
+    val modality:       String,
+    val total:          Int,
+    val passed:         Int,
+    val skipped:        Int,
+    val avgScore:       Double,
+    val avgLatencyMs:   Double = 0.0,
+    val p50LatencyMs:   Double = 0.0,
+    val p95LatencyMs:   Double = 0.0,
+    val errorCount:     Int    = 0,
+    val timeoutCount:   Int    = 0,
+    val avgLengthRatio: Double = 0.0,
+    val scoreStdDev:         Double = 0.0,
+    val medianScore:         Double = 0.0,
+    val nearMissCount:       Int    = 0,
+    val avgTokensPerSec:     Double = 0.0,
+    val avgCompletionTokens: Double = 0.0,
+    val avgPromptTokens:     Double = 0.0,
 ) {
     val passRate: Double get() =
         if (total - skipped > 0) passed.toDouble() / (total - skipped) else 0.0

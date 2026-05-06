@@ -22,25 +22,9 @@ object EngineHolder {
             }
             settings.waitTimeoutSeconds = 120
             settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
-            try {
-                LiteRtLmChatCompletion(path, settings)
-            } catch (ex: Throwable) {
-                val isCpu = settings.accelerator == LiteRtLmAccelerator.CPU
-                if (!isCpu) {
-                    android.util.Log.w(
-                        "CortexKernel",
-                        "Backend ${settings.accelerator} init failed: ${ex.message}. " +
-                        "Retrying with CPU."
-                    )
-                    val fallbackSettings = LiteRtLmSettings(path)
-                    fallbackSettings.accelerator = LiteRtLmAccelerator.CPU
-                    fallbackSettings.waitTimeoutSeconds = 120
-                    fallbackSettings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
-                    LiteRtLmChatCompletion(path, fallbackSettings)
-                } else {
-                    throw ex
-                }
-            }
+            // No silent fallback — if the requested backend is unavailable, let the
+            // exception propagate so callers (BackendProber, LoadModelStep) can report failure.
+            LiteRtLmChatCompletion(path, settings)
         }
     }
 

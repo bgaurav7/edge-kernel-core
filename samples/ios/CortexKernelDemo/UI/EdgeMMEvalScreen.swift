@@ -9,6 +9,7 @@ import SwiftUI
 // MARK: - ViewModel
 
 private let kSampleTimeout: UInt64 = 30_000_000_000  // 30 s
+private typealias ScreenInferOut = (text: String, promptTok: Int, completionTok: Int)
 
 final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
     @Published var isBusy:          Bool                              = false
@@ -119,8 +120,10 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                     skipReason = "audio_not_supported"
                 }
 
+                var inferOut: ScreenInferOut = (text: "", promptTok: 0, completionTok: 0)
                 if !skipped {
-                    output = await self.infer(sample: sample, engine: engine, exec: exec, modelPath: path)
+                    inferOut = await self.infer(sample: sample, engine: engine, exec: exec, modelPath: path)
+                    output = inferOut.text
                     if output.hasPrefix("__SKIP_") {
                         skipped    = true
                         skipReason = String(output.dropFirst(7))
@@ -134,14 +137,16 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                             : EdgeMMEvalScorer.score(sample, output: output)
 
                 let result = EdgeMMResult(
-                    sample:     sample,
-                    output:     output,
-                    score:      score,
-                    passed:     passed,
-                    metric:     metric,
-                    durationMs: durationMs,
-                    skipped:    skipped,
-                    skipReason: skipReason
+                    sample:           sample,
+                    output:           output,
+                    score:            score,
+                    passed:           passed,
+                    metric:           metric,
+                    durationMs:       durationMs,
+                    skipped:          skipped,
+                    skipReason:       skipReason,
+                    promptTokens:     skipped ? 0 : inferOut.promptTok,
+                    completionTokens: skipped ? 0 : inferOut.completionTok
                 )
                 allResults.append(result)
 
@@ -171,7 +176,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
         modelPath: String
-    ) async -> String {
+    ) async -> ScreenInferOut {
         do {
             switch sample.modality {
             case "text":              return try await inferText(sample, engine: engine, exec: exec)
@@ -184,7 +189,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
             default:                  return try await inferText(sample, engine: engine, exec: exec)
             }
         } catch {
-            return "__ERROR__: \(error.localizedDescription)"
+            return (text: "__ERROR__: \(error.localizedDescription)", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -192,16 +197,16 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         _ sample: EdgeMMSample,
         modelPath: String,
         exec: ExecutionSettings
-    ) async -> String {
-        guard !modelPath.isEmpty else { return "__SKIP_no_model_path" }
-        guard let fileName = sample.file_name, !fileName.isEmpty else { return "__SKIP_no_file_name" }
+    ) async -> ScreenInferOut {
+        guard !modelPath.isEmpty else { return (text: "__SKIP_no_model_path", promptTok: 0, completionTok: 0) }
+        guard let fileName = sample.file_name, !fileName.isEmpty else { return (text: "__SKIP_no_file_name", promptTok: 0, completionTok: 0) }
         let filePath = Bundle.main.bundlePath + "/datasets/edgemmeval/" + fileName
-        guard FileManager.default.fileExists(atPath: filePath) else { return "__SKIP_image_not_found" }
+        guard FileManager.default.fileExists(atPath: filePath) else { return (text: "__SKIP_image_not_found", promptTok: 0, completionTok: 0) }
         let engine = EngineHolder.shared.loadForVision(path: modelPath)
         let info   = engine.fetchModelInfo()
-        guard info.attributes["visionAvailable"] == "true" else { return "__SKIP_vision_not_available" }
+        guard info.attributes["visionAvailable"] == "true" else { return (text: "__SKIP_vision_not_available", promptTok: 0, completionTok: 0) }
         let prompt = sample.prompt ?? "Describe this image."
-        return await withTaskGroup(of: String?.self) { group in
+        return await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
                 // Build history inside task — avoids SE-0414 region capture of non-Sendable [ChatMessage]
                 let parts: [ContentPart] = [
@@ -209,13 +214,15 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                     ContentPart(type: .image, imageUrl: filePath, metadata: [:])
                 ]
                 let msg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
-                return engine.runCompletion(history: [msg], settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: [msg], settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeout); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -223,8 +230,8 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async throws -> String {
-        guard let prompt = sample.prompt, !prompt.isEmpty else { return "" }
+    ) async throws -> ScreenInferOut {
+        guard let prompt = sample.prompt, !prompt.isEmpty else { return (text: "", promptTok: 0, completionTok: 0) }
         return await inferPrompt(prompt, engine: engine, exec: exec)
     }
 
@@ -232,7 +239,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async throws -> String {
+    ) async throws -> ScreenInferOut {
         let prompt     = sample.prompt ?? ""
         let ct         = sample.constraint_type ?? ""
         let constraint = sample.constraint ?? ""
@@ -252,15 +259,15 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         _ sample: EdgeMMSample,
         modelPath: String,
         exec: ExecutionSettings
-    ) async -> String {
-        guard !modelPath.isEmpty else { return "__SKIP_no_model_path" }
-        guard let fileName = sample.file_name, !fileName.isEmpty else { return "__SKIP_no_file_name" }
+    ) async -> ScreenInferOut {
+        guard !modelPath.isEmpty else { return (text: "__SKIP_no_model_path", promptTok: 0, completionTok: 0) }
+        guard let fileName = sample.file_name, !fileName.isEmpty else { return (text: "__SKIP_no_file_name", promptTok: 0, completionTok: 0) }
         let filePath = Bundle.main.bundlePath + "/datasets/edgemmeval/" + fileName
-        guard FileManager.default.fileExists(atPath: filePath) else { return "__SKIP_audio_not_found" }
+        guard FileManager.default.fileExists(atPath: filePath) else { return (text: "__SKIP_audio_not_found", promptTok: 0, completionTok: 0) }
         let engine = EngineHolder.shared.loadForAudio(path: modelPath)
         let info   = engine.fetchModelInfo()
-        guard info.attributes["audioAvailable"] == "true" else { return "__SKIP_audio_not_available" }
-        return await withTaskGroup(of: String?.self) { group in
+        guard info.attributes["audioAvailable"] == "true" else { return (text: "__SKIP_audio_not_available", promptTok: 0, completionTok: 0) }
+        return await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
                 // Build inside task — avoids SE-0414 region capture of non-Sendable [ChatMessage]
                 let prompt = sample.prompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -270,20 +277,22 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 }
                 parts.append(ContentPart(type: .audio, audioUrl: filePath, metadata: [:]))
                 let msg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
-                return engine.runCompletion(history: [msg], settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: [msg], settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeout); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
     private func inferToolCall(
         _ sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion
-    ) async -> String {
+    ) async -> ScreenInferOut {
         let tools = toolDefinitions(from: sample.tools ?? [])
         let exec  = ExecutionSettings(
             temperature: 0.0, maxTokens: 512, topP: 1.0,
@@ -293,10 +302,10 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
 
         // Validate early so we can return "" without entering the task group
         if sample.turns == nil {
-            guard let p = sample.prompt, !p.isEmpty else { return "" }
+            guard let p = sample.prompt, !p.isEmpty else { return (text: "", promptTok: 0, completionTok: 0) }
         }
 
-        return await withTaskGroup(of: String?.self) { group in
+        return await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
                 // Build msgs inside task — ChatMessage is non-Sendable (SE-0414)
                 let msgs: [ChatMessage]
@@ -319,8 +328,10 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                     msgs = [ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])]
                 }
                 let result = engine.runCompletion(history: msgs, settings: exec)
+                let pt = Int(result.usage?.promptTokens ?? 0)
+                let ct = Int(result.usage?.completionTokens ?? 0)
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
-                    return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return (text: result.text.trimmingCharacters(in: .whitespacesAndNewlines), promptTok: pt, completionTok: ct)
                 }
                 var calls: [[String: Any]] = []
                 for call in result.toolCalls {
@@ -329,14 +340,15 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 }
                 guard let data = try? JSONSerialization.data(withJSONObject: ["tool_calls": calls] as [String: Any]),
                       let json = String(data: data, encoding: .utf8) else {
-                    return result.toolCalls.first.map { "__TOOL__:\($0.name)" } ?? ""
+                    let fallback = result.toolCalls.first.map { "__TOOL__:\($0.name)" } ?? ""
+                    return (text: fallback, promptTok: pt, completionTok: ct)
                 }
-                return json
+                return (text: json, promptTok: pt, completionTok: ct)
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeout); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -363,7 +375,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
         modelPath: String
-    ) async throws -> String {
+    ) async throws -> ScreenInferOut {
         guard let turns = sample.turns else { return try await inferText(sample, engine: engine, exec: exec) }
         let evalTurn = sample.eval_turn ?? turns.count
 
@@ -381,7 +393,6 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         // RichTurn is Sendable — ChatMessage built inside the task (SE-0414)
         typealias RichTurn = (role: String, content: String, mediaPath: String?, mediaType: String?)
         var history: [RichTurn] = []
-        var last = ""
 
         for turn in turns.sorted(by: { $0.turn < $1.turn }) {
             switch turn.role {
@@ -391,13 +402,13 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 let mediaPath = turn.media.map { Bundle.main.bundlePath + "/datasets/edgemmeval/" + $0 }
                 history.append((role: "user", content: turn.content ?? "", mediaPath: mediaPath, mediaType: turn.media_type))
                 if turn.turn == evalTurn {
-                    last = await inferRichHistory(history, engine: multiEngine, exec: exec)
-                    return last
+                    return await inferRichHistory(history, engine: multiEngine, exec: exec)
                 }
             case "assistant":
                 if turn.content == "__PLACEHOLDER__" {
-                    last = await inferRichHistory(history, engine: multiEngine, exec: exec)
-                    history.append((role: "assistant", content: last, mediaPath: nil, mediaType: nil))
+                    // Intermediate inference — only text needed for history injection
+                    let text = await inferRichHistory(history, engine: multiEngine, exec: exec).text
+                    history.append((role: "assistant", content: text, mediaPath: nil, mediaType: nil))
                 } else {
                     history.append((role: "assistant", content: turn.content ?? "", mediaPath: nil, mediaType: nil))
                 }
@@ -406,7 +417,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
             default: break
             }
         }
-        return last
+        return await inferRichHistory(history, engine: multiEngine, exec: exec)
     }
 
     // Builds ChatMessage list with optional media inside the task to satisfy SE-0414
@@ -414,8 +425,8 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         _ history: [(role: String, content: String, mediaPath: String?, mediaType: String?)],
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async -> String {
-        await withTaskGroup(of: String?.self) { group in
+    ) async -> ScreenInferOut {
+        await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
                 let msgs = history.map { entry -> ChatMessage in
                     var parts: [ContentPart] = [ContentPart(type: .text, text: entry.content, metadata: [:])]
@@ -431,13 +442,15 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                                        : .user
                     return ChatMessage(role: role, parts: parts, toolResults: [], metadata: [:])
                 }
-                return engine.runCompletion(history: msgs, settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: msgs, settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeout); return nil }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
@@ -445,14 +458,16 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         _ prompt: String,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings
-    ) async -> String {
-        await withTaskGroup(of: String?.self) { group in
+    ) async -> ScreenInferOut {
+        await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
                 // Build history inside task — avoids SE-0414 region capture of non-Sendable [ChatMessage]
                 let part = ContentPart(type: .text, text: prompt, metadata: [:])
                 let hist = [ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])]
-                return engine.runCompletion(history: hist, settings: exec).text
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let r = engine.runCompletion(history: hist, settings: exec)
+                return (text: r.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        promptTok: Int(r.usage?.promptTokens ?? 0),
+                        completionTok: Int(r.usage?.completionTokens ?? 0))
             }
             group.addTask {
                 try? await Task.sleep(nanoseconds: kSampleTimeout)
@@ -460,23 +475,75 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
             }
             let first = await group.next()!
             group.cancelAll()
-            return first ?? "__TIMEOUT__"
+            return first ?? (text: "__TIMEOUT__", promptTok: 0, completionTok: 0)
         }
     }
 
     private func computeStats(_ results: [EdgeMMResult]) -> [String: EdgeMMModalityStats] {
         Dictionary(grouping: results, by: { $0.sample.modality }).mapValues { rs in
-            let scored   = rs.filter { !$0.skipped }
-            let passed   = scored.filter { $0.passed }.count
-            let avgScore = scored.isEmpty ? 0.0 : scored.map { $0.score }.reduce(0, +) / Double(scored.count)
-            return EdgeMMModalityStats(
-                modality: rs[0].sample.modality,
-                total:    rs.count,
-                passed:   passed,
-                skipped:  rs.filter { $0.skipped }.count,
-                avgScore: avgScore
-            )
+            buildModalityStats(rs)
         }
+    }
+
+    private func buildModalityStats(_ rs: [EdgeMMResult]) -> EdgeMMModalityStats {
+        let scored   = rs.filter { !$0.skipped }
+        let passed   = scored.filter { $0.passed }.count
+        let avgScore = scored.isEmpty ? 0.0 : scored.map(\.score).reduce(0, +) / Double(scored.count)
+        let errors   = scored.filter { $0.failureMode == "error" }.count
+        let timeouts = scored.filter { $0.failureMode == "timeout" }.count
+
+        let latencies = scored.map(\.durationMs).sorted()
+        let avgLatency = latencies.isEmpty ? 0.0 : latencies.reduce(0, +) / Double(latencies.count)
+
+        let genuine = scored.filter { $0.failureMode == nil }
+        let ratios: [Double] = genuine.compactMap { r in
+            guard let ref = r.sample.reference, ref.count > 0 else { return nil }
+            return Double(r.output.count) / Double(ref.count)
+        }
+
+        let scores   = scored.map(\.score)
+        let variance = scores.count > 1
+            ? scores.map { ($0 - avgScore) * ($0 - avgScore) }.reduce(0, +) / Double(scores.count)
+            : 0.0
+        let stdDev = sqrt(variance)
+        let sortedS = scores.sorted()
+        let median: Double = {
+            guard !sortedS.isEmpty else { return 0.0 }
+            let mid = sortedS.count / 2
+            return sortedS.count % 2 == 0 ? (sortedS[mid - 1] + sortedS[mid]) / 2.0 : sortedS[mid]
+        }()
+        let nearMiss = scored.filter { !$0.passed && $0.score >= 0.5 }.count
+
+        let withTokens = scored.filter { $0.completionTokens > 0 }
+        let avgTps  = withTokens.isEmpty ? 0.0 : withTokens.map(\.tokensPerSec).reduce(0, +) / Double(withTokens.count)
+        let avgCtok = withTokens.isEmpty ? 0.0 : withTokens.map { Double($0.completionTokens) }.reduce(0, +) / Double(withTokens.count)
+        let avgPtok = withTokens.isEmpty ? 0.0 : withTokens.map { Double($0.promptTokens) }.reduce(0, +) / Double(withTokens.count)
+
+        return EdgeMMModalityStats(
+            modality:            rs[0].sample.modality,
+            total:               rs.count,
+            passed:              passed,
+            skipped:             rs.filter { $0.skipped }.count,
+            avgScore:            avgScore,
+            avgLatencyMs:        avgLatency,
+            p50LatencyMs:        percentile(latencies, 50),
+            p95LatencyMs:        percentile(latencies, 95),
+            errorCount:          errors,
+            timeoutCount:        timeouts,
+            avgLengthRatio:      ratios.isEmpty ? 0.0 : ratios.reduce(0, +) / Double(ratios.count),
+            scoreStdDev:         stdDev,
+            medianScore:         median,
+            nearMissCount:       nearMiss,
+            avgTokensPerSec:     avgTps,
+            avgCompletionTokens: avgCtok,
+            avgPromptTokens:     avgPtok
+        )
+    }
+
+    private func percentile(_ sorted: [Double], _ p: Int) -> Double {
+        guard !sorted.isEmpty else { return 0.0 }
+        let idx = min(Int(Double(p) / 100.0 * Double(sorted.count - 1)), sorted.count - 1)
+        return sorted[idx]
     }
 }
 
@@ -610,28 +677,73 @@ private struct ModalityBarRow: View {
         let pct    = Int(stats.passRate * 100)
         let filled = min(pct / 5, 20)
         let color  = passRateColor(pct)
+        let scored = stats.total - stats.skipped
 
-        HStack(spacing: 8) {
-            Text(modality.replacingOccurrences(of: "_", with: " "))
-                .font(.caption2)
-                .frame(width: 100, alignment: .leading)
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) {
+                Text(modality.replacingOccurrences(of: "_", with: " "))
+                    .font(.caption2)
+                    .frame(width: 100, alignment: .leading)
+                    .lineLimit(1)
 
-            Text(String(repeating: "█", count: filled) + String(repeating: "░", count: 20 - filled))
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(color)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(String(repeating: "█", count: filled) + String(repeating: "░", count: 20 - filled))
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text("\(pct)%")
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(color)
-                .frame(width: 32, alignment: .trailing)
+                Text("\(pct)%")
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(color)
+                    .frame(width: 32, alignment: .trailing)
 
-            let scored = stats.total - stats.skipped
-            Text("(\(stats.passed)/\(scored)\(stats.skipped > 0 ? "+\(stats.skipped)s" : ""))")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .trailing)
+                Text("(\(stats.passed)/\(scored)\(stats.skipped > 0 ? "+\(stats.skipped)s" : ""))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 64, alignment: .trailing)
+            }
+
+            if stats.avgLatencyMs > 0 {
+                // Quality line: score distribution
+                HStack(spacing: 8) {
+                    Text(String(format: "med %.2f  σ %.2f", stats.medianScore, stats.scoreStdDev))
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    if stats.nearMissCount > 0 {
+                        Text("near-miss \(stats.nearMissCount)")
+                            .font(.caption2)
+                            .foregroundStyle(Color(red: 0.73, green: 0.46, blue: 0.09))
+                    }
+                    if stats.avgLengthRatio > 0 {
+                        Text(String(format: "×%.1f", stats.avgLengthRatio))
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    if stats.avgTokensPerSec > 0 {
+                        Text(String(format: "%.1f tok/s", stats.avgTokensPerSec))
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.leading, 108)
+                // Latency + infra health line
+                HStack(spacing: 8) {
+                    Text(String(format: "avg %.1fs  P95 %.1fs",
+                                stats.avgLatencyMs / 1000, stats.p95LatencyMs / 1000))
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    if stats.errorCount > 0 {
+                        Text("err \(stats.errorCount)")
+                            .font(.caption2)
+                            .foregroundStyle(.red)
+                    }
+                    if stats.timeoutCount > 0 {
+                        Text("to \(stats.timeoutCount)")
+                            .font(.caption2)
+                            .foregroundStyle(Color(red: 0.73, green: 0.46, blue: 0.09))
+                    }
+                }
+                .padding(.leading, 108)
+            }
         }
     }
 }

@@ -126,22 +126,104 @@ struct EdgeMMTurn: Codable, Sendable {
 // MARK: - Result / Stats
 
 struct EdgeMMResult: Sendable {
-    let sample:     EdgeMMSample
-    let output:     String
-    let score:      Double
-    let passed:     Bool
-    let metric:     String
-    let durationMs: Double
-    let skipped:    Bool
-    let skipReason: String?
+    let sample:           EdgeMMSample
+    let output:           String
+    let score:            Double
+    let passed:           Bool
+    let metric:           String
+    let durationMs:       Double
+    let skipped:          Bool
+    let skipReason:       String?
+    let promptTokens:     Int
+    let completionTokens: Int
+
+    init(
+        sample: EdgeMMSample, output: String, score: Double, passed: Bool,
+        metric: String, durationMs: Double, skipped: Bool, skipReason: String?,
+        promptTokens: Int = 0, completionTokens: Int = 0
+    ) {
+        self.sample           = sample
+        self.output           = output
+        self.score            = score
+        self.passed           = passed
+        self.metric           = metric
+        self.durationMs       = durationMs
+        self.skipped          = skipped
+        self.skipReason       = skipReason
+        self.promptTokens     = promptTokens
+        self.completionTokens = completionTokens
+    }
+
+    var failureMode: String? {
+        guard !skipped else { return nil }
+        if output.hasPrefix("__ERROR__")   { return "error" }
+        if output.hasPrefix("__TIMEOUT__") { return "timeout" }
+        return nil
+    }
+
+    var tokensPerSec: Double {
+        let secs = durationMs / 1000.0
+        return completionTokens > 0 && secs > 0 ? Double(completionTokens) / secs : 0.0
+    }
 }
 
 struct EdgeMMModalityStats: Sendable {
-    let modality: String
-    let total:    Int
-    let passed:   Int
-    let skipped:  Int
-    let avgScore: Double
+    let modality:       String
+    let total:          Int
+    let passed:         Int
+    let skipped:        Int
+    let avgScore:       Double
+    let avgLatencyMs:   Double
+    let p50LatencyMs:   Double
+    let p95LatencyMs:   Double
+    let errorCount:     Int
+    let timeoutCount:   Int
+    let avgLengthRatio: Double
+
+    let scoreStdDev:         Double
+    let medianScore:         Double
+    let nearMissCount:       Int    // failed but score >= 0.5
+    let avgTokensPerSec:     Double
+    let avgCompletionTokens: Double
+    let avgPromptTokens:     Double
+
+    init(
+        modality:            String,
+        total:               Int,
+        passed:              Int,
+        skipped:             Int,
+        avgScore:            Double,
+        avgLatencyMs:        Double = 0,
+        p50LatencyMs:        Double = 0,
+        p95LatencyMs:        Double = 0,
+        errorCount:          Int    = 0,
+        timeoutCount:        Int    = 0,
+        avgLengthRatio:      Double = 0,
+        scoreStdDev:         Double = 0,
+        medianScore:         Double = 0,
+        nearMissCount:       Int    = 0,
+        avgTokensPerSec:     Double = 0,
+        avgCompletionTokens: Double = 0,
+        avgPromptTokens:     Double = 0
+    ) {
+        self.modality            = modality
+        self.total               = total
+        self.passed              = passed
+        self.skipped             = skipped
+        self.avgScore            = avgScore
+        self.avgLatencyMs        = avgLatencyMs
+        self.p50LatencyMs        = p50LatencyMs
+        self.p95LatencyMs        = p95LatencyMs
+        self.errorCount          = errorCount
+        self.timeoutCount        = timeoutCount
+        self.avgLengthRatio      = avgLengthRatio
+        self.scoreStdDev         = scoreStdDev
+        self.medianScore         = medianScore
+        self.nearMissCount       = nearMissCount
+        self.avgTokensPerSec     = avgTokensPerSec
+        self.avgCompletionTokens = avgCompletionTokens
+        self.avgPromptTokens     = avgPromptTokens
+    }
 
     var passRate: Double {
         let scored = total - skipped

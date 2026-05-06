@@ -30,6 +30,8 @@ class RunEdgeMMSampleStep : FlowStep {
 
     override val name = "connector.run_edgemm_sample"
 
+    private data class InferOut(val text: String, val promptTok: Int = 0, val completionTok: Int = 0)
+
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
         val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
             ?: return fail("No engine loaded — run lifecycle.load_model first")
@@ -63,8 +65,9 @@ class RunEdgeMMSampleStep : FlowStep {
                 }
             }
 
+            var inferOut = InferOut("")
             if (!skipped) {
-                output = try {
+                inferOut = try {
                     when (sample.modality) {
                         "text"              -> runText(sample, engine, exec)
                         "structured_output" -> runStructuredOutput(sample, engine, exec)
@@ -73,19 +76,20 @@ class RunEdgeMMSampleStep : FlowStep {
                         "combination"       -> runMultiTurn(sample, engine, exec, modelPath)
                         "image" -> {
                             val out = runImage(sample, modelPath)
-                            if (out.startsWith("__SKIP_")) { skipped = true; skipReason = out.removePrefix("__SKIP_") }
+                            if (out.text.startsWith("__SKIP_")) { skipped = true; skipReason = out.text.removePrefix("__SKIP_") }
                             out
                         }
                         "audio" -> {
                             val out = runAudio(sample, modelPath)
-                            if (out.startsWith("__SKIP_")) { skipped = true; skipReason = out.removePrefix("__SKIP_") }
+                            if (out.text.startsWith("__SKIP_")) { skipped = true; skipReason = out.text.removePrefix("__SKIP_") }
                             out
                         }
-                        else               -> runText(sample, engine, exec)
+                        else -> runText(sample, engine, exec)
                     }
                 } catch (e: Exception) {
-                    "__ERROR__: ${e.message}"
+                    InferOut("__ERROR__: ${e.message}")
                 }
+                output = inferOut.text
             }
 
             val durationMs  = (System.currentTimeMillis() - t0).toDouble()
@@ -95,14 +99,16 @@ class RunEdgeMMSampleStep : FlowStep {
 
             resultsList.add(
                 EdgeMMResult(
-                    sample     = sample,
-                    output     = output,
-                    score      = score,
-                    passed     = passed,
-                    metric     = metric,
-                    durationMs = durationMs,
-                    skipped    = skipped,
-                    skipReason = skipReason,
+                    sample           = sample,
+                    output           = output,
+                    score            = score,
+                    passed           = passed,
+                    metric           = metric,
+                    durationMs       = durationMs,
+                    skipped          = skipped,
+                    skipReason       = skipReason,
+                    promptTokens     = if (skipped) 0 else inferOut.promptTok,
+                    completionTokens = if (skipped) 0 else inferOut.completionTok,
                 )
             )
         }
@@ -127,20 +133,21 @@ class RunEdgeMMSampleStep : FlowStep {
         sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
-    ): String {
-        val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ""
+    ): InferOut {
+        val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return InferOut("")
         val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
         val history  = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-        return result?.text?.trim() ?: "__TIMEOUT__"
+        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
+            ?: InferOut("__TIMEOUT__")
     }
 
     private suspend fun runStructuredOutput(
         sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
-    ): String {
-        val prompt     = sample.prompt ?: return ""
+    ): InferOut {
+        val prompt     = sample.prompt ?: return InferOut("")
         val ct         = sample.constraint_type ?: ""
         val constraint = sample.constraint ?: ""
 
@@ -159,7 +166,8 @@ class RunEdgeMMSampleStep : FlowStep {
         val userPart   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = fullPrompt }
         val history    = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         val result     = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-        return result?.text?.trim() ?: "__TIMEOUT__"
+        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
+            ?: InferOut("__TIMEOUT__")
     }
 
     private suspend fun runMultiTurn(
@@ -167,7 +175,7 @@ class RunEdgeMMSampleStep : FlowStep {
         engine: LiteRtLmChatCompletion,
         exec: ExecutionSettings,
         modelPath: String,
-    ): String {
+    ): InferOut {
         val turns    = sample.turns ?: return runText(sample, engine, exec)
         val evalTurn = sample.eval_turn ?: turns.size
 
@@ -190,7 +198,8 @@ class RunEdgeMMSampleStep : FlowStep {
                     history.add(ChatMessage(ChatRole.USER, buildTurnParts(turn), emptyList(), emptyMap()))
                     if (turn.turn == evalTurn) {
                         val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
-                        return result?.text?.trim() ?: "__TIMEOUT__"
+                        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
+                            ?: InferOut("__TIMEOUT__")
                     }
                 }
                 "assistant" -> {
@@ -214,7 +223,8 @@ class RunEdgeMMSampleStep : FlowStep {
 
         // evalTurn was never reached — run inference on accumulated history
         val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
-        return result?.text?.trim() ?: "__TIMEOUT__"
+        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
+            ?: InferOut("__TIMEOUT__")
     }
 
     private fun buildTurnParts(turn: EdgeMMTurn): List<ContentPart> {
@@ -233,18 +243,18 @@ class RunEdgeMMSampleStep : FlowStep {
         }
     }
 
-    private suspend fun runImage(sample: EdgeMMSample, modelPath: String): String {
-        if (modelPath.isEmpty()) return "__SKIP_no_model_path"
-        val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return "__SKIP_no_file_name"
+    private suspend fun runImage(sample: EdgeMMSample, modelPath: String): InferOut {
+        if (modelPath.isEmpty()) return InferOut("__SKIP_no_model_path")
+        val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return InferOut("__SKIP_no_file_name")
         val bytes = try {
             AppContextHolder.app.assets.open("datasets/edgemmeval/$fileName").use { it.readBytes() }
         } catch (e: Exception) {
-            return "__SKIP_image_not_found"
+            return InferOut("__SKIP_image_not_found")
         }
         val engine = EngineHolder.loadForVision(modelPath)
         val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
-            ?: return "__SKIP_fetchModelInfo_timeout"
-        if (info.attributes["visionAvailable"] != "true") return "__SKIP_vision_not_available"
+            ?: return InferOut("__SKIP_fetchModelInfo_timeout")
+        if (info.attributes["visionAvailable"] != "true") return InferOut("__SKIP_vision_not_available")
 
         val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
         val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text        = prompt }
@@ -252,36 +262,36 @@ class RunEdgeMMSampleStep : FlowStep {
         val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap()))
         val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-            ?: return "__TIMEOUT__"
-        return result.text.trim()
+            ?: return InferOut("__TIMEOUT__")
+        return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0)
     }
 
-    private suspend fun runAudio(sample: EdgeMMSample, modelPath: String): String {
-        if (modelPath.isEmpty()) return "__SKIP_no_model_path"
-        val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return "__SKIP_no_file_name"
+    private suspend fun runAudio(sample: EdgeMMSample, modelPath: String): InferOut {
+        if (modelPath.isEmpty()) return InferOut("__SKIP_no_model_path")
+        val fileName = sample.file_name?.takeIf { it.isNotBlank() } ?: return InferOut("__SKIP_no_file_name")
         val bytes = try {
             AppContextHolder.app.assets.open("datasets/edgemmeval/$fileName").use { it.readBytes() }
         } catch (e: Exception) {
-            return "__SKIP_audio_not_found"
+            return InferOut("__SKIP_audio_not_found")
         }
         val engine = EngineHolder.loadForAudio(modelPath)
         val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
-            ?: return "__SKIP_fetchModelInfo_timeout"
-        if (info.attributes["audioAvailable"] != "true") return "__SKIP_audio_not_available"
+            ?: return InferOut("__SKIP_fetchModelInfo_timeout")
+        if (info.attributes["audioAvailable"] != "true") return InferOut("__SKIP_audio_not_available")
         val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
         val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
         val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
         val audioPart = ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() }
         val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, audioPart), emptyList(), emptyMap()))
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-            ?: return "__TIMEOUT__"
-        return result.text.trim()
+            ?: return InferOut("__TIMEOUT__")
+        return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0)
     }
 
     private suspend fun runToolCall(
         sample: EdgeMMSample,
         engine: LiteRtLmChatCompletion,
-    ): String {
+    ): InferOut {
         val tools = toToolDefinitions(sample.tools ?: emptyList())
         val exec  = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, tools)
 
@@ -301,15 +311,17 @@ class RunEdgeMMSampleStep : FlowStep {
                     ChatMessage(role, listOf(p), emptyList(), emptyMap())
                 }
         } else {
-            val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ""
+            val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return InferOut("")
             val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
             listOf(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
         }
 
         val result = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-            ?: return "__TIMEOUT__"
+            ?: return InferOut("__TIMEOUT__")
+        val pt = result.usage?.promptTokens ?: 0
+        val ct = result.usage?.completionTokens ?: 0
         if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
-            return result.text.trim()
+            return InferOut(result.text.trim(), pt, ct)
         }
         return try {
             val callsArr = JSONArray()
@@ -319,9 +331,9 @@ class RunEdgeMMSampleStep : FlowStep {
                 fnObj.put("arguments", JSONObject(call.arguments.toMap()))
                 callsArr.put(JSONObject().apply { put("function", fnObj) })
             }
-            JSONObject().apply { put("tool_calls", callsArr) }.toString()
+            InferOut(JSONObject().apply { put("tool_calls", callsArr) }.toString(), pt, ct)
         } catch (e: Exception) {
-            result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: ""
+            InferOut(result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: "", pt, ct)
         }
     }
 

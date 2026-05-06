@@ -501,6 +501,12 @@ if __name__ == "__main__":
       if(_litert_lm_item MATCHES ".*/external/androidndk/.*/libc\\+\\+abi\\.a$")
         continue()
       endif()
+      # Bazel builds litert_lm with -z,max-page-size=4096 (4 KB). Strip it so our
+      # consumer target (CortexKernelAiLiteRtLm) can apply -z,max-page-size=16384 via
+      # target_link_options without being overridden by this propagated flag.
+      if(_litert_lm_item STREQUAL "-Wl,-z,max-page-size=4096")
+        continue()
+      endif()
       list(APPEND _litert_lm_filtered_items "${_litert_lm_item}")
     endforeach()
     set(LITERT_LM_INTERFACE_LINK_ITEMS "${_litert_lm_filtered_items}")
