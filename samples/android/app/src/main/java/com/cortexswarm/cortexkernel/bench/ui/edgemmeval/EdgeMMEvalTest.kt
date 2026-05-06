@@ -90,14 +90,5 @@ class EdgeMMEvalTest : BaseTest {
         FlowRegistry.register("dataset.score_edgemmeval",    ScoreEdgeMMEvalStep())
     }
 
-    override fun flowFiles() = listOf(
-        "edgemmeval_text.json",
-        "edgemmeval_image.json",
-        "edgemmeval_audio.json",
-        "edgemmeval_multiturn.json",
-        "edgemmeval_combination.json",
-        "edgemmeval_structured_output.json",
-        "edgemmeval_tool_call.json",
-        "edgemmeval_full.json"
-    )
+    override fun flowFiles() = listOf("edgemmeval_full.json")
 }

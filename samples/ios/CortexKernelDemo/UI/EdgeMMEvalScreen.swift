@@ -100,6 +100,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 toolChoice: nil, constrainedDecoding: nil
             )
 
+            let startMs = CACurrentMediaTime() * 1000
             var allResults: [EdgeMMResult] = []
 
             for (idx, sample) in entries.enumerated() {
@@ -161,6 +162,10 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
             let scored  = allResults.filter { !$0.skipped }.count
             let correct = allResults.filter { $0.passed && !$0.skipped }.count
             let pct     = scored > 0 ? correct * 100 / scored : 0
+
+            let stopMs = CACurrentMediaTime() * 1000
+            try? CtrfExporter.write(allResults, config: config, startMs: startMs, stopMs: stopMs,
+                                    timestamped: AppSettings.shared.timestampedReports)
 
             await MainActor.run {
                 self.status = "Done · \(pct)% pass rate (\(correct)/\(scored))"

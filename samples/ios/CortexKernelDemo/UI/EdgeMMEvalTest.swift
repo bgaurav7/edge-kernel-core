@@ -62,18 +62,7 @@ struct EdgeMMEvalTest: BaseTest {
         AnyView(EdgeMMEvalScreen(config: config))
     }
 
-    func flowFiles() -> [String] {
-        [
-            "edgemmeval_text.json",
-            "edgemmeval_image.json",
-            "edgemmeval_audio.json",
-            "edgemmeval_multiturn.json",
-            "edgemmeval_combination.json",
-            "edgemmeval_structured_output.json",
-            "edgemmeval_tool_call.json",
-            "edgemmeval_full.json",
-        ]
-    }
+    func flowFiles() -> [String] { ["edgemmeval_full.json"] }
 
     func registerSteps() async {
         let r = FlowRegistry.shared

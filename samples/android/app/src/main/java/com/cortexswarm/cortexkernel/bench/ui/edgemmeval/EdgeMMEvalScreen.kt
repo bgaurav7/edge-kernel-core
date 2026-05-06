@@ -46,6 +46,9 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
+import com.cortexswarm.cortexkernel.bench.harness.AppSettings
+import com.cortexswarm.cortexkernel.bench.harness.DeviceInfo
+import com.cortexswarm.cortexkernel.bench.harness.ReportStore
 import org.json.JSONArray
 import org.json.JSONObject
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
@@ -96,6 +99,7 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
         status    = "Loading dataset…"
 
         scope.launch(Dispatchers.IO) {
+            val startMs = System.currentTimeMillis().toDouble()
             // --- Load dataset ---
             val jsonFmt = Json { ignoreUnknownKeys = true }
             val rawText: String = try {
@@ -215,6 +219,10 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
             val scored  = results.count { !it.skipped }
             val correct = results.count { it.passed && !it.skipped }
             val pct     = if (scored > 0) correct * 100 / scored else 0
+
+            val stopMs = System.currentTimeMillis().toDouble()
+            writeEdgeMMCtrf(results.toList(), config, startMs, stopMs, app,
+                AppSettings(app).timestampedReports)
 
             withContext(Dispatchers.Main) {
                 status    = "Done · $pct% pass rate ($correct/$scored)"
@@ -788,6 +796,81 @@ private suspend fun inferToolCall(
     } catch (e: Exception) {
         ScreenInferOut(result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: "", pt, ct)
     }
+}
+
+private fun writeEdgeMMCtrf(
+    results: List<EdgeMMResult>,
+    config: ResolvedConfig,
+    startMs: Double,
+    stopMs: Double,
+    context: android.content.Context,
+    timestamped: Boolean
+) {
+    val device  = DeviceInfo.toMap()
+    val version = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0"
+    }.getOrDefault("0.0")
+
+    val tests = results.map { r ->
+        val extra = JSONObject().apply {
+            put("step",     "connector.run_edgemm_sample")
+            put("tag",      "edgemmeval")
+            put("model",    config.model)
+            put("backend",  config.backend)
+            put("modality", r.sample.modality)
+            put("test_id",  r.sample.test_id)
+            put("score",    r.score)
+            put("metric",   r.metric)
+            if (r.skipped) put("skip_reason", r.skipReason ?: "skipped")
+            if (r.completionTokens > 0) {
+                put("tokens_per_sec",    r.tokensPerSec)
+                put("completion_tokens", r.completionTokens)
+                put("prompt_tokens",     r.promptTokens)
+            }
+            device.forEach { (k, v) -> put("device_$k", v) }
+        }
+        JSONObject().apply {
+            put("name",     "edgemmeval · ${r.sample.test_id}")
+            put("status",   if (r.skipped) "skipped" else if (r.passed) "passed" else "failed")
+            put("duration", r.durationMs.toLong())
+            put("suite",    "EdgeMMEval / ${r.sample.modality}")
+            put("extra",    extra)
+            if (!r.passed && !r.skipped && r.output.isNotEmpty()) {
+                put("message", "expected: ${r.sample.reference?.take(100) ?: ""} | got: ${r.output.take(100)}")
+            }
+        }
+    }
+
+    val passed  = tests.count { it.optString("status") == "passed" }
+    val failed  = tests.count { it.optString("status") == "failed" }
+    val skipped = tests.count { it.optString("status") == "skipped" }
+
+    val payload = JSONObject().apply {
+        put("results", JSONObject().apply {
+            put("tool", JSONObject().apply {
+                put("name", "CK Sample"); put("version", version)
+            })
+            put("summary", JSONObject().apply {
+                put("tests",   tests.size)
+                put("passed",  passed)
+                put("failed",  failed)
+                put("pending", 0)
+                put("skipped", skipped)
+                put("other",   0)
+                put("start",   startMs.toLong())
+                put("stop",    stopMs.toLong())
+            })
+            put("environment", JSONObject().apply {
+                put("appName",    "CK Sample")
+                put("appVersion", version)
+                put("osPlatform", "Android")
+                put("osVersion",  android.os.Build.VERSION.RELEASE)
+                put("buildName",  android.os.Build.MODEL)
+            })
+            put("tests", JSONArray(tests))
+        })
+    }
+    ReportStore.write(payload.toString(2), context, timestamped)
 }
 
 private fun toScreenToolDefs(defs: List<EdgeMMToolDef>): List<ToolDefinition> =
