@@ -157,9 +157,9 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
   const bool audio = engine_->audioAvailable();
   std::string tier;
   switch (engine_->creationTier()) {
-    case EngineCreationTier::REQUESTED:      tier = "requested (Tier 1)";      break;
-    case EngineCreationTier::CPU_MODALITIES: tier = "CPU modalities (Tier 2)"; break;
-    case EngineCreationTier::TEXT_ONLY:      tier = "text-only (Tier 3)";      break;
+    case EngineCreationTier::REQUESTED:      tier = "requested";    break;
+    case EngineCreationTier::CPU_MODALITIES: tier = "cpu_fallback"; break;
+    case EngineCreationTier::TEXT_ONLY:      tier = "text_only";    break;
   }
   info.attributes = {
       {"streaming_capability", "TOKEN"},
