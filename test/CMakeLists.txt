@@ -203,8 +203,7 @@ if(CK_WITH_LITERTLM)
   target_include_directories(CortexKernelEdgeMMEvalTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/testutil
-    ${CMAKE_CURRENT_SOURCE_DIR}/edgemmeval
-    "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm")
+    ${CMAKE_CURRENT_SOURCE_DIR}/edgemmeval)
 
   target_link_libraries(CortexKernelEdgeMMEvalTests
     PRIVATE

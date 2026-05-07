@@ -17,8 +17,7 @@
 #include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
 #include <com/cortexswarm/cortexkernel/core/ToolResult.h>
 
-#include "LiteRtLmChatCompletion.h"
-#include "LiteRtLmEngineConfig.h"
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -36,8 +35,7 @@
 namespace EdgeMMEval {
 
 namespace ck_core = com::cortexswarm::cortexkernel::core;
-namespace ck_ai = com::cortexswarm::cortexkernel::ai::litertlm;
-namespace ck_lm = cortexkernel::litertlm;
+namespace ck_ai   = com::cortexswarm::cortexkernel::ai::litertlm;
 
 // Accelerator selector for per-backend test cases
 enum class TestAccelerator {
@@ -71,18 +69,16 @@ inline bool isAcceleratorAvailable(TestAccelerator acc) {
         return false;
     }
     try {
-        ck_lm::EngineConfig engineCfg;
-        engineCfg.modelPath = std::string(modelPathEnv);
-        engineCfg.accelerator = toEngineAccelerator(acc);
-        engineCfg.allowFallback = false; // strict: no fallback for availability check
-        engineCfg.enableVision = false;
-        engineCfg.enableAudio = false;
-        engineCfg.allowModalityFallback = false;
+        ck_ai::LiteRtLmSettings settings;
+        settings.model_path          = std::string(modelPathEnv);
+        settings.accelerator         = toEngineAccelerator(acc);
+        settings.allow_fallback      = false;
+        settings.enable_vision       = false;
+        settings.enable_audio        = false;
+        settings.allow_modality_fallback = false;
 
-        ck_lm::LiteRtLmChatCompletion::Config cfg;
-        cfg.modelId = "accelerator-availability-check";
-        cfg.engineConfig = engineCfg;
-        auto connector = std::make_shared<ck_lm::LiteRtLmChatCompletion>(cfg);
+        auto connector = ck_ai::LiteRtLmChatCompletion::make(
+            "accelerator-availability-check", settings);
         return connector != nullptr;
     } catch (...) {
         return false;
@@ -263,7 +259,7 @@ private:
     // destruction is expensive and crashes Metal after ~3 cycles on macOS — reuse
     // instead of creating a new connector per sample.
     mutable std::map<std::pair<bool, bool>,
-                     std::shared_ptr<ck_lm::LiteRtLmChatCompletion>> connectorCache_;
+                     std::shared_ptr<ck_ai::LiteRtLmChatCompletion>> connectorCache_;
 
     std::string fixturePath(const std::string& relativePath) const {
         return datasetDir_ + "/" + relativePath;
@@ -279,7 +275,7 @@ private:
     // Metal on macOS after ~3 cycles. ROLLING_WINDOW policy used so multi-turn
     // tests with growing history are trimmed rather than errored; single-turn
     // tests are unaffected (history fits budget on every call).
-    std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector(
+    std::shared_ptr<ck_ai::LiteRtLmChatCompletion> makeConnector(
         bool needVision, bool needAudio) const {
         auto key = std::make_pair(needVision, needAudio);
         auto it = connectorCache_.find(key);
@@ -301,26 +297,24 @@ private:
         }
 #endif
 
-        ck_lm::EngineConfig engineCfg;
-        engineCfg.modelPath = std::string(modelPathEnv);
-        engineCfg.accelerator = toEngineAccelerator(accelerator_);
-        engineCfg.allowFallback = true;
-        engineCfg.enableVision = needVision;
-        engineCfg.enableAudio = needAudio;
-        engineCfg.visionAccelerator = ck_ai::LiteRtLmAccelerator::CPU;
-        engineCfg.audioAccelerator = ck_ai::LiteRtLmAccelerator::CPU;
-        engineCfg.allowModalityFallback = true;
-        engineCfg.probeMultimodalOnInit = false;
+        ck_ai::LiteRtLmSettings settings;
+        settings.model_path              = std::string(modelPathEnv);
+        settings.accelerator             = toEngineAccelerator(accelerator_);
+        settings.allow_fallback          = true;
+        settings.enable_vision           = needVision;
+        settings.enable_audio            = needAudio;
+        settings.vision_accelerator      = ck_ai::LiteRtLmAccelerator::CPU;
+        settings.audio_accelerator       = ck_ai::LiteRtLmAccelerator::CPU;
+        settings.allow_modality_fallback = true;
+        settings.probe_multimodal_on_init = false;
         // ROLLING_WINDOW: trims oldest turns proactively so multi-turn eval with
         // image/audio history stays within the compiled KV cache window.
-        engineCfg.historyOverflowPolicy =
+        settings.history_overflow_policy =
             ck_ai::LiteRtLmHistoryOverflowPolicy::ROLLING_WINDOW;
 
         try {
-            ck_lm::LiteRtLmChatCompletion::Config cfg;
-            cfg.modelId = "edgemmeval-test";
-            cfg.engineConfig = engineCfg;
-            auto connector = std::make_shared<ck_lm::LiteRtLmChatCompletion>(cfg);
+            auto connector = ck_ai::LiteRtLmChatCompletion::make(
+                "edgemmeval-test", settings);
             connectorCache_[key] = connector;
             return connector;
         } catch (...) {
