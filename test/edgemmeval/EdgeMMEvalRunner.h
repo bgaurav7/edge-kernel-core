@@ -286,17 +286,6 @@ private:
             return nullptr;
         }
 
-        // macOS LiteRT-LM does not support vision/audio inference: both CPU and
-        // GPU vision executors initialise successfully but SIGSEGV at first
-        // SendMessage (Fail-mode-B). The subprocess probe that Android uses to
-        // catch this is not applicable on macOS. Return nullptr to skip the
-        // sample rather than crash the process.
-#if defined(__APPLE__) && TARGET_OS_OSX
-        if (needVision || needAudio) {
-            return nullptr;
-        }
-#endif
-
         ck_ai::LiteRtLmSettings settings;
         settings.model_path              = std::string(modelPathEnv);
         settings.accelerator             = toEngineAccelerator(accelerator_);
