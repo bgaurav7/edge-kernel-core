@@ -2,10 +2,10 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtLmChatCompletion.h"
-#include "LiteRtLmTextGeneration.h"
-
 #include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #include <cstdlib>
 #include <memory>
@@ -28,28 +28,26 @@ inline std::string testModelId() {
 }
 }  // namespace detail
 
+namespace ck_ai = com::cortexswarm::cortexkernel::ai::litertlm;
+
 inline std::string testModelId() { return detail::testModelId(); }
 
-inline std::shared_ptr<cortexkernel::litertlm::LiteRtLmChatCompletion> makeChatConnector(
+inline std::shared_ptr<ck_ai::LiteRtLmChatCompletion> makeChatConnector(
     const std::string& modelId = "test-model",
     const std::string& modelPath = detail::liteRtModelPath()) {
-  cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = modelId;
-  cfg.engineConfig.modelPath = modelPath;
-  cfg.engineConfig.accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
-  return std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+  ck_ai::LiteRtLmSettings settings;
+  settings.model_path = modelPath;
+  settings.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
+  return ck_ai::LiteRtLmChatCompletion::make(modelId, settings);
 }
 
-inline std::shared_ptr<cortexkernel::litertlm::LiteRtLmTextGeneration> makeTextConnector(
+inline std::shared_ptr<ck_ai::LiteRtLmTextGeneration> makeTextConnector(
     const std::string& modelId = "test-model",
     const std::string& modelPath = detail::liteRtModelPath()) {
-  cortexkernel::litertlm::LiteRtLmTextGeneration::Config cfg;
-  cfg.modelId = modelId;
-  cfg.engineConfig.modelPath = modelPath;
-  cfg.engineConfig.accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
-  return std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
+  ck_ai::LiteRtLmSettings settings;
+  settings.model_path = modelPath;
+  settings.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
+  return ck_ai::LiteRtLmTextGeneration::make(modelId, settings);
 }
 
 }  // namespace TestUtil
