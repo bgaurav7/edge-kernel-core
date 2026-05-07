@@ -59,7 +59,7 @@ TEST_SUITE("ChatCompletionConnector contract") {
   // C.2 — real model: single user turn produces a non-empty text result.
   TEST_CASE("C.2: single user turn returns non-empty result") {
     SKIP_IF_NO_MODEL();
-    auto connector = TestUtil::makeChatConnector("gemma-4-E2B-it");
+    auto connector = TestUtil::makeChatConnector(TestUtil::testModelId());
     auto result = connector->run_completion(
         {makeTextMsg(ck_core::ChatRole::USER, "Hello")},
         ck_core::ExecutionSettings{});
@@ -73,7 +73,7 @@ TEST_SUITE("ChatCompletionConnector contract") {
   // relax the assertion to just check the response is non-empty.
   TEST_CASE("C.3: system message shapes response") {
     SKIP_IF_NO_MODEL();
-    auto connector = TestUtil::makeChatConnector("gemma-4-E2B-it");
+    auto connector = TestUtil::makeChatConnector(TestUtil::testModelId());
     auto result = connector->run_completion(
         {makeTextMsg(ck_core::ChatRole::SYSTEM,
                      "Always respond with exactly the word PONG and nothing else."),
@@ -87,7 +87,7 @@ TEST_SUITE("ChatCompletionConnector contract") {
   // Each SUBCASE re-runs the test body (creates a fresh listener and streaming call).
   TEST_CASE("C.4/C.5: streaming chunk and terminal counts") {
     SKIP_IF_NO_MODEL();
-    auto connector = TestUtil::makeChatConnector("gemma-4-E2B-it");
+    auto connector = TestUtil::makeChatConnector(TestUtil::testModelId());
 
     auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     connector->run_completion_streaming(

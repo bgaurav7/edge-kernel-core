@@ -56,7 +56,7 @@ int main(int argc, char* argv[]) {
   cxxopts::Options options(*argv, "CortexKernel LiteRtLm smoke utility");
   std::string mode = "chat";
   std::string modelPath =
-      "third_party/models/litert-community__gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm";
+      "third_party/models/gemma-4-e2b/gemma-4-E2B-it.litertlm";
   std::string prompt = "What is 2 + 2? Answer in one word.";
   std::string accelerator = "auto";
 
@@ -95,7 +95,7 @@ int main(int argc, char* argv[]) {
 
   if (mode == "chat") {
     cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-    cfg.modelId = "gemma-4-E2B-it";
+
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
@@ -172,7 +172,7 @@ int main(int argc, char* argv[]) {
 
   if (mode == "generate") {
     cortexkernel::litertlm::LiteRtLmTextGeneration::Config cfg;
-    cfg.modelId = "gemma-4-E2B-it";
+
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
@@ -188,7 +188,7 @@ int main(int argc, char* argv[]) {
 
   if (mode == "embed") {
     cortexkernel::litertlm::LiteRtLmEmbedding::Config cfg;
-    cfg.modelId = "gemma-4-E2B-it";
+
     cfg.sessionConfig.modelPath = modelPath;
     cfg.sessionConfig.accelerator = acc;
     cfg.sessionConfig.embeddingDimension = 256;
@@ -288,7 +288,7 @@ int main(int argc, char* argv[]) {
     namespace core = com::cortexswarm::cortexkernel::core;
 
     cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-    cfg.modelId = "gemma-4-E2B-it";
+
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
@@ -396,7 +396,7 @@ int main(int argc, char* argv[]) {
     namespace core = com::cortexswarm::cortexkernel::core;
 
     cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-    cfg.modelId = "gemma-4-E2B-it";
+
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
@@ -519,7 +519,7 @@ int main(int argc, char* argv[]) {
     }
 
     cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-    cfg.modelId = "gemma-4-E2B-it";
+
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);

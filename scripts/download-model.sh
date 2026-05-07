@@ -1,17 +1,44 @@
 #!/bin/bash
 set -euo pipefail
 
-MODEL_REPO="${MODEL_REPO:-litert-community/gemma-4-E2B-it-litert-lm}"
-MODEL_REF="${MODEL_REF:-main}"
-MODEL_FILES="${MODEL_FILES:-gemma-4-E2B-it.litertlm}"
-MODELS_ROOT="${MODELS_ROOT:-third_party/models}"
-MODEL_DIR_NAME="${MODEL_DIR_NAME:-${MODEL_REPO//\//__}}"
-MODEL_DIR="${MODELS_ROOT}/${MODEL_DIR_NAME}"
+# MODEL_ID lookup — sets MODEL_REPO, MODEL_FILES, and MIN_LITERTLM_BYTES.
+# Usage: MODEL_ID=phi-4-mini bash scripts/download-model.sh
+# Supported IDs: gemma-4-e2b, gemma-4-e4b, gemma-3n-e2b, gemma-3n-e4b, gemma-3-1b,
+#   gemma-3-270m, phi-4-mini, qwen3-0.6b, qwen2.5-0.5b, qwen2.5-1.5b,
+#   deepseek-r1-1.5b, tinyllama-1.1b, smollm-135m, fastvlm-0.5b
+MODEL_ID="${MODEL_ID:-}"
+if [ -n "$MODEL_ID" ]; then
+  case "$MODEL_ID" in
+    gemma-4-e2b)      MODEL_REPO="litert-community/gemma-4-E2B-it-litert-lm";       MODEL_FILES="gemma-4-E2B-it.litertlm";                MIN_LITERTLM_BYTES=2400000000 ;;
+    gemma-4-e4b)      MODEL_REPO="litert-community/gemma-4-E4B-it-litert-lm";       MODEL_FILES="gemma-4-E4B-it.litertlm";                MIN_LITERTLM_BYTES=3400000000 ;;
+    gemma-3n-e2b)     MODEL_REPO="google/gemma-3n-E2B-it-litert-lm";                MODEL_FILES="gemma-3n-E2B-it.litertlm";               MIN_LITERTLM_BYTES=2300000000 ;;
+    gemma-3n-e4b)     MODEL_REPO="google/gemma-3n-E4B-it-litert-lm";                MODEL_FILES="gemma-3n-E4B-it.litertlm";               MIN_LITERTLM_BYTES=3700000000 ;;
+    gemma-3-1b)       MODEL_REPO="litert-community/Gemma3-1B-IT";                   MODEL_FILES="Gemma3-1B-IT.litertlm";                  MIN_LITERTLM_BYTES=800000000  ;;
+    gemma-3-270m)     MODEL_REPO="litert-community/gemma-3-270m-it";                MODEL_FILES="gemma-3-270m-it.litertlm";               MIN_LITERTLM_BYTES=200000000  ;;
+    phi-4-mini)       MODEL_REPO="litert-community/Phi-4-mini-instruct";            MODEL_FILES="Phi-4-mini-instruct.litertlm";           MIN_LITERTLM_BYTES=3500000000 ;;
+    qwen3-0.6b)       MODEL_REPO="litert-community/Qwen3-0.6B";                     MODEL_FILES="Qwen3-0.6B.litertlm";                    MIN_LITERTLM_BYTES=400000000  ;;
+    qwen2.5-0.5b)     MODEL_REPO="litert-community/Qwen2.5-0.5B-Instruct";         MODEL_FILES="Qwen2.5-0.5B-Instruct.litertlm";        MIN_LITERTLM_BYTES=300000000  ;;
+    qwen2.5-1.5b)     MODEL_REPO="litert-community/Qwen2.5-1.5B-Instruct";         MODEL_FILES="Qwen2.5-1.5B-Instruct.litertlm";        MIN_LITERTLM_BYTES=1000000000 ;;
+    deepseek-r1-1.5b) MODEL_REPO="litert-community/DeepSeek-R1-Distill-Qwen-1.5B"; MODEL_FILES="DeepSeek-R1-Distill-Qwen-1.5B.litertlm"; MIN_LITERTLM_BYTES=1000000000 ;;
+    tinyllama-1.1b)   MODEL_REPO="litert-community/TinyLlama-1.1B-Chat-v1.0";      MODEL_FILES="TinyLlama-1.1B-Chat-v1.0.litertlm";     MIN_LITERTLM_BYTES=800000000  ;;
+    smollm-135m)      MODEL_REPO="litert-community/SmolLM-135M-Instruct";           MODEL_FILES="SmolLM-135M-Instruct.litertlm";          MIN_LITERTLM_BYTES=80000000   ;;
+    fastvlm-0.5b)     MODEL_REPO="litert-community/FastVLM-0.5B";                  MODEL_FILES="FastVLM-0.5B.litertlm";                  MIN_LITERTLM_BYTES=300000000  ;;
+    *) echo "ERROR: unknown MODEL_ID '${MODEL_ID}'."; echo "Supported: gemma-4-e2b, gemma-4-e4b, gemma-3n-e2b, gemma-3n-e4b, gemma-3-1b, gemma-3-270m, phi-4-mini, qwen3-0.6b, qwen2.5-0.5b, qwen2.5-1.5b, deepseek-r1-1.5b, tinyllama-1.1b, smollm-135m, fastvlm-0.5b"; exit 1 ;;
+  esac
+fi
 
-# gemma-4-E2B-it.litertlm is ~2.58GB on Hugging Face; partial files (~600MB) still
-# parse headers but mmap fails with "Length and offset too large" and the engine
-# reports TF_LITE_PREFILL_DECODE missing. Override with MIN_LITERTLM_BYTES=0 to skip.
-MIN_LITERTLM_BYTES="${MIN_LITERTLM_BYTES:-2400000000}"
+if [ -z "${MODEL_REPO:-}" ]; then
+  echo "ERROR: MODEL_ID must be set. e.g. MODEL_ID=gemma-4-e2b"
+  echo "Supported: gemma-4-e2b, gemma-4-e4b, gemma-3n-e2b, gemma-3n-e4b, gemma-3-1b, gemma-3-270m, phi-4-mini, qwen3-0.6b, qwen2.5-0.5b, qwen2.5-1.5b, deepseek-r1-1.5b, tinyllama-1.1b, smollm-135m, fastvlm-0.5b"
+  exit 1
+fi
+MODEL_REF="${MODEL_REF:-main}"
+MODELS_ROOT="${MODELS_ROOT:-third_party/models}"
+MODEL_DIR="${MODELS_ROOT}/${MODEL_ID}"
+
+# Minimum file size check — rejects truncated downloads. Set by the MODEL_ID lookup above.
+# Override with MIN_LITERTLM_BYTES=0 to skip the check.
+MIN_LITERTLM_BYTES="${MIN_LITERTLM_BYTES:-0}"
 
 litertlm_meets_min_size() {
   local f="$1"

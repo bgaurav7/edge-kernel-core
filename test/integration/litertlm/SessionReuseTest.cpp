@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 #include "testutil/ModelGuard.h"
+#include "testutil/ConnectorTestFixture.h"
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -95,7 +96,7 @@ static ck_core::ChatMessage makeSystemMsg(const std::string& text) {
 
 static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector() {
   ck_lm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = "gemma-4-E2B-it";
+  cfg.modelId = TestUtil::testModelId();
   cfg.engineConfig.modelPath = modelPath();
   cfg.engineConfig.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
   return std::make_shared<ck_lm::LiteRtLmChatCompletion>(cfg);

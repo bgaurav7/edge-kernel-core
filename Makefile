@@ -20,13 +20,40 @@ XCODE_DEVELOPER_DIR ?=
 ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= assembleRelease
-MODEL_REPO ?= litert-community/gemma-4-E2B-it-litert-lm
-MODEL_FILES ?= gemma-4-E2B-it.litertlm
-MODEL_REF ?= main
+# Model selection — used by `make test` and `make dev`.
+# Override with MODEL_ID=<id>, m=<id> (short form), or use: make download-model <id>
+MODEL_ID   ?= gemma-4-e2b
+m          ?=
+MODEL_REF  ?= main
 MODELS_ROOT ?= third_party/models
-MODEL_DIR_NAME ?= $(subst /,__,$(MODEL_REPO))
-# Same layout as `make download-model` / MODEL_* (keep in sync with default in main.cpp)
-DEV_MODEL_PATH ?= $(MODELS_ROOT)/$(MODEL_DIR_NAME)/$(MODEL_FILES)
+
+# Resolve MODEL_FILES from MODEL_ID so DEV_MODEL_PATH is correct at make parse time.
+_mf_gemma-4-e2b      := gemma-4-E2B-it.litertlm
+_mf_gemma-4-e4b      := gemma-4-E4B-it.litertlm
+_mf_gemma-3n-e2b     := gemma-3n-E2B-it.litertlm
+_mf_gemma-3n-e4b     := gemma-3n-E4B-it.litertlm
+_mf_gemma-3-1b       := Gemma3-1B-IT.litertlm
+_mf_gemma-3-270m     := gemma-3-270m-it.litertlm
+_mf_phi-4-mini       := Phi-4-mini-instruct.litertlm
+_mf_qwen3-0.6b       := Qwen3-0.6B.litertlm
+_mf_qwen2.5-0.5b     := Qwen2.5-0.5B-Instruct.litertlm
+_mf_qwen2.5-1.5b     := Qwen2.5-1.5B-Instruct.litertlm
+_mf_deepseek-r1-1.5b := DeepSeek-R1-Distill-Qwen-1.5B.litertlm
+_mf_tinyllama-1.1b   := TinyLlama-1.1B-Chat-v1.0.litertlm
+_mf_smollm-135m      := SmolLM-135M-Instruct.litertlm
+_mf_fastvlm-0.5b     := FastVLM-0.5B.litertlm
+MODEL_FILES ?= $(_mf_$(MODEL_ID))
+
+_ALL_MODEL_IDS := gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \
+                 phi-4-mini qwen3-0.6b qwen2.5-0.5b qwen2.5-1.5b \
+                 deepseek-r1-1.5b tinyllama-1.1b smollm-135m fastvlm-0.5b
+
+# Effective model — m= short form overrides MODEL_ID; e.g. make test m=smollm-135m
+_EFF_MODEL_ID   := $(or $(m),$(MODEL_ID))
+_EFF_MODEL_FILES := $(_mf_$(_EFF_MODEL_ID))
+_EFF_MODEL_PATH  := $(MODELS_ROOT)/$(_EFF_MODEL_ID)/$(_EFF_MODEL_FILES)
+
+DEV_MODEL_PATH ?= $(MODELS_ROOT)/$(MODEL_ID)/$(MODEL_FILES)
 LLAMA_MODEL_PATH ?= third_party/models/llama/model.gguf
 
 # Default args for `make dev` (standalone CLI run; see platforms/standalone/src/main.cpp / cxxopts)
@@ -62,17 +89,18 @@ help:
 	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (standalone/test/format + inner iOS Xcode builds; override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
-	@echo "  make test             test/ + CTest (runs Gluecodium publishToMavenLocal when needed)"
+	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=smollm-135m)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make clean            full cleanup (rm -rf build/, xcframeworks, cmake-build-*, Gradle clean)"
 	@echo "  make clean <a|i|s>    scoped: Android Gradle / iOS artifacts / standalone build dir only"
 	@echo "  make set-version VERSION=x.y.z   bump semver in CMake, Gradle, iOS sample (three-part, e.g. 1.2.0)"
 	@echo "  make install-deps       create $(VENV_DIR)/ if needed; pip install -r requirements.txt"
 	@echo "  make setup-deps [ai [litertlm]] download dependency groups (scalable scoped setup)"
-	@echo "  make download-model      download Hugging Face model files into third_party/models/<model-dir>"
+	@echo "  make download-model <model-id>   download model into third_party/models/<model-id>/"
+	@echo "  make download-model              list all available model IDs"
 	@echo "  make download-dataset    download EdgeMMEval benchmark dataset via scripts/download_edgemmeval.py"
-	@echo "  make eval               run EdgeMMEval on all backends"
-	@echo "  make eval <gpu|cpu|npu|auto>  run EdgeMMEval on a specific backend only"
+	@echo "  make eval               run EdgeMMEval on CPU backend (default model: $(MODEL_ID); override: make eval m=gemma-3-1b)"
+	@echo "  make eval <gpu|npu>     run EdgeMMEval on GPU or NPU backend"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -137,11 +165,11 @@ gluecodium-maven-local-standalone:
 ENABLE_SANITIZERS ?= ON
 
 check-model:
-	@if [ -f "$(abspath $(DEV_MODEL_PATH))" ]; then \
-	  echo "Model found: $(abspath $(DEV_MODEL_PATH))"; \
+	@if [ -f "$(abspath $(_EFF_MODEL_PATH))" ]; then \
+	  echo "Model found: $(abspath $(_EFF_MODEL_PATH))"; \
 	else \
-	  echo "Model not found at: $(abspath $(DEV_MODEL_PATH))"; \
-	  echo "Run: make download-model"; \
+	  echo "Model not found at: $(abspath $(_EFF_MODEL_PATH))"; \
+	  echo "Run: make download-model $(_EFF_MODEL_ID)"; \
 	  echo "Integration tests will be skipped."; \
 	fi
 
@@ -149,7 +177,7 @@ test: check-model
 	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
-	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval
+	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) LITERT_MODEL_ID=$(_EFF_MODEL_ID) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval
 
 .PHONY: test-tsan
 # TSan and UBSan are mutually exclusive; ENABLE_SANITIZERS=OFF disables the UBSan block.
@@ -279,7 +307,18 @@ _platform-ios:
 		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DCK_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
-.PHONY: setup-deps ai download-model download-dataset _warn-model-missing
+.PHONY: setup-deps ai download-model download-dataset _warn-model-missing \
+        gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \
+        phi-4-mini qwen3-0.6b qwen2.5-0.5b qwen2.5-1.5b \
+        deepseek-r1-1.5b tinyllama-1.1b smollm-135m fastvlm-0.5b
+
+# Model ID positional args for `make download-model <id>` — guard against standalone use.
+gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \
+phi-4-mini qwen3-0.6b qwen2.5-0.5b qwen2.5-1.5b \
+deepseek-r1-1.5b tinyllama-1.1b smollm-135m fastvlm-0.5b:
+	@if [ "$(MAKECMDGOALS)" = "$@" ]; then \
+	  printf '%s\n' "Use: make download-model $@" >&2; exit 1; fi
+
 ai:
 	@if [ "$(MAKECMDGOALS)" = "ai" ]; then \
 	  printf '%s\n' "Use: make setup-deps ai [litertlm]" >&2; exit 1; fi
@@ -297,7 +336,26 @@ setup-deps:
 	bash scripts/setup-deps.sh $$scope
 
 download-model:
-	@MODEL_REPO="$(MODEL_REPO)" MODEL_FILES="$(MODEL_FILES)" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" MODEL_DIR_NAME="$(MODEL_DIR_NAME)" bash scripts/download-model.sh
+	@_id="$(firstword $(filter $(_ALL_MODEL_IDS),$(MAKECMDGOALS)))"; \
+	if [ -z "$$_id" ]; then \
+	  echo "Available models (usage: make download-model <id>):"; \
+	  echo "  gemma-4-e2b      Gemma 4 E2B IT     text+vision+audio  ~2.6 GB"; \
+	  echo "  gemma-4-e4b      Gemma 4 E4B IT     text+vision+audio  ~3.7 GB"; \
+	  echo "  gemma-3n-e2b     Gemma 3n E2B IT    text+vision+audio  ~2.5 GB"; \
+	  echo "  gemma-3n-e4b     Gemma 3n E4B IT    text+vision+audio  ~4.0 GB"; \
+	  echo "  gemma-3-1b       Gemma 3 1B IT                         ~850 MB"; \
+	  echo "  gemma-3-270m     Gemma 3 270M IT                       ~215 MB"; \
+	  echo "  phi-4-mini       Phi-4-mini Instruct                   ~3.8 GB"; \
+	  echo "  qwen3-0.6b       Qwen3 0.6B                            ~430 MB"; \
+	  echo "  qwen2.5-0.5b     Qwen2.5 0.5B Instruct                 ~320 MB"; \
+	  echo "  qwen2.5-1.5b     Qwen2.5 1.5B Instruct                 ~1.1 GB"; \
+	  echo "  deepseek-r1-1.5b DeepSeek R1 Distill 1.5B              ~1.1 GB"; \
+	  echo "  tinyllama-1.1b   TinyLlama 1.1B Chat                   ~850 MB"; \
+	  echo "  smollm-135m      SmolLM 135M Instruct                   ~85 MB"; \
+	  echo "  fastvlm-0.5b     FastVLM 0.5B       vision              ~320 MB"; \
+	else \
+	  MODEL_ID="$$_id" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" bash scripts/download-model.sh; \
+	fi
 
 download-dataset:
 	@"$(VENV_PY)" scripts/download_edgemmeval.py
@@ -305,15 +363,15 @@ download-dataset:
 _warn-model-missing:
 	@set -e; \
 	missing=0; \
-	for model_file in $(MODEL_FILES); do \
-	  model_path="$(MODELS_ROOT)/$(MODEL_DIR_NAME)/$$model_file"; \
+	for model_file in $(_EFF_MODEL_FILES); do \
+	  model_path="$(MODELS_ROOT)/$(_EFF_MODEL_ID)/$$model_file"; \
 	  if [ ! -f "$$model_path" ]; then \
 	    missing=1; \
 	    break; \
 	  fi; \
 	done; \
 	if [ "$$missing" -eq 1 ]; then \
-	  echo "WARNING: model files not found under $(MODELS_ROOT)/$(MODEL_DIR_NAME)."; \
+	  echo "WARNING: model files not found under $(MODELS_ROOT)/$(_EFF_MODEL_ID)."; \
 	  echo "Build will continue, but model-backed runtime flows may fail until models are downloaded."; \
 	  echo "Run: make download-model"; \
 	fi
@@ -330,19 +388,15 @@ check-edgemmeval:
 	  echo "Tests will skip gracefully — dataset is optional."; \
 	fi
 
-# Detect backend argument from MAKECMDGOALS: make eval [gpu|cpu|npu|auto]
+# Detect backend argument from MAKECMDGOALS: make eval [gpu|cpu|npu]
 # gpu/cpu/npu/auto are declared as no-op phony targets so Make doesn't error.
-_EVAL_ACCEL :=
+# Default: CPU (universally available); override with gpu or npu.
+_EVAL_ACCEL := CPU
 ifneq ($(filter gpu,$(MAKECMDGOALS)),)
   _EVAL_ACCEL := GPU
 else ifneq ($(filter npu,$(MAKECMDGOALS)),)
   _EVAL_ACCEL := NPU
-else ifneq ($(filter cpu,$(MAKECMDGOALS)),)
-  _EVAL_ACCEL := CPU
-else ifneq ($(filter auto,$(MAKECMDGOALS)),)
-  _EVAL_ACCEL := AUTO
 endif
-# no argument → no filter (run all backends)
 
 # macOS Metal GPU: enable if on Darwin and the prebuilt accelerator dylib exists.
 _LITERT_PREBUILT_DIR := $(abspath third_party/litert_lm/LiteRT-LM-0.10.2/prebuilt/macos_arm64)
@@ -366,19 +420,11 @@ eval: check-model check-edgemmeval
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-edgemmeval
 	cmake --build build/test-edgemmeval $(CMAKE_BUILD_PARALLEL)
 	@_failed=0; \
-	_accel="$(_EVAL_ACCEL)"; \
 	for mod in text image audio multiturn structured_output tool_call combination; do \
-		if [ -n "$$_accel" ]; then \
-			$(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) \
-				TF_CPP_MIN_LOG_LEVEL=3 \
-				build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
-				--test-case="*$${mod}*$${_accel}*" 2>/dev/null || _failed=1; \
-		else \
-			$(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(DEV_MODEL_PATH)) \
-				TF_CPP_MIN_LOG_LEVEL=3 \
-				build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
-				--test-case="*$${mod}*" 2>/dev/null || _failed=1; \
-		fi; \
+		$(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
+			TF_CPP_MIN_LOG_LEVEL=3 \
+			build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
+			--test-case="*$${mod}*$(_EVAL_ACCEL)*" 2>/dev/null || _failed=1; \
 	done; \
 	exit $$_failed
 

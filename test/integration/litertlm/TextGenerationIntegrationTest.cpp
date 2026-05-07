@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 #include "testutil/ModelGuard.h"
+#include "testutil/ConnectorTestFixture.h"
 
 #include "LiteRtLmTextGeneration.h"
 
@@ -71,7 +72,7 @@ class LatchListener final : public ck_core::StreamingListener {
 
 static std::shared_ptr<ck_lm::LiteRtLmTextGeneration> makeTextGen() {
   ck_lm::LiteRtLmTextGeneration::Config cfg;
-  cfg.modelId = "gemma-4-E2B-it";
+  cfg.modelId = TestUtil::testModelId();
   cfg.engineConfig.modelPath = getLiteRtModelPath();
   cfg.engineConfig.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
   return std::make_shared<ck_lm::LiteRtLmTextGeneration>(cfg);

@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 #include "testutil/ModelGuard.h"
+#include "testutil/ConnectorTestFixture.h"
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmTokenEstimator.h"
@@ -58,7 +59,7 @@ static std::vector<ck_core::ChatMessage> makeOverBudgetHistory(int budget) {
 static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector(
     ck_ai::LiteRtLmHistoryOverflowPolicy policy, int maxTokens = 0) {
   ck_lm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = "gemma-4-E2B-it";
+  cfg.modelId = TestUtil::testModelId();
   cfg.engineConfig.modelPath = std::string(std::getenv("LITERT_MODEL_PATH") ? std::getenv("LITERT_MODEL_PATH") : "");
   cfg.engineConfig.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
   cfg.engineConfig.historyOverflowPolicy = policy;
