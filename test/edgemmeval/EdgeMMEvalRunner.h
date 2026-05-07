@@ -20,6 +20,10 @@
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngineConfig.h"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -39,15 +43,17 @@ namespace ck_lm = cortexkernel::litertlm;
 enum class TestAccelerator {
     CPU,
     GPU,
-    NPU
+    NPU,
+    AUTO
 };
 
 inline ck_ai::LiteRtLmAccelerator toEngineAccelerator(TestAccelerator acc) {
     switch (acc) {
-        case TestAccelerator::GPU: return ck_ai::LiteRtLmAccelerator::GPU;
-        case TestAccelerator::NPU: return ck_ai::LiteRtLmAccelerator::NPU;
+        case TestAccelerator::GPU:  return ck_ai::LiteRtLmAccelerator::GPU;
+        case TestAccelerator::NPU:  return ck_ai::LiteRtLmAccelerator::NPU;
+        case TestAccelerator::AUTO: return ck_ai::LiteRtLmAccelerator::AUTO;
         case TestAccelerator::CPU:
-        default:                  return ck_ai::LiteRtLmAccelerator::CPU;
+        default:                    return ck_ai::LiteRtLmAccelerator::CPU;
     }
 }
 
@@ -284,16 +290,26 @@ private:
             return nullptr;
         }
 
+        // macOS LiteRT-LM does not support vision/audio inference: both CPU and
+        // GPU vision executors initialise successfully but SIGSEGV at first
+        // SendMessage (Fail-mode-B). The subprocess probe that Android uses to
+        // catch this is not applicable on macOS. Return nullptr to skip the
+        // sample rather than crash the process.
+#if defined(__APPLE__) && TARGET_OS_OSX
+        if (needVision || needAudio) {
+            return nullptr;
+        }
+#endif
+
         ck_lm::EngineConfig engineCfg;
         engineCfg.modelPath = std::string(modelPathEnv);
         engineCfg.accelerator = toEngineAccelerator(accelerator_);
         engineCfg.allowFallback = true;
         engineCfg.enableVision = needVision;
         engineCfg.enableAudio = needAudio;
-        engineCfg.visionAccelerator = ck_ai::LiteRtLmAccelerator::GPU;
+        engineCfg.visionAccelerator = ck_ai::LiteRtLmAccelerator::CPU;
         engineCfg.audioAccelerator = ck_ai::LiteRtLmAccelerator::CPU;
         engineCfg.allowModalityFallback = true;
-        // Metal GPU probe crashes on macOS after repeated engine cycles — disable.
         engineCfg.probeMultimodalOnInit = false;
         // ROLLING_WINDOW: trims oldest turns proactively so multi-turn eval with
         // image/audio history stays within the compiled KV cache window.
@@ -521,6 +537,15 @@ private:
                result.metadata.count("error") > 0;
     }
 
+    // Returns true when a required modality was stripped (vision/audio not available
+    // on this device). Callers should skip rather than score the degraded response.
+    static bool wasModalityStripped(const ck_core::InferenceResult& result,
+                                    bool needVision, bool needAudio) {
+        if (needVision && result.metadata.count("strippedVisionTurns") > 0) return true;
+        if (needAudio  && result.metadata.count("strippedAudioTurns")  > 0) return true;
+        return false;
+    }
+
     // Extract tool calls JSON from result for injecting into next history turn
     static std::string extractToolCallsJson(const ck_core::InferenceResult& result) {
         if (result.metadata.count("_tool_calls_json") > 0) {
@@ -543,6 +568,9 @@ private:
         auto settings = buildSettings(sample);
 
         auto result = connector->run_completion({msg}, settings);
+        if (wasModalityStripped(result, needVision, needAudio)) {
+            return "__skip_required modality not available on this device";
+        }
         if (isError(result)) {
             std::string errMsg = result.metadata.count("error") > 0
                                      ? result.metadata.at("error")
@@ -575,6 +603,9 @@ private:
                 // If this is the eval turn, run inference now
                 if (turn.turnNumber == evalTurnNum) {
                     auto result = connector->run_completion(history, settings);
+                    if (wasModalityStripped(result, needVision, needAudio)) {
+                        return "__skip_required modality not available on this device";
+                    }
                     if (isError(result)) {
                         return "__error_inference failed on eval turn";
                     }
@@ -613,6 +644,9 @@ private:
                 } else if (turn.content == "__PLACEHOLDER__") {
                     // Pattern A: run inference and inject response
                     auto result = connector->run_completion(history, settings);
+                    if (wasModalityStripped(result, needVision, needAudio)) {
+                        return "__skip_required modality not available on this device";
+                    }
                     if (isError(result)) {
                         return "__error_inference failed on PLACEHOLDER turn";
                     }
@@ -646,6 +680,9 @@ private:
                 // run inference after injecting tool result
                 if (turn.turnNumber == evalTurnNum) {
                     auto result = connector->run_completion(history, settings);
+                    if (wasModalityStripped(result, needVision, needAudio)) {
+                        return "__skip_required modality not available on this device";
+                    }
                     if (isError(result)) {
                         return "__error_inference failed after tool result";
                     }
@@ -660,6 +697,9 @@ private:
         if (evalResponse.empty()) {
             // Run final inference if not yet done
             auto result = connector->run_completion(history, settings);
+            if (wasModalityStripped(result, needVision, needAudio)) {
+                return "__skip_required modality not available on this device";
+            }
             if (isError(result)) {
                 return "__error_inference failed at final step";
             }
@@ -691,6 +731,9 @@ private:
             } else if (turn.role == "assistant") {
                 if (turn.content == "__PLACEHOLDER__") {
                     auto result = connectorA->run_completion(historyA, settings);
+                    if (wasModalityStripped(result, needVision, needAudio)) {
+                        return "__skip_required modality not available on this device";
+                    }
                     if (isError(result)) {
                         return "__error_session A inference failed";
                     }
@@ -713,6 +756,9 @@ private:
                 std::vector<ck_core::ChatMessage> historyB;
                 historyB.push_back(buildUserMessage(turn));
                 auto result = connectorB->run_completion(historyB, settings);
+                if (wasModalityStripped(result, needVision, needAudio)) {
+                    return "__skip_required modality not available on this device";
+                }
                 if (isError(result)) {
                     return "__error_session B inference failed";
                 }

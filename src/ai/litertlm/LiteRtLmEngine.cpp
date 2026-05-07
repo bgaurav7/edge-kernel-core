@@ -40,6 +40,10 @@ bool LiteRtLmEngine::probeActuallyRan() const {
   return pool_->probeActuallyRan(key_);
 }
 
+ModelCapabilities LiteRtLmEngine::modelCapabilities() const {
+  return pool_->modelCapabilities(key_);
+}
+
 }  // namespace cortexkernel::litertlm
 
 #endif  // CK_WITH_LITERTLM

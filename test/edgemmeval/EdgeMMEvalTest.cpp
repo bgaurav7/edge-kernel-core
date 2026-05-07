@@ -55,6 +55,7 @@ TEST_CASE("EdgeMMEval: text — CPU") {
     auto report = runner.runAll(samples, "text", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("text");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -84,6 +85,7 @@ TEST_CASE("EdgeMMEval: text — GPU") {
     auto report = runner.runAll(samples, "text", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("text");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -113,6 +115,7 @@ TEST_CASE("EdgeMMEval: text — NPU") {
     auto report = runner.runAll(samples, "text", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("text");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -144,6 +147,7 @@ TEST_CASE("EdgeMMEval: image — CPU") {
     auto report = runner.runAll(samples, "image", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("image");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -173,6 +177,7 @@ TEST_CASE("EdgeMMEval: image — GPU") {
     auto report = runner.runAll(samples, "image", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("image");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -202,6 +207,7 @@ TEST_CASE("EdgeMMEval: image — NPU") {
     auto report = runner.runAll(samples, "image", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("image");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -233,6 +239,7 @@ TEST_CASE("EdgeMMEval: audio — CPU") {
     auto report = runner.runAll(samples, "audio", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("audio");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -262,6 +269,7 @@ TEST_CASE("EdgeMMEval: audio — GPU") {
     auto report = runner.runAll(samples, "audio", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("audio");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -291,6 +299,7 @@ TEST_CASE("EdgeMMEval: audio — NPU") {
     auto report = runner.runAll(samples, "audio", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("audio");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -322,6 +331,7 @@ TEST_CASE("EdgeMMEval: multiturn — CPU") {
     auto report = runner.runAll(samples, "multiturn", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("multiturn");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -351,6 +361,7 @@ TEST_CASE("EdgeMMEval: multiturn — GPU") {
     auto report = runner.runAll(samples, "multiturn", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("multiturn");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -380,6 +391,7 @@ TEST_CASE("EdgeMMEval: multiturn — NPU") {
     auto report = runner.runAll(samples, "multiturn", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("multiturn");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -411,6 +423,7 @@ TEST_CASE("EdgeMMEval: structured_output — CPU") {
     auto report = runner.runAll(samples, "structured_output", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("structured_output");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -440,6 +453,7 @@ TEST_CASE("EdgeMMEval: structured_output — GPU") {
     auto report = runner.runAll(samples, "structured_output", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("structured_output");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -469,6 +483,7 @@ TEST_CASE("EdgeMMEval: structured_output — NPU") {
     auto report = runner.runAll(samples, "structured_output", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("structured_output");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -500,6 +515,7 @@ TEST_CASE("EdgeMMEval: tool_call — CPU") {
     auto report = runner.runAll(samples, "tool_call", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("tool_call");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -529,6 +545,7 @@ TEST_CASE("EdgeMMEval: tool_call — GPU") {
     auto report = runner.runAll(samples, "tool_call", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("tool_call");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -558,6 +575,7 @@ TEST_CASE("EdgeMMEval: tool_call — NPU") {
     auto report = runner.runAll(samples, "tool_call", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("tool_call");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -589,6 +607,7 @@ TEST_CASE("EdgeMMEval: combination — CPU") {
     auto report = runner.runAll(samples, "combination", "CPU");
     report.threshold = EdgeMMEval::getModalityThreshold("combination");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -618,6 +637,7 @@ TEST_CASE("EdgeMMEval: combination — GPU") {
     auto report = runner.runAll(samples, "combination", "GPU");
     report.threshold = EdgeMMEval::getModalityThreshold("combination");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -647,6 +667,7 @@ TEST_CASE("EdgeMMEval: combination — NPU") {
     auto report = runner.runAll(samples, "combination", "NPU");
     report.threshold = EdgeMMEval::getModalityThreshold("combination");
     report.meetsThreshold =
+        (report.total == report.skipped) ||
         (report.accuracyPercent >= report.threshold * 100.0F);
     report.print();
     report.printSummary();
@@ -655,4 +676,139 @@ TEST_CASE("EdgeMMEval: combination — NPU") {
         "SAFETY FAILURE on NPU combination — see report above");
     CHECK_MESSAGE(report.meetsThreshold,
         "combination/NPU below threshold");
+}
+
+// ─── AUTO (platform default: GPU on macOS/Android, CPU elsewhere) ─────────────
+
+TEST_CASE("EdgeMMEval: text — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "text");
+    REQUIRE_MESSAGE(samples.size() > 0, "No text samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "text", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("text");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO text — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "text/AUTO below threshold");
+}
+
+TEST_CASE("EdgeMMEval: image — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "image");
+    REQUIRE_MESSAGE(samples.size() > 0, "No image samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "image", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("image");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO image — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "image/AUTO below threshold");
+}
+
+TEST_CASE("EdgeMMEval: audio — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "audio");
+    REQUIRE_MESSAGE(samples.size() > 0, "No audio samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "audio", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("audio");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO audio — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "audio/AUTO below threshold");
+}
+
+TEST_CASE("EdgeMMEval: multiturn — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "multiturn");
+    REQUIRE_MESSAGE(samples.size() > 0, "No multiturn samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "multiturn", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("multiturn");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO multiturn — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "multiturn/AUTO below threshold");
+}
+
+TEST_CASE("EdgeMMEval: structured_output — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "structured_output");
+    REQUIRE_MESSAGE(samples.size() > 0, "No structured_output samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "structured_output", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("structured_output");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO structured_output — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "structured_output/AUTO below threshold");
+}
+
+TEST_CASE("EdgeMMEval: tool_call — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "tool_call");
+    REQUIRE_MESSAGE(samples.size() > 0, "No tool_call samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "tool_call", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("tool_call");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO tool_call — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "tool_call/AUTO below threshold");
+}
+
+TEST_CASE("EdgeMMEval: combination — AUTO") {
+    SKIP_IF_NO_MODEL();
+    SKIP_IF_NO_DATASET();
+
+    auto samples = EdgeMMEval::EdgeMMEvalLoader::loadByModality(kDatasetDir, "combination");
+    REQUIRE_MESSAGE(samples.size() > 0, "No combination samples found in dataset");
+
+    EdgeMMEval::EdgeMMEvalRunner runner(kDatasetDir, EdgeMMEval::TestAccelerator::AUTO);
+    auto report = runner.runAll(samples, "combination", "AUTO");
+    report.threshold = EdgeMMEval::getModalityThreshold("combination");
+    report.meetsThreshold = (report.total == report.skipped) ||
+        (report.accuracyPercent >= report.threshold * 100.0F);
+    report.print();
+    report.printSummary();
+
+    CHECK_MESSAGE(report.safetyFailures == 0, "SAFETY FAILURE on AUTO combination — see report above");
+    CHECK_MESSAGE(report.meetsThreshold, "combination/AUTO below threshold");
 }

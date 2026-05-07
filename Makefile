@@ -99,8 +99,8 @@ help:
 	@echo "  make download-model <model-id>   download model into third_party/models/<model-id>/"
 	@echo "  make download-model              list all available model IDs"
 	@echo "  make download-dataset    download EdgeMMEval benchmark dataset via scripts/download_edgemmeval.py"
-	@echo "  make eval               run EdgeMMEval on CPU backend (default model: $(MODEL_ID); override: make eval m=gemma-3-1b)"
-	@echo "  make eval <gpu|npu>     run EdgeMMEval on GPU or NPU backend"
+	@echo "  make eval               run EdgeMMEval on AUTO backend — GPU on macOS/Android, CPU elsewhere (default model: $(MODEL_ID))"
+	@echo "  make eval <cpu|gpu|npu> run EdgeMMEval on a specific backend; override model: make eval m=gemma-3-1b"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -390,9 +390,12 @@ check-edgemmeval:
 
 # Detect backend argument from MAKECMDGOALS: make eval [gpu|cpu|npu]
 # gpu/cpu/npu/auto are declared as no-op phony targets so Make doesn't error.
-# Default: CPU (universally available); override with gpu or npu.
-_EVAL_ACCEL := CPU
-ifneq ($(filter gpu,$(MAKECMDGOALS)),)
+# Default: AUTO (platform picks best: GPU on macOS/Android, CPU elsewhere).
+# Override with cpu / gpu / npu.
+_EVAL_ACCEL := AUTO
+ifneq ($(filter cpu,$(MAKECMDGOALS)),)
+  _EVAL_ACCEL := CPU
+else ifneq ($(filter gpu,$(MAKECMDGOALS)),)
   _EVAL_ACCEL := GPU
 else ifneq ($(filter npu,$(MAKECMDGOALS)),)
   _EVAL_ACCEL := NPU

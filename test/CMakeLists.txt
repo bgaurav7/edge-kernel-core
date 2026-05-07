@@ -94,7 +94,9 @@ if(CK_WITH_LITERTLM)
   # LiteRT-LM internal types that only exist when CK_WITH_LITERTLM is ON.
   target_sources(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineCreationTierTest.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineCreationTierTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmBackendResolverTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModalityStrippingTest.cpp)
 endif()
 
 # Warnings: same bar on in-tree libraries and the test executable.

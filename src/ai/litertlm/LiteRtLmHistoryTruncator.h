@@ -34,8 +34,6 @@ class LiteRtLmHistoryTruncator {
   // Public for use in LiteRtLmChatCompletion hint generation.
   static bool containsImage(const com::cortexswarm::cortexkernel::core::ChatMessage& msg);
 
- private:
-  static bool isSystemMessage(const com::cortexswarm::cortexkernel::core::ChatMessage& msg);
 };
 
 }  // namespace cortexkernel::litertlm

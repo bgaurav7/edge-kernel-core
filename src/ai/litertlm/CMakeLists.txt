@@ -103,6 +103,7 @@ if(CK_WITH_LITERTLM)
        LiteRtLmEngine.cpp
        LiteRtLmEngineLease.cpp
        LiteRtLmEnginePool.cpp
+       LiteRtLmBackendResolver.cpp
        LiteRtLmChatMapping.cpp
        LiteRtLmMultimodalMapping.cpp
        LiteRtLmConstraintMapping.cpp

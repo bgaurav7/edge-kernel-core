@@ -56,8 +56,6 @@ std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attri
   return {{"streaming_capability", "TOKEN"},
           {"supports_vision",  vision ? "true" : "false"},
           {"supports_audio",   audio  ? "true" : "false"},
-          {"visionAvailable",  vision ? "true" : "false"},
-          {"audioAvailable",   audio  ? "true" : "false"},
           {"multimodal",      (vision || audio) ? "true" : "false"},
           {"accelerator",      acceleratorName(config_.engineConfig.accelerator)},
           {"connector",        "LiteRtLmChatCompletion"}};
@@ -86,18 +84,20 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
   if (history.back().role == com::cortexswarm::cortexkernel::core::ChatRole::SYSTEM) {
     return errorResult("last message must not be SYSTEM role");
   }
-  if (auto err = validateMultimodalSupport(history); err.has_value()) {
-    return *err;
+  auto validation = validateAndStripModalities(history);
+  if (validation.error.has_value()) {
+    return *validation.error;
   }
 
-  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> effective_history = history;
-  std::unordered_map<std::string, std::string> truncation_meta;
-  if (auto err = applyBudgetPolicy(effective_history, truncation_meta); err.has_value()) {
+  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> effective_history =
+      std::move(validation.history);
+  std::unordered_map<std::string, std::string> combined_meta = std::move(validation.meta);
+  if (auto err = applyBudgetPolicy(effective_history, combined_meta); err.has_value()) {
     return *err;
   }
 
   auto result = session_->run_completion(effective_history, settings);
-  for (const auto& kv : truncation_meta) {
+  for (const auto& kv : combined_meta) {
     result.metadata[kv.first] = kv.second;
   }
   return result;
@@ -122,26 +122,28 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     listener->on_error("last message must not be SYSTEM role");
     return;
   }
-  if (auto err = validateMultimodalSupport(history); err.has_value()) {
-    auto it = err->metadata.find("error");
-    listener->on_error(it != err->metadata.end() ? it->second : "multimodal validation failed");
+  auto validation = validateAndStripModalities(history);
+  if (validation.error.has_value()) {
+    auto it = validation.error->metadata.find("error");
+    listener->on_error(it != validation.error->metadata.end() ? it->second
+                                                               : "multimodal validation failed");
     return;
   }
 
-  std::vector<core::ChatMessage> effective_history = history;
-  std::unordered_map<std::string, std::string> truncation_meta;
-  if (auto err = applyBudgetPolicy(effective_history, truncation_meta); err.has_value()) {
+  std::vector<core::ChatMessage> effective_history = std::move(validation.history);
+  std::unordered_map<std::string, std::string> combined_meta = std::move(validation.meta);
+  if (auto err = applyBudgetPolicy(effective_history, combined_meta); err.has_value()) {
     auto it = err->metadata.find("error");
     listener->on_error(it != err->metadata.end() ? it->second : "KV cache budget exceeded");
     return;
   }
 
-  // Surface truncation metadata as a header chunk before streaming starts.
-  if (!truncation_meta.empty()) {
+  // Surface stripping + truncation metadata as a header chunk before streaming starts.
+  if (!combined_meta.empty()) {
     core::StreamChunk header_chunk;
     header_chunk.text = "";
     header_chunk.index = 0;
-    header_chunk.metadata = truncation_meta;
+    header_chunk.metadata = std::move(combined_meta);
     listener->on_chunk(header_chunk);
   }
 
@@ -161,6 +163,7 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
     case EngineCreationTier::CPU_MODALITIES: tier = "cpu_fallback"; break;
     case EngineCreationTier::TEXT_ONLY:      tier = "text_only";    break;
   }
+  const auto caps = engine_->modelCapabilities();
   info.attributes = {
       {"streaming_capability", "TOKEN"},
       {"supports_vision", vision ? "true" : "false"},
@@ -171,6 +174,10 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
       {"backendTier", tier},
       {"probeRan", engine_->probeActuallyRan() ? "true" : "false"},
       {"accelerator", acceleratorName(config_.engineConfig.accelerator)},
+      {"modelHasVision", caps.hasVision ? "true" : "false"},
+      {"modelHasAudio", caps.hasAudio ? "true" : "false"},
+      {"contextWindowTokens",
+       caps.contextWindowTokens > 0 ? std::to_string(caps.contextWindowTokens) : "unknown"},
       {"connector", "LiteRtLmChatCompletion"},
   };
 #else
@@ -195,6 +202,79 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::er
 }
 
 #ifdef CK_WITH_LITERTLM
+
+MultimodalValidationResult stripUnavailableModalities(
+    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+    bool vision_ok,
+    bool audio_ok) {
+  namespace core = com::cortexswarm::cortexkernel::core;
+
+  MultimodalValidationResult result;
+  result.history = history;
+
+  int stripped_vision_turns = 0;
+  int stripped_audio_turns = 0;
+
+  for (auto& msg : result.history) {
+    // WAV validation only for audio parts that will actually be processed.
+    // Parts being stripped do not need format validation.
+    if (audio_ok) {
+      for (const auto& part : msg.parts) {
+        if (auto err = LiteRtLmMultimodalMapping::validateWavFormat(part)) {
+          core::InferenceResult err_result;
+          err_result.finish_reason = core::FinishReason::OTHER;
+          err_result.metadata["error"] = *err;
+          std::cerr << "[LiteRtLm] " << *err << "\n";
+          result.error = std::move(err_result);
+          return result;
+        }
+      }
+    }
+
+    if (vision_ok && audio_ok) continue;  // nothing to strip in this message
+
+    std::vector<core::ContentPart> kept;
+    bool had_image = false;
+    bool had_audio = false;
+    for (auto& part : msg.parts) {
+      if (!vision_ok && part.type == core::ContentPartType::IMAGE) {
+        had_image = true;
+        continue;
+      }
+      if (!audio_ok && part.type == core::ContentPartType::AUDIO) {
+        had_audio = true;
+        continue;
+      }
+      kept.push_back(std::move(part));
+    }
+    if (had_image) ++stripped_vision_turns;
+    if (had_audio) ++stripped_audio_turns;
+    msg.parts = std::move(kept);
+  }
+
+  if (stripped_vision_turns > 0 || stripped_audio_turns > 0) {
+    std::string modalities;
+    if (stripped_vision_turns > 0) {
+      result.meta["strippedVisionTurns"] = std::to_string(stripped_vision_turns);
+      modalities = "vision";
+    }
+    if (stripped_audio_turns > 0) {
+      result.meta["strippedAudioTurns"] = std::to_string(stripped_audio_turns);
+      if (!modalities.empty()) modalities += ",";
+      modalities += "audio";
+    }
+    result.meta["modalitiesStripped"] = std::move(modalities);
+  }
+
+  return result;
+}
+
+MultimodalValidationResult LiteRtLmChatCompletion::validateAndStripModalities(
+    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const {
+  return stripUnavailableModalities(history, engine_->visionAvailable(),
+                                    engine_->audioAvailable());
+}
+
 std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
 LiteRtLmChatCompletion::applyBudgetPolicy(
     std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
@@ -261,50 +341,6 @@ LiteRtLmChatCompletion::applyBudgetPolicy(
   return std::nullopt;
 }
 
-std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
-LiteRtLmChatCompletion::validateMultimodalSupport(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const {
-  // Use actual post-fallback availability when the engine is loaded;
-  // falls back to config intent while the engine is still initializing.
-  const bool vision_ok = engine_->visionAvailable();
-  const bool audio_ok = engine_->audioAvailable();
-
-  const char* tier = "unknown tier";
-  switch (engine_->creationTier()) {
-    case EngineCreationTier::REQUESTED:      tier = "Tier 1 (requested)";    break;
-    case EngineCreationTier::CPU_MODALITIES: tier = "Tier 2 (CPU)";          break;
-    case EngineCreationTier::TEXT_ONLY:      tier = "Tier 3 (text-only)";    break;
-  }
-
-  for (const auto& msg : history) {
-    if (LiteRtLmMultimodalMapping::containsImage(msg.parts) && !vision_ok) {
-      const bool was_requested = config_.engineConfig.enableVision;
-      return errorResult(was_requested
-          ? std::string("Message contains IMAGE content but vision executor is unavailable on "
-              "this device (current backend: ") + tier + "). Engine creation fell back due to "
-              "GPU/backend failure. Check device GPU/OpenCL support."
-          : "Message contains IMAGE content but connector was created with "
-            "enableVision=false. Recreate with LiteRtLmSettings(enableVision=true).");
-    }
-    if (LiteRtLmMultimodalMapping::containsAudio(msg.parts) && !audio_ok) {
-      const bool was_requested = config_.engineConfig.enableAudio;
-      return errorResult(was_requested
-          ? std::string("Message contains AUDIO content but audio executor is unavailable on "
-              "this device (current backend: ") + tier + "). Engine creation fell back due to "
-              "backend failure."
-          : "Message contains AUDIO content but connector was created with "
-            "enableAudio=false. Recreate with LiteRtLmSettings(enableAudio=true).");
-    }
-    // WAV format check — runs regardless of audio_ok so callers with a working
-    // audio engine still get a clear error instead of an opaque LiteRT-LM decode failure.
-    for (const auto& part : msg.parts) {
-      if (auto err = LiteRtLmMultimodalMapping::validateWavFormat(part)) {
-        return errorResult(*err);
-      }
-    }
-  }
-  return std::nullopt;
-}
 #endif
 
 }  // namespace cortexkernel::litertlm

@@ -1,4 +1,5 @@
 #include "LiteRtLmHistoryTruncator.h"
+#include "LiteRtLmMultimodalMapping.h"
 
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
 
@@ -16,7 +17,7 @@ TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
   std::vector<core::ChatMessage> system_msgs;
   std::vector<core::ChatMessage> turns;
   for (const auto& msg : history) {
-    if (isSystemMessage(msg)) {
+    if (msg.role == core::ChatRole::SYSTEM) {
       system_msgs.push_back(msg);
     } else {
       turns.push_back(msg);
@@ -74,15 +75,8 @@ TruncationResult LiteRtLmHistoryTruncator::rollingWindow(
   return truncateMiddle(history, budget);
 }
 
-bool LiteRtLmHistoryTruncator::isSystemMessage(const core::ChatMessage& msg) {
-  return msg.role == core::ChatRole::SYSTEM;
-}
-
 bool LiteRtLmHistoryTruncator::containsImage(const core::ChatMessage& msg) {
-  for (const auto& part : msg.parts) {
-    if (part.type == core::ContentPartType::IMAGE) return true;
-  }
-  return false;
+  return LiteRtLmMultimodalMapping::containsImage(msg.parts);
 }
 
 }  // namespace cortexkernel::litertlm

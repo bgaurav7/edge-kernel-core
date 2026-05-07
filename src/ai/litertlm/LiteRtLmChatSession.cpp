@@ -4,6 +4,7 @@
 
 #include "LiteRtLmConstraintMapping.h"
 #include "LiteRtLmStreamingContext.h"
+#include "LiteRtLmUtils.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
@@ -49,24 +50,17 @@ std::string LiteRtLmChatSession::SettingsSnapshot::forcedToolName(
 
 std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
     const std::vector<com::cortexswarm::cortexkernel::core::ToolDefinition>& tools) {
-  auto mix = [](std::size_t& h, std::size_t v) {
-    h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-  };
-  auto hashStr = [&mix](std::size_t& h, const std::string& s) {
-    mix(h, std::hash<std::string>{}(s));
-  };
-
   std::size_t h = 0;
   for (const auto& t : tools) {
-    hashStr(h, t.name);
-    hashStr(h, t.description);
+    mixHash(h, std::hash<std::string>{}(t.name));
+    mixHash(h, std::hash<std::string>{}(t.description));
     for (const auto& p : t.parameters) {
-      hashStr(h, p.name);
-      hashStr(h, p.description);
-      mix(h, std::hash<int>{}(static_cast<int>(p.type)));
-      mix(h, std::hash<bool>{}(p.required));
+      mixHash(h, std::hash<std::string>{}(p.name));
+      mixHash(h, std::hash<std::string>{}(p.description));
+      mixHash(h, std::hash<int>{}(static_cast<int>(p.type)));
+      mixHash(h, std::hash<bool>{}(p.required));
       for (const auto& ev : p.enum_values) {
-        hashStr(h, ev);
+        mixHash(h, std::hash<std::string>{}(ev));
       }
     }
   }
@@ -145,32 +139,15 @@ com::cortexswarm::cortexkernel::core::ChatMessage
 LiteRtLmChatSession::responseToAssistantMessage(
     const ::litert::lm::Message& response) const {
   namespace core = com::cortexswarm::cortexkernel::core;
-  core::ContentPart cp;
-  cp.type = core::ContentPartType::TEXT;
-  if (response.contains("content")) {
-    const auto& c = response["content"];
-    if (c.is_string()) {
-      cp.text = c.get<std::string>();
-    } else if (c.is_array()) {
-      std::string combined;
-      for (const auto& part : c) {
-        if (part.value("type", "") == "text") {
-          combined += part.value("text", "");
-        }
-      }
-      cp.text = std::move(combined);
-    } else {
-      cp.text = std::string{};
-    }
-  } else {
-    cp.text = std::string{};
-  }
-  core::ChatMessage msg;
-  msg.role = core::ChatRole::ASSISTANT;
-  msg.parts = {std::move(cp)};
   // Mirror MessageToInferenceResult metadata so the tracker stores the same
   // assistant message that the caller puts in history (preserving _tool_calls_json).
   auto inferResult = MessageToInferenceResult(response);
+  core::ContentPart cp;
+  cp.type = core::ContentPartType::TEXT;
+  cp.text = inferResult.text;
+  core::ChatMessage msg;
+  msg.role = core::ChatRole::ASSISTANT;
+  msg.parts = {std::move(cp)};
   msg.metadata = std::move(inferResult.metadata);
   return msg;
 }

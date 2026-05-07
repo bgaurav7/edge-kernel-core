@@ -1,0 +1,113 @@
+#include <doctest/doctest.h>
+
+#ifdef CK_WITH_LITERTLM
+
+#include "LiteRtLmBackendResolver.h"
+#include "LiteRtLmEngineConfig.h"
+
+#include "runtime/executor/executor_settings_base.h"
+
+#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+
+namespace {
+
+namespace ck = cortexkernel::litertlm;
+using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+using Backend = ::litert::lm::Backend;
+
+ck::EngineConfig makeConfig(Accel accel, bool vision, Accel vaccl, bool audio, bool fallback = true) {
+  ck::EngineConfig cfg;
+  cfg.accelerator = accel;
+  cfg.enableVision = vision;
+  cfg.visionAccelerator = vaccl;
+  cfg.enableAudio = audio;
+  cfg.audioAccelerator = Accel::CPU;
+  cfg.allowFallback = fallback;
+  cfg.allowModalityFallback = true;
+  return cfg;
+}
+
+ck::ModelCapabilities makeCaps(bool vision, bool audio, int ctx = 0) {
+  ck::ModelCapabilities c;
+  c.hasVision = vision;
+  c.hasAudio = audio;
+  c.contextWindowTokens = ctx;
+  return c;
+}
+
+}  // namespace
+
+TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
+
+  TEST_CASE("text-only model: vision and audio backend always nullopt") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::CPU, true, Accel::GPU, true), caps);
+    CHECK(!resolved.visionBackend.has_value());
+    CHECK(!resolved.audioBackend.has_value());
+  }
+
+  TEST_CASE("vision model, vision requested, GPU: visionBackend = GPU") {
+    auto caps = makeCaps(true, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::CPU, true, Accel::GPU, false), caps);
+    REQUIRE(resolved.visionBackend.has_value());
+    CHECK(resolved.visionBackend.value() == Backend::GPU);
+    CHECK(!resolved.audioBackend.has_value());
+  }
+
+  TEST_CASE("vision model, vision not requested: visionBackend nullopt") {
+    auto caps = makeCaps(true, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::CPU, false, Accel::GPU, false), caps);
+    CHECK(!resolved.visionBackend.has_value());
+  }
+
+  TEST_CASE("audio model, audio requested: audioBackend = CPU") {
+    auto caps = makeCaps(false, true);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::CPU, false, Accel::CPU, true), caps);
+    CHECK(!resolved.visionBackend.has_value());
+    REQUIRE(resolved.audioBackend.has_value());
+    CHECK(resolved.audioBackend.value() == Backend::CPU);
+  }
+
+  TEST_CASE("GPU text with allowFallback: chain is [GPU, CPU]") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::GPU, false, Accel::GPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 2);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+    CHECK(resolved.textChain[1] == Backend::CPU);
+  }
+
+  TEST_CASE("CPU text with allowFallback: chain is [CPU] only") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::CPU, false, Accel::CPU, false, /*fallback=*/true), caps);
+    CHECK(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::CPU);
+  }
+
+  TEST_CASE("GPU text without allowFallback: chain is [GPU] only") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::GPU, false, Accel::GPU, false, /*fallback=*/false), caps);
+    CHECK(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+  }
+
+  TEST_CASE("ModelCapabilities zero-initialized by default") {
+    ck::ModelCapabilities caps;
+    CHECK(!caps.hasVision);
+    CHECK(!caps.hasAudio);
+    CHECK(caps.contextWindowTokens == 0);
+  }
+
+  TEST_CASE("contextWindowTokens preserved in capabilities") {
+    auto caps = makeCaps(true, true, 2048);
+    CHECK(caps.contextWindowTokens == 2048);
+  }
+}
+
+#endif  // CK_WITH_LITERTLM

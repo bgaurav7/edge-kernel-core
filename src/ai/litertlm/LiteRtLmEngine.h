@@ -4,6 +4,7 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmEnginePool.h"
+#include "LiteRtLmModelCapabilities.h"
 #include "LiteRtLmEngineLease.h"
 #include "absl/status/statusor.h"
 #include <memory>
@@ -56,6 +57,10 @@ class LiteRtLmEngine {
   // Returns true if the vision probe actually executed during engine creation.
   // False before the engine loads, and false for CPU-vision or text-only engines.
   bool probeActuallyRan() const;
+
+  // Returns static model capabilities detected from the model file.
+  // Returns a zeroed struct before the engine loads.
+  ModelCapabilities modelCapabilities() const;
 
  private:
   EngineConfig config_;

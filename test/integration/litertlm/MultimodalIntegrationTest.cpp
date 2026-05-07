@@ -236,7 +236,7 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
 
   // ─── Validation: audio without enableAudio ─────────────────────────────────
 
-  TEST_CASE("AUDIO in history, enableAudio=false → clear error") {
+  TEST_CASE("AUDIO in history, enableAudio=false → audio stripped, inference proceeds") {
     SKIP_IF_NO_MODEL();
     auto c = makeConnector(false, false);
     ck_core::ChatMessage msg;
@@ -246,9 +246,11 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
     aud.audio_url = "/dummy/audio.wav";
     msg.parts = {aud};
     auto r = c->run_completion({msg}, defaultSettings());
-    CHECK(r.finish_reason == ck_core::FinishReason::OTHER);
-    REQUIRE(r.metadata.count("error") > 0);
-    CHECK(r.metadata.at("error").find("enableAudio") != std::string::npos);
+    // Audio part stripped before inference — metadata records removal.
+    REQUIRE(r.metadata.count("strippedAudioTurns") > 0);
+    CHECK(r.metadata.at("strippedAudioTurns") == "1");
+    // No "enableAudio" hard-error: strip-and-continue, not hard-fail.
+    CHECK(r.metadata.count("error") == 0);
   }
 
   // ─── Audio from path ───────────────────────────────────────────────────────

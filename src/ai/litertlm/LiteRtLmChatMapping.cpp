@@ -295,22 +295,24 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
         break;
       }
       case ContentPartType::BINARY:
-        // Legacy: audio routed via BINARY+mime before AUDIO type existed.
-        if (Part.binary_mime_type.has_value() &&
-            Part.binary_mime_type->find("audio") != std::string::npos &&
-            Part.binary_bytes.has_value()) {
-          std::vector<uint8_t> Bytes;
-          Bytes.reserve(Part.binary_bytes->size());
-          for (int8_t Byte : *Part.binary_bytes) {
-            Bytes.push_back(static_cast<uint8_t>(Byte));
-          }
-          ContentArray.push_back(nlohmann::ordered_json{
-              {"type", "audio"}, {"blob", base64Encode(Bytes)}});
-        }
         break;
     }
   }
   return Message{{"role", Role}, {"content", ContentArray}};
+}
+
+std::string extractTextContent(const Message& content) {
+  if (content.is_string()) return content.get<std::string>();
+  if (content.is_array()) {
+    std::string result;
+    for (const auto& part : content) {
+      if (part.value("type", "") == "text") {
+        result += part.value("text", "");
+      }
+    }
+    return result;
+  }
+  return {};
 }
 
 InferenceResult MessageToInferenceResult(const Message& Json) {
@@ -325,16 +327,7 @@ InferenceResult MessageToInferenceResult(const Message& Json) {
     return Result;
   }
   if (Json.contains("content")) {
-    const auto& Content = Json["content"];
-    if (Content.is_string()) {
-      Result.text = Content.get<std::string>();
-    } else if (Content.is_array()) {
-      for (const auto& Part : Content) {
-        if (Part.value("type", "") == "text") {
-          Result.text += Part.value("text", "");
-        }
-      }
-    }
+    Result.text = extractTextContent(Json["content"]);
   }
   Result.finish_reason = Result.text.empty() ? FinishReason::OTHER : FinishReason::STOP;
   return Result;
