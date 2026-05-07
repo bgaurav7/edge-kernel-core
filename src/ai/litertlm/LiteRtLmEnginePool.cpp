@@ -104,6 +104,8 @@ static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
 //
 // Probe image: minimal 1×1 white JPEG (JFIF 1.01, 72dpi, 3-component baseline).
 // Verified with: echo "<base64>" | base64 -d | file -
+// Only used by probeVisionExecutorInner (not compiled on Apple).
+#if !defined(__APPLE__)
 static const char kProbeImageBase64[] =
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDB"
     "kSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBD"
@@ -111,9 +113,11 @@ static const char kProbeImageBase64[] =
     "IyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFgABAQEAAAAA"
     "AAAAAAAAAAAAAAcH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAA"
     "AAAAAAAAAAP/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AKwAB/9k=";
+#endif  // !defined(__APPLE__)
 
-// Inner probe: runs inline in the calling process. On Android/Linux this is
-// wrapped by probeVisionExecutor() (below) which isolates it in a subprocess.
+// Inner probe: runs inline. On Linux/Android wrapped by probeVisionExecutor()
+// in a forked subprocess. Not compiled on Apple — probe returns error there.
+#if !defined(__APPLE__)
 static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
   ::litert::lm::SessionConfig sc = ::litert::lm::SessionConfig::CreateDefault();
   sc.SetVisionModalityEnabled(true);
@@ -149,10 +153,11 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
 
   return absl::OkStatus();
 }
+#endif  // !defined(__APPLE__)
 
 // Safe probe wrapper.
 //
-// On Android/Linux, runs probeVisionExecutorInner in a forked subprocess so a
+// On Linux/Android, runs probeVisionExecutorInner in a forked subprocess so a
 // GPU driver SIGSEGV (Fail-mode-B) does not kill the host process.  The child
 // calls _exit() immediately after the probe — no destructors, no JVM interaction.
 //
@@ -165,13 +170,27 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
 //   • Tombstone generation is suppressed in the child via PR_SET_DUMPABLE.
 //   • A 15 s watchdog kills the child if the GPU driver deadlocks.
 //
-// On macOS/iOS (Metal) and non-POSIX platforms the probe runs inline — GPU
-// driver crashes at inference time are not expected there.
+// On macOS/iOS, fork() after using Metal/Objective-C frameworks is undefined
+// behaviour (ObjC runtime, dispatch queues, and Metal command queues are not
+// fork-safe). Running the probe inline risks a SIGABRT that kills the host
+// process. Instead the probe returns an error, which triggers the Tier-2 CPU
+// vision fallback via allowModalityFallback — a safe, graceful path.
 //
 // CPU vision executors are NOT probed here: CPU failures are caught at
 // EngineFactory::CreateDefault time; Fail-mode-B only occurs with GPU executors.
 static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
-#if defined(__linux__)
+#if defined(__APPLE__)
+  // Fork-based probing is not possible on Apple (fork + Metal = UB).
+  (void)engine;
+#if TARGET_OS_IOS
+  // iOS: GPU prebuilt is broken for third-party apps; force CPU vision.
+  return absl::InternalError(
+      "vision probe: GPU vision skipped on iOS — broken Metal prebuilt.");
+#else
+  // macOS: Metal is reliable. Skip the probe and let GPU vision proceed.
+  return absl::OkStatus();
+#endif
+#elif defined(__linux__)
   pid_t pid = ::fork();
   if (pid < 0) {
     ABSL_LOG(WARNING)
@@ -218,9 +237,9 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
   ::waitpid(pid, nullptr, 0);
   return absl::InternalError("vision probe: timed out (GPU driver may be deadlocked).");
 #else
-  // macOS/iOS and other non-Linux POSIX: inline probe.
+  // Other non-Linux, non-Apple platforms: inline probe.
   return probeVisionExecutorInner(engine);
-#endif  // defined(__linux__)
+#endif
 }
 
 // ─── Default EngineCreator (capability-aware with Fail-mode-B probe) ─────────
@@ -270,6 +289,9 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
   auto tryCreate =
       [&](std::optional<Backend> vision_opt, std::optional<Backend> audio_opt)
       -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+    if (resolved.textChain.empty()) {
+      return absl::InternalError("backend chain is empty");
+    }
     absl::Status last;
     for (const Backend tb : resolved.textChain) {
       auto settings = buildEngineSettings(

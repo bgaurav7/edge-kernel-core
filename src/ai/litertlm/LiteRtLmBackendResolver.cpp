@@ -113,6 +113,13 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
   const Backend primary = toBackend(config.accelerator);
   r.textChain.push_back(primary);
   if (config.allowFallback && primary != Backend::CPU) {
+    // Universal fallback chain: NPU → GPU → CPU on all platforms.
+    // GPU is skipped when NPU is not primary (GPU → CPU directly).
+    // Engine creation skips NPU if the platform has no NPU driver, falling
+    // through to GPU and then CPU via the chain.
+    if (primary == Backend::NPU) {
+      r.textChain.push_back(Backend::GPU);
+    }
     r.textChain.push_back(Backend::CPU);
   }
 

@@ -70,11 +70,6 @@ class LiteRtLmChatCompletion final
   Config config_;
 
 #ifdef CK_WITH_LITERTLM
-  // Thin wrapper: reads actual executor availability from engine_ and delegates
-  // to the free function stripUnavailableModalities.
-  MultimodalValidationResult validateAndStripModalities(
-      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const;
-
   // Applies the configured historyOverflowPolicy to history.
   // On STOP: returns an error InferenceResult (caller must return it immediately).
   // On TRUNCATE_MIDDLE/ROLLING_WINDOW: modifies history in-place and populates

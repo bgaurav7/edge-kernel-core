@@ -12,6 +12,7 @@
 #include "LiteRtLmHistoryTruncator.h"
 #include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmTokenEstimator.h"
+#include "absl/log/log.h"
 #endif
 
 namespace {
@@ -84,7 +85,20 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
   if (history.back().role == com::cortexswarm::cortexkernel::core::ChatRole::SYSTEM) {
     return errorResult("last message must not be SYSTEM role");
   }
-  auto validation = validateAndStripModalities(history);
+  // Determine actual modality availability after load-time fallback.
+  // visionAvailable()/audioAvailable() return configDefault while the engine is
+  // loading; reading the flags atomically while holding a lease (ensureLoadedModalities)
+  // gives the definitive post-fallback value and eliminates the TOCTOU between
+  // load-complete and the availability query.
+  bool visionOk = config_.engineConfig.enableVision;
+  bool audioOk  = config_.engineConfig.enableAudio;
+  if (visionOk || audioOk) {
+    auto mods = engine_->ensureLoadedModalities();
+    if (!mods.ok()) return errorResult(std::string(mods.status().message()));
+    visionOk = mods->first;
+    audioOk  = mods->second;
+  }
+  auto validation = stripUnavailableModalities(history, visionOk, audioOk);
   if (validation.error.has_value()) {
     return *validation.error;
   }
@@ -122,7 +136,18 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     listener->on_error("last message must not be SYSTEM role");
     return;
   }
-  auto validation = validateAndStripModalities(history);
+  bool visionOk = config_.engineConfig.enableVision;
+  bool audioOk  = config_.engineConfig.enableAudio;
+  if (visionOk || audioOk) {
+    auto mods = engine_->ensureLoadedModalities();
+    if (!mods.ok()) {
+      listener->on_error(std::string(mods.status().message()));
+      return;
+    }
+    visionOk = mods->first;
+    audioOk  = mods->second;
+  }
+  auto validation = stripUnavailableModalities(history, visionOk, audioOk);
   if (validation.error.has_value()) {
     auto it = validation.error->metadata.find("error");
     listener->on_error(it != validation.error->metadata.end() ? it->second
@@ -224,7 +249,7 @@ MultimodalValidationResult stripUnavailableModalities(
           core::InferenceResult err_result;
           err_result.finish_reason = core::FinishReason::OTHER;
           err_result.metadata["error"] = *err;
-          std::cerr << "[LiteRtLm] " << *err << "\n";
+          ABSL_LOG(ERROR) << "[LiteRtLm] " << *err;
           result.error = std::move(err_result);
           return result;
         }
@@ -267,12 +292,6 @@ MultimodalValidationResult stripUnavailableModalities(
   }
 
   return result;
-}
-
-MultimodalValidationResult LiteRtLmChatCompletion::validateAndStripModalities(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) const {
-  return stripUnavailableModalities(history, engine_->visionAvailable(),
-                                    engine_->audioAvailable());
 }
 
 std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>

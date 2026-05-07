@@ -69,6 +69,7 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ConnectorFactoryTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ChatCompletionContractTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/TextGenerationContractTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/LiteRtLmMultimodalAcceleratorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
@@ -86,7 +87,8 @@ target_include_directories(${PROJECT_NAME}
 
 target_compile_definitions(
   ${PROJECT_NAME}
-  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
+  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\""
+          "CK_TEST_FIXTURES_DIR=\"${CMAKE_CURRENT_LIST_DIR}/../samples/shared/datasets/fixtures\"")
 
 if(CK_WITH_LITERTLM)
   target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)

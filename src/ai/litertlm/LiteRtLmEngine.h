@@ -37,6 +37,13 @@ class LiteRtLmEngine {
   // Hint: start loading in the background without waiting.
   void preload();
 
+  // Block until the engine is loaded, then atomically read and return
+  // {visionAvailable, audioAvailable} while the lease is still held.
+  // Safer than ensureLoaded() + separate visionAvailable() calls: reading the
+  // flags while the lease is held prevents a TOCTOU where a concurrent eviction
+  // could make the entry disappear between the load-complete and the query.
+  absl::StatusOr<std::pair<bool, bool>> ensureLoadedModalities();
+
   // Pool access for monitoring and testing.
   LiteRtLmEnginePool& pool();
 

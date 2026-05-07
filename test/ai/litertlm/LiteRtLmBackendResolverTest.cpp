@@ -97,6 +97,43 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
     CHECK(resolved.textChain[0] == Backend::GPU);
   }
 
+  TEST_CASE("NPU with allowFallback: chain is [NPU, GPU, CPU] on all platforms") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::NPU, false, Accel::CPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 3);
+    CHECK(resolved.textChain[0] == Backend::NPU);
+    CHECK(resolved.textChain[1] == Backend::GPU);
+    CHECK(resolved.textChain[2] == Backend::CPU);
+  }
+
+  TEST_CASE("NPU without allowFallback: chain is [NPU] only") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::NPU, false, Accel::CPU, false, /*fallback=*/false), caps);
+    CHECK(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::NPU);
+  }
+
+#if defined(__APPLE__) || defined(__ANDROID__) || defined(_WIN32)
+  TEST_CASE("AUTO on GPU-preferred platforms: textChain starts with GPU") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 2);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+    CHECK(resolved.textChain[1] == Backend::CPU);
+  }
+#else
+  TEST_CASE("AUTO on CPU-default platforms: textChain is [CPU]") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
+    CHECK(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::CPU);
+  }
+#endif
+
   TEST_CASE("ModelCapabilities zero-initialized by default") {
     ck::ModelCapabilities caps;
     CHECK(!caps.hasVision);

@@ -22,6 +22,16 @@ absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEngine::acquireLease() {
 
 void LiteRtLmEngine::preload() { pool_->preloadEngine(key_, config_); }
 
+absl::StatusOr<std::pair<bool, bool>> LiteRtLmEngine::ensureLoadedModalities() {
+  auto r = pool_->acquireEngine(key_, config_);
+  if (!r.ok()) return r.status();
+  // Lease held: entry is LOADED and cannot be evicted — read flags atomically.
+  bool v = pool_->visionAvailable(key_, config_.enableVision);
+  bool a = pool_->audioAvailable(key_, config_.enableAudio);
+  return std::make_pair(v, a);
+  // Lease released here; entry returns to IDLE.
+}
+
 LiteRtLmEnginePool& LiteRtLmEngine::pool() { return *pool_; }
 
 EngineCreationTier LiteRtLmEngine::creationTier() const {
