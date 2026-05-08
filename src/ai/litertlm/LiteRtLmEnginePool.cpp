@@ -37,6 +37,13 @@
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
+#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+#include <dlfcn.h>
+#include <mach-o/dyld.h>
+#endif
+#if defined(_WIN32)
+#include <excpt.h>
+#endif
 
 namespace cortexkernel::litertlm {
 
@@ -104,8 +111,9 @@ static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
 //
 // Probe image: minimal 1×1 white JPEG (JFIF 1.01, 72dpi, 3-component baseline).
 // Verified with: echo "<base64>" | base64 -d | file -
-// Only used by probeVisionExecutorInner (not compiled on Apple).
-#if !defined(__APPLE__)
+// Used by probeVisionExecutorInner on Linux, Android, Windows, and macOS.
+// Not compiled on iOS (vision defaulted off there — no inference attempt made).
+#if !defined(__APPLE__) || (defined(TARGET_OS_OSX) && TARGET_OS_OSX)
 static const char kProbeImageBase64[] =
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDB"
     "kSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBD"
@@ -113,11 +121,15 @@ static const char kProbeImageBase64[] =
     "IyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFgABAQEAAAAA"
     "AAAAAAAAAAAAAAcH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAA"
     "AAAAAAAAAAP/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AKwAB/9k=";
-#endif  // !defined(__APPLE__)
+#endif  // !defined(__APPLE__) || macOS
 
-// Inner probe: runs inline. On Linux/Android wrapped by probeVisionExecutor()
-// in a forked subprocess. Not compiled on Apple — probe returns error there.
-#if !defined(__APPLE__)
+// Inner probe: runs inline.
+//   Linux/Android: wrapped by probeVisionExecutor() in a forked subprocess.
+//   macOS: called inline after GPU plugin presence check (GPU+GPU shares Metal
+//           context — no fork needed, no cross-context crash risk).
+//   Windows: called inline, wrapped in __try/__except for SEH crash isolation.
+//   iOS: NOT compiled — vision is zeroed out in resolveBackends on iOS.
+#if !defined(__APPLE__) || (defined(TARGET_OS_OSX) && TARGET_OS_OSX)
 static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
   ::litert::lm::SessionConfig sc = ::litert::lm::SessionConfig::CreateDefault();
   sc.SetVisionModalityEnabled(true);
@@ -153,7 +165,7 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
 
   return absl::OkStatus();
 }
-#endif  // !defined(__APPLE__)
+#endif  // !defined(__APPLE__) || macOS
 
 // Safe probe wrapper.
 //
@@ -170,26 +182,30 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
 //   • Tombstone generation is suppressed in the child via PR_SET_DUMPABLE.
 //   • A 15 s watchdog kills the child if the GPU driver deadlocks.
 //
-// On macOS/iOS, fork() after using Metal/Objective-C frameworks is undefined
-// behaviour (ObjC runtime, dispatch queues, and Metal command queues are not
-// fork-safe). Running the probe inline risks a SIGABRT that kills the host
-// process. Instead the probe returns an error, which triggers the Tier-2 CPU
-// vision fallback via allowModalityFallback — a safe, graceful path.
+// On macOS, fork() after Metal is UB.  Two-layer design:
+//   Layer 1 (hard gate, in defaultCreator): GPU plugin presence check runs
+//     UNCONDITIONALLY before this function is even called. If the plugin is
+//     absent, visionBackend is zeroed and we never reach probeVisionExecutor.
+//   Layer 2 (this function, called only when probeMultimodalOnInit=true):
+//     Plugin was found → run probeVisionExecutorInner inline to detect corrupt
+//     dylib, ABI mismatch, or driver version Fail-mode-B. GPU+GPU shares the
+//     same Metal context — no cross-context crash, no fork needed.
+//
+// On iOS: resolveBackends zeroes visionBackend → this function is never called.
+//
+// On Windows: inline probe wrapped in SEH (__try/__except) to isolate GPU driver
+// crashes from the host process.
 //
 // CPU vision executors are NOT probed here: CPU failures are caught at
 // EngineFactory::CreateDefault time; Fail-mode-B only occurs with GPU executors.
 static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
-#if defined(__APPLE__)
-  // Fork-based probing is not possible on Apple (fork + Metal = UB).
-  (void)engine;
-#if TARGET_OS_IOS
-  // iOS: GPU prebuilt is broken for third-party apps; force CPU vision.
-  return absl::InternalError(
-      "vision probe: GPU vision skipped on iOS — broken Metal prebuilt.");
-#else
-  // macOS: Metal is reliable. Skip the probe and let GPU vision proceed.
-  return absl::OkStatus();
-#endif
+#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+  // macOS: fork+Metal/WebGPU = UB. Layer 1 (hard gate in defaultCreator)
+  // confirmed libLiteRtWebGpuAccelerator.dylib is loadable before reaching here.
+  // Layer 2: 1×1 pixel dry inference inline — WebGPU vision and Metal text use
+  // separate GPU contexts, so no Metal conflict and no fork needed.
+  // Catches: corrupt dylib, unsupported WebGPU hardware, model incompatibility.
+  return probeVisionExecutorInner(engine);
 #elif defined(__linux__)
   pid_t pid = ::fork();
   if (pid < 0) {
@@ -236,8 +252,17 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
   ::kill(pid, SIGKILL);
   ::waitpid(pid, nullptr, 0);
   return absl::InternalError("vision probe: timed out (GPU driver may be deadlocked).");
+#elif defined(_WIN32)
+  // Windows: no fork() — wrap inline probe in SEH to isolate GPU driver crashes.
+  __try {
+    return probeVisionExecutorInner(engine);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return absl::InternalError(
+        "vision probe: GPU executor raised a structured exception (SEH) — "
+        "GPU vision unavailable on this device (broken driver or unsupported hardware).");
+  }
 #else
-  // Other non-Linux, non-Apple platforms: inline probe.
+  // Other non-Linux, non-Apple, non-Windows platforms: inline probe.
   return probeVisionExecutorInner(engine);
 #endif
 }
@@ -281,7 +306,40 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
   }
 
   // ── Step 2: Resolve backends ────────────────────────────────────────────────
-  const ResolvedBackends resolved = resolveBackends(cfg, caps);
+  ResolvedBackends resolved = resolveBackends(cfg, caps);
+
+#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+  // ── macOS vision safety override ─────────────────────────────────────────
+  //
+  // LiteRT-LM 0.10.2 prebuilt on macOS: GPU text + any vision = SIGSEGV.
+  //
+  //   GPU text + GPU vision: VisionAdapter::Initialize uses generic GPU options
+  //     (not WebGPU). The default GPU plugin (libLiteRtGpuAccelerator.dylib,
+  //     OpenCL/ml_drift) is not shipped on macOS (Android/Linux only). The
+  //     adapter init crashes or returns a hard error, and subsequent inference
+  //     with an uninitialised adapter SIGSEGVs.
+  //
+  //   GPU text + CPU vision: Fail-mode-B. Metal (text executor) allocates KV-cache
+  //     buffers in GPU-managed memory. The CPU vision output copy writes into those
+  //     buffers without Metal synchronisation → SIGSEGV at first image inference.
+  //
+  // Only safe combination: CPU text + CPU vision (no Metal involvement).
+  // When vision is requested and GPU is in the text chain, override both to CPU.
+  // Text runs on XNNPACK/CPU — on Apple Silicon M-series, 2B models run at
+  // 10-30 tok/s on CPU, which is acceptable for vision-enabled sessions.
+  if (resolved.visionBackend.has_value()) {
+    const bool gpu_in_chain = std::any_of(
+        resolved.textChain.begin(), resolved.textChain.end(),
+        [](Backend b) { return b != Backend::CPU; });
+    if (gpu_in_chain) {
+      ABSL_LOG(INFO) << "[CortexKernel] macOS: overriding GPU text → CPU for "
+                        "vision (GPU+vision not supported in LiteRT-LM 0.10.2 prebuilt). "
+                        "Text inference will run on CPU for this session.";
+      resolved.textChain = {Backend::CPU};
+    }
+    resolved.visionBackend = Backend::CPU;
+  }
+#endif
 
   // ── Step 3: Attempt engine creation through text fallback chain ────────────
   // tryCreate tries each backend in resolved.textChain in order, stopping at
@@ -326,7 +384,9 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     auto eng = tryCreate(resolved.visionBackend, resolved.audioBackend);
     if (eng.ok()) {
       // Probe for Fail-mode-B: GPU executor initialises but crashes at inference.
-      // CPU vision is safe — failures caught at EngineFactory::CreateDefault time.
+      // CPU vision: on Linux/Android failures are caught at EngineFactory::CreateDefault time.
+      // On macOS, resolved.visionBackend is Backend::CPU (overridden above), so
+      // visionUsesGpu=false and the probe is skipped — no fork+Metal UB risk.
       const bool visionUsesGpu = resolved.visionBackend.has_value() &&
                                   resolved.visionBackend.value() != Backend::CPU;
       if (visionUsesGpu && cfg.probeMultimodalOnInit) {

@@ -7,6 +7,10 @@
 #include "absl/log/log.h"
 #include "runtime/engine/engine_settings.h"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace cortexkernel::litertlm {
 
 // ─── detectModelCapabilities ─────────────────────────────────────────────────
@@ -22,9 +26,12 @@ namespace cortexkernel::litertlm {
 //
 // GetVisionExecutorSettings().has_value() is true only when CreateDefault
 // actually found and parsed a vision section in the model file.
-// If CreateDefault returns an error for a given pass, the modality is absent.
-// GPU is used for vision detection because it matches the typical production
-// path; the result (has_value) is the same regardless of requested backend.
+// GPU is used for vision detection: EngineSettings::CreateDefault is settings
+// construction only (no plugin loading), so GPU succeeds even on platforms
+// where the GPU executor is absent at runtime (e.g. macOS). CPU vision
+// settings creation may fail for GPU-only encoded vision sections, giving a
+// false negative. has_value() reflects model file content, not executor
+// availability; executor availability is determined later by EngineFactory.
 
 ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
   ModelCapabilities caps;
@@ -110,7 +117,17 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
   using namespace ::litert::lm;
   ResolvedBackends r;
 
-  const Backend primary = toBackend(config.accelerator);
+  Backend primary = toBackend(config.accelerator);
+#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+  // Apple Neural Engine (ANE) on M-series chips has no LiteRT-LM delegate.
+  // LiteRT NPU support covers Qualcomm QNN and MediaTek NeuroPilot only.
+  // Requesting NPU on macOS wastes a creation attempt and may initialise state
+  // that interferes with subsequent Metal usage — skip straight to GPU.
+  if (primary == Backend::NPU) {
+    ABSL_LOG(INFO) << "[CortexKernel] macOS: NPU not supported — starting from GPU.";
+    primary = Backend::GPU;
+  }
+#endif
   r.textChain.push_back(primary);
   if (config.allowFallback && primary != Backend::CPU) {
     // Universal fallback chain: NPU → GPU → CPU on all platforms.
@@ -127,6 +144,20 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
   if (config.enableVision && caps.hasVision) {
     r.visionBackend = toBackend(config.visionAccelerator);
   }
+
+#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+  // iOS: Metal prebuilt has wrong architecture for third-party apps (broken upstream).
+  // Default visionBackend to nullopt rather than trusting probeMultimodalOnInit=false
+  // (which skips the probe, leaving Fail-mode-B risk on first inference).
+  // TODO: re-enable when checkMultimodalSupport() API is available from LiteRT-LM.
+  if (r.visionBackend.has_value()) {
+    ABSL_LOG(WARNING) << "[CortexKernel] iOS: GPU vision disabled — "
+                      << "Metal prebuilt not available for third-party apps. "
+                      << "Vision will be unavailable until checkMultimodalSupport() "
+                      << "API lands upstream.";
+    r.visionBackend = std::nullopt;
+  }
+#endif
 
   // Audio: always CPU — LiteRT-LM has no GPU audio path.
   if (config.enableAudio && caps.hasAudio) {

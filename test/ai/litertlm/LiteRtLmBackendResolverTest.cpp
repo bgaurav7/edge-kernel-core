@@ -97,7 +97,45 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
     CHECK(resolved.textChain[0] == Backend::GPU);
   }
 
-  TEST_CASE("NPU with allowFallback: chain is [NPU, GPU, CPU] on all platforms") {
+#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+  // iOS: Metal prebuilt broken for third-party apps; resolveBackends zeroes visionBackend.
+  TEST_CASE("iOS: vision backend always nullopt regardless of config") {
+    auto caps = makeCaps(true, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::GPU, true, Accel::GPU, false), caps);
+    CHECK(!resolved.visionBackend.has_value());
+  }
+
+  TEST_CASE("iOS: audio unaffected by iOS vision disable") {
+    auto caps = makeCaps(false, true);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::CPU, false, Accel::CPU, true), caps);
+    CHECK(!resolved.visionBackend.has_value());
+    REQUIRE(resolved.audioBackend.has_value());
+    CHECK(resolved.audioBackend.value() == Backend::CPU);
+  }
+#endif
+
+#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+  // macOS has no Qualcomm/MediaTek NPU; resolveBackends replaces NPU with GPU.
+  TEST_CASE("NPU with allowFallback on macOS: chain is [GPU, CPU] (no NPU)") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::NPU, false, Accel::CPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 2);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+    CHECK(resolved.textChain[1] == Backend::CPU);
+  }
+
+  TEST_CASE("NPU without allowFallback on macOS: chain is [GPU] only (no NPU)") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::NPU, false, Accel::CPU, false, /*fallback=*/false), caps);
+    CHECK(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+  }
+#else
+  TEST_CASE("NPU with allowFallback: chain is [NPU, GPU, CPU]") {
     auto caps = makeCaps(false, false);
     auto resolved = ck::resolveBackends(
         makeConfig(Accel::NPU, false, Accel::CPU, false, /*fallback=*/true), caps);
@@ -114,6 +152,7 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
     CHECK(resolved.textChain.size() == 1);
     CHECK(resolved.textChain[0] == Backend::NPU);
   }
+#endif
 
 #if defined(__APPLE__) || defined(__ANDROID__) || defined(_WIN32)
   TEST_CASE("AUTO on GPU-preferred platforms: textChain starts with GPU") {

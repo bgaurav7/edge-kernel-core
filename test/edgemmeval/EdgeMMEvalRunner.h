@@ -255,11 +255,14 @@ public:
 private:
     std::string datasetDir_;
     TestAccelerator accelerator_{TestAccelerator::CPU};
-    // Connector cache: keyed by (needVision, needAudio). GPU engine construction/
-    // destruction is expensive and crashes Metal after ~3 cycles on macOS — reuse
-    // instead of creating a new connector per sample.
-    mutable std::map<std::pair<bool, bool>,
-                     std::shared_ptr<ck_ai::LiteRtLmChatCompletion>> connectorCache_;
+    // Connector cache: keyed by (accelerator, needVision, needAudio).
+    // Per-instance (not static) so each TEST_CASE owns its own engine and
+    // destruction happens when the runner goes out of scope — before any
+    // library-level global destructors run. Static lifetime caused SIGABRT
+    // on exit when LiteRT-LM's own globals were torn down first.
+    using ConnectorKey = std::tuple<TestAccelerator, bool, bool>;
+    mutable std::map<ConnectorKey, std::shared_ptr<ck_ai::LiteRtLmChatCompletion>>
+        connectorCache_;
 
     std::string fixturePath(const std::string& relativePath) const {
         return datasetDir_ + "/" + relativePath;
@@ -271,13 +274,12 @@ private:
     }
 
     // Create (or return cached) connector for the given modality combination.
-    // Cached to avoid repeated GPU engine construction/destruction which crashes
-    // Metal on macOS after ~3 cycles. ROLLING_WINDOW policy used so multi-turn
-    // tests with growing history are trimmed rather than errored; single-turn
-    // tests are unaffected (history fits budget on every call).
+    // Cached within this runner instance so multiple samples reuse the engine.
+    // ROLLING_WINDOW policy so multi-turn tests with growing history are trimmed
+    // rather than errored; single-turn tests are unaffected.
     std::shared_ptr<ck_ai::LiteRtLmChatCompletion> makeConnector(
         bool needVision, bool needAudio) const {
-        auto key = std::make_pair(needVision, needAudio);
+        auto key = std::make_tuple(accelerator_, needVision, needAudio);
         auto it = connectorCache_.find(key);
         if (it != connectorCache_.end()) { return it->second; }
 

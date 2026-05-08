@@ -288,7 +288,17 @@ MultimodalValidationResult stripUnavailableModalities(
       if (!modalities.empty()) modalities += ",";
       modalities += "audio";
     }
-    result.meta["modalitiesStripped"] = std::move(modalities);
+    result.meta["modalitiesStripped"] = modalities;
+    // Explicit warning: callers sent media that the engine cannot process.
+    // The engine is running text-only; image/audio content was silently removed.
+    // Callers should check fetch_model_info().attributes["supports_vision/audio"]
+    // before sending media, or inspect the "strippedVisionTurns"/"strippedAudioTurns"
+    // metadata keys in the InferenceResult to detect degraded responses.
+    ABSL_LOG(WARNING) << "[LiteRtLm] Stripped unavailable modalities (" << modalities
+                      << "): " << stripped_vision_turns << " vision turn(s), "
+                      << stripped_audio_turns << " audio turn(s) removed. "
+                      << "Response is text-only. Check fetch_model_info() for "
+                      << "supported modalities on this engine/platform.";
   }
 
   return result;
