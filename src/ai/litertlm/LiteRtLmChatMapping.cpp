@@ -329,6 +329,19 @@ InferenceResult MessageToInferenceResult(const Message& Json) {
   if (Json.contains("content")) {
     Result.text = extractTextContent(Json["content"]);
   }
+  // Extract thinking content from the channel set up by recreateConversation.
+  // Present when thinking mode was enabled and the model emitted <think> tokens;
+  // the LiteRT-LM channel mechanism moved them out of "content" into this field.
+  if (Json.contains("channels")) {
+    const auto& channels = Json["channels"];
+    if (channels.is_object() && channels.contains("thought") &&
+        channels["thought"].is_string()) {
+      const std::string thinking = channels["thought"].get<std::string>();
+      if (!thinking.empty()) {
+        Result.metadata["thinking"] = thinking;
+      }
+    }
+  }
   Result.finish_reason = Result.text.empty() ? FinishReason::OTHER : FinishReason::STOP;
   return Result;
 }

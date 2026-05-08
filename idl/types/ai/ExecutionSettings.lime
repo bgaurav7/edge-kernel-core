@@ -20,4 +20,9 @@ struct ExecutionSettings {
     toolChoice: ToolChoice?
     // When present, enables constrained decoding for this call
     constrainedDecoding: ConstrainedDecoding?
+    // Request chain-of-thought reasoning (thinking mode) for this call.
+    // Only takes effect when the loaded model family supports thinking
+    // (Qwen3, DeepSeek-R1, SmolLM3). Ignored for other families.
+    // When true, thinking content is returned in metadata["thinking"].
+    enableThinking: Boolean = false
 }

@@ -56,6 +56,11 @@ struct EngineConfig {
   // Enable MTP speculative decoding when the model contains a drafter sub-model.
   // Only takes effect when hasMtpDrafter=true in detected ModelCapabilities.
   bool enableSpeculativeDecoding = true;
+  // Model family hint for behaviour-specific defaults (sampler params, thinking
+  // channels, constrained-decoding format). AUTO detects from the model filename
+  // at session creation time.
+  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmModelFamily modelFamily =
+      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmModelFamily::AUTO;
 };
 
 }  // namespace cortexkernel::litertlm

@@ -40,7 +40,8 @@ std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
           {},  // probeImageBase64: use built-in default
           settings.history_overflow_policy,
           static_cast<int>(settings.max_history_tokens),
-          settings.enable_speculative_decoding}};
+          settings.enable_speculative_decoding,
+          settings.model_family}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmChatCompletion>(config);
 }
 
@@ -58,7 +59,8 @@ std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
           {},  // probeImageBase64: use built-in default
           settings.history_overflow_policy,
           static_cast<int>(settings.max_history_tokens),
-          settings.enable_speculative_decoding}};
+          settings.enable_speculative_decoding,
+          settings.model_family}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmTextGeneration>(config);
 }
 

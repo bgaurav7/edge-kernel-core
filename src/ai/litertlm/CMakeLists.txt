@@ -109,7 +109,10 @@ if(CK_WITH_LITERTLM)
        LiteRtLmStreamingContext.cpp
        LiteRtLmChatSession.cpp
        LiteRtLmTokenEstimator.cpp
-       LiteRtLmHistoryTruncator.cpp)
+       LiteRtLmHistoryTruncator.cpp
+       LiteRtLmModelFamily.cpp
+       LiteRtLmModelDefaults.cpp
+       LiteRtLmResponsePostProcessor.cpp)
 
 endif()
 

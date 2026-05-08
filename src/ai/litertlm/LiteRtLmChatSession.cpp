@@ -3,8 +3,13 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmConstraintMapping.h"
+#include "LiteRtLmModelDefaults.h"
+#include "LiteRtLmModelFamily.h"
+#include "LiteRtLmResponsePostProcessor.h"
 #include "LiteRtLmStreamingContext.h"
 #include "LiteRtLmUtils.h"
+
+#include "absl/log/log.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPart.h>
@@ -80,18 +85,33 @@ absl::Status LiteRtLmChatSession::ensureLease() {
 }
 
 ::litert::lm::SessionConfig LiteRtLmChatSession::buildSessionConfig(
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) const {
+    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
+    LiteRtLmModelFamily family) const {
   auto sc = ::litert::lm::SessionConfig::CreateDefault();
   if (settings.max_tokens > 0) sc.SetMaxOutputTokens(settings.max_tokens);
+
+  // Family-specific sampler defaults: only applied when the caller passes 0
+  // (meaning "no preference"). Model-metadata defaults remain active otherwise.
+  const auto defaults = defaultsForFamily(family, settings.enable_thinking);
+
   if (settings.temperature > 0.0f) {
     sc.GetMutableSamplerParams().set_temperature(settings.temperature);
+  } else if (defaults.temperature > 0.0f) {
+    sc.GetMutableSamplerParams().set_temperature(defaults.temperature);
   }
+
   if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
     sc.GetMutableSamplerParams().set_p(settings.top_p);
     sc.GetMutableSamplerParams().set_k(resolveTopK(*lease_->engine()));
     sc.GetMutableSamplerParams().set_type(
         ::litert::lm::proto::SamplerParameters::TOP_P);
+  } else if (defaults.topP > 0.0f) {
+    sc.GetMutableSamplerParams().set_p(defaults.topP);
+    sc.GetMutableSamplerParams().set_k(resolveTopK(*lease_->engine()));
+    sc.GetMutableSamplerParams().set_type(
+        ::litert::lm::proto::SamplerParameters::TOP_P);
   }
+
   const auto& cfg = engine_->config();
   if (cfg.enableVision) sc.SetVisionModalityEnabled(true);
   if (cfg.enableAudio) sc.SetAudioModalityEnabled(true);
@@ -104,8 +124,42 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   conv_.reset();
   tracker_.reset();
 
-  auto sc = buildSessionConfig(settings);
+  // Resolve effective model family once; cache for use in post-processing.
+  const auto& cfg_engine = engine_->config();
+  if (!cached_family_.has_value() || cached_family_ == LiteRtLmModelFamily::AUTO) {
+    LiteRtLmModelFamily family = cfg_engine.modelFamily;
+    if (family == LiteRtLmModelFamily::AUTO) {
+      family = detectModelFamily(cfg_engine.modelPath);
+    }
+    cached_family_ = family;
+  }
+  const LiteRtLmModelFamily family = *cached_family_;
+
+  auto sc = buildSessionConfig(settings, family);
   auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
+
+  const bool supportsThinking = familySupportsThinking(family);
+  if (settings.enable_thinking && !supportsThinking) {
+    ABSL_LOG(WARNING) << "enable_thinking=true requested but model family "
+                      << static_cast<int>(family)
+                      << " does not support thinking mode; ignoring.";
+  }
+  const bool thinkingEnabled = settings.enable_thinking && supportsThinking;
+
+  // When thinking is enabled, inject the Jinja template variable and configure
+  // the channel to separate thinking content from response text.
+  if (thinkingEnabled) {
+    // For families whose Jinja template is gated on `enable_thinking` (Qwen3),
+    // set it in the Preface extra_context so every assistant turn gets thinking.
+    if (familyUsesThinkingTemplateVar(family)) {
+      auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
+      if (!jp) {
+        return absl::InternalError(
+            "Unexpected Preface variant type: cannot inject enable_thinking");
+      }
+      jp->extra_context["enable_thinking"] = "true";
+    }
+  }
 
   // Pre-fill only when there are actual preface messages (e.g. multiturn with
   // media). With an empty preface, setting true causes the GPU template engine
@@ -120,10 +174,24 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     builder.SetEnableConstrainedDecoding(true)
            .SetConstraintProviderConfig(::litert::lm::LlGuidanceConfig{});
   }
-  auto cfg = builder.Build(*lease_->engine());
-  if (!cfg.ok()) return cfg.status();
+  if (thinkingEnabled) {
+    std::string startToken, endToken;
+    thinkingTokens(family, startToken, endToken);
+    if (!startToken.empty()) {
+      builder.SetChannels({::litert::lm::Channel{
+          .channel_name = "thought",
+          .start        = startToken,
+          .end          = endToken,
+      }});
+      // Prevent thinking tokens from accumulating in the KV cache across turns.
+      builder.SetFilterChannelContentFromKvCache(true);
+    }
+  }
 
-  auto conv = ::litert::lm::Conversation::Create(*lease_->engine(), *cfg);
+  auto conv_cfg = builder.Build(*lease_->engine());
+  if (!conv_cfg.ok()) return conv_cfg.status();
+
+  auto conv = ::litert::lm::Conversation::Create(*lease_->engine(), *conv_cfg);
   if (!conv.ok()) return conv.status();
 
   conv_ = std::move(*conv);
@@ -131,7 +199,8 @@ absl::Status LiteRtLmChatSession::recreateConversation(
                     SettingsSnapshot::fingerprintTools(settings.tools),
                     SettingsSnapshot::toolChoiceMode(settings.tool_choice),
                     SettingsSnapshot::forcedToolName(settings.tool_choice),
-                    settings.constrained_decoding.has_value()};
+                    settings.constrained_decoding.has_value(),
+                    settings.enable_thinking};
   return absl::OkStatus();
 }
 
@@ -280,7 +349,26 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
     pre_tool_snapshot_.reset();
   }
 
-  return MessageToInferenceResult(*response);
+  auto result = MessageToInferenceResult(*response);
+
+  // Fallback: channel extraction may be absent on some GPU backends.
+  // If thinking was requested but "thinking" key wasn't populated via channel,
+  // try stripping think blocks directly from the raw text.
+  if (settings.enable_thinking &&
+      result.metadata.find("thinking") == result.metadata.end() &&
+      cached_family_.has_value() && familySupportsThinking(*cached_family_)) {
+    std::string startToken, endToken;
+    thinkingTokens(*cached_family_, startToken, endToken);
+    if (!startToken.empty()) {
+      auto stripped = stripThinkBlocks(result.text, startToken, endToken);
+      if (!stripped.thinking.empty()) {
+        result.text = std::move(stripped.text);
+        result.metadata["thinking"] = std::move(stripped.thinking);
+      }
+    }
+  }
+
+  return result;
 }
 
 void LiteRtLmChatSession::run_completion_streaming(
