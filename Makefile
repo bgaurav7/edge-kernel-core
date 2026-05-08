@@ -422,13 +422,25 @@ eval: check-model check-edgemmeval
 		-DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-edgemmeval
 	cmake --build build/test-edgemmeval $(CMAKE_BUILD_PARALLEL)
-	@_failed=0; \
+	@mkdir -p build/logs/evals; \
+	_ts=$$(date +%Y%m%d_%H%M%S); \
+	_log="build/logs/evals/$${_ts}_$(_EFF_MODEL_ID)_$(_EVAL_ACCEL).log"; \
+	printf '=== EdgeMMEval  model=%s  accel=%s  started=%s ===\n' \
+	    "$(_EFF_MODEL_ID)" "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_log"; \
+	_failed=0; \
 	for mod in text image audio multiturn structured_output tool_call combination; do \
-		$(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
+		_rc_file="$$_log.$${mod}.rc"; \
+		{ $(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
 			TF_CPP_MIN_LOG_LEVEL=3 \
 			build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
-			--test-case="*$${mod}*$(_EVAL_ACCEL)*" 2>/dev/null || _failed=1; \
+			--test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
+		  echo $$? > "$$_rc_file"; \
+		} 2>&1 | tee -a "$$_log"; \
+		[ "$$(cat $$_rc_file 2>/dev/null)" = "0" ] || _failed=1; \
+		rm -f "$$_rc_file"; \
 	done; \
+	printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_failed" | tee -a "$$_log"; \
+	echo "==> Eval log saved: $$_log"; \
 	exit $$_failed
 
 # Backwards-compatible alias
