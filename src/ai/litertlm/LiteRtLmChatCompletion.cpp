@@ -64,8 +64,6 @@ std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attri
   return {{"streaming_capability", "TOKEN"},
           {"supports_vision",  "false"},
           {"supports_audio",   "false"},
-          {"visionAvailable",  "false"},
-          {"audioAvailable",   "false"},
           {"multimodal",       "false"},
           {"connector",        "LiteRtLmChatCompletion"}};
 #endif
@@ -197,7 +195,20 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
       {"audioAvailable", audio ? "true" : "false"},
       {"multimodal", (vision || audio) ? "true" : "false"},
       {"backendTier", tier},
-      {"probeRan", engine_->probeActuallyRan() ? "true" : "false"},
+      {"probeRanVision", [](ProbeResult r) -> std::string {
+           switch (r) {
+             case ProbeResult::kPassed:  return "passed";
+             case ProbeResult::kFailed:  return "failed";
+             default:                    return "not_run";
+           }
+         }(engine_->modalitiesProbed().vision)},
+      {"probeRanAudio",  [](ProbeResult r) -> std::string {
+           switch (r) {
+             case ProbeResult::kPassed:  return "passed";
+             case ProbeResult::kFailed:  return "failed";
+             default:                    return "not_run";
+           }
+         }(engine_->modalitiesProbed().audio)},
       {"accelerator", acceleratorName(config_.engineConfig.accelerator)},
       {"modelHasVision", caps.hasVision ? "true" : "false"},
       {"modelHasAudio", caps.hasAudio ? "true" : "false"},

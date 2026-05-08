@@ -37,6 +37,7 @@ std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
           static_cast<int>(settings.wait_timeout_seconds),
           settings.allow_modality_fallback,
           resolveProbeMultimodal(settings.probe_multimodal_on_init),
+          {},  // probeImageBase64: use built-in default
           settings.history_overflow_policy,
           static_cast<int>(settings.max_history_tokens),
           settings.enable_speculative_decoding}};
@@ -54,6 +55,7 @@ std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
           static_cast<int>(settings.wait_timeout_seconds),
           settings.allow_modality_fallback,
           resolveProbeMultimodal(settings.probe_multimodal_on_init),
+          {},  // probeImageBase64: use built-in default
           settings.history_overflow_policy,
           static_cast<int>(settings.max_history_tokens),
           settings.enable_speculative_decoding}};

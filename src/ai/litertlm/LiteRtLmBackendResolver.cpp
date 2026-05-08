@@ -50,6 +50,16 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
   // Pass 0: flatbuffer section scan — no EngineSettings, no GPU plugin.
   // BuildLiteRtCompiledModelResources maps the file once and checks section
   // header tags. No Metal context, no dlopen of accelerator libraries.
+  //
+  // Why Pass 0 cannot detect hasVision / hasAudio:
+  // GetTFLiteModel(kTfLiteVisionEncoder) would return the raw section binary
+  // regardless of backend_constraint tags — giving a false positive (section
+  // present but GPU-only, unusable on CPU). EngineSettings::CreateDefault
+  // enforces backend constraints during section matching, so only Passes 1-3
+  // give accurate vision/audio presence relative to the specified backend.
+  // kTfLiteMtpDrafter and kTfLiteAux have no backend_constraint ambiguity
+  // (drafter runs CPU; NPU sections are simply present or absent), so Pass 0
+  // is valid for those two.
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
@@ -205,7 +215,13 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
     r.textChain.push_back(Backend::GPU);
     if (config.allowFallback) r.textChain.push_back(Backend::CPU);
 #else
-    // Linux / Embedded: GPU not uniformly available.
+    // Linux / Embedded: AUTO → CPU only.
+    // Rationale: Linux is the primary server/CI environment where GPU availability
+    // (CUDA, OpenCL) requires explicit driver/runtime configuration that cannot
+    // be assumed. AUTO must be conservative to avoid silent init failures in
+    // headless environments. Developers who know a GPU is present should request
+    // it explicitly (e.g. accelerator=GPU), which gives GPU→CPU with allowFallback.
+    // This is the opposite of every other platform but correct for server defaults.
     r.textChain.push_back(Backend::CPU);
 #endif
   } else {

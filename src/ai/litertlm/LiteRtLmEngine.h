@@ -61,9 +61,9 @@ class LiteRtLmEngine {
   // Before the engine loads, returns the configured intent (enableAudio).
   bool audioAvailable() const;
 
-  // Returns true if the vision probe actually executed during engine creation.
-  // False before the engine loads, and false for CPU-vision or text-only engines.
-  bool probeActuallyRan() const;
+  // Returns which modality executors were validated by a live probe during creation.
+  // Returns zeroed struct before the engine loads or for text-only engines.
+  ModalitiesProbed modalitiesProbed() const;
 
   // Returns static model capabilities detected from the model file.
   // Returns a zeroed struct before the engine loads.
@@ -71,8 +71,8 @@ class LiteRtLmEngine {
 
  private:
   EngineConfig config_;
+  std::shared_ptr<LiteRtLmEnginePool> pool_;  // constructed before key_: pool ctor runs arch check
   LiteRtLmEngineKey key_;
-  std::shared_ptr<LiteRtLmEnginePool> pool_;
 };
 #endif
 

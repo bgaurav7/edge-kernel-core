@@ -6,15 +6,17 @@ namespace cortexkernel::litertlm {
 
 LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config)
     : config_(config),
-      key_(LiteRtLmEngineKey::fromConfig(config)),
       pool_(std::make_shared<LiteRtLmEnginePool>([] {
         LiteRtLmEnginePoolConfig cfg;
         cfg.maxLoadedModels = 1;
         return cfg;
-      }())) {}
+      }())),
+      key_(LiteRtLmEngineKey::fromConfig(config, pool_->healthState())) {}
 
 LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config, std::shared_ptr<LiteRtLmEnginePool> pool)
-    : config_(config), key_(LiteRtLmEngineKey::fromConfig(config)), pool_(std::move(pool)) {}
+    : config_(config),
+      pool_(std::move(pool)),
+      key_(LiteRtLmEngineKey::fromConfig(config, pool_->healthState())) {}
 
 absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEngine::acquireLease() {
   return pool_->acquireEngine(key_, config_);
@@ -46,8 +48,8 @@ bool LiteRtLmEngine::audioAvailable() const {
   return pool_->audioAvailable(key_, config_.enableAudio);
 }
 
-bool LiteRtLmEngine::probeActuallyRan() const {
-  return pool_->probeActuallyRan(key_);
+ModalitiesProbed LiteRtLmEngine::modalitiesProbed() const {
+  return pool_->modalitiesProbed(key_);
 }
 
 ModelCapabilities LiteRtLmEngine::modelCapabilities() const {
