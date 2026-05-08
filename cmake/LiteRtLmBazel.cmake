@@ -15,7 +15,7 @@ function(setup_litert_lm PLATFORM)
   get_filename_component(_cortexkernel_root
                          "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
   set(_litert_lm_src_dir
-      "${_cortexkernel_root}/third_party/litert_lm/LiteRT-LM-0.10.2")
+      "${_cortexkernel_root}/third_party/litert_lm/LiteRT-LM-0.11.0")
   if(NOT EXISTS "${_litert_lm_src_dir}/WORKSPACE")
     message(FATAL_ERROR
             "LiteRT-LM source not found at ${_litert_lm_src_dir}. Run: make setup-deps ai litertlm")

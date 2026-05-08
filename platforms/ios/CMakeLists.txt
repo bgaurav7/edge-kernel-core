@@ -10,7 +10,7 @@ set(CK_XCFRAMEWORK_DEV_BUILD_DIR
     "${CK_XCFRAMEWORK_ROOT_DIR}/build/xcframework/device")
 set(CK_XCFRAMEWORK_OUT_DIR "${CMAKE_CURRENT_LIST_DIR}/XCFrameworks")
 set(CK_LITERTLM_SRC_DIR
-    "${CK_XCFRAMEWORK_ROOT_DIR}/third_party/litert_lm/LiteRT-LM-0.10.2")
+    "${CK_XCFRAMEWORK_ROOT_DIR}/third_party/litert_lm/LiteRT-LM-0.11.0")
 set(CK_LITERTLM_PREBUILT_IOS_DIR "${CK_LITERTLM_SRC_DIR}/prebuilt/ios_arm64")
 set(CK_LITERTLM_PREBUILT_SIM_DIR "${CK_LITERTLM_SRC_DIR}/prebuilt/ios_sim_arm64")
 

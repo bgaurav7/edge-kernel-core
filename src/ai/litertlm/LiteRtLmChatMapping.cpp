@@ -244,7 +244,7 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
       if (Tr.is_error) {
         ResponseJson["is_error"] = true;
       }
-      return nlohmann::ordered_json{{"name", Tr.name}, {"response", std::move(ResponseJson)}};
+      return nlohmann::ordered_json{{"type", "tool_response"}, {"name", Tr.name}, {"response", std::move(ResponseJson)}};
     };
 
     nlohmann::ordered_json ContentArray = nlohmann::ordered_json::array();

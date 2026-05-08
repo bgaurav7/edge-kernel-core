@@ -32,6 +32,9 @@ struct EngineConfig {
           com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy::STOP;
   // Maximum safe prefill tokens (0 = use LiteRtLmTokenEstimator::kSafePrefillBudget).
   int maxHistoryTokens = 0;
+  // Enable MTP speculative decoding when the model contains a drafter sub-model.
+  // Only takes effect when hasMtpDrafter=true in detected ModelCapabilities.
+  bool enableSpeculativeDecoding = true;
 };
 
 }  // namespace cortexkernel::litertlm

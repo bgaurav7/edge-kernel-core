@@ -5,7 +5,9 @@
 #include "LiteRtLmUtils.h"
 
 #include "absl/log/log.h"
+#include "runtime/components/model_resources.h"
 #include "runtime/engine/engine_settings.h"
+#include "runtime/executor/litert_compiled_model_executor_utils.h"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -45,7 +47,9 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
     }
   };
 
-  // Pass 1: vision + audio.
+  // Pass 5 (runs first): check for MTP drafter sub-model (speculative decoding).
+  // Must run before the early returns in Passes 1-3 so multimodal models also
+  // get hasMtpDrafter correctly detected.
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
@@ -53,6 +57,18 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
                         << assets.status().message();
       return caps;
     }
+    auto resources = ::litert::lm::BuildLiteRtCompiledModelResources(*assets);
+    if (resources.ok()) {
+      auto drafter = (*resources)->GetTFLiteModel(
+          ::litert::lm::ModelType::kTfLiteMtpDrafter);
+      caps.hasMtpDrafter = drafter.ok() && *drafter != nullptr;
+    }
+  }
+
+  // Pass 1: vision + audio.
+  {
+    auto assets = ::litert::lm::ModelAssets::Create(modelPath);
+    if (!assets.ok()) return caps;
     auto s = ::litert::lm::EngineSettings::CreateDefault(
         std::move(*assets), ::litert::lm::Backend::CPU,
         std::optional<::litert::lm::Backend>{::litert::lm::Backend::GPU},

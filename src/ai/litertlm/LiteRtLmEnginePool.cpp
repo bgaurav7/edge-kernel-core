@@ -5,7 +5,7 @@
 #include "LiteRtLmUtils.h"
 
 #ifdef CK_LITERTLM_SHARED
-#include "c/litert_lm_logging.h"
+#include "runtime/util/logging.h"
 #if defined(__ANDROID__)
 #include <jni.h>
 #endif
@@ -14,6 +14,7 @@
 #include "runtime/conversation/conversation.h"
 #include "runtime/engine/engine_factory.h"
 #include "runtime/engine/engine_settings.h"
+#include "runtime/executor/llm_executor_settings.h"
 
 #include "absl/log/log.h"
 #include <nlohmann/json.hpp>
@@ -83,7 +84,8 @@ static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
     bool enable_vision,
     ::litert::lm::Backend vision_backend,
     bool enable_audio,
-    ::litert::lm::Backend audio_backend) {
+    ::litert::lm::Backend audio_backend,
+    bool enable_speculative_decoding = false) {
   auto assets = ::litert::lm::ModelAssets::Create(model_path);
   if (!assets.ok()) return assets.status();
 
@@ -92,8 +94,22 @@ static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
   std::optional<::litert::lm::Backend> audio_opt =
       enable_audio ? std::optional<::litert::lm::Backend>{audio_backend} : std::nullopt;
 
-  return ::litert::lm::EngineSettings::CreateDefault(
+  auto settings = ::litert::lm::EngineSettings::CreateDefault(
       std::move(*assets), text_backend, vision_opt, audio_opt);
+  if (!settings.ok()) return settings;
+
+  if (enable_speculative_decoding) {
+    ::litert::lm::AdvancedSettings adv;
+    if (const auto& existing =
+            settings->GetMainExecutorSettings().GetAdvancedSettings();
+        existing.has_value()) {
+      adv = *existing;
+    }
+    adv.enable_speculative_decoding = true;
+    settings->GetMutableMainExecutorSettings().SetAdvancedSettings(adv);
+  }
+
+  return settings;
 }
 
 // ─── Vision probe — catches Fail-mode-B ──────────────────────────────────────
@@ -355,7 +371,8 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
       auto settings = buildEngineSettings(
           cfg.modelPath, tb,
           vision_opt.has_value(), vision_opt.value_or(Backend::CPU),
-          audio_opt.has_value(), audio_opt.value_or(Backend::CPU));
+          audio_opt.has_value(), audio_opt.value_or(Backend::CPU),
+          cfg.enableSpeculativeDecoding && caps.hasMtpDrafter);
       if (!settings.ok()) {
         last = settings.status();
         continue;
@@ -838,12 +855,12 @@ ModelCapabilities LiteRtLmEnginePool::modelCapabilities(const LiteRtLmEngineKey&
 #ifdef CK_LITERTLM_SHARED
 #if defined(__ANDROID__)
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
-  litert_lm_set_min_log_level(2);  // ERROR — suppress INFO/WARNING by default
+  litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
   return JNI_VERSION_1_6;
 }
 #else
 __attribute__((constructor)) static void CortexKernelInitLiteRtLmLogLevel() {
-  litert_lm_set_min_log_level(2);  // ERROR — suppress INFO/WARNING by default
+  litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
 }
 #endif
 #endif  // CK_LITERTLM_SHARED

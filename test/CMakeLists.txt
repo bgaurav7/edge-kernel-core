@@ -80,7 +80,7 @@ else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
                                                 ${_CK_TEST_LIBS})
 endif()
-set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 target_include_directories(${PROJECT_NAME}
                            PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm"
                                    "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -117,7 +117,6 @@ if(NOT TEST_INSTALLED_VERSION)
       -Wall -Wpedantic -Wextra -Werror
       -Wno-unused-parameter   # Gluecodium JNI: _jinstance unused by JNI convention
       -Wno-sign-compare       # Gluecodium common: JniCallbackErrorChecking int/size_t loop
-      -Wno-c++20-designator   # LiteRtLmEnginePoolConfig{.x=y} used as C++17 Clang extension
     )
   elseif(MSVC)
     foreach(_lib IN LISTS _CK_TEST_LIBS)
@@ -200,8 +199,7 @@ endif()
 if(CK_WITH_LITERTLM)
   add_executable(CortexKernelEdgeMMEvalTests
     edgemmeval/main.cpp
-    edgemmeval/EdgeMMEvalTest.cpp
-    "${CMAKE_CURRENT_LIST_DIR}/../third_party/litert_lm/LiteRT-LM-0.10.2/c/litert_lm_logging.cc")
+    edgemmeval/EdgeMMEvalTest.cpp)
 
   target_include_directories(CortexKernelEdgeMMEvalTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -215,7 +213,7 @@ if(CK_WITH_LITERTLM)
     litert_lm)
 
   target_compile_definitions(CortexKernelEdgeMMEvalTests PRIVATE CK_WITH_LITERTLM=1)
-  set_target_properties(CortexKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 17)
+  set_target_properties(CortexKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
 
   if(NOT TEST_INSTALLED_VERSION)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
@@ -223,7 +221,6 @@ if(CK_WITH_LITERTLM)
         -Wall -Wpedantic -Wextra -Werror
         -Wno-unused-parameter
         -Wno-sign-compare
-        -Wno-c++20-designator
         -Wno-old-style-cast)
     elseif(MSVC)
       target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE /W4 /WX)

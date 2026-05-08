@@ -64,4 +64,9 @@ struct LiteRtLmSettings {
     // Maximum safe prefill tokens. 0 = auto (compiledKvWindow - decodeReserve = 432).
     // Override when using a re-exported model with a larger cache_length.
     maxHistoryTokens: Int = 0
+    // Enable MTP speculative decoding when the model contains a drafter sub-model.
+    // Requires a Gemma 4 model downloaded after 2026-05-05.
+    // Delivers >2x decode throughput on GPU; smaller gain on CPU.
+    // Set false to disable for benchmarking or regression isolation.
+    enableSpeculativeDecoding: Boolean = true
 }

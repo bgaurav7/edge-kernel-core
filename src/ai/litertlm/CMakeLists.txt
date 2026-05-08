@@ -15,7 +15,7 @@ endif()
 set(LITERT_THIRD_PARTY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../third_party")
 
 if(CK_WITH_LITERTLM)
-  set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.10.2")
+  set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.11.0")
   if(NOT EXISTS "${LITERT_LM_DIR}/WORKSPACE")
     message(FATAL_ERROR
             "LiteRT-LM source not found at ${LITERT_LM_DIR}. Run: make setup-deps")
@@ -72,10 +72,8 @@ if(CK_LITERTLM_MACOS_METAL_GPU)
 endif()
 
 # iOS Metal GPU: same physical option as macOS but gated on iOS platform.
-# NOTE: As of LiteRT-LM 0.10.2, the iOS prebuilt libLiteRtMetalAccelerator.dylib
-# is packaged with the wrong architecture (macOS x86_64 instead of iOS arm64) and
-# is not usable by third-party apps. This option links Metal+Foundation so the
-# binary is prepared when a correct prebuilt or build path becomes available.
+# NOTE: As of LiteRT-LM 0.11.0, the iOS prebuilt libLiteRtMetalAccelerator.dylib
+# ships with the correct arm64 architecture and is usable by third-party apps.
 option(CK_LITERTLM_IOS_METAL_GPU
        "Enable iOS LiteRT-LM GPU acceleration via Metal (requires correct prebuilt)" OFF)
 
@@ -112,13 +110,6 @@ if(CK_WITH_LITERTLM)
        LiteRtLmTokenEstimator.cpp
        LiteRtLmHistoryTruncator.cpp)
 
-  # Shared-library builds (Android, iOS) need litert_lm_logging.cc compiled in so
-  # JNI_OnLoad / __attribute__((constructor)) can call litert_lm_set_min_log_level.
-  # macOS static builds omit it here; CortexKernelEdgeMMEvalTests compiles it
-  # directly to avoid a duplicate-symbol link error.
-  if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
-    list(APPEND LITERT_SOURCES "${LITERT_LM_DIR}/c/litert_lm_logging.cc")
-  endif()
 endif()
 
 if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")

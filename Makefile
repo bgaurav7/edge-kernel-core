@@ -402,7 +402,7 @@ else ifneq ($(filter npu,$(MAKECMDGOALS)),)
 endif
 
 # macOS Metal GPU: enable if on Darwin and the prebuilt accelerator dylib exists.
-_LITERT_PREBUILT_DIR := $(abspath third_party/litert_lm/LiteRT-LM-0.10.2/prebuilt/macos_arm64)
+_LITERT_PREBUILT_DIR := $(abspath third_party/litert_lm/LiteRT-LM-0.11.0/prebuilt/macos_arm64)
 ifeq ($(shell uname),Darwin)
   _EVAL_METAL_GPU_FLAG := -DCK_LITERTLM_MACOS_METAL_GPU=ON
   _EVAL_DYLD_PREFIX    := DYLD_LIBRARY_PATH="$(_LITERT_PREBUILT_DIR):$$DYLD_LIBRARY_PATH"
