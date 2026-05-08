@@ -41,6 +41,7 @@
 #if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
+#include <mach-o/loader.h>
 #endif
 #if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
 // iOS: sigsetjmp/siglongjmp used for signal isolation in the vision probe.
@@ -204,6 +205,45 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
   return absl::OkStatus();
 }
 
+// ─── macOS dylib arch pre-check ──────────────────────────────────────────────
+// On macOS there is no fork+isolation for the vision probe (fork+Metal = UB).
+// A wrong-arch dylib would SIGSEGV the process during the probe. Prevent this
+// by checking the Mach-O cputype of the loaded Metal/WebGPU accelerator dylib
+// BEFORE the probe runs. EngineFactory::CreateDefault loads the dylib (via
+// rpath), so it appears in _dyld_image_count() when we check here.
+#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+static absl::Status validateMetalDylibArch() {
+  const uint32_t n = _dyld_image_count();
+  for (uint32_t i = 0; i < n; ++i) {
+    const char* name = _dyld_get_image_name(i);
+    if (!name) continue;
+    if (std::strstr(name, "libLiteRtMetalAccelerator") == nullptr &&
+        std::strstr(name, "libLiteRtWebGpuAccelerator") == nullptr) continue;
+    const struct mach_header* hdr = _dyld_get_image_header(i);
+    if (!hdr) continue;
+#if defined(__arm64__)
+    constexpr cpu_type_t kExpected = CPU_TYPE_ARM64;
+    const char* kExpectedName = "arm64";
+#elif defined(__x86_64__)
+    constexpr cpu_type_t kExpected = CPU_TYPE_X86_64;
+    const char* kExpectedName = "x86_64";
+#else
+    (void)hdr;
+    return absl::OkStatus();
+#endif
+    if (hdr->cputype != kExpected) {
+      return absl::InternalError(
+          std::string("GPU dylib arch mismatch: '") + name +
+          "' cputype=" + std::to_string(hdr->cputype) +
+          " expected=" + kExpectedName +
+          ". Download the correct prebuilt zip for this machine architecture.");
+    }
+    return absl::OkStatus();
+  }
+  return absl::OkStatus();  // dylib not yet in image list — assume rpath will validate
+}
+#endif  // macOS arch check
+
 // ─── iOS probe signal handler ─────────────────────────────────────────────────
 // iOS: no fork(), no SEH. The Metal dylib in v0.11.0 may be the wrong arch
 // (macOS x86_64 packaged as ios_arm64), causing SIGSEGV inside CreateDelegate.
@@ -215,12 +255,20 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
 // local to this function; no re-entrancy risk since probeVisionExecutorInner
 // is pure C++ (no ObjC, no UIKit interactions).
 #if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
-static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine) {
-  // Thread-local jmp buf: pool serializes concurrent loads for the same key,
-  // so at most one probe runs at a time per thread. Use thread_local to avoid
-  // any global-state race if the pool is ever parallelized further.
-  thread_local sigjmp_buf jmpbuf;
+// Once set, permanently disables GPU for this process lifetime.  A SIGSEGV
+// recovery via siglongjmp unwinds past any Metal locks held inside
+// CreateDelegate — the GPU context may be in a dirty state that causes
+// deadlock on the next GPU operation. Safer to never retry GPU after a crash.
+static std::atomic<bool> g_iosGpuPoisoned{false};
 
+static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine) {
+  if (g_iosGpuPoisoned.load(std::memory_order_acquire)) {
+    return absl::InternalError(
+        "GPU permanently disabled: prior SIGSEGV/SIGBUS recovery left Metal "
+        "state dirty. Restart the app to re-enable GPU.");
+  }
+
+  thread_local sigjmp_buf jmpbuf;
   struct sigaction sa_new{};
   struct sigaction sa_old_segv{};
   struct sigaction sa_old_bus{};
@@ -236,10 +284,11 @@ static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine) {
   if (sigsetjmp(jmpbuf, 1) == 0) {
     result = probeVisionExecutorInner(engine);
   } else {
+    g_iosGpuPoisoned.store(true, std::memory_order_release);
     result = absl::InternalError(
         "vision probe: GPU driver crashed (SIGSEGV/SIGBUS on iOS). "
-        "Verify Metal dylib arch: file libLiteRtMetalAccelerator.dylib "
-        "must show arm64, not x86_64.");
+        "GPU permanently disabled for this process lifetime. "
+        "Verify Metal dylib arch: file libLiteRtMetalAccelerator.dylib must show arm64, not x86_64.");
   }
 
   ::sigaction(SIGSEGV, &sa_old_segv, nullptr);
@@ -272,6 +321,11 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
   return probeVisionExecutorIOS(engine);
 #elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
   // macOS: inline — no fork+Metal UB, same Metal context for text+vision.
+  // Pre-check dylib arch to convert a potential SIGSEGV into a clean status error.
+  {
+    auto arch_check = validateMetalDylibArch();
+    if (!arch_check.ok()) return arch_check;
+  }
   return probeVisionExecutorInner(engine);
 #elif defined(__linux__)
   pid_t pid = ::fork();
@@ -357,6 +411,17 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
   // ── Step 1: Detect model capabilities ──────────────────────────────────────
   const ModelCapabilities caps = detectModelCapabilities(cfg.modelPath);
 
+  if (caps.contextWindowTokens == 0) {
+    // Model does not embed max_num_tokens in LlmMetadata (field absent or zero).
+    // Token budgeting falls back to LiteRtLmTokenEstimator conservative defaults.
+    // Risk: if the estimate exceeds the model's actual limit, KV cache overflow
+    // may occur at inference time with long conversations.
+    // Action: re-download the model or ensure LlmMetadata.max_num_tokens is set.
+    ABSL_LOG(ERROR) << "[CortexKernel] Model metadata field max_num_tokens is absent or "
+                       "zero. Token budget will use conservative estimates — KV cache "
+                       "overflow is possible with long conversations.";
+  }
+
   if (cfg.enableVision && !caps.hasVision) {
     ABSL_LOG(INFO) << "[CortexKernel] enableVision=true but model has no vision sections. "
                    << "Vision will be unavailable.";
@@ -378,6 +443,24 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
 
   // ── Step 2: Resolve backends ────────────────────────────────────────────────
   ResolvedBackends resolved = resolveBackends(cfg, caps);
+
+#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+  // iOS: permanently skip GPU if a prior probe recovery poisoned the Metal device.
+  if (g_iosGpuPoisoned.load(std::memory_order_acquire)) {
+    ABSL_LOG(WARNING) << "[CortexKernel] GPU disabled (iOS Metal state poisoned by prior "
+                         "SIGSEGV). Downgrading all GPU backends to CPU.";
+    using Backend = ::litert::lm::Backend;
+    std::replace(resolved.textChain.begin(), resolved.textChain.end(),
+                 Backend::GPU, Backend::CPU);
+    resolved.textChain.erase(
+        std::unique(resolved.textChain.begin(), resolved.textChain.end()),
+        resolved.textChain.end());
+    if (resolved.visionBackend.has_value() &&
+        resolved.visionBackend.value() == Backend::GPU) {
+      resolved.visionBackend = Backend::CPU;
+    }
+  }
+#endif
 
   // ── Step 3: Attempt engine creation through text fallback chain ────────────
   // tryCreate tries each backend in resolved.textChain in order, stopping at
@@ -415,7 +498,8 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     if (!eng.ok()) return eng.status();
     ABSL_LOG(INFO) << "[CortexKernel] Text-only engine created.";
     return EngineCreationResult{std::move(*eng), EngineCreationTier::REQUESTED,
-                                false, false, false, caps};
+                                false, false, false, caps,
+                                ::litert::lm::Backend::CPU, /*visionDegraded=*/false};
   }
 
   // ── Case B: multimodal request ──────────────────────────────────────────────
@@ -436,7 +520,9 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
           return EngineCreationResult{
               std::move(*eng), EngineCreationTier::REQUESTED,
               resolved.visionBackend.has_value(), resolved.audioBackend.has_value(),
-              probeActuallyRan, caps};
+              probeActuallyRan, caps,
+              resolved.visionBackend.value_or(::litert::lm::Backend::CPU),
+              /*visionDegraded=*/false};
         }
         ABSL_LOG(WARNING) << "[CortexKernel] Vision probe failed (" << probe.message()
                           << "). Falling back to CPU vision.";
@@ -445,7 +531,9 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
         return EngineCreationResult{
             std::move(*eng), EngineCreationTier::REQUESTED,
             resolved.visionBackend.has_value(), resolved.audioBackend.has_value(),
-            probeActuallyRan, caps};
+            probeActuallyRan, caps,
+            resolved.visionBackend.value_or(::litert::lm::Backend::CPU),
+            /*visionDegraded=*/false};
       }
     } else {
       ABSL_LOG(WARNING) << "[CortexKernel] Engine creation with requested modality backends "
@@ -463,10 +551,14 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     auto eng2 = tryCreate(
         std::optional<Backend>{Backend::CPU}, resolved.audioBackend);
     if (eng2.ok()) {
-      ABSL_LOG(WARNING) << "[CortexKernel] GPU vision unavailable; using CPU vision (Tier 2).";
+      ABSL_LOG(WARNING) << "[CortexKernel] GPU vision unavailable; using CPU vision (Tier 2). "
+                        << "Vision inference may be significantly slower — models with "
+                        << "backend_constraint:gpu (e.g. Gemma 3n) are particularly affected. "
+                        << "Consider surfacing a UI warning to the user.";
       return EngineCreationResult{
           std::move(*eng2), EngineCreationTier::CPU_MODALITIES,
-          true, resolved.audioBackend.has_value(), probeActuallyRan, caps};
+          true, resolved.audioBackend.has_value(), probeActuallyRan, caps,
+          Backend::CPU, /*visionDegraded=*/true};
     }
     ABSL_LOG(WARNING) << "[CortexKernel] CPU vision also failed: "
                       << eng2.status().message();
@@ -478,7 +570,8 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     ABSL_LOG(WARNING) << "[CortexKernel] All modality backends failed. Running text-only "
                       << "(Tier 3). Image/audio content will be rejected at inference time.";
     return EngineCreationResult{std::move(*eng3), EngineCreationTier::TEXT_ONLY,
-                                false, false, probeActuallyRan, caps};
+                                false, false, probeActuallyRan, caps,
+                                ::litert::lm::Backend::CPU, /*visionDegraded=*/false};
   }
   ABSL_LOG(ERROR) << "[CortexKernel] Tier 3 (text-only) failed: "
                   << eng3.status().message()
@@ -500,7 +593,8 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config, EngineCr
         auto result = c(cfg);
         if (!result.ok()) return result.status();
         return EngineCreationResult{std::move(*result), EngineCreationTier::REQUESTED,
-                                    cfg.enableVision, cfg.enableAudio, false, {}};
+                                    cfg.enableVision, cfg.enableAudio, false, {},
+                                    ::litert::lm::Backend::CPU, false};
       }) {}
 
 LiteRtLmEnginePool::~LiteRtLmEnginePool() {
@@ -588,6 +682,8 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
         entry->audioAvailable = result->audioAvailable;
         entry->probeActuallyRan = result->probeActuallyRan;
         entry->modelCapabilities = result->modelCapabilities;
+        entry->visionBackendActual = result->visionBackendActual;
+        entry->visionDegraded = result->visionDegraded;
         entry->state = LiteRtLmEngineState::IDLE;
         entry->lastUsed = std::chrono::steady_clock::now();
         entry->loadFuture = {};
@@ -856,6 +952,21 @@ ModelCapabilities LiteRtLmEnginePool::modelCapabilities(const LiteRtLmEngineKey&
   auto it = entries_.find(key);
   if (it == entries_.end()) return {};
   return it->second->modelCapabilities;
+}
+
+::litert::lm::Backend LiteRtLmEnginePool::visionBackendActual(
+    const LiteRtLmEngineKey& key) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = entries_.find(key);
+  if (it == entries_.end()) return ::litert::lm::Backend::CPU;
+  return it->second->visionBackendActual;
+}
+
+bool LiteRtLmEnginePool::visionDegraded(const LiteRtLmEngineKey& key) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = entries_.find(key);
+  if (it == entries_.end()) return false;
+  return it->second->visionDegraded;
 }
 
 }  // namespace cortexkernel::litertlm

@@ -70,13 +70,13 @@ struct LiteRtLmEngineEntry {
   std::chrono::steady_clock::time_point lastUsed;
   std::shared_future<absl::Status> loadFuture;
   bool pendingEviction = false;
-  // Set by the creator after successful load; reflects actual post-fallback state.
   EngineCreationTier creationTier = EngineCreationTier::REQUESTED;
   bool visionAvailable = false;
   bool audioAvailable = false;
   bool probeActuallyRan = false;
-  // Static capabilities read from the model file before engine creation.
   ModelCapabilities modelCapabilities;
+  ::litert::lm::Backend visionBackendActual = ::litert::lm::Backend::CPU;
+  bool visionDegraded = false;
 };
 
 struct LiteRtLmEnginePoolConfig {
@@ -93,10 +93,14 @@ struct EngineCreationResult {
   EngineCreationTier tier = EngineCreationTier::REQUESTED;
   bool visionAvailable = false;
   bool audioAvailable = false;
-  // True only when the vision probe code path actually executed.
   bool probeActuallyRan = false;
-  // Static capabilities detected from the model file before engine creation.
   ModelCapabilities modelCapabilities;
+  // Actual vision backend in use after fallback.  Equals the requested
+  // visionAccelerator only when tier == REQUESTED.
+  ::litert::lm::Backend visionBackendActual = ::litert::lm::Backend::CPU;
+  // True when GPU vision was requested but CPU was substituted (Tier 2).
+  // Surface in UI as "Vision responses may be slow on this device."
+  bool visionDegraded = false;
 };
 
 class LiteRtLmEnginePool {
@@ -141,6 +145,8 @@ class LiteRtLmEnginePool {
   bool visionAvailable(const LiteRtLmEngineKey& key, bool configDefault) const;
   bool audioAvailable(const LiteRtLmEngineKey& key, bool configDefault) const;
   bool probeActuallyRan(const LiteRtLmEngineKey& key) const;
+  ::litert::lm::Backend visionBackendActual(const LiteRtLmEngineKey& key) const;
+  bool visionDegraded(const LiteRtLmEngineKey& key) const;
   // Returns static model capabilities detected before engine creation.
   // Returns a zeroed struct when the engine is not yet loaded.
   ModelCapabilities modelCapabilities(const LiteRtLmEngineKey& key) const;

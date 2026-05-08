@@ -9,6 +9,10 @@ struct EngineConfig {
   std::string modelPath;
   com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
       com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::AUTO;
+  // Controls text-backend chain fallback only: when true, lower-tier backends
+  // (GPU→CPU, NPU→GPU→CPU) are appended to the chain by resolveBackends().
+  // Modality-tier fallback (Tier 2 CPU vision, Tier 3 text-only) is controlled
+  // separately by allowModalityFallback.
   bool allowFallback = true;
   bool enableVision = false;
   bool enableAudio = false;

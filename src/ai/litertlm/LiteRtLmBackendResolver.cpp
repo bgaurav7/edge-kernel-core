@@ -47,11 +47,9 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
     }
   };
 
-  // Pass 5 (runs first): check for MTP drafter and NPU sections.
-  // Opened once; results used by resolveBackends to skip unavailable backends
-  // before any EngineFactory::CreateDefault attempt.
-  // Must run before the early returns in Passes 1-3 so multimodal models also
-  // get hasMtpDrafter/hasNpuSections correctly detected.
+  // Pass 0: flatbuffer section scan — no EngineSettings, no GPU plugin.
+  // BuildLiteRtCompiledModelResources maps the file once and checks section
+  // header tags. No Metal context, no dlopen of accelerator libraries.
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
@@ -65,34 +63,49 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
           ::litert::lm::ModelType::kTfLiteMtpDrafter);
       caps.hasMtpDrafter = drafter.ok() && *drafter != nullptr;
 
-      // kTfLiteAux holds the pre-compiled NPU binary (Qualcomm QNN /
-      // MediaTek NeuroPilot). If absent, NPU engine creation will fail with
-      // "TF_LITE_AUX not found" — skip it upfront to avoid the wasted attempt.
       auto npu_section = (*resources)->GetTFLiteModel(
           ::litert::lm::ModelType::kTfLiteAux);
       caps.hasNpuSections = npu_section.ok() && *npu_section != nullptr;
     }
   }
 
-  // Pass 1: vision + audio.
+  // Passes 1–3 use EngineSettings::CreateDefault for modality detection.
+  //
+  // What CreateDefault does: reads the model flatbuffer, matches the requested
+  // backend tag against each executor section header, and builds a settings
+  // object.  It does NOT dlopen any GPU/NPU plugin, allocate GPU buffers, load
+  // compiled kernels, or touch the Metal/OpenCL context.
+  //
+  // Why GPU for vision detection: some vision encoder sections carry a
+  // backend_constraint:gpu tag.  When CPU is passed, CreateDefault rejects the
+  // GPU-tagged section and returns nullopt for vision — a false negative on a
+  // model that does have vision.  Passing GPU avoids this; no GPU plugin is
+  // loaded during settings construction, so it is safe on all platforms.
+  //
+  // Audio is always CPU — no equivalent tagging issue exists for audio sections.
+
+  // Pass 1: attempt both modalities simultaneously (fastest path for multimodal models).
+  // Early-exit only when BOTH are confirmed.  If only vision is found, we still
+  // need Pass 3 to independently confirm audio absence — combined settings may
+  // suppress an audio section that an isolated pass would find.
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
-    if (!assets.ok()) return caps;
-    auto s = ::litert::lm::EngineSettings::CreateDefault(
-        std::move(*assets), ::litert::lm::Backend::CPU,
-        std::optional<::litert::lm::Backend>{::litert::lm::Backend::GPU},
-        std::optional<::litert::lm::Backend>{::litert::lm::Backend::CPU});
-    if (s.ok()) {
-      caps.hasVision = s->GetVisionExecutorSettings().has_value();
-      caps.hasAudio = s->GetAudioExecutorSettings().has_value();
-      readMeta(*s);
-      if (caps.hasVision || caps.hasAudio) return caps;
-      // Neither executor was found — continue to more targeted passes.
+    if (assets.ok()) {
+      auto s = ::litert::lm::EngineSettings::CreateDefault(
+          std::move(*assets), ::litert::lm::Backend::CPU,
+          std::optional<::litert::lm::Backend>{::litert::lm::Backend::GPU},
+          std::optional<::litert::lm::Backend>{::litert::lm::Backend::CPU});
+      if (s.ok()) {
+        caps.hasVision = s->GetVisionExecutorSettings().has_value();
+        caps.hasAudio  = s->GetAudioExecutorSettings().has_value();
+        readMeta(*s);
+        if (caps.hasVision && caps.hasAudio) return caps;
+      }
     }
   }
 
-  // Pass 2: vision only (model may not have audio).
-  {
+  // Pass 2: vision only — skipped when Pass 1 already confirmed vision.
+  if (!caps.hasVision) {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (assets.ok()) {
       auto s = ::litert::lm::EngineSettings::CreateDefault(
@@ -102,13 +115,14 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
       if (s.ok()) {
         caps.hasVision = s->GetVisionExecutorSettings().has_value();
         readMeta(*s);
-        if (caps.hasVision) return caps;
       }
     }
   }
 
-  // Pass 3: audio only.
-  {
+  // Pass 3: audio only — always runs when audio not yet confirmed.
+  // Runs even when Pass 1 found vision, to independently verify audio absence
+  // without the combined vision+audio settings potentially masking it.
+  if (!caps.hasAudio) {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (assets.ok()) {
       auto s = ::litert::lm::EngineSettings::CreateDefault(
@@ -117,13 +131,12 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
       if (s.ok()) {
         caps.hasAudio = s->GetAudioExecutorSettings().has_value();
         readMeta(*s);
-        if (caps.hasAudio) return caps;
       }
     }
   }
 
-  // Pass 4: text only — at least read context-window metadata.
-  {
+  // Pass 4: text only — last resort to read contextWindowTokens.
+  if (caps.contextWindowTokens == 0) {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (assets.ok()) {
       auto s = ::litert::lm::EngineSettings::CreateDefault(std::move(*assets),
