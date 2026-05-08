@@ -37,7 +37,7 @@ enum ModelCatalog {
     )
     static let functionGemma = ModelConfig(
         id:           "functiongemma",
-        relativePath: "litertlm/functiongemma-mobile-actions_q8_ekv1024.litertlm",
+        relativePath: "litertlm/mobile-actions_q8_ekv1024.litertlm",
         backends:     ["cpu", "auto"]
     )
     static let qwen3_0_6b = ModelConfig(

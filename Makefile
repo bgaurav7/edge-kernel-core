@@ -32,23 +32,30 @@ _mf_gemma-4-e2b      := gemma-4-E2B-it.litertlm
 _mf_gemma-4-e4b      := gemma-4-E4B-it.litertlm
 _mf_gemma-3n-e2b     := gemma-3n-E2B-it.litertlm
 _mf_gemma-3n-e4b     := gemma-3n-E4B-it.litertlm
-_mf_gemma-3-1b       := Gemma3-1B-IT.litertlm
-_mf_gemma-3-270m     := gemma-3-270m-it.litertlm
-_mf_phi-4-mini       := Phi-4-mini-instruct.litertlm
+_mf_gemma-3-1b       := Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm
+_mf_gemma-3-270m     := gemma3-270m-it-q8.litertlm
+_mf_functiongemma    := mobile-actions_q8_ekv1024.litertlm
+_mf_phi-4-mini       := Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm
 _mf_qwen3-0.6b       := Qwen3-0.6B.litertlm
-_mf_qwen2.5-0.5b     := Qwen2.5-0.5B-Instruct.litertlm
-_mf_qwen2.5-1.5b     := Qwen2.5-1.5B-Instruct.litertlm
-_mf_deepseek-r1-1.5b := DeepSeek-R1-Distill-Qwen-1.5B.litertlm
-_mf_tinyllama-1.1b   := TinyLlama-1.1B-Chat-v1.0.litertlm
-_mf_smollm-135m      := SmolLM-135M-Instruct.litertlm
+_mf_qwen2.5-1.5b     := Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm
+_mf_deepseek-r1-1.5b := DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm
 _mf_fastvlm-0.5b     := FastVLM-0.5B.litertlm
 MODEL_FILES ?= $(_mf_$(MODEL_ID))
 
 _ALL_MODEL_IDS := gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \
-                 phi-4-mini qwen3-0.6b qwen2.5-0.5b qwen2.5-1.5b \
-                 deepseek-r1-1.5b tinyllama-1.1b smollm-135m fastvlm-0.5b
+                 functiongemma phi-4-mini qwen3-0.6b qwen2.5-1.5b \
+                 deepseek-r1-1.5b fastvlm-0.5b
 
-# Effective model — m= short form overrides MODEL_ID; e.g. make test m=smollm-135m
+# eval m=all or make eval all — run every model sequentially (download → eval → delete)
+_EVAL_ALL :=
+ifneq ($(filter all,$(MAKECMDGOALS)),)
+  _EVAL_ALL := 1
+endif
+ifeq ($(m),all)
+  _EVAL_ALL := 1
+endif
+
+# Effective model — m= short form overrides MODEL_ID; e.g. make test m=gemma-3-1b
 _EFF_MODEL_ID   := $(or $(m),$(MODEL_ID))
 _EFF_MODEL_FILES := $(_mf_$(_EFF_MODEL_ID))
 _EFF_MODEL_PATH  := $(MODELS_ROOT)/$(_EFF_MODEL_ID)/$(_EFF_MODEL_FILES)
@@ -89,7 +96,7 @@ help:
 	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (standalone/test/format + inner iOS Xcode builds; override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
-	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=smollm-135m)"
+	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=gemma-3-1b)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"
 	@echo "  make clean            full cleanup (rm -rf build/, xcframeworks, cmake-build-*, Gradle clean)"
 	@echo "  make clean <a|i|s>    scoped: Android Gradle / iOS artifacts / standalone build dir only"
@@ -101,6 +108,8 @@ help:
 	@echo "  make download-dataset    download EdgeMMEval benchmark dataset via scripts/download_edgemmeval.py"
 	@echo "  make eval               run EdgeMMEval on AUTO backend — GPU on macOS/Android, CPU elsewhere (default model: $(MODEL_ID))"
 	@echo "  make eval <cpu|gpu|npu> run EdgeMMEval on a specific backend; override model: make eval m=gemma-3-1b"
+	@echo "  make eval all           run EdgeMMEval across all models: download → eval → delete (keeps gemma-4-e2b)"
+	@echo "  make eval m=all         same as above (alternate syntax)"
 	@echo ""
 
 # One install for all packages in requirements.txt (format tools + doc libs) into .venv/.
@@ -309,13 +318,13 @@ _platform-ios:
 
 .PHONY: setup-deps ai download-model download-dataset _warn-model-missing \
         gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \
-        phi-4-mini qwen3-0.6b qwen2.5-0.5b qwen2.5-1.5b \
-        deepseek-r1-1.5b tinyllama-1.1b smollm-135m fastvlm-0.5b
+        functiongemma phi-4-mini qwen3-0.6b qwen2.5-1.5b \
+        deepseek-r1-1.5b fastvlm-0.5b
 
 # Model ID positional args for `make download-model <id>` — guard against standalone use.
 gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \
-phi-4-mini qwen3-0.6b qwen2.5-0.5b qwen2.5-1.5b \
-deepseek-r1-1.5b tinyllama-1.1b smollm-135m fastvlm-0.5b:
+functiongemma phi-4-mini qwen3-0.6b qwen2.5-1.5b \
+deepseek-r1-1.5b fastvlm-0.5b:
 	@if [ "$(MAKECMDGOALS)" = "$@" ]; then \
 	  printf '%s\n' "Use: make download-model $@" >&2; exit 1; fi
 
@@ -347,11 +356,8 @@ download-model:
 	  echo "  gemma-3-270m     Gemma 3 270M IT                       ~215 MB"; \
 	  echo "  phi-4-mini       Phi-4-mini Instruct                   ~3.8 GB"; \
 	  echo "  qwen3-0.6b       Qwen3 0.6B                            ~430 MB"; \
-	  echo "  qwen2.5-0.5b     Qwen2.5 0.5B Instruct                 ~320 MB"; \
 	  echo "  qwen2.5-1.5b     Qwen2.5 1.5B Instruct                 ~1.1 GB"; \
 	  echo "  deepseek-r1-1.5b DeepSeek R1 Distill 1.5B              ~1.1 GB"; \
-	  echo "  tinyllama-1.1b   TinyLlama 1.1B Chat                   ~850 MB"; \
-	  echo "  smollm-135m      SmolLM 135M Instruct                   ~85 MB"; \
 	  echo "  fastvlm-0.5b     FastVLM 0.5B       vision              ~320 MB"; \
 	else \
 	  MODEL_ID="$$_id" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" bash scripts/download-model.sh; \
@@ -411,11 +417,15 @@ else
   _EVAL_DYLD_PREFIX    :=
 endif
 
-.PHONY: gpu cpu npu auto
-gpu cpu npu auto: ;
+.PHONY: gpu cpu npu auto all
+gpu cpu npu auto all: ;
 
 .PHONY: eval
+ifeq ($(_EVAL_ALL),1)
+eval: check-edgemmeval
+else
 eval: check-model check-edgemmeval
+endif
 	cmake -S test -B build/test-edgemmeval \
 		-DCK_WITH_LITERTLM=ON \
 		$(_EVAL_METAL_GPU_FLAG) \
@@ -424,24 +434,84 @@ eval: check-model check-edgemmeval
 	cmake --build build/test-edgemmeval $(CMAKE_BUILD_PARALLEL)
 	@mkdir -p build/logs/evals; \
 	_ts=$$(date +%Y%m%d_%H%M%S); \
-	_log="build/logs/evals/$${_ts}_$(_EFF_MODEL_ID)_$(_EVAL_ACCEL).log"; \
-	printf '=== EdgeMMEval  model=%s  accel=%s  started=%s ===\n' \
-	    "$(_EFF_MODEL_ID)" "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_log"; \
-	_failed=0; \
-	for mod in text image audio multiturn structured_output tool_call combination; do \
-		_rc_file="$$_log.$${mod}.rc"; \
-		{ $(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
-			TF_CPP_MIN_LOG_LEVEL=3 \
-			build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
-			--test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
-		  echo $$? > "$$_rc_file"; \
-		} 2>&1 | tee -a "$$_log"; \
-		[ "$$(cat $$_rc_file 2>/dev/null)" = "0" ] || _failed=1; \
-		rm -f "$$_rc_file"; \
-	done; \
-	printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_failed" | tee -a "$$_log"; \
-	echo "==> Eval log saved: $$_log"; \
-	exit $$_failed
+	if [ "$(_EVAL_ALL)" = "1" ]; then \
+	  _summary="build/logs/evals/$${_ts}_ALL_$(_EVAL_ACCEL).log"; \
+	  _status=$$(mktemp); \
+	  printf '=== EdgeMMEval ALL  accel=%s  started=%s ===\n' \
+	      "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_summary"; \
+	  _failed=0; \
+	  for _mid in $(_ALL_MODEL_IDS); do \
+	    echo "" | tee -a "$$_summary"; \
+	    printf -- '--- [%s] %s ---\n' "$$(date +%H:%M:%S)" "$$_mid" | tee -a "$$_summary"; \
+	    if ! MODEL_ID="$$_mid" MODEL_REF="$(MODEL_REF)" MODELS_ROOT="$(MODELS_ROOT)" \
+	        bash scripts/download-model.sh 2>&1 | tee -a "$$_summary"; then \
+	      printf '  %-26s  SKIP  (download failed)\n' "$$_mid" | tee -a "$$_status"; \
+	      continue; \
+	    fi; \
+	    _litertlm=$$(ls "$(CURDIR)/$(MODELS_ROOT)/$$_mid/"*.litertlm 2>/dev/null | head -1); \
+	    if [ -z "$$_litertlm" ]; then \
+	      printf '  %-26s  SKIP  (no .litertlm after download)\n' "$$_mid" | tee -a "$$_status"; \
+	      continue; \
+	    fi; \
+	    _mlog="build/logs/evals/$${_ts}_$${_mid}_$(_EVAL_ACCEL).log"; \
+	    printf '=== EdgeMMEval  model=%s  accel=%s  started=%s ===\n' \
+	        "$$_mid" "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_mlog"; \
+	    _mfailed=0; \
+	    for mod in text image audio multiturn structured_output tool_call combination; do \
+	      _rc="$$_mlog.$${mod}.rc"; \
+	      { $(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH="$$_litertlm" \
+	          TF_CPP_MIN_LOG_LEVEL=3 \
+	          build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
+	          --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
+	        echo $$? > "$$_rc"; \
+	      } 2>&1 | tee -a "$$_mlog"; \
+	      [ "$$(cat $$_rc 2>/dev/null)" = "0" ] || _mfailed=1; \
+	      rm -f "$$_rc"; \
+	    done; \
+	    printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_mfailed" | tee -a "$$_mlog"; \
+	    echo "==> Model log: $$_mlog" | tee -a "$$_summary"; \
+	    if [ $$_mfailed -eq 0 ]; then \
+	      printf '  %-26s  PASS\n' "$$_mid" | tee -a "$$_status"; \
+	    else \
+	      printf '  %-26s  FAIL\n' "$$_mid" | tee -a "$$_status"; \
+	      _failed=1; \
+	    fi; \
+	    if [ "$$_mid" != "gemma-4-e2b" ]; then \
+	      echo "==> Removing $(MODELS_ROOT)/$$_mid"; \
+	      rm -rf "$(MODELS_ROOT)/$$_mid"; \
+	    else \
+	      echo "==> Keeping $$_mid (default model)"; \
+	    fi; \
+	  done; \
+	  echo ""; \
+	  printf '=== EVAL-ALL FINAL STATUS  accel=%s  finished=%s ===\n' \
+	      "$(_EVAL_ACCEL)" "$$(date)" | tee -a "$$_summary"; \
+	  cat "$$_status" | tee -a "$$_summary"; \
+	  printf '=== overall: %s ===\n' "$$([ $$_failed -eq 0 ] && echo PASS || echo FAIL)" \
+	      | tee -a "$$_summary"; \
+	  rm -f "$$_status"; \
+	  echo "==> Summary log: $$_summary"; \
+	  exit $$_failed; \
+	else \
+	  _log="build/logs/evals/$${_ts}_$(_EFF_MODEL_ID)_$(_EVAL_ACCEL).log"; \
+	  printf '=== EdgeMMEval  model=%s  accel=%s  started=%s ===\n' \
+	      "$(_EFF_MODEL_ID)" "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_log"; \
+	  _failed=0; \
+	  for mod in text image audio multiturn structured_output tool_call combination; do \
+	    _rc_file="$$_log.$${mod}.rc"; \
+	    { $(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
+	        TF_CPP_MIN_LOG_LEVEL=3 \
+	        build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
+	        --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
+	      echo $$? > "$$_rc_file"; \
+	    } 2>&1 | tee -a "$$_log"; \
+	    [ "$$(cat $$_rc_file 2>/dev/null)" = "0" ] || _failed=1; \
+	    rm -f "$$_rc_file"; \
+	  done; \
+	  printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_failed" | tee -a "$$_log"; \
+	  echo "==> Eval log saved: $$_log"; \
+	  exit $$_failed; \
+	fi
 
 # Backwards-compatible alias
 .PHONY: test-edgemmeval

@@ -39,7 +39,7 @@ object ModelCatalog {
     )
     val FUNCTION_GEMMA = ModelConfig(
         id           = "functiongemma",
-        relativePath = "litertlm/functiongemma-mobile-actions_q8_ekv1024.litertlm",
+        relativePath = "litertlm/mobile-actions_q8_ekv1024.litertlm",
         backends     = listOf("cpu", "auto")
     )
     val QWEN3_0_6B = ModelConfig(
