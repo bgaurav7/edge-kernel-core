@@ -42,6 +42,13 @@
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
 #endif
+#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+// iOS: sigsetjmp/siglongjmp used for signal isolation in the vision probe.
+// No fork() on iOS; no SEH. Signal handler + longjmp is the only portable
+// way to survive a SIGSEGV from a wrong-architecture Metal dylib.
+#include <setjmp.h>
+#include <signal.h>
+#endif
 #if defined(_WIN32)
 #include <excpt.h>
 #endif
@@ -57,10 +64,28 @@ bool LiteRtLmEngineKey::operator==(const LiteRtLmEngineKey& o) const noexcept {
          audioAccelerator == o.audioAccelerator;
 }
 
+// Normalize LiteRtLmAccelerator::AUTO to the platform-effective best backend so
+// that AUTO and an explicit equivalent (e.g. GPU on macOS) share the same pool
+// entry and avoid loading the same model twice.
+static com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator
+normalizeAccelerator(
+    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accel) {
+  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  if (accel != Accel::AUTO) return accel;
+#if defined(__ANDROID__)
+  return Accel::NPU;   // Android: NPU first (falls back via chain)
+#else
+  return Accel::GPU;   // iOS / macOS / Windows / generic: Metal/OpenCL
+#endif
+}
+
 LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config) {
-  return {config.modelPath,        config.accelerator,
-          config.enableVision,     config.enableAudio,
-          config.visionAccelerator, config.audioAccelerator};
+  return {config.modelPath,
+          normalizeAccelerator(config.accelerator),
+          config.enableVision,
+          config.enableAudio,
+          config.visionAccelerator,
+          config.audioAccelerator};
 }
 
 std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const noexcept {
@@ -127,9 +152,7 @@ static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
 //
 // Probe image: minimal 1×1 white JPEG (JFIF 1.01, 72dpi, 3-component baseline).
 // Verified with: echo "<base64>" | base64 -d | file -
-// Used by probeVisionExecutorInner on Linux, Android, Windows, and macOS.
-// Not compiled on iOS (vision defaulted off there — no inference attempt made).
-#if !defined(__APPLE__) || (defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+// Used by probeVisionExecutorInner on all platforms including iOS.
 static const char kProbeImageBase64[] =
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDB"
     "kSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBD"
@@ -137,15 +160,14 @@ static const char kProbeImageBase64[] =
     "IyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFgABAQEAAAAA"
     "AAAAAAAAAAAAAAcH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAA"
     "AAAAAAAAAAP/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AKwAB/9k=";
-#endif  // !defined(__APPLE__) || macOS
 
-// Inner probe: runs inline.
-//   Linux/Android: wrapped by probeVisionExecutor() in a forked subprocess.
-//   macOS: called inline after GPU plugin presence check (GPU+GPU shares Metal
-//           context — no fork needed, no cross-context crash risk).
-//   Windows: called inline, wrapped in __try/__except for SEH crash isolation.
-//   iOS: NOT compiled — vision is zeroed out in resolveBackends on iOS.
-#if !defined(__APPLE__) || (defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+// Inner probe: sends a 1×1 JPEG through the vision executor and checks for a
+// valid response.  Wrapped by platform-specific crash-isolation in
+// probeVisionExecutor() below.
+//   Linux/Android: forked subprocess.
+//   macOS:         inline (Metal context shared — no fork+Metal UB).
+//   iOS:           inline, wrapped in sigsetjmp/siglongjmp signal handler.
+//   Windows:       inline, wrapped in __try/__except SEH.
 static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
   ::litert::lm::SessionConfig sc = ::litert::lm::SessionConfig::CreateDefault();
   sc.SetVisionModalityEnabled(true);
@@ -181,46 +203,75 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine) {
 
   return absl::OkStatus();
 }
-#endif  // !defined(__APPLE__) || macOS
+
+// ─── iOS probe signal handler ─────────────────────────────────────────────────
+// iOS: no fork(), no SEH. The Metal dylib in v0.11.0 may be the wrong arch
+// (macOS x86_64 packaged as ios_arm64), causing SIGSEGV inside CreateDelegate.
+// Isolate via sigsetjmp/siglongjmp: restore signals after the probe regardless
+// of outcome so the application's own handlers are unaffected.
+//
+// Safety: engine has no active inference threads (freshly created by
+// EngineFactory::CreateDefault, all locks released). The sigsetjmp buffer is
+// local to this function; no re-entrancy risk since probeVisionExecutorInner
+// is pure C++ (no ObjC, no UIKit interactions).
+#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine) {
+  // Thread-local jmp buf: pool serializes concurrent loads for the same key,
+  // so at most one probe runs at a time per thread. Use thread_local to avoid
+  // any global-state race if the pool is ever parallelized further.
+  thread_local sigjmp_buf jmpbuf;
+
+  struct sigaction sa_new{};
+  struct sigaction sa_old_segv{};
+  struct sigaction sa_old_bus{};
+
+  sa_new.sa_handler = [](int) { siglongjmp(jmpbuf, 1); };
+  sigemptyset(&sa_new.sa_mask);
+  sa_new.sa_flags = 0;
+
+  ::sigaction(SIGSEGV, &sa_new, &sa_old_segv);
+  ::sigaction(SIGBUS,  &sa_new, &sa_old_bus);
+
+  absl::Status result;
+  if (sigsetjmp(jmpbuf, 1) == 0) {
+    result = probeVisionExecutorInner(engine);
+  } else {
+    result = absl::InternalError(
+        "vision probe: GPU driver crashed (SIGSEGV/SIGBUS on iOS). "
+        "Verify Metal dylib arch: file libLiteRtMetalAccelerator.dylib "
+        "must show arm64, not x86_64.");
+  }
+
+  ::sigaction(SIGSEGV, &sa_old_segv, nullptr);
+  ::sigaction(SIGBUS,  &sa_old_bus,  nullptr);
+  return result;
+}
+#endif  // iOS
 
 // Safe probe wrapper.
 //
-// On Linux/Android, runs probeVisionExecutorInner in a forked subprocess so a
-// GPU driver SIGSEGV (Fail-mode-B) does not kill the host process.  The child
-// calls _exit() immediately after the probe — no destructors, no JVM interaction.
+// Linux/Android: forked subprocess — GPU driver SIGSEGV does not kill host.
+//   • Engine has no active threads at probe time — no child deadlock risk.
+//   • probeVisionExecutorInner is pure C++ (no JNI) — JVM unaffected.
+//   • Tombstones suppressed via PR_SET_DUMPABLE.
+//   • 15 s watchdog kills child on GPU driver deadlock.
 //
-// Fork safety rationale:
-//   • The engine has zero active inference threads here (freshly created by
-//     EngineFactory::CreateDefault; all init locks released before this call).
-//     No engine-internal mutexes are held by foreign threads → no child deadlock.
-//   • probeVisionExecutorInner is pure C++ (no JNI calls), so the JVM's
-//     internal threads and locks do not affect it.
-//   • Tombstone generation is suppressed in the child via PR_SET_DUMPABLE.
-//   • A 15 s watchdog kills the child if the GPU driver deadlocks.
+// macOS: fork+Metal/WebGPU = UB.  Inline probe — Metal context is shared
+//   (GPU text + GPU vision on same Metal device), no cross-context crash risk.
 //
-// On macOS, fork() after Metal is UB.  Two-layer design:
-//   Layer 1 (hard gate, in defaultCreator): GPU plugin presence check runs
-//     UNCONDITIONALLY before this function is even called. If the plugin is
-//     absent, visionBackend is zeroed and we never reach probeVisionExecutor.
-//   Layer 2 (this function, called only when probeMultimodalOnInit=true):
-//     Plugin was found → run probeVisionExecutorInner inline to detect corrupt
-//     dylib, ABI mismatch, or driver version Fail-mode-B. GPU+GPU shares the
-//     same Metal context — no cross-context crash, no fork needed.
+// iOS: no fork(), no SEH.  Inline probe wrapped in sigsetjmp/siglongjmp to
+//   catch SIGSEGV from a wrong-arch Metal dylib (v0.11.0 arch bug may persist
+//   in older cached zips).  Restores original signal handlers after the probe.
 //
-// On iOS: resolveBackends zeroes visionBackend → this function is never called.
+// Windows: inline probe wrapped in __try/__except SEH.
 //
-// On Windows: inline probe wrapped in SEH (__try/__except) to isolate GPU driver
-// crashes from the host process.
-//
-// CPU vision executors are NOT probed here: CPU failures are caught at
-// EngineFactory::CreateDefault time; Fail-mode-B only occurs with GPU executors.
+// CPU vision: not probed — CPU failures caught at EngineFactory::CreateDefault.
 static absl::Status probeVisionExecutor(::litert::lm::Engine& engine) {
-#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
-  // macOS: fork+Metal/WebGPU = UB. Layer 1 (hard gate in defaultCreator)
-  // confirmed libLiteRtWebGpuAccelerator.dylib is loadable before reaching here.
-  // Layer 2: 1×1 pixel dry inference inline — WebGPU vision and Metal text use
-  // separate GPU contexts, so no Metal conflict and no fork needed.
-  // Catches: corrupt dylib, unsupported WebGPU hardware, model incompatibility.
+#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+  // iOS
+  return probeVisionExecutorIOS(engine);
+#elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+  // macOS: inline — no fork+Metal UB, same Metal context for text+vision.
   return probeVisionExecutorInner(engine);
 #elif defined(__linux__)
   pid_t pid = ::fork();
@@ -320,42 +371,13 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     ABSL_LOG(WARNING) << "[CortexKernel] audioAccelerator is not CPU, but the LiteRT-LM audio "
                       << "executor always runs on CPU. Overriding to CPU.";
   }
+  if (cfg.enableSpeculativeDecoding && !caps.hasMtpDrafter) {
+    ABSL_LOG(INFO) << "[CortexKernel] Speculative decoding disabled: model has no "
+                      "kTfLiteMtpDrafter section. Decode throughput will be lower.";
+  }
 
   // ── Step 2: Resolve backends ────────────────────────────────────────────────
   ResolvedBackends resolved = resolveBackends(cfg, caps);
-
-#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
-  // ── macOS vision safety override ─────────────────────────────────────────
-  //
-  // LiteRT-LM 0.10.2 prebuilt on macOS: GPU text + any vision = SIGSEGV.
-  //
-  //   GPU text + GPU vision: VisionAdapter::Initialize uses generic GPU options
-  //     (not WebGPU). The default GPU plugin (libLiteRtGpuAccelerator.dylib,
-  //     OpenCL/ml_drift) is not shipped on macOS (Android/Linux only). The
-  //     adapter init crashes or returns a hard error, and subsequent inference
-  //     with an uninitialised adapter SIGSEGVs.
-  //
-  //   GPU text + CPU vision: Fail-mode-B. Metal (text executor) allocates KV-cache
-  //     buffers in GPU-managed memory. The CPU vision output copy writes into those
-  //     buffers without Metal synchronisation → SIGSEGV at first image inference.
-  //
-  // Only safe combination: CPU text + CPU vision (no Metal involvement).
-  // When vision is requested and GPU is in the text chain, override both to CPU.
-  // Text runs on XNNPACK/CPU — on Apple Silicon M-series, 2B models run at
-  // 10-30 tok/s on CPU, which is acceptable for vision-enabled sessions.
-  if (resolved.visionBackend.has_value()) {
-    const bool gpu_in_chain = std::any_of(
-        resolved.textChain.begin(), resolved.textChain.end(),
-        [](Backend b) { return b != Backend::CPU; });
-    if (gpu_in_chain) {
-      ABSL_LOG(INFO) << "[CortexKernel] macOS: overriding GPU text → CPU for "
-                        "vision (GPU+vision not supported in LiteRT-LM 0.10.2 prebuilt). "
-                        "Text inference will run on CPU for this session.";
-      resolved.textChain = {Backend::CPU};
-    }
-    resolved.visionBackend = Backend::CPU;
-  }
-#endif
 
   // ── Step 3: Attempt engine creation through text fallback chain ────────────
   // tryCreate tries each backend in resolved.textChain in order, stopping at
@@ -401,9 +423,8 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(const EngineConfig& c
     auto eng = tryCreate(resolved.visionBackend, resolved.audioBackend);
     if (eng.ok()) {
       // Probe for Fail-mode-B: GPU executor initialises but crashes at inference.
-      // CPU vision: on Linux/Android failures are caught at EngineFactory::CreateDefault time.
-      // On macOS, resolved.visionBackend is Backend::CPU (overridden above), so
-      // visionUsesGpu=false and the probe is skipped — no fork+Metal UB risk.
+      // CPU vision: failures caught at EngineFactory::CreateDefault time — no probe needed.
+      // macOS GPU vision: probeVisionExecutor runs inline (fork+Metal = UB; see design note).
       const bool visionUsesGpu = resolved.visionBackend.has_value() &&
                                   resolved.visionBackend.value() != Backend::CPU;
       if (visionUsesGpu && cfg.probeMultimodalOnInit) {

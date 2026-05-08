@@ -47,9 +47,11 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
     }
   };
 
-  // Pass 5 (runs first): check for MTP drafter sub-model (speculative decoding).
+  // Pass 5 (runs first): check for MTP drafter and NPU sections.
+  // Opened once; results used by resolveBackends to skip unavailable backends
+  // before any EngineFactory::CreateDefault attempt.
   // Must run before the early returns in Passes 1-3 so multimodal models also
-  // get hasMtpDrafter correctly detected.
+  // get hasMtpDrafter/hasNpuSections correctly detected.
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
@@ -62,6 +64,13 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
       auto drafter = (*resources)->GetTFLiteModel(
           ::litert::lm::ModelType::kTfLiteMtpDrafter);
       caps.hasMtpDrafter = drafter.ok() && *drafter != nullptr;
+
+      // kTfLiteAux holds the pre-compiled NPU binary (Qualcomm QNN /
+      // MediaTek NeuroPilot). If absent, NPU engine creation will fail with
+      // "TF_LITE_AUX not found" — skip it upfront to avoid the wasted attempt.
+      auto npu_section = (*resources)->GetTFLiteModel(
+          ::litert::lm::ModelType::kTfLiteAux);
+      caps.hasNpuSections = npu_section.ok() && *npu_section != nullptr;
     }
   }
 
@@ -127,55 +136,101 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
 }
 
 // ─── resolveBackends ─────────────────────────────────────────────────────────
+//
+// Standard strategy across all platforms:
+//   text  : NPU → GPU → CPU  (NPU skipped where unsupported; see platform notes)
+//   vision: GPU → CPU         (GPU first; Tier 2 in defaultCreator retries CPU)
+//   audio : CPU               (no GPU audio path in LiteRT-LM)
+//
+// Platform text-backend support matrix:
+//   Android : NPU (Qualcomm QNN / MediaTek NeuroPilot) → GPU (OpenCL) → CPU
+//   macOS   : GPU (Metal, reliable) → CPU           [no QNN/NeuroPilot delegate]
+//   iOS     : CPU only                              [Metal prebuilt broken for 3rd-party]
+//   Windows : GPU (OpenCL, driver-dependent) → CPU  [no NPU integrated yet]
+//   Linux   : CPU only                              [GPU not uniformly available]
+//
+// Vision is set to nullopt when the model has no vision section (caps.hasVision=false)
+// or the app did not request it (enableVision=false). Same for audio. Setting to
+// nullopt prevents loading the executor and avoids spurious creation failures.
 
 ResolvedBackends resolveBackends(const EngineConfig& config,
                                  const ModelCapabilities& caps) {
   using namespace ::litert::lm;
+  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   ResolvedBackends r;
 
-  Backend primary = toBackend(config.accelerator);
-#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
-  // Apple Neural Engine (ANE) on M-series chips has no LiteRT-LM delegate.
-  // LiteRT NPU support covers Qualcomm QNN and MediaTek NeuroPilot only.
-  // Requesting NPU on macOS wastes a creation attempt and may initialise state
-  // that interferes with subsequent Metal usage — skip straight to GPU.
-  if (primary == Backend::NPU) {
-    ABSL_LOG(INFO) << "[CortexKernel] macOS: NPU not supported — starting from GPU.";
-    primary = Backend::GPU;
-  }
-#endif
-  r.textChain.push_back(primary);
-  if (config.allowFallback && primary != Backend::CPU) {
-    // Universal fallback chain: NPU → GPU → CPU on all platforms.
-    // GPU is skipped when NPU is not primary (GPU → CPU directly).
-    // Engine creation skips NPU if the platform has no NPU driver, falling
-    // through to GPU and then CPU via the chain.
-    if (primary == Backend::NPU) {
+  if (config.accelerator == Accel::AUTO) {
+    // Build the full platform-native chain.  allowFallback controls whether
+    // lower tiers are included; when false only the best tier is attempted.
+#if defined(__ANDROID__)
+    if (caps.hasNpuSections) {
+      r.textChain.push_back(Backend::NPU);
+      // NPU → GPU → CPU when fallback enabled; NPU-only otherwise.
+      if (config.allowFallback) {
+        r.textChain.push_back(Backend::GPU);
+        r.textChain.push_back(Backend::CPU);
+      }
+    } else {
+      // Model lacks kTfLiteAux — skip NPU to avoid a known-failing CreateDefault.
+      ABSL_LOG(INFO) << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
       r.textChain.push_back(Backend::GPU);
+      if (config.allowFallback) r.textChain.push_back(Backend::CPU);
     }
+#elif defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+    // iOS Metal GPU supported in v0.11.0.
+    // libLiteRtTopKMetalSampler.dylib is absent → token sampling falls back to
+    // CPU internally, but transformer + vision encoder run on Metal.
+    // Always verify dylib arch: file libLiteRtMetalAccelerator.dylib → arm64.
+    r.textChain.push_back(Backend::GPU);
+    if (config.allowFallback) r.textChain.push_back(Backend::CPU);
+#elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+    // macOS: Metal reliable; no QNN/NeuroPilot delegate.
+    r.textChain.push_back(Backend::GPU);
+    if (config.allowFallback) r.textChain.push_back(Backend::CPU);
+#elif defined(_WIN32)
+    // Windows: OpenCL (driver-dependent); CPU sampler workaround handled internally.
+    r.textChain.push_back(Backend::GPU);
+    if (config.allowFallback) r.textChain.push_back(Backend::CPU);
+#else
+    // Linux / Embedded: GPU not uniformly available.
     r.textChain.push_back(Backend::CPU);
+#endif
+  } else {
+    // Explicit accelerator: build NPU → GPU → CPU starting from the chosen tier.
+    Backend primary = toBackend(config.accelerator);
+#if !defined(__ANDROID__)
+    // NPU (Qualcomm QNN, MediaTek NeuroPilot) only on Android.
+    if (primary == Backend::NPU) {
+      ABSL_LOG(INFO) << "[CortexKernel] NPU not supported on this platform — using GPU.";
+      primary = Backend::GPU;
+    }
+#else
+    // Android: also skip NPU when model lacks the compiled section.
+    if (primary == Backend::NPU && !caps.hasNpuSections) {
+      ABSL_LOG(INFO) << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
+      primary = Backend::GPU;
+    }
+#endif
+    // (iOS GPU allowed in v0.11.0 — no CPU-force needed)
+    r.textChain.push_back(primary);
+    if (config.allowFallback && primary != Backend::CPU) {
+      if (primary == Backend::NPU) r.textChain.push_back(Backend::GPU);
+      r.textChain.push_back(Backend::CPU);
+    }
   }
 
-  // Vision: load only when the model has the section AND the app requested it.
+  // Vision: GPU first; Tier 2 in defaultCreator falls back to CPU on failure.
+  // nullopt → no vision executor (model has no vision section or app disabled it).
   if (config.enableVision && caps.hasVision) {
     r.visionBackend = toBackend(config.visionAccelerator);
   }
 
-#if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
-  // iOS: Metal prebuilt has wrong architecture for third-party apps (broken upstream).
-  // Default visionBackend to nullopt rather than trusting probeMultimodalOnInit=false
-  // (which skips the probe, leaving Fail-mode-B risk on first inference).
-  // TODO: re-enable when checkMultimodalSupport() API is available from LiteRT-LM.
-  if (r.visionBackend.has_value()) {
-    ABSL_LOG(WARNING) << "[CortexKernel] iOS: GPU vision disabled — "
-                      << "Metal prebuilt not available for third-party apps. "
-                      << "Vision will be unavailable until checkMultimodalSupport() "
-                      << "API lands upstream.";
-    r.visionBackend = std::nullopt;
-  }
-#endif
+  // iOS v0.11.0: Metal dylib arch fixed — vision encoder runs on GPU.
+  // libLiteRtTopKMetalSampler.dylib absent → sampler falls back to CPU internally
+  // (performance hit, not a correctness issue). Tier 2 falls back to CPU vision
+  // on SIGSEGV via signal-isolated probe (probeVisionExecutorIOS).
 
-  // Audio: always CPU — LiteRT-LM has no GPU audio path.
+  // Audio: always CPU — LiteRT-LM has no GPU audio path on any platform.
   if (config.enableAudio && caps.hasAudio) {
     r.audioBackend = Backend::CPU;
   }

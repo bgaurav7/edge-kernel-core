@@ -98,19 +98,20 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
   }
 
 #if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
-  // iOS: Metal prebuilt broken for third-party apps; resolveBackends zeroes visionBackend.
-  TEST_CASE("iOS: vision backend always nullopt regardless of config") {
+  // iOS v0.11.0: Metal GPU supported — vision backend is GPU (probe handles
+  // fallback to CPU if wrong-arch dylib is encountered at runtime).
+  TEST_CASE("iOS: vision backend is GPU (Metal supported in v0.11.0)") {
     auto caps = makeCaps(true, false);
     auto resolved = ck::resolveBackends(
         makeConfig(Accel::GPU, true, Accel::GPU, false), caps);
-    CHECK(!resolved.visionBackend.has_value());
+    REQUIRE(resolved.visionBackend.has_value());
+    CHECK(resolved.visionBackend.value() == Backend::GPU);
   }
 
-  TEST_CASE("iOS: audio unaffected by iOS vision disable") {
+  TEST_CASE("iOS: audio unaffected by vision config") {
     auto caps = makeCaps(false, true);
     auto resolved = ck::resolveBackends(
         makeConfig(Accel::CPU, false, Accel::CPU, true), caps);
-    CHECK(!resolved.visionBackend.has_value());
     REQUIRE(resolved.audioBackend.has_value());
     CHECK(resolved.audioBackend.value() == Backend::CPU);
   }
@@ -154,8 +155,62 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
   }
 #endif
 
-#if defined(__APPLE__) || defined(__ANDROID__) || defined(_WIN32)
-  TEST_CASE("AUTO on GPU-preferred platforms: textChain starts with GPU") {
+#if defined(__ANDROID__)
+  // Android AUTO: full chain NPU → GPU → CPU.
+  TEST_CASE("AUTO on Android: textChain is [NPU, GPU, CPU]") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 3);
+    CHECK(resolved.textChain[0] == Backend::NPU);
+    CHECK(resolved.textChain[1] == Backend::GPU);
+    CHECK(resolved.textChain[2] == Backend::CPU);
+  }
+  TEST_CASE("AUTO on Android without fallback: textChain is [NPU] only") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/false), caps);
+    REQUIRE(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::NPU);
+  }
+#elif defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+  // iOS AUTO: GPU → CPU (Metal supported in v0.11.0; sampler falls back to CPU
+  // internally but transformer + vision encoder run on Metal).
+  TEST_CASE("AUTO on iOS: textChain is [GPU, CPU]") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 2);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+    CHECK(resolved.textChain[1] == Backend::CPU);
+  }
+  TEST_CASE("AUTO on iOS without fallback: textChain is [GPU] only") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/false), caps);
+    REQUIRE(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+  }
+#elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
+  // macOS AUTO: GPU (Metal) → CPU; no NPU delegate.
+  TEST_CASE("AUTO on macOS: textChain is [GPU, CPU]") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
+    REQUIRE(resolved.textChain.size() == 2);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+    CHECK(resolved.textChain[1] == Backend::CPU);
+  }
+  TEST_CASE("AUTO on macOS without fallback: textChain is [GPU] only") {
+    auto caps = makeCaps(false, false);
+    auto resolved = ck::resolveBackends(
+        makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/false), caps);
+    REQUIRE(resolved.textChain.size() == 1);
+    CHECK(resolved.textChain[0] == Backend::GPU);
+  }
+#elif defined(_WIN32)
+  // Windows AUTO: GPU (OpenCL) → CPU.
+  TEST_CASE("AUTO on Windows: textChain is [GPU, CPU]") {
     auto caps = makeCaps(false, false);
     auto resolved = ck::resolveBackends(
         makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
@@ -164,7 +219,8 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
     CHECK(resolved.textChain[1] == Backend::CPU);
   }
 #else
-  TEST_CASE("AUTO on CPU-default platforms: textChain is [CPU]") {
+  // Linux / Embedded AUTO: CPU only (GPU not uniformly available).
+  TEST_CASE("AUTO on Linux/Embedded: textChain is [CPU]") {
     auto caps = makeCaps(false, false);
     auto resolved = ck::resolveBackends(
         makeConfig(Accel::AUTO, false, Accel::CPU, false, /*fallback=*/true), caps);
