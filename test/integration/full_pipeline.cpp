@@ -24,11 +24,14 @@ TEST_CASE("LiteRtLmSettings defaults match IDL contract") {
   CHECK(s.normalize_embeddings == true);
   CHECK(s.wait_timeout_seconds == 30);
   CHECK_FALSE(s.tool_result_format.has_value());
+  CHECK(s.model_family == lime_ai::LiteRtLmModelFamily::AUTO);
+  CHECK(s.enable_speculative_decoding == true);
 }
 
 TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
   lime_core::ExecutionSettings s;
   CHECK_FALSE(s.tool_choice.has_value());
+  CHECK(s.enable_thinking == false);
 }
 
 #ifdef CK_WITH_LITERTLM

@@ -25,7 +25,7 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
     init(config: ResolvedConfig) {
         self.config = config
         let relativePath = config.model == "default"
-            ? ModelCatalog.gemma4_2b.relativePath
+            ? ModelCatalog.gemma4E2b.relativePath
             : config.model
         let path = ModelPathResolver.resolve(relativePath)
         self.modelPath = path

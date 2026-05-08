@@ -96,6 +96,7 @@ public:
         EdgeMMEvalResult result;
         result.testId = sample.testId;
         result.modality = sample.modality;
+        result.task = sample.task;
 
         // Build expected variants for display
         std::string variantsStr;
@@ -188,6 +189,7 @@ public:
             report.total++;
             if (result.skipped) {
                 report.skipped++;
+                report.skippedSamples.push_back(result);
             } else if (result.passed) {
                 report.passed++;
             } else {

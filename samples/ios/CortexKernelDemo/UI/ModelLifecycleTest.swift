@@ -21,7 +21,7 @@ struct ModelLifecycleTest: BaseTest {
     ) async -> PreflightResult {
         onProgress(.checking("Checking model file…"))
         let relativePath = config.model == "default"
-            ? ModelCatalog.gemma4_2b.relativePath
+            ? ModelCatalog.gemma4E2b.relativePath
             : config.model
         guard ModelPathResolver.exists(relativePath) else {
             return .error("Model not found: \(ModelPathResolver.resolve(relativePath))")

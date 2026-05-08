@@ -87,6 +87,7 @@ struct EdgeMMEvalReport {
     int skipped{0};
     float accuracyPercent{0.0F}; // passed / (total - skipped) * 100
     std::vector<EdgeMMEvalResult> failedSamples;
+    std::vector<EdgeMMEvalResult> skippedSamples;
     std::vector<EdgeMMEvalResult> allResults;
     // New fields
     std::string backend;          // "CPU", "GPU", "NPU"
@@ -199,6 +200,19 @@ public:
                               << std::fixed << std::setprecision(2)
                               << r.score << "\n";
                 }
+            }
+        }
+        if (!skippedSamples.empty()) {
+            std::cout << kSingle() << "\n";
+            std::cout << "SKIPPED SAMPLES\n";
+            std::cout << kSingle() << "\n";
+            for (const auto& r : skippedSamples) {
+                std::cout << r.testId;
+                if (!r.task.empty()) {
+                    std::cout << " [task: " << r.task << "]";
+                }
+                std::cout << "\n";
+                std::cout << "  Reason: " << r.skipReason << "\n";
             }
         }
         std::cout << kDouble() << "\n";
