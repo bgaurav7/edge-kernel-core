@@ -185,6 +185,8 @@ check-model:
 	  echo "Integration tests will be skipped."; \
 	fi
 
+# `make test`: CTest prints failed-test output on stdout (fd 2 is only brief summaries). Tee merged
+# 2>&1 so build/log/test/*_err.log matches the full transcript, not just CTest's stderr.
 test: check-model
 	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
@@ -194,16 +196,16 @@ test: check-model
 	_log="build/log/test/$${_ts}_$(_EFF_MODEL_ID).log"; \
 	_err="build/log/test/$${_ts}_$(_EFF_MODEL_ID)_err.log"; \
 	_rc_file=$$(mktemp); \
-	printf '=== CTest  model=%s  started=%s ===\n' "$(_EFF_MODEL_ID)" "$$(date)" | tee "$$_log"; \
+	printf '=== CTest  model=%s  started=%s ===\n' "$(_EFF_MODEL_ID)" "$$(date)" | tee "$$_log" "$$_err"; \
 	{ CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
 	    LITERT_MODEL_ID=$(_EFF_MODEL_ID) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) \
 	    ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval; \
 	  echo $$? > "$$_rc_file"; \
-	} 1> >(tee -a "$$_log") 2>>"$$_err"; wait; \
+	} 2>&1 | tee -a "$$_log" "$$_err"; \
 	_rc=$$(cat "$$_rc_file"); rm -f "$$_rc_file"; \
-	printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_rc" | tee -a "$$_log"; \
+	printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_rc" | tee -a "$$_log" "$$_err"; \
 	echo "==> Test stdout log: $$_log"; \
-	echo "==> Test stderr log: $$_err"; \
+	echo "==> Test stderr log: $$_err (same full transcript; CTest reports failures on stdout)"; \
 	exit $$_rc
 
 .PHONY: test-tsan

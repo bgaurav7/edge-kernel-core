@@ -160,10 +160,6 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     jp->extra_context["enable_thinking"] = thinkingEnabled ? "true" : "false";
   }
 
-  // Configure the channel to separate thinking content from response text.
-  // Only needed when thinking is actually enabled (channel with empty tokens
-  // is a no-op but wastes a round-trip through the runtime).
-
   // Pre-fill only when there are actual preface messages (e.g. multiturn with
   // media). With an empty preface, setting true causes the GPU template engine
   // to lose the tools/extra_context by the time SendMessage is called, producing
@@ -177,7 +173,14 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     builder.SetEnableConstrainedDecoding(true)
            .SetConstraintProviderConfig(::litert::lm::LlGuidanceConfig{});
   }
-  if (thinkingEnabled) {
+  // Always configure the "thought" channel for thinking-capable families,
+  // regardless of enable_thinking. This routes <think>…</think> tokens
+  // out-of-band so they do NOT consume the user's max_tokens budget.
+  // When enable_thinking=false, Qwen3-style models still emit an empty
+  // <think>\n\n</think> prefix; the channel absorbs it silently.
+  // When enable_thinking=true, reasoning is routed to the channel and
+  // exposed via result.metadata["thinking"].
+  if (familySupportsThinking(family)) {
     std::string startToken, endToken;
     thinkingTokens(family, startToken, endToken);
     if (!startToken.empty()) {
@@ -355,24 +358,24 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
   auto result = MessageToInferenceResult(*response);
 
   // Fallback: strip think blocks from raw text when the channel path didn't
-  // fire (some GPU backends) OR when thinking=false but tokens leaked anyway
-  // (Qwen3 "false" path still emits an empty block on some runtimes; other
-  // families emit unconditionally regardless of the template variable).
+  // fire (some GPU backends). stripThinkBlocks is a no-op when the start token
+  // is absent. Guard checks whether the channel already populated thinking.
   if (cached_family_.has_value() && familySupportsThinking(*cached_family_) &&
       result.metadata.find("thinking") == result.metadata.end()) {
     std::string startToken, endToken;
     thinkingTokens(*cached_family_, startToken, endToken);
     if (!startToken.empty()) {
-      const bool hasLeakedTokens =
-          result.text.find(startToken) != std::string::npos;
-      if (settings.enable_thinking || hasLeakedTokens) {
-        auto stripped = stripThinkBlocks(result.text, startToken, endToken);
-        result.text = std::move(stripped.text);
-        if (!stripped.thinking.empty()) {
-          result.metadata["thinking"] = std::move(stripped.thinking);
-        }
+      auto stripped = stripThinkBlocks(result.text, startToken, endToken);
+      result.text = std::move(stripped.text);
+      if (!stripped.thinking.empty()) {
+        result.metadata["thinking"] = std::move(stripped.thinking);
       }
     }
+  }
+
+  // Don't expose thinking content when the caller did not request thinking mode.
+  if (!settings.enable_thinking) {
+    result.metadata.erase("thinking");
   }
 
   return result;
