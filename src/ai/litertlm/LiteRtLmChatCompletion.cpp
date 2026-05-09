@@ -326,8 +326,9 @@ LiteRtLmChatCompletion::applyBudgetPolicy(
   using Policy =
       com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy;
 
-  const int budget =
-      LiteRtLmTokenEstimator::effectiveBudget(config_.engineConfig.maxHistoryTokens);
+  const auto caps = engine_->modelCapabilities();
+  const int budget = LiteRtLmTokenEstimator::effectiveBudget(
+      config_.engineConfig.maxHistoryTokens, caps.contextWindowTokens);
   const int estimated = LiteRtLmTokenEstimator::estimatePrefill(history);
 
   if (estimated <= budget) return std::nullopt;
@@ -355,6 +356,10 @@ LiteRtLmChatCompletion::applyBudgetPolicy(
       err.metadata["budget"] = std::to_string(budget);
       err.metadata["compiledWindow"] =
           std::to_string(LiteRtLmTokenEstimator::kCompiledKvWindow);
+      if (caps.contextWindowTokens > 0) {
+        err.metadata["contextWindowTokens"] =
+            std::to_string(caps.contextWindowTokens);
+      }
       err.metadata["hint"] = std::move(hint);
       return err;
     }

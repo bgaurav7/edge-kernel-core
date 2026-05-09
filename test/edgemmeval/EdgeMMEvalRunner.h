@@ -279,6 +279,8 @@ private:
     // Cached within this runner instance so multiple samples reuse the engine.
     // ROLLING_WINDOW policy so multi-turn tests with growing history are trimmed
     // rather than errored; single-turn tests are unaffected.
+    // Capability gating (vision/audio vs. model sections) and KV budget derivation
+    // are handled automatically by LiteRtLmEnginePool in defaultCreator.
     std::shared_ptr<ck_ai::LiteRtLmChatCompletion> makeConnector(
         bool needVision, bool needAudio) const {
         auto key = std::make_tuple(accelerator_, needVision, needAudio);
@@ -304,6 +306,7 @@ private:
         // image/audio history stays within the compiled KV cache window.
         settings.history_overflow_policy =
             ck_ai::LiteRtLmHistoryOverflowPolicy::ROLLING_WINDOW;
+        // max_history_tokens left at 0 — pool derives from model metadata automatically.
 
         try {
             auto connector = ck_ai::LiteRtLmChatCompletion::make(

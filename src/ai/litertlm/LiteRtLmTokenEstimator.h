@@ -69,6 +69,9 @@ class LiteRtLmTokenEstimator {
 
   // Returns override_budget when > 0, else kSafePrefillBudget.
   static int effectiveBudget(int override_budget);
+
+  // Priority: explicit override > (contextWindowTokens − kDecodeReserve) > kSafePrefillBudget.
+  static int effectiveBudget(int override_budget, int context_window_tokens);
 };
 
 }  // namespace cortexkernel::litertlm

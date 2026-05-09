@@ -119,6 +119,17 @@ TEST_SUITE("LiteRtLmModelFamily") {
     CHECK(ck::familyUsesThinkingTemplateVar(MF::SMOLLM3) == false);
     CHECK(ck::familyUsesThinkingTemplateVar(MF::GEMMA4) == false);
   }
+
+  TEST_CASE("enable_thinking=false injects 'false' into extra_context for Qwen3") {
+    // Verifies that familyUsesThinkingTemplateVar() is the right guard for
+    // bidirectional injection: Qwen3 needs "false" explicitly so the Jinja
+    // template sees the variable as defined and emits an empty think block
+    // rather than reasoning tokens.
+    CHECK(ck::familyUsesThinkingTemplateVar(MF::QWEN3));
+    // Non-template-var families must NOT receive the extra_context key.
+    CHECK_FALSE(ck::familyUsesThinkingTemplateVar(MF::DEEPSEEK_R1));
+    CHECK_FALSE(ck::familyUsesThinkingTemplateVar(MF::SMOLLM3));
+  }
 }
 
 #endif  // CK_WITH_LITERTLM

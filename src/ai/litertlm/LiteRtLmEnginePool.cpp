@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmProbeImage.h"
+#include "LiteRtLmTokenEstimator.h"
 #include "LiteRtLmUtils.h"
 
 #ifdef CK_LITERTLM_SHARED
@@ -687,10 +688,6 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
                        "zero. Token budget uses conservative estimates — KV cache "
                        "overflow is possible with long conversations.";
   }
-  if (cfg.enableVision && !caps.hasVision)
-    ABSL_LOG(INFO) << "[CortexKernel] enableVision=true but model has no vision sections.";
-  if (cfg.enableAudio && !caps.hasAudio)
-    ABSL_LOG(INFO) << "[CortexKernel] enableAudio=true but model has no audio sections.";
   if (cfg.enableAudio && caps.hasAudio && cfg.audioAccelerator != Accel::CPU)
     ABSL_LOG(WARNING)
         << "[CortexKernel] audioAccelerator is not CPU, but the LiteRT-LM audio executor "
@@ -698,8 +695,28 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
   if (cfg.enableSpeculativeDecoding && !caps.hasMtpDrafter)
     ABSL_LOG(INFO) << "[CortexKernel] Speculative decoding disabled: model has no drafter.";
 
-  // Step 2: Apply platform poison downgrades before resolveBackends.
+  // Step 2: Apply platform poison downgrades, capability gating, and KV budget
+  // derivation before resolveBackends.
   EngineConfig effectiveCfg = cfg;
+
+  if (effectiveCfg.enableVision && !caps.hasVision) {
+    ABSL_LOG(WARNING) << "[CortexKernel] enable_vision requested but model "
+                         "has no vision subgraph — disabling automatically.";
+    effectiveCfg.enableVision = false;
+  }
+  if (effectiveCfg.enableAudio && !caps.hasAudio) {
+    ABSL_LOG(WARNING) << "[CortexKernel] enable_audio requested but model "
+                         "has no audio subgraph — disabling automatically.";
+    effectiveCfg.enableAudio = false;
+  }
+  if (caps.contextWindowTokens > 0 && effectiveCfg.maxHistoryTokens == 0) {
+    effectiveCfg.maxHistoryTokens =
+        std::max(1, caps.contextWindowTokens - LiteRtLmTokenEstimator::kDecodeReserve);
+    ABSL_LOG(INFO) << "[CortexKernel] Derived max_history_tokens="
+                   << effectiveCfg.maxHistoryTokens
+                   << " from model context window " << caps.contextWindowTokens;
+  }
+
 #if defined(__APPLE__)
   if (health.iosPoisoned.load(std::memory_order_acquire) ||
       health.macosArchPoisoned.load(std::memory_order_acquire)) {

@@ -65,6 +65,24 @@ TEST_SUITE("LiteRtLmResponsePostProcessor") {
     CHECK(r.text == "The answer is 42.");
     CHECK(r.thinking == "step1\nstep2\n");
   }
+
+  TEST_CASE("leaked think block when thinking disabled — text clean, thinking populated") {
+    // enable_thinking=false but GPU backend emitted tokens anyway.
+    // stripThinkBlocks is called by the fallback path; result must be clean.
+    auto r = ck::stripThinkBlocks(
+        "<think>\nOkay, the user wants the capital of France.\n</think>Paris",
+        "<think>\n", "</think>");
+    CHECK(r.text == "Paris");
+    CHECK(r.thinking == "Okay, the user wants the capital of France.\n");
+  }
+
+  TEST_CASE("no leaked tokens when thinking disabled — text unchanged, thinking absent") {
+    // enable_thinking=false and backend correctly suppressed tokens.
+    // hasLeakedTokens=false so stripThinkBlocks is never called; raw text passes through.
+    auto r = ck::stripThinkBlocks("Paris", "<think>\n", "</think>");
+    CHECK(r.text == "Paris");
+    CHECK(r.thinking.empty());
+  }
 }
 
 #endif  // CK_WITH_LITERTLM

@@ -146,20 +146,23 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   }
   const bool thinkingEnabled = settings.enable_thinking && supportsThinking;
 
-  // When thinking is enabled, inject the Jinja template variable and configure
-  // the channel to separate thinking content from response text.
-  if (thinkingEnabled) {
-    // For families whose Jinja template is gated on `enable_thinking` (Qwen3),
-    // set it in the Preface extra_context so every assistant turn gets thinking.
-    if (familyUsesThinkingTemplateVar(family)) {
-      auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
-      if (!jp) {
-        return absl::InternalError(
-            "Unexpected Preface variant type: cannot inject enable_thinking");
-      }
-      jp->extra_context["enable_thinking"] = "true";
+  // For families whose Jinja template is gated on `enable_thinking` (Qwen3),
+  // always inject the value so the template sees the variable as defined.
+  // Injecting "false" causes the template to emit an empty <think>\n\n</think>
+  // block that suppresses reasoning output; omitting the key entirely leaves
+  // the variable undefined and thinking stays on regardless of the setting.
+  if (familyUsesThinkingTemplateVar(family)) {
+    auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
+    if (!jp) {
+      return absl::InternalError(
+          "Unexpected Preface variant type: cannot inject enable_thinking");
     }
+    jp->extra_context["enable_thinking"] = thinkingEnabled ? "true" : "false";
   }
+
+  // Configure the channel to separate thinking content from response text.
+  // Only needed when thinking is actually enabled (channel with empty tokens
+  // is a no-op but wastes a round-trip through the runtime).
 
   // Pre-fill only when there are actual preface messages (e.g. multiturn with
   // media). With an empty preface, setting true causes the GPU template engine
@@ -351,19 +354,23 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
 
   auto result = MessageToInferenceResult(*response);
 
-  // Fallback: channel extraction may be absent on some GPU backends.
-  // If thinking was requested but "thinking" key wasn't populated via channel,
-  // try stripping think blocks directly from the raw text.
-  if (settings.enable_thinking &&
-      result.metadata.find("thinking") == result.metadata.end() &&
-      cached_family_.has_value() && familySupportsThinking(*cached_family_)) {
+  // Fallback: strip think blocks from raw text when the channel path didn't
+  // fire (some GPU backends) OR when thinking=false but tokens leaked anyway
+  // (Qwen3 "false" path still emits an empty block on some runtimes; other
+  // families emit unconditionally regardless of the template variable).
+  if (cached_family_.has_value() && familySupportsThinking(*cached_family_) &&
+      result.metadata.find("thinking") == result.metadata.end()) {
     std::string startToken, endToken;
     thinkingTokens(*cached_family_, startToken, endToken);
     if (!startToken.empty()) {
-      auto stripped = stripThinkBlocks(result.text, startToken, endToken);
-      if (!stripped.thinking.empty()) {
-        result.text = std::move(stripped.text);
-        result.metadata["thinking"] = std::move(stripped.thinking);
+      const bool hasLeakedTokens =
+          result.text.find(startToken) != std::string::npos;
+      if (settings.enable_thinking || hasLeakedTokens) {
+        auto stripped = stripThinkBlocks(result.text, startToken, endToken);
+        if (!stripped.thinking.empty()) {
+          result.text = std::move(stripped.text);
+          result.metadata["thinking"] = std::move(stripped.thinking);
+        }
       }
     }
   }
