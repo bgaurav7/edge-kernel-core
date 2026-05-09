@@ -1,5 +1,6 @@
 # Shortcuts from the repo root so you do not have to remember long cmake lines.
 # Apple iOS targets need Xcode + JDK for Gluecodium (see README).
+SHELL := /bin/bash
 
 REQS := requirements.txt
 TEST_BUILD := build/test
@@ -7,6 +8,7 @@ STANDALONE_BUILD := build/standalone
 IOS_BUILD := build/ios
 PARALLEL_JOBS ?= 8
 CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
+CTEST_PARALLEL     ?= --parallel $(PARALLEL_JOBS)
 # iOS xcframework: incremental inner trees when OFF (default ON = rm sim/device before configure)
 XCFRAMEWORK_CLEAN ?= ON
 XCFRAMEWORK_VERBOSE ?= OFF
@@ -93,7 +95,7 @@ help:
 	@echo "  make platform <a|i>   Android-only or iOS-only platform artifacts"
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format <c|f>     check-only or apply-fixes"
-	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (standalone/test/format + inner iOS Xcode builds; override: make PARALLEL_JOBS=12 <target>)"
+	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (cmake build + ctest workers + inner iOS Xcode builds; override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=gemma-3-1b)"
@@ -186,7 +188,22 @@ test: check-model
 	cmake -S test -B $(TEST_BUILD) -DCK_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
-	CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) LITERT_MODEL_ID=$(_EFF_MODEL_ID) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval
+	@mkdir -p build/log/test; \
+	_ts=$$(date +%Y%m%d_%H%M%S); \
+	_log="build/log/test/$${_ts}_$(_EFF_MODEL_ID).log"; \
+	_err="build/log/test/$${_ts}_$(_EFF_MODEL_ID)_err.log"; \
+	_rc_file=$$(mktemp); \
+	printf '=== CTest  model=%s  started=%s ===\n' "$(_EFF_MODEL_ID)" "$$(date)" | tee "$$_log"; \
+	{ CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
+	    LITERT_MODEL_ID=$(_EFF_MODEL_ID) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) \
+	    ctest --test-dir $(TEST_BUILD) $(CTEST_PARALLEL) --output-on-failure -LE edgemmeval; \
+	  echo $$? > "$$_rc_file"; \
+	} 1> >(tee -a "$$_log") 2> >(tee -a "$$_err" >&2); wait; \
+	_rc=$$(cat "$$_rc_file"); rm -f "$$_rc_file"; \
+	printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_rc" | tee -a "$$_log"; \
+	echo "==> Test stdout log: $$_log"; \
+	echo "==> Test stderr log: $$_err"; \
+	exit $$_rc
 
 .PHONY: test-tsan
 # TSan and UBSan are mutually exclusive; ENABLE_SANITIZERS=OFF disables the UBSan block.
@@ -432,10 +449,10 @@ endif
 		-DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-edgemmeval
 	cmake --build build/test-edgemmeval $(CMAKE_BUILD_PARALLEL)
-	@mkdir -p build/logs/evals; \
+	@mkdir -p build/log/eval; \
 	_ts=$$(date +%Y%m%d_%H%M%S); \
 	if [ "$(_EVAL_ALL)" = "1" ]; then \
-	  _summary="build/logs/evals/$${_ts}_ALL_$(_EVAL_ACCEL).log"; \
+	  _summary="build/log/eval/$${_ts}_ALL_$(_EVAL_ACCEL).log"; \
 	  _status=$$(mktemp); \
 	  printf '=== EdgeMMEval ALL  accel=%s  started=%s ===\n' \
 	      "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_summary"; \
@@ -453,7 +470,8 @@ endif
 	      printf '  %-26s  SKIP  (no .litertlm after download)\n' "$$_mid" | tee -a "$$_status"; \
 	      continue; \
 	    fi; \
-	    _mlog="build/logs/evals/$${_ts}_$${_mid}_$(_EVAL_ACCEL).log"; \
+	    _mlog="build/log/eval/$${_ts}_$${_mid}_$(_EVAL_ACCEL).log"; \
+	    _merr="build/log/eval/$${_ts}_$${_mid}_$(_EVAL_ACCEL)_err.log"; \
 	    printf '=== EdgeMMEval  model=%s  accel=%s  started=%s ===\n' \
 	        "$$_mid" "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_mlog"; \
 	    _mfailed=0; \
@@ -464,12 +482,12 @@ endif
 	          build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
 	          --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
 	        echo $$? > "$$_rc"; \
-	      } 2>&1 | tee -a "$$_mlog"; \
+	      } 1> >(tee -a "$$_mlog") 2> >(tee -a "$$_merr" >&2); wait; \
 	      [ "$$(cat $$_rc 2>/dev/null)" = "0" ] || _mfailed=1; \
 	      rm -f "$$_rc"; \
 	    done; \
 	    printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_mfailed" | tee -a "$$_mlog"; \
-	    echo "==> Model log: $$_mlog" | tee -a "$$_summary"; \
+	    echo "==> Model log: $$_mlog (stderr: $$_merr)" | tee -a "$$_summary"; \
 	    if [ $$_mfailed -eq 0 ]; then \
 	      printf '  %-26s  PASS\n' "$$_mid" | tee -a "$$_status"; \
 	    else \
@@ -493,7 +511,8 @@ endif
 	  echo "==> Summary log: $$_summary"; \
 	  exit $$_failed; \
 	else \
-	  _log="build/logs/evals/$${_ts}_$(_EFF_MODEL_ID)_$(_EVAL_ACCEL).log"; \
+	  _log="build/log/eval/$${_ts}_$(_EFF_MODEL_ID)_$(_EVAL_ACCEL).log"; \
+	  _err="build/log/eval/$${_ts}_$(_EFF_MODEL_ID)_$(_EVAL_ACCEL)_err.log"; \
 	  printf '=== EdgeMMEval  model=%s  accel=%s  started=%s ===\n' \
 	      "$(_EFF_MODEL_ID)" "$(_EVAL_ACCEL)" "$$(date)" | tee "$$_log"; \
 	  _failed=0; \
@@ -504,12 +523,13 @@ endif
 	        build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
 	        --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
 	      echo $$? > "$$_rc_file"; \
-	    } 2>&1 | tee -a "$$_log"; \
+	    } 1> >(tee -a "$$_log") 2> >(tee -a "$$_err" >&2); wait; \
 	    [ "$$(cat $$_rc_file 2>/dev/null)" = "0" ] || _failed=1; \
 	    rm -f "$$_rc_file"; \
 	  done; \
 	  printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_failed" | tee -a "$$_log"; \
-	  echo "==> Eval log saved: $$_log"; \
+	  echo "==> Eval stdout log: $$_log"; \
+	  echo "==> Eval stderr log: $$_err"; \
 	  exit $$_failed; \
 	fi
 

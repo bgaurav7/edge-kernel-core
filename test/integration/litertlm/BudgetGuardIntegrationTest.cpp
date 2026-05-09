@@ -97,6 +97,7 @@ TEST_SUITE("BudgetGuard [integration]") {
     history.push_back(makeUser("Say hello."));
 
     auto result = connector->run_completion(history, ck_core::ExecutionSettings{});
+    INFO("TRUNCATE_MIDDLE output: '", result.text, "'");
     CHECK(result.finish_reason == ck_core::FinishReason::STOP);
     CHECK(!result.text.empty());
     CHECK(result.metadata.count("truncated") > 0);
@@ -110,6 +111,7 @@ TEST_SUITE("BudgetGuard [integration]") {
 
     auto result = connector->run_completion(
         {makeUser("What is 2 + 2?")}, ck_core::ExecutionSettings{});
+    INFO("normal query output: '", result.text, "'");
     CHECK(result.finish_reason == ck_core::FinishReason::STOP);
     CHECK(!result.text.empty());
     CHECK(result.metadata.count("truncated") == 0);
@@ -124,6 +126,7 @@ TEST_SUITE("BudgetGuard [integration]") {
     for (int i = 0; i < 10; ++i) {
       history.push_back(makeUser("Turn " + std::to_string(i + 1) + ". Say OK."));
       auto result = connector->run_completion(history, ck_core::ExecutionSettings{});
+      INFO("turn ", i + 1, " output: '", result.text, "'");
       CHECK(result.finish_reason == ck_core::FinishReason::STOP);
       CHECK(!result.text.empty());
       history.push_back(makeAssistant(result.text));

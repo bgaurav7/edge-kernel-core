@@ -54,8 +54,9 @@ TEST_SUITE("TextGenerationConnector contract") {
   // C.9 — real model: valid prompt produces non-empty text result.
   TEST_CASE("C.9: valid prompt returns non-empty result") {
     SKIP_IF_NO_MODEL();
-    auto connector = TestUtil::makeTextConnector("gemma-4-E2B-it");
+    auto connector = TestUtil::makeTextConnector(TestUtil::testModelId());
     auto result = connector->run_generation("The sky is", ck_core::ExecutionSettings{});
+    INFO("C.9 actual LLM output: '", result.text, "'");
     CHECK(result.metadata.count("error") == 0);
     CHECK(!result.text.empty());
   }

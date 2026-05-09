@@ -5,6 +5,7 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatCompletion.h"
+#include "testutil/ConnectorTestFixture.h"
 #endif
 
 #include <cstdlib>
@@ -45,7 +46,7 @@ TEST_CASE("Full pipeline: LiteRtLmSettings → factory → completion") {
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
+  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
 
   lime_core::ChatMessage userMsg;
   userMsg.role = lime_core::ChatRole::USER;
@@ -55,9 +56,10 @@ TEST_CASE("Full pipeline: LiteRtLmSettings → factory → completion") {
   userMsg.parts = {part};
 
   lime_core::ExecutionSettings execSettings;
-  execSettings.max_tokens = 8;
+  execSettings.max_tokens = 128;
 
   const auto result = cc->run_completion({userMsg}, execSettings);
+  INFO("actual LLM output: '", result.text, "'");
   CHECK_FALSE(result.text.empty());
 }
 #endif

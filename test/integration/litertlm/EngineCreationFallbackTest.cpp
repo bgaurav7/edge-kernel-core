@@ -37,7 +37,9 @@ static core::ChatMessage makeUserMsg(const std::string& text) {
 }
 
 static core::ExecutionSettings minimalExec() {
-  return core::ExecutionSettings(0.0f, 64, 1.0f, {}, 1, {});
+  // 256 tokens: thinking-capable models emit <think>...</think> even with
+  // enable_thinking=false on some runtimes, exhausting a 64-token budget.
+  return core::ExecutionSettings(0.0f, 256, 1.0f, {}, 1, {});
 }
 
 static ck::LiteRtLmChatCompletion::Config makeConfig(
@@ -77,6 +79,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
     // Text inference must work.
     auto history = std::vector<core::ChatMessage>{makeUserMsg("Say: ok")};
     auto result = connector.run_completion(history, minimalExec());
+    INFO("text-only CPU output: '", result.text, "'");
     CHECK_FALSE(result.text.empty());
     CHECK(result.finish_reason == core::FinishReason::STOP);
 #endif
@@ -99,10 +102,10 @@ TEST_SUITE("Engine creation fallback [integration]") {
     // Text inference must work on every tier.
     auto history = std::vector<core::ChatMessage>{makeUserMsg("Say: ok")};
     auto result = connector.run_completion(history, minimalExec());
+    INFO("vision engine output: '", result.text, "'");
+    INFO("vision engine tier: ", tier);
     CHECK_FALSE(result.text.empty());
     CHECK(result.finish_reason == core::FinishReason::STOP);
-
-    INFO("Vision engine creation tier on this device: ", tier);
 #endif
   }
 
@@ -143,6 +146,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
     // Text inference must work even with audio backend active.
     auto result = connector.run_completion({makeUserMsg("Say: ok")}, minimalExec());
+    INFO("audio CPU output: '", result.text, "'");
     CHECK_FALSE(result.text.empty());
     CHECK(result.finish_reason == core::FinishReason::STOP);
 
@@ -160,6 +164,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
     // Engine creation must succeed (GPU overridden to CPU internally).
     auto result = connector.run_completion({makeUserMsg("Say: ok")}, minimalExec());
+    INFO("audio GPU→CPU override output: '", result.text, "'");
     CHECK_FALSE(result.text.empty());
     CHECK(result.finish_reason == core::FinishReason::STOP);
 #endif
@@ -174,6 +179,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
     // Force engine load by running a text inference.
     auto result = connector.run_completion(
         {makeUserMsg("Say: ok")}, minimalExec());
+    INFO("fetch_attributes probe output: '", result.text, "'");
     CHECK_FALSE(result.text.empty());
 
     auto attrs = connector.fetch_attributes();

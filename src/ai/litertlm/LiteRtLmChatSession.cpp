@@ -367,8 +367,8 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
           result.text.find(startToken) != std::string::npos;
       if (settings.enable_thinking || hasLeakedTokens) {
         auto stripped = stripThinkBlocks(result.text, startToken, endToken);
+        result.text = std::move(stripped.text);
         if (!stripped.thinking.empty()) {
-          result.text = std::move(stripped.text);
           result.metadata["thinking"] = std::move(stripped.thinking);
         }
       }

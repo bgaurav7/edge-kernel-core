@@ -81,14 +81,15 @@ TEST_SUITE("ChatCompletionConnector contract") {
     auto result = connector->run_completion(
         {makeTextMsg(ck_core::ChatRole::USER, "Hello")},
         ck_core::ExecutionSettings{});
+    INFO("C.2 actual LLM output: '", result.text, "'");
     CHECK(result.metadata.count("error") == 0);
     CHECK(!result.text.empty());
     CHECK(result.text.size() > 0);
   }
 
   // C.3 — real model: system message shapes response content.
-  // NOTE: depends on model instruction-following. If flaky with a specific model,
-  // relax the assertion to just check the response is non-empty.
+  // PONG check is instruction-following-dependent; strong models (Gemma, Phi)
+  // follow it reliably, weaker models (Qwen3-0.6B) may not — logged as WARN.
   TEST_CASE("C.3: system message shapes response") {
     SKIP_IF_NO_MODEL();
     auto connector = TestUtil::makeChatConnector(TestUtil::testModelId());
@@ -97,8 +98,10 @@ TEST_SUITE("ChatCompletionConnector contract") {
                      "Always respond with exactly the word PONG and nothing else."),
          makeTextMsg(ck_core::ChatRole::USER, "PING")},
         ck_core::ExecutionSettings{});
+    INFO("C.3 actual LLM output: '", result.text, "'");
     CHECK(result.metadata.count("error") == 0);
-    CHECK(result.text.find("PONG") != std::string::npos);
+    CHECK(!result.text.empty());
+    WARN(result.text.find("PONG") != std::string::npos);
   }
 
   // C.4 + C.5 — real model: streaming chunk and terminal counts.

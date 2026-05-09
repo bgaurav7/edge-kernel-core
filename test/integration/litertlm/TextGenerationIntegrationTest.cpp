@@ -90,6 +90,7 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
     SKIP_IF_NO_MODEL();
     auto tg = makeTextGen();
     auto result = tg->run_generation("Hello", ck_core::ExecutionSettings{});
+    INFO("actual LLM output: '", result.text, "'");
     CHECK(result.finish_reason == ck_core::FinishReason::STOP);
     CHECK(!result.text.empty());
   }

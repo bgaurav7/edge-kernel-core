@@ -50,6 +50,7 @@ TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {
 
   lime_core::ExecutionSettings execSettings;
   const auto result = cc->run_completion({userMsg}, execSettings);
+  INFO("GPU backend output: '", result.text, "'");
   CHECK(!result.text.empty());
 }
 #endif  // CK_WITH_LITERTLM

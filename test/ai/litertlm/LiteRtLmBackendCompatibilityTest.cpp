@@ -116,6 +116,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     ck::LiteRtLmChatCompletion cc(makeConfig(model, Accel::CPU));
     const auto result = cc.run_completion({makeTextMsg("Say one word.")},
                                           shortExecSettings());
+    INFO("text CPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -128,6 +129,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     ck::LiteRtLmChatCompletion cc(makeConfig(model, Accel::GPU));
     const auto result = cc.run_completion({makeTextMsg("Say one word.")},
                                           shortExecSettings());
+    INFO("text GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -145,6 +147,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
         makeConfig(model, Accel::CPU, false, false, Accel::GPU, /*mtp=*/true));
     const auto result = cc.run_completion({makeTextMsg("Say one word.")},
                                           shortExecSettings());
+    INFO("text CPU+MTP output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -163,6 +166,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
         makeConfig(model, Accel::GPU, false, false, Accel::GPU, /*mtp=*/true));
     const auto result = cc.run_completion({makeTextMsg("Say one word.")},
                                           shortExecSettings());
+    INFO("text GPU+MTP output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -183,6 +187,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
         makeConfig(model, Accel::GPU, /*vision=*/true, false, Accel::GPU));
     const auto result = cc.run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
+    INFO("vision GPU+GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -205,6 +210,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
         makeConfig(model, Accel::CPU, /*vision=*/true, false, Accel::GPU));
     const auto result = cc.run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
+    INFO("vision CPU+GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -224,6 +230,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
         makeConfig(model, Accel::CPU, /*vision=*/true, false, Accel::CPU));
     const auto result = cc.run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
+    INFO("vision CPU+CPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
@@ -243,6 +250,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
         makeConfig(model, Accel::CPU, false, /*audio=*/true));
     const auto result = cc.run_completion(
         {makeAudioMsg("Transcribe briefly.", audioPath)}, shortExecSettings());
+    INFO("audio CPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
 
