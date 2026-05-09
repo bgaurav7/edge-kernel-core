@@ -6,9 +6,10 @@ REQS := requirements.txt
 TEST_BUILD := build/test
 STANDALONE_BUILD := build/standalone
 IOS_BUILD := build/ios
-PARALLEL_JOBS ?= 8
+# Logical CPU count: macOS sysctl, Linux nproc, POSIX getconf; fallback 8.
+_CK_NCPU := $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8)
+PARALLEL_JOBS ?= $(_CK_NCPU)
 CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
-CTEST_PARALLEL     ?= --parallel $(PARALLEL_JOBS)
 # iOS xcframework: incremental inner trees when OFF (default ON = rm sim/device before configure)
 XCFRAMEWORK_CLEAN ?= ON
 XCFRAMEWORK_VERBOSE ?= OFF
@@ -95,7 +96,7 @@ help:
 	@echo "  make platform <a|i>   Android-only or iOS-only platform artifacts"
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format <c|f>     check-only or apply-fixes"
-	@echo "  parallel build jobs:  PARALLEL_JOBS=$(PARALLEL_JOBS) (cmake build + ctest workers + inner iOS Xcode builds; override: make PARALLEL_JOBS=12 <target>)"
+	@echo "  parallel build jobs:  PARALLEL_JOBS defaults to CPU count ($(_CK_NCPU)); cmake build + inner iOS Xcode (override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=gemma-3-1b)"
@@ -196,9 +197,9 @@ test: check-model
 	printf '=== CTest  model=%s  started=%s ===\n' "$(_EFF_MODEL_ID)" "$$(date)" | tee "$$_log"; \
 	{ CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
 	    LITERT_MODEL_ID=$(_EFF_MODEL_ID) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) \
-	    ctest --test-dir $(TEST_BUILD) $(CTEST_PARALLEL) --output-on-failure -LE edgemmeval; \
+	    ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval; \
 	  echo $$? > "$$_rc_file"; \
-	} 1> >(tee -a "$$_log") 2> >(tee -a "$$_err" >&2); wait; \
+	} 1> >(tee -a "$$_log") 2>>"$$_err"; wait; \
 	_rc=$$(cat "$$_rc_file"); rm -f "$$_rc_file"; \
 	printf '=== finished=%s  exit=%s ===\n' "$$(date)" "$$_rc" | tee -a "$$_log"; \
 	echo "==> Test stdout log: $$_log"; \
@@ -482,7 +483,7 @@ endif
 	          build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
 	          --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
 	        echo $$? > "$$_rc"; \
-	      } 1> >(tee -a "$$_mlog") 2> >(tee -a "$$_merr" >&2); wait; \
+	      } 1> >(tee -a "$$_mlog") 2>>"$$_merr"; wait; \
 	      [ "$$(cat $$_rc 2>/dev/null)" = "0" ] || _mfailed=1; \
 	      rm -f "$$_rc"; \
 	    done; \
@@ -523,7 +524,7 @@ endif
 	        build/test-edgemmeval/CortexKernelEdgeMMEvalTests \
 	        --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
 	      echo $$? > "$$_rc_file"; \
-	    } 1> >(tee -a "$$_log") 2> >(tee -a "$$_err" >&2); wait; \
+	    } 1> >(tee -a "$$_log") 2>>"$$_err"; wait; \
 	    [ "$$(cat $$_rc_file 2>/dev/null)" = "0" ] || _failed=1; \
 	    rm -f "$$_rc_file"; \
 	  done; \
