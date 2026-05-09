@@ -199,7 +199,7 @@ test: check-model
 	printf '=== CTest  model=%s  started=%s ===\n' "$(_EFF_MODEL_ID)" "$$(date)" | tee "$$_log" "$$_err"; \
 	{ CTEST_OUTPUT_ON_FAILURE=1 LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
 	    LITERT_MODEL_ID=$(_EFF_MODEL_ID) LLAMA_MODEL_PATH=$(abspath $(LLAMA_MODEL_PATH)) \
-	    ctest --test-dir $(TEST_BUILD) --output-on-failure -LE edgemmeval; \
+	    ctest --test-dir $(TEST_BUILD) -LE edgemmeval; \
 	  echo $$? > "$$_rc_file"; \
 	} 2>&1 | tee -a "$$_log" "$$_err"; \
 	_rc=$$(cat "$$_rc_file"); rm -f "$$_rc_file"; \

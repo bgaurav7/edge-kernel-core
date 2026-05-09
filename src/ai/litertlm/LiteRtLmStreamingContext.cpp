@@ -3,7 +3,6 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmChatMapping.h"
-#include "LiteRtLmResponsePostProcessor.h"
 
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
@@ -65,13 +64,8 @@ void LiteRtLmStreamingContext::on_litert_chunk(
   }
 
   namespace core = com::cortexswarm::cortexkernel::core;
-  if (!think_start_.empty()) {
-    // Buffering mode: accumulate all text; stripped and emitted in fire_complete().
-    accumulated_text_ += delta;
-  } else {
-    core::StreamChunk sc{std::move(delta), chunk_index_.fetch_add(1), {}};
-    listener_->on_chunk(sc);
-  }
+  core::StreamChunk sc{std::move(delta), chunk_index_.fetch_add(1), {}};
+  listener_->on_chunk(sc);
 }
 
 void LiteRtLmStreamingContext::on_wait_complete(absl::Status wait_status) {
@@ -103,27 +97,10 @@ void LiteRtLmStreamingContext::set_pre_terminate_fn(std::function<void()> fn) {
   pre_terminate_fn_ = std::move(fn);
 }
 
-void LiteRtLmStreamingContext::setThinkFilter(std::string startToken,
-                                               std::string endToken) {
-  think_start_ = std::move(startToken);
-  think_end_   = std::move(endToken);
-}
-
 void LiteRtLmStreamingContext::fire_complete() {
   bool expected = false;
   if (!terminated_.compare_exchange_strong(expected, true)) return;
   if (pre_terminate_fn_) pre_terminate_fn_();
-
-  // Flush buffered text with think-block stripping when filter was active.
-  if (!think_start_.empty() && !accumulated_text_.empty()) {
-    namespace core = com::cortexswarm::cortexkernel::core;
-    auto stripped = stripThinkBlocks(accumulated_text_, think_start_, think_end_);
-    if (!stripped.text.empty()) {
-      core::StreamChunk sc{std::move(stripped.text), chunk_index_.fetch_add(1), {}};
-      listener_->on_chunk(sc);
-    }
-  }
-
   listener_->on_complete(std::nullopt);
 }
 

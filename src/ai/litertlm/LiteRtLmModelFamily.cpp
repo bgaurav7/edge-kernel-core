@@ -130,6 +130,7 @@ LiteRtLmModelFamily detectModelFamily(const std::string& modelPath) {
 bool familySupportsThinking(LiteRtLmModelFamily family) {
   using MF = LiteRtLmModelFamily;
   switch (family) {
+    case MF::GEMMA4:
     case MF::QWEN3:
     case MF::SMOLLM3:
     case MF::DEEPSEEK_R1:
@@ -144,6 +145,10 @@ void thinkingTokens(LiteRtLmModelFamily family,
                     std::string& endToken) {
   using MF = LiteRtLmModelFamily;
   switch (family) {
+    case MF::GEMMA4:
+      startToken = "<|channel>thought\n";
+      endToken   = "<channel|>";
+      return;
     case MF::QWEN3:
       // Qwen3 chat template inserts "<think>\n" before reasoning begins.
       startToken = "<think>\n";

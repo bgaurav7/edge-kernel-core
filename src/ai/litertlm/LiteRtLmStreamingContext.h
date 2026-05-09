@@ -53,12 +53,6 @@ class LiteRtLmStreamingContext {
   // on_wait_complete), so it must be thread-safe.
   void set_pre_terminate_fn(std::function<void()> fn);
 
-  // Enables think-block filtering. When set, all delta text is buffered instead
-  // of forwarded immediately. On fire_complete() the accumulated text has think
-  // blocks stripped and is emitted as a content chunk before on_complete fires.
-  // Must be called before SendMessageAsync (no chunks in flight).
-  void setThinkFilter(std::string startToken, std::string endToken);
-
  private:
   void fire_complete();
   void fire_error(const std::string& message);
@@ -68,9 +62,6 @@ class LiteRtLmStreamingContext {
   std::atomic<bool> cancelled_{false};
   std::atomic<int32_t> chunk_index_{0};
   std::function<void()> pre_terminate_fn_;
-  std::string think_start_;
-  std::string think_end_;
-  std::string accumulated_text_;
 };
 
 }  // namespace cortexkernel::litertlm

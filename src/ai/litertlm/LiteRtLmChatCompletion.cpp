@@ -187,6 +187,18 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
     case EngineCreationTier::TEXT_ONLY:      tier = "text_only";    break;
   }
   const auto caps = engine_->modelCapabilities();
+  auto detectedFamily = config_.engineConfig.modelFamily;
+  if (detectedFamily == LiteRtLmModelFamily::AUTO) {
+    detectedFamily = detectModelFamily(config_.engineConfig.modelPath);
+  }
+  std::string thinkingFmt;
+  switch (detectedFamily) {
+    case LiteRtLmModelFamily::GEMMA4:      thinkingFmt = "gemma4_channel"; break;
+    case LiteRtLmModelFamily::DEEPSEEK_R1:
+    case LiteRtLmModelFamily::QWEN3:
+    case LiteRtLmModelFamily::SMOLLM3:     thinkingFmt = "standard_think"; break;
+    default:                               thinkingFmt = "none";           break;
+  }
   info.attributes = {
       {"streaming_capability", "TOKEN"},
       {"supports_vision", vision ? "true" : "false"},
@@ -218,6 +230,7 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
       {"contextWindowTokens",
        caps.contextWindowTokens > 0 ? std::to_string(caps.contextWindowTokens) : "unknown"},
       {"connector", "LiteRtLmChatCompletion"},
+      {"thinkingTokenFormat", thinkingFmt},
   };
 #else
   info.attributes = {
