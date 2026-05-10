@@ -16,7 +16,9 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ConstraintType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.bench.ui.home.SampleModelPaths
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -217,6 +219,11 @@ class StructuredOutputViewModel(application: Application) : AndroidViewModel(app
     private val connectorRef = AtomicReference<LiteRtLmChatCompletion?>(null)
     private val modelPathRef = AtomicReference<String?>(null)
 
+    private val _selectedModelRel = MutableStateFlow(
+        ModelPathResolver.listModels(getApplication()).first()
+    )
+    val selectedModelRel: StateFlow<String> = _selectedModelRel
+
     private val _output = MutableLiveData("")
     val output: LiveData<String> = _output
 
@@ -233,8 +240,15 @@ class StructuredOutputViewModel(application: Application) : AndroidViewModel(app
     val isTestRunning: LiveData<Boolean> = _isTestRunning
 
     fun modelAbsolutePath(): String =
-        File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
-            .absolutePath
+        File(getApplication<Application>().filesDir, _selectedModelRel.value).absolutePath
+
+    fun setModel(rel: String) {
+        if (_selectedModelRel.value == rel) return
+        _selectedModelRel.value = rel
+        connectorRef.set(null)
+        modelPathRef.set(null)
+        refreshModelStatus()
+    }
 
     fun refreshModelStatus() {
         val path = modelAbsolutePath()

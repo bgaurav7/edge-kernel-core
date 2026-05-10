@@ -18,7 +18,7 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.bench.ui.home.SampleModelPaths
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,9 +69,21 @@ class AudioViewModel(application: Application) : AndroidViewModel(application) {
     // Written only by the recording coroutine; read after recordingJob.join().
     private var pcmBytes = ByteArray(0)
 
+    private val _selectedModelRel = MutableStateFlow(
+        ModelPathResolver.listModels(application).first()
+    )
+    val selectedModelRel: StateFlow<String> = _selectedModelRel
+
     fun modelAbsolutePath(): String =
-        File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
-            .absolutePath
+        File(getApplication<Application>().filesDir, _selectedModelRel.value).absolutePath
+
+    fun setModel(rel: String) {
+        if (_selectedModelRel.value == rel) return
+        viewModelScope.launch {
+            connectorMutex.withLock { cachedConnector = null }
+            _selectedModelRel.value = rel
+        }
+    }
 
     fun reset() {
         _state.value = AudioUiState.Idle

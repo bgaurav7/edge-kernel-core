@@ -32,7 +32,9 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolResult
-import com.cortexswarm.cortexkernel.bench.ui.home.SampleModelPaths
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private const val TAG = "ToolsDemo"
 
@@ -43,6 +45,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val worker = Executors.newSingleThreadExecutor()
     private val connectorRef = AtomicReference<LiteRtLmChatCompletion?>(null)
     private val modelPathRef = AtomicReference<String?>(null)
+
+    private val _selectedModelRel = MutableStateFlow(
+        ModelPathResolver.listModels(getApplication()).first()
+    )
+    val selectedModelRel: StateFlow<String> = _selectedModelRel
 
     private val _toolsEnabled = MutableLiveData(true)
     val toolsEnabled: LiveData<Boolean> = _toolsEnabled
@@ -85,8 +92,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val truncationNotice: LiveData<String?> = _truncationNotice
 
     fun modelAbsolutePath(): String =
-        File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
-            .absolutePath
+        File(getApplication<Application>().filesDir, _selectedModelRel.value).absolutePath
+
+    fun setModel(rel: String) {
+        if (_selectedModelRel.value == rel) return
+        _selectedModelRel.value = rel
+        connectorRef.set(null)
+        modelPathRef.set(null)
+        refreshModelStatus()
+    }
 
     fun setToolsEnabled(enabled: Boolean) {
         if (_toolsEnabled.value == enabled) return

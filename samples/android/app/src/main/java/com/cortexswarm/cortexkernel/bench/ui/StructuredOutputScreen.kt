@@ -1,6 +1,7 @@
 package com.cortexswarm.cortexkernel.bench.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,18 +27,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.bench.ui.structured.SCHEMA_PRESETS
 import com.cortexswarm.cortexkernel.bench.ui.structured.StructuredOutputViewModel
 
@@ -50,9 +58,12 @@ fun StructuredOutputScreen(modifier: Modifier = Modifier) {
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val testRunning by vm.isTestRunning.observeAsState(false)
+    val selectedModel by vm.selectedModelRel.collectAsState()
 
     var selectedIndex by remember { mutableIntStateOf(0) }
     var prompt by remember { mutableStateOf(SCHEMA_PRESETS[0].examplePrompt) }
+    val context = LocalContext.current
+    val models = remember(context) { ModelPathResolver.listModels(context) }
 
     LaunchedEffect(Unit) { vm.refreshModelStatus() }
 
@@ -81,6 +92,36 @@ fun StructuredOutputScreen(modifier: Modifier = Modifier) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
+            // Model selector
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Model:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                Spacer(Modifier.width(4.dp))
+                var modelMenuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { modelMenuExpanded = true }, enabled = !busy && !testRunning) {
+                        Text(
+                            selectedModel.substringAfterLast("/").removeSuffix(".litertlm"),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = modelMenuExpanded,
+                        onDismissRequest = { modelMenuExpanded = false }
+                    ) {
+                        models.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(m.substringAfterLast("/"), style = MaterialTheme.typography.bodySmall) },
+                                onClick = { vm.setModel(m); modelMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+            }
+
             Text("JSON Schema Preset", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline)
             Spacer(Modifier.height(4.dp))

@@ -36,6 +36,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.FileProvider
 import com.cortexswarm.cortexkernel.bench.R
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -62,10 +66,12 @@ fun VisionScreen(
     viewModel: VisionViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val selectedModel by viewModel.selectedModelRel.collectAsState()
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var selectedImageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var prompt by remember { mutableStateOf("Describe what you see in this image.") }
     val context = LocalContext.current.applicationContext
+    val models = remember(context) { ModelPathResolver.listModels(context) }
 
     LaunchedEffect(selectedImageUri) {
         selectedImageBitmap = selectedImageUri?.let { uri ->
@@ -113,6 +119,36 @@ fun VisionScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Model selector
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Model:",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(4.dp))
+            var modelMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { modelMenuExpanded = true }, enabled = !isLoading) {
+                    Text(
+                        selectedModel.substringAfterLast("/").removeSuffix(".litertlm"),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                DropdownMenu(
+                    expanded = modelMenuExpanded,
+                    onDismissRequest = { modelMenuExpanded = false }
+                ) {
+                    models.forEach { m ->
+                        DropdownMenuItem(
+                            text = { Text(m.substringAfterLast("/"), style = MaterialTheme.typography.bodySmall) },
+                            onClick = { viewModel.setModel(m); modelMenuExpanded = false }
+                        )
+                    }
+                }
+            }
+        }
+
         Text(
             "Select an image from gallery or take a photo, then ask the model about it.",
             style = MaterialTheme.typography.bodySmall,

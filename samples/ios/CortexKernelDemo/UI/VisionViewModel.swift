@@ -2,8 +2,6 @@ import CortexKernelAiLiteRtLm
 import CortexKernelCore
 import SwiftUI
 
-private let kModelRelativePath = "litertlm/gemma-4-E2B-it.litertlm"
-
 @MainActor
 final class VisionViewModel: ObservableObject {
 
@@ -21,12 +19,21 @@ final class VisionViewModel: ObservableObject {
 
     @Published var state: State = .idle
     @Published var selectedImage: UIImage?
+    @Published var selectedModelRel: String = {
+        let models = ModelPathResolver.listModels()
+        return models.first ?? ModelCatalog.gemma4E2b.relativePath
+    }()
 
     private var cachedConnector: LiteRtLmChatCompletion?
 
     private var modelPath: String {
-        let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        return doc.appendingPathComponent(kModelRelativePath).path
+        ModelPathResolver.resolve(selectedModelRel)
+    }
+
+    func setModel(_ rel: String) {
+        guard rel != selectedModelRel else { return }
+        cachedConnector = nil
+        selectedModelRel = rel
     }
 
     func analyseImage(_ image: UIImage, prompt: String) {

@@ -15,6 +15,26 @@ struct VisionView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                // Model selector
+                HStack(spacing: 4) {
+                    Text("Model:")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    let models = ModelPathResolver.listModels()
+                    Picker("Model", selection: Binding(
+                        get: { viewModel.selectedModelRel },
+                        set: { viewModel.setModel($0) }
+                    )) {
+                        ForEach(models, id: \.self) { m in
+                            Text(m.components(separatedBy: "/").last?
+                                    .replacingOccurrences(of: ".litertlm", with: "") ?? m)
+                                .tag(m)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(viewModel.state.isLoading)
+                }
+
                 // Image picker area
                 PhotosPicker(selection: $photoPickerItem, matching: .images) {
                     ZStack {
