@@ -14,6 +14,7 @@ version =
 android {
     namespace = "com.cortexswarm.cortexkernel.ai.litertlm"
     compileSdk = 36
+    ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
         minSdk = 24
