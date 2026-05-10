@@ -91,7 +91,7 @@ help:
 	@echo "(Running \`make\` with no target prints this help; there is no implicit default build.)"
 	@echo ""
 	@echo "  make dev              build + run standalone CLI ($(DEV_ARGS))"
-	@echo "  make dev <a|i>        Android sample or iOS sample (platform + install/logs)"
+	@echo "  make dev <a|i>        Android sample or iOS sample (platform + install/logs; iOS uses device if available else Simulator)"
 	@echo "  make platform         iOS xcframeworks + Android AARs"
 	@echo "  make platform <a|i>   Android-only or iOS-only platform artifacts"
 	@echo "  make format           clang-format + cmake-format: check then fix"

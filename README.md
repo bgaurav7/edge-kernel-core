@@ -176,7 +176,7 @@ make dev
 # optional: make dev DEV_ARGS='--name World --lang en'
 ```
 
-### iOS Sample (Simulator, CLI)
+### iOS Sample (device or Simulator, CLI)
 
 1. Publish Gluecodium to Maven Local (see Prerequisites) and ensure Xcode is installed.
 2. From repo root:
@@ -185,7 +185,7 @@ make dev
    # or with a different model:
    make dev i m=gemma-3n-e2b
    ```
-   This runs `make platform i`, builds the sample with `xcodebuild`, installs on the booted Simulator, launches the app, then streams **foreground logs in the same terminal** (stop with Ctrl+C).
+   This runs `make platform i`, builds the sample with `xcodebuild`, then installs on a **connected iPhone/iPad** if `xcodebuild -showdestinations` lists one **and** a development team is available (`DEVELOPMENT_TEAM` / `IOS_DEVELOPMENT_TEAM`, or Team set in Xcode and saved into the project); otherwise it uses the **Simulator**. It launches the app and streams **logs in the same terminal** (stop with Ctrl+C). Use `IOS_USE_SIMULATOR=1` to force the Simulator, or `IOS_DEVICE_UDID=…` to pick a specific device.
 
 3. Alternatively, open `samples/ios/CortexKernel.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
 
