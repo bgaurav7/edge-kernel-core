@@ -14,10 +14,13 @@ object DeviceInfo {
             .invoke(null, "ro.soc.model", "") as String
     }.getOrNull()?.takeIf { it.isNotEmpty() } ?: Build.HARDWARE
 
+    val cpuAbi: String get() = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+
     fun toMap(): Map<String, String> = mapOf(
         "manufacturer" to manufacturer,
         "model"        to model,
         "os_version"   to osVersion,
-        "soc_model"    to socModel
+        "soc_model"    to socModel,
+        "cpu_abi"      to cpuAbi
     )
 }
