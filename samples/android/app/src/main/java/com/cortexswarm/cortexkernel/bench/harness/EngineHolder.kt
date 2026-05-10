@@ -43,6 +43,41 @@ object EngineHolder {
 
     fun keyFor(path: String, backend: String): String = "$path:$backend"
 
+    // Single entry-point for backend tests: any backend + optional modalities.
+    @Synchronized
+    fun loadWithModalities(path: String, backend: String,
+                           vision: Boolean, audio: Boolean): LiteRtLmChatCompletion {
+        val key = buildString {
+            append("$path:$backend")
+            if (vision) append(":vision")
+            if (audio)  append(":audio")
+        }
+        return engines.getOrPut(key) {
+            val settings = LiteRtLmSettings(path)
+            settings.accelerator = when (backend.lowercase()) {
+                "gpu"  -> LiteRtLmAccelerator.GPU
+                "npu"  -> LiteRtLmAccelerator.NPU
+                "auto" -> LiteRtLmAccelerator.AUTO
+                else   -> LiteRtLmAccelerator.CPU
+            }
+            settings.allowFallback         = backend.lowercase() == "auto"
+            settings.enableVision          = vision
+            settings.enableAudio           = audio
+            settings.visionAccelerator     = LiteRtLmAccelerator.GPU
+            settings.audioAccelerator      = LiteRtLmAccelerator.CPU
+            settings.waitTimeoutSeconds    = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            LiteRtLmChatCompletion(path, settings)
+        }
+    }
+
+    fun keyForModalities(path: String, backend: String,
+                         vision: Boolean, audio: Boolean): String = buildString {
+        append("$path:$backend")
+        if (vision) append(":vision")
+        if (audio)  append(":audio")
+    }
+
     @Synchronized
     fun loadForVision(path: String): LiteRtLmChatCompletion {
         val key = "$path:vision"
