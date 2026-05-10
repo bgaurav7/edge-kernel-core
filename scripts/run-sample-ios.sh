@@ -16,13 +16,10 @@ BUNDLE_ID="com.cortexswarm.cortexkernel.bench"
 DERIVED="${ROOT}/build/ios-sample"
 PREFER_SIM_NAME="${IOS_SIMULATOR_NAME:-}"
 
-MODEL_REPO="${MODEL_REPO:-litert-community/gemma-4-E2B-it-litert-lm}"
+MODEL_ID="${MODEL_ID:-gemma-4-e2b}"
 MODEL_FILES="${MODEL_FILES:-gemma-4-E2B-it.litertlm}"
 MODELS_ROOT="${MODELS_ROOT:-${ROOT}/third_party/models}"
-if [[ -z "${MODEL_DIR_NAME:-}" ]]; then
-  MODEL_DIR_NAME="$(printf '%s' "${MODEL_REPO}" | sed 's|/|__|g')"
-fi
-SOURCE_MODEL="${MODELS_ROOT}/${MODEL_DIR_NAME}/${MODEL_FILES}"
+SOURCE_MODEL="${MODELS_ROOT}/${MODEL_ID}/${MODEL_FILES}"
 MODEL_BASENAME="$(basename "${MODEL_FILES}")"
 IOS_MODEL_SUBDIR="Documents/litertlm"
 

@@ -30,7 +30,12 @@ class RunEdgeMMSampleStep : FlowStep {
 
     override val name = "connector.run_edgemm_sample"
 
-    private data class InferOut(val text: String, val promptTok: Int = 0, val completionTok: Int = 0)
+    private data class InferOut(
+        val text: String,
+        val promptTok: Int = 0,
+        val completionTok: Int = 0,
+        val thinkingContent: String? = null,
+    )
 
     override suspend fun run(ctx: FlowContext, params: Map<String, Any>): StepResult {
         val key = ctx.data[ContextKeys.ENGINE_KEY] as? String
@@ -109,6 +114,7 @@ class RunEdgeMMSampleStep : FlowStep {
                     skipReason       = skipReason,
                     promptTokens     = if (skipped) 0 else inferOut.promptTok,
                     completionTokens = if (skipped) 0 else inferOut.completionTok,
+                    thinkingContent  = if (skipped) null else inferOut.thinkingContent,
                 )
             )
         }
@@ -138,8 +144,10 @@ class RunEdgeMMSampleStep : FlowStep {
         val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
         val history  = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
-            ?: InferOut("__TIMEOUT__")
+        return result?.let {
+            InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
+                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+        } ?: InferOut("__TIMEOUT__")
     }
 
     private suspend fun runStructuredOutput(
@@ -166,8 +174,10 @@ class RunEdgeMMSampleStep : FlowStep {
         val userPart   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = fullPrompt }
         val history    = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         val result     = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
-        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
-            ?: InferOut("__TIMEOUT__")
+        return result?.let {
+            InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
+                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+        } ?: InferOut("__TIMEOUT__")
     }
 
     private suspend fun runMultiTurn(
@@ -198,8 +208,10 @@ class RunEdgeMMSampleStep : FlowStep {
                     history.add(ChatMessage(ChatRole.USER, buildTurnParts(turn), emptyList(), emptyMap()))
                     if (turn.turn == evalTurn) {
                         val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
-                        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
-                            ?: InferOut("__TIMEOUT__")
+                        return result?.let {
+                            InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
+                                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+                        } ?: InferOut("__TIMEOUT__")
                     }
                 }
                 "assistant" -> {
@@ -223,8 +235,10 @@ class RunEdgeMMSampleStep : FlowStep {
 
         // evalTurn was never reached — run inference on accumulated history
         val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
-        return result?.let { InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0) }
-            ?: InferOut("__TIMEOUT__")
+        return result?.let {
+            InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
+                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+        } ?: InferOut("__TIMEOUT__")
     }
 
     private fun buildTurnParts(turn: EdgeMMTurn): List<ContentPart> {
@@ -263,7 +277,8 @@ class RunEdgeMMSampleStep : FlowStep {
         val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
             ?: return InferOut("__TIMEOUT__")
-        return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0)
+        return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0,
+            result.metadata["thinking"]?.takeIf { it.isNotEmpty() })
     }
 
     private suspend fun runAudio(sample: EdgeMMSample, modelPath: String): InferOut {
@@ -285,7 +300,8 @@ class RunEdgeMMSampleStep : FlowStep {
         val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, audioPart), emptyList(), emptyMap()))
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
             ?: return InferOut("__TIMEOUT__")
-        return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0)
+        return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0,
+            result.metadata["thinking"]?.takeIf { it.isNotEmpty() })
     }
 
     private suspend fun runToolCall(
@@ -320,8 +336,9 @@ class RunEdgeMMSampleStep : FlowStep {
             ?: return InferOut("__TIMEOUT__")
         val pt = result.usage?.promptTokens ?: 0
         val ct = result.usage?.completionTokens ?: 0
+        val thinking = result.metadata["thinking"]?.takeIf { it.isNotEmpty() }
         if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
-            return InferOut(result.text.trim(), pt, ct)
+            return InferOut(result.text.trim(), pt, ct, thinking)
         }
         return try {
             val callsArr = JSONArray()
@@ -331,9 +348,9 @@ class RunEdgeMMSampleStep : FlowStep {
                 fnObj.put("arguments", JSONObject(call.arguments.toMap()))
                 callsArr.put(JSONObject().apply { put("function", fnObj) })
             }
-            InferOut(JSONObject().apply { put("tool_calls", callsArr) }.toString(), pt, ct)
+            InferOut(JSONObject().apply { put("tool_calls", callsArr) }.toString(), pt, ct, thinking)
         } catch (e: Exception) {
-            InferOut(result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: "", pt, ct)
+            InferOut(result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: "", pt, ct, thinking)
         }
     }
 

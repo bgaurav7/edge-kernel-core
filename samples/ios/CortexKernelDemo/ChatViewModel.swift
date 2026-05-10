@@ -50,6 +50,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     @Published var status: String = ""
     @Published var busy: Bool = false
     @Published var toolsEnabled: Bool = true
+    @Published var thinkingEnabled: Bool = false
     @Published var isRecording: Bool = false
     @Published var streamingText: String? = nil
     @Published var truncationNotice: String? = nil
@@ -336,7 +337,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             candidateCount: 1,
             tools: tools,
             toolChoice: nil,
-            constrainedDecoding: nil
+            constrainedDecoding: nil,
+            enableThinking: thinkingEnabled
         )
 
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -374,8 +376,12 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                     let metricsSnapshot = iterMetrics
                     let truncated = result.metadata["truncated"] == "true"
                     let dropped = result.metadata["droppedTurns"]
+                    let thinkingContent = result.metadata["thinking"]
                     await MainActor.run {
                         self.streamingText = nil
+                        if let thinking = thinkingContent, !thinking.isEmpty {
+                            self.lines.append(ChatLine(tag: "thinking", text: thinking))
+                        }
                         self.lines.append(ChatLine(tag: "assistant", text: finalText, metrics: metricsSnapshot))
                         self.chatHistory.append(self.makeTextMessage(role: .assistant, text: finalText))
                         if truncated {

@@ -95,6 +95,7 @@ data class EdgeMMResult(
     val skipReason:       String? = null,
     val promptTokens:     Int     = 0,
     val completionTokens: Int     = 0,
+    val thinkingContent:  String? = null,
 ) {
     val failureMode: String? get() = when {
         skipped                          -> null

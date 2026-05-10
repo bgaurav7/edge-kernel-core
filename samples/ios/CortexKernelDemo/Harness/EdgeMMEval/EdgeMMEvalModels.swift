@@ -136,11 +136,12 @@ struct EdgeMMResult: Sendable {
     let skipReason:       String?
     let promptTokens:     Int
     let completionTokens: Int
+    let thinkingContent:  String?
 
     init(
         sample: EdgeMMSample, output: String, score: Double, passed: Bool,
         metric: String, durationMs: Double, skipped: Bool, skipReason: String?,
-        promptTokens: Int = 0, completionTokens: Int = 0
+        promptTokens: Int = 0, completionTokens: Int = 0, thinkingContent: String? = nil
     ) {
         self.sample           = sample
         self.output           = output
@@ -152,6 +153,7 @@ struct EdgeMMResult: Sendable {
         self.skipReason       = skipReason
         self.promptTokens     = promptTokens
         self.completionTokens = completionTokens
+        self.thinkingContent  = thinkingContent
     }
 
     var failureMode: String? {

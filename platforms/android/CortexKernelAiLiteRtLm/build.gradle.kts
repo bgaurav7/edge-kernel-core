@@ -79,35 +79,15 @@ android {
 }
 
 val syncLiteRtLmRuntimeDeps by tasks.registering(Sync::class) {
-    val liteRtLmRoot = rootProject.file("../../third_party/litert_lm/LiteRT-LM-0.10.2")
+    val liteRtLmRoot = rootProject.file("../../third_party/litert_lm/LiteRT-LM-0.11.0")
     val outRoot = layout.buildDirectory.dir("litert-jni-libs")
     into(outRoot)
 
-    // Constraint provider (required — built by Bazel during setup-deps)
-    from(
-        liteRtLmRoot.resolve(
-            "bazel-out/arm64-v8a-opt/bin/_solib_arm64-v8a/" +
-                "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Uarm64/" +
-                "libGemmaModelConstraintProvider.so",
-        ),
-    ) {
-        into("arm64-v8a")
-    }
-    from(
-        liteRtLmRoot.resolve(
-            "bazel-out/x86_64-opt/bin/_solib_x86_64/" +
-                "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Ux86_U64/" +
-                "libGemmaModelConstraintProvider.so",
-        ),
-    ) {
-        into("x86_64")
-    }
-
-    // GPU accelerator plugins (optional — present in prebuilt after setup-deps).
-    // LiteRT-LM's auto_registration.cc tries dlopen("libLiteRtGpuAccelerator.so")
-    // etc. at runtime; packaging them here makes them findable in the APK's
-    // extracted lib directory so dlopen succeeds on device.
-    val gpuLibs = listOf(
+    // All runtime libs live in prebuilt/ for 0.11.0+.
+    // LiteRT-LM's auto_registration.cc tries dlopen("libLiteRtGpuAccelerator.so") etc.
+    // at runtime; packaging them here makes them findable in the APK's extracted lib dir.
+    val runtimeLibs = listOf(
+        "libGemmaModelConstraintProvider.so",
         "libLiteRtGpuAccelerator.so",
         "libLiteRtOpenClAccelerator.so",
         "libLiteRtWebGpuAccelerator.so",
@@ -115,27 +95,17 @@ val syncLiteRtLmRuntimeDeps by tasks.registering(Sync::class) {
         "libLiteRtTopKWebGpuSampler.so",
     )
     from(liteRtLmRoot.resolve("prebuilt/android_arm64")) {
-        include(gpuLibs)
+        include(runtimeLibs)
         into("arm64-v8a")
     }
     from(liteRtLmRoot.resolve("prebuilt/android_x86_64")) {
-        include(gpuLibs)
+        include(runtimeLibs)
         into("x86_64")
     }
 
     doFirst {
-        val arm64Lib =
-            liteRtLmRoot.resolve(
-                "bazel-out/arm64-v8a-opt/bin/_solib_arm64-v8a/" +
-                    "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Uarm64/" +
-                    "libGemmaModelConstraintProvider.so",
-            )
-        val x86Lib =
-            liteRtLmRoot.resolve(
-                "bazel-out/x86_64-opt/bin/_solib_x86_64/" +
-                    "_U_S_Sruntime_Scomponents_Sconstrained_Udecoding_Cgemma_Umodel_Uconstraint_Uprovider_Ushared_Ulib___Uprebuilt_Sandroid_Ux86_U64/" +
-                    "libGemmaModelConstraintProvider.so",
-            )
+        val arm64Lib = liteRtLmRoot.resolve("prebuilt/android_arm64/libGemmaModelConstraintProvider.so")
+        val x86Lib   = liteRtLmRoot.resolve("prebuilt/android_x86_64/libGemmaModelConstraintProvider.so")
         check(arm64Lib.isFile) {
             "Missing LiteRT runtime dependency: ${arm64Lib}. Run: make setup-deps ai litertlm"
         }

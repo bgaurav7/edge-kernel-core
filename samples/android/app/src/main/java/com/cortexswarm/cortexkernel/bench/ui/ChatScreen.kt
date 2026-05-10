@@ -79,6 +79,7 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
+    val thinkingEnabled by vm.thinkingEnabled.observeAsState(false)
     val streamingText by vm.streamingText.observeAsState(null)
     val truncationNotice by vm.truncationNotice.observeAsState(null)
     var input by remember { mutableStateOf("") }
@@ -123,12 +124,25 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.padding(end = 8.dp)
                     ) {
                         Text(
+                            "Think",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (thinkingEnabled) MaterialTheme.colorScheme.tertiary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Switch(
+                            checked = thinkingEnabled,
+                            onCheckedChange = { vm.setThinkingEnabled(it) },
+                            enabled = !busy
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
                             "Tools",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (toolsEnabled) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(4.dp))
                         Switch(
                             checked = toolsEnabled,
                             onCheckedChange = { vm.setToolsEnabled(it) },
@@ -321,6 +335,47 @@ private fun ChatBubble(line: ChatLine) {
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp)
                 )
+            }
+        }
+        "thinking" -> {
+            var expanded by remember { mutableStateOf(false) }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth(0.95f)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Thinking…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontStyle = FontStyle.Italic
+                        )
+                        IconButton(
+                            onClick = { expanded = !expanded },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Text(
+                                if (expanded) "▲" else "▼",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
+                    }
+                    if (expanded) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            line.text,
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
         "tool_call" -> Text(

@@ -47,6 +47,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _toolsEnabled = MutableLiveData(true)
     val toolsEnabled: LiveData<Boolean> = _toolsEnabled
 
+    private val _thinkingEnabled = MutableLiveData(false)
+    val thinkingEnabled: LiveData<Boolean> = _thinkingEnabled
+
     private val weatherTool = ToolDefinition(
         "get_weather",
         "Get current weather conditions for a city or location.",
@@ -88,6 +91,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setToolsEnabled(enabled: Boolean) {
         if (_toolsEnabled.value == enabled) return
         _toolsEnabled.value = enabled
+    }
+
+    fun setThinkingEnabled(enabled: Boolean) {
+        if (_thinkingEnabled.value == enabled) return
+        _thinkingEnabled.value = enabled
     }
 
     fun refreshModelStatus() {
@@ -164,6 +172,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val connector = connectorForPath(modelPath)
                 val tools = if (_toolsEnabled.value == true) listOf(weatherTool) else emptyList()
                 val exec = ExecutionSettings(0.2f, 512, 0.95f, emptyList(), 1, tools)
+                exec.enableThinking = _thinkingEnabled.value == true
 
                 var iterations = 0
                 val maxIterations = 5
@@ -187,6 +196,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.ifEmpty { "(empty response)" }
+                        val thinkingContent = result.metadata["thinking"]
+                        if (!thinkingContent.isNullOrEmpty()) {
+                            displayLines.add(ChatLine("thinking", thinkingContent))
+                        }
                         displayLines.add(ChatLine("assistant", answer, iterMetrics))
                         chatHistory.add(makeTextMsg(ChatRole.ASSISTANT, answer))
                         if (result.metadata["truncated"] == "true") {
@@ -369,6 +382,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         when (line.tag) {
             "user" -> "You: ${line.text}"
             "assistant" -> "Assistant: ${line.text}"
+            "thinking" -> "<think> ${line.text} </think>"
             "tool_call" -> "→ Calling ${line.text}"
             "tool_result" -> "← Result: ${line.text}"
             else -> "Error: ${line.text}"
