@@ -28,7 +28,8 @@ cortexkernel/
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
 │   ├── android/                # Kotlin demo app; composite Gradle build pointing to platforms/android
-│   └── ios/                    # SwiftUI demo; depends on platforms/ios/Package.swift
+│   ├── ios/                    # SwiftUI demo; depends on platforms/ios/Package.swift
+│   └── shared/                 # Cross-platform harness data: flow JSON configs, EdgeMMEval fixtures
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
 ├── scripts/run-sample-android.sh
 ├── scripts/run-sample-ios.sh   # Invoked by make dev i (after make platform i)
@@ -79,7 +80,10 @@ EngineHolder.kt before attempting GPU init.
 | iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
 | Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
-| Tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
+| Android test registry | `samples/android/.../ui/TestRegistry.kt` |
+| iOS test registry | `samples/ios/CortexKernelDemo/UI/TestRegistry.swift` |
+| Model path resolution (both platforms) | `samples/android/.../harness/ModelPathResolver.kt`, `samples/ios/.../Harness/ModelPathResolver.swift` |
+| C++ unit tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
 
 ### Key Abstractions
 
@@ -135,7 +139,8 @@ All paths are synchronous in-process calls. No IPC, network, or threading in cur
 - Model files downloaded before running model-backed flows:
 
   ```bash
-  make download-model
+  make download-model              # list available model IDs
+  make download-model gemma-4-e2b  # download a specific model (default)
   ```
 
 ### Core library + tests
@@ -190,9 +195,15 @@ Also set `ANDROID_NDK_HOME` for LiteRT-LM Bazel Android builds.
 ### Mobile samples (Simulator / emulator)
 
 ```bash
-make dev i   # iOS: platform i, then xcodebuild + Simulator + foreground logs
-make dev a   # Android: platform a, then APK install + foreground logcat
+make dev i              # iOS: platform i, then xcodebuild + Simulator + foreground logs
+make dev a              # Android: platform a, then APK install + foreground logcat
+make dev i m=gemma-3n-e2b   # push a specific model then launch iOS
+make dev a m=gemma-3-1b     # push a specific model then launch Android
 ```
+
+All sample screens (Chat, Vision, Audio, Structured Output, and test configuration screens)
+scan `filesDir/litertlm/` (Android) or `Documents/litertlm/` (iOS) at startup and populate
+a **Model** dropdown automatically — any model pushed via `m=` appears without a rebuild.
 
 ### Running tests
 
