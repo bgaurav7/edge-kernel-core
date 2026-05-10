@@ -766,6 +766,9 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
                                         GpuHealthState* healthState)
     : config_(config),
       healthState_(healthState ? healthState : &processGpuHealthState()) {
+#ifdef CK_LITERTLM_SHARED
+  litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
+#endif
   // Fix 5: trigger the macOS arch check eagerly in the constructor so that
   // normalizeAccelerator() and fromConfig() are pure reads thereafter.
   ensureMacosArchCheckRan(*healthState_);
@@ -780,6 +783,9 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
                                         GpuHealthState* healthState)
     : config_(config),
       healthState_(healthState ? healthState : &processGpuHealthState()) {
+#ifdef CK_LITERTLM_SHARED
+  litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
+#endif
   ensureMacosArchCheckRan(*healthState_);
   // Fix 7: populate modelCapabilities in the adapter so test-injected engines
   // don't produce zeroed caps in fetch_model_info() diagnostics.
@@ -1224,10 +1230,6 @@ bool LiteRtLmEnginePool::visionDegraded(const LiteRtLmEngineKey& key) const {
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
   litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
   return JNI_VERSION_1_6;
-}
-#else
-__attribute__((constructor)) static void CortexKernelInitLiteRtLmLogLevel() {
-  litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
 }
 #endif
 #endif
