@@ -20,10 +20,12 @@ object EngineHolder {
                 "auto" -> LiteRtLmAccelerator.AUTO
                 else   -> LiteRtLmAccelerator.CPU
             }
+            // AUTO builds a fallback chain (GPU→CPU) by design.
+            // Explicit backends are strict — if GPU/NPU is unavailable, fail so the
+            // caller can show "Not available" rather than silently running CPU.
+            settings.allowFallback = backend.lowercase() == "auto"
             settings.waitTimeoutSeconds = 120
             settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
-            // No silent fallback — if the requested backend is unavailable, let the
-            // exception propagate so callers (BackendProber, LoadModelStep) can report failure.
             LiteRtLmChatCompletion(path, settings)
         }
     }
