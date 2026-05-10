@@ -18,17 +18,20 @@ class PerformanceBenchTest : BaseTest {
     override val name        = "Performance Benchmark"
     override val description = "TTFT · tok/s · prefill · memory across iterations"
     override val tags        = listOf(TestTag.BENCH)
-    override val options     = listOf(
+    override val options = run {
+        val models = ModelPathResolver.listModels(AppContextHolder.app)
+        listOf(
         TestOption(key = "model", label = "Model",
-            choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
-            default = "litertlm/gemma-4-E2B-it.litertlm"),
+            choices = models,
+            default = models.first()),
         TestOption(key = "backend", label = "Backend",
             choices = listOf("auto", "cpu", "gpu", "npu"), default = "auto"),
         TestOption(key = "iterations", label = "Iterations",
             choices = listOf("5", "10", "20"), default = "10"),
         TestOption(key = "prompt_type", label = "Prompt",
             choices = listOf("short", "long"), default = "short")
-    )
+        )
+    }
 
     override suspend fun preflight(config: ResolvedConfig, onProgress: (PreflightResult) -> Unit): PreflightResult {
         onProgress(PreflightResult.Checking("Checking model file…"))

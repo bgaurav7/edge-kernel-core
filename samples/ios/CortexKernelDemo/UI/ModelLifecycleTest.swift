@@ -6,14 +6,17 @@ struct ModelLifecycleTest: BaseTest {
     let name        = "Model Lifecycle"
     let description = "Load, warm-up, and unload the model engine"
     let tags: [TestTag]     = [.manual, .auto]
-    let options: [TestOption] = [
+    var options: [TestOption] {
+        let models = ModelPathResolver.listModels()
+        return [
         TestOption(key: "model",   label: "Model",
-                   choices:      ["litertlm/gemma-4-E2B-it.litertlm"],
-                   defaultValue: "litertlm/gemma-4-E2B-it.litertlm"),
+                   choices:      models,
+                   defaultValue: models.first ?? ModelCatalog.gemma4E2b.relativePath),
         TestOption(key: "backend", label: "Backend",
                    choices:      ["auto", "cpu", "gpu", "npu"],
                    defaultValue: "auto")
-    ]
+        ]
+    }
 
     func preflight(
         config: ResolvedConfig,

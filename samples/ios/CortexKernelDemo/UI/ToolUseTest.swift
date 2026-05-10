@@ -7,12 +7,14 @@ struct ToolUseTest: BaseTest {
     let description = "Function calling / tool use with get_weather and get_time"
     let tags: [TestTag] = [.manual, .auto]
 
-    var options: [TestOption] {[
+    var options: [TestOption] {
+        let models = ModelPathResolver.listModels()
+        return [
         TestOption(
             key: "model",
             label: "Model",
-            choices: ["litertlm/gemma-4-E2B-it.litertlm"],
-            defaultValue: "litertlm/gemma-4-E2B-it.litertlm"
+            choices: models,
+            defaultValue: models.first ?? ModelCatalog.gemma4E2b.relativePath
         ),
         TestOption(
             key: "backend",
@@ -26,7 +28,8 @@ struct ToolUseTest: BaseTest {
             choices: ["get_weather", "get_weather,get_time"],
             defaultValue: "get_weather"
         )
-    ]}
+        ]
+    }
 
     func preflight(
         config: ResolvedConfig,

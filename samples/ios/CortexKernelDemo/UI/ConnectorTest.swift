@@ -7,15 +7,18 @@ struct ConnectorTest: BaseTest {
     let description = "Chat, streaming, multi-turn"
     let tags: [TestTag] = [.manual, .auto, .bench]
 
-    var options: [TestOption] {[
+    var options: [TestOption] {
+        let models = ModelPathResolver.listModels()
+        return [
         TestOption(key: "model",      label: "Model",
-                   choices: ["litertlm/gemma-4-E2B-it.litertlm"],
-                   defaultValue: "litertlm/gemma-4-E2B-it.litertlm"),
+                   choices: models,
+                   defaultValue: models.first ?? ModelCatalog.gemma4E2b.relativePath),
         TestOption(key: "backend",    label: "Backend",
                    choices: ["auto", "cpu", "gpu", "npu"], defaultValue: "auto"),
         TestOption(key: "max_tokens", label: "Max tokens",
                    choices: ["256", "512", "1024", "2048"], defaultValue: "1024")
-    ]}
+        ]
+    }
 
     func preflight(
         config: ResolvedConfig,

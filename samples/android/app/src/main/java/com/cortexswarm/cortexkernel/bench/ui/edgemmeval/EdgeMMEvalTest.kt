@@ -20,12 +20,14 @@ class EdgeMMEvalTest : BaseTest {
     override val description = "200 samples · 7 modalities · accuracy benchmark"
     override val tags        = listOf(TestTag.AUTO)
 
-    override val options = listOf(
+    override val options = run {
+        val models = ModelPathResolver.listModels(AppContextHolder.app)
+        listOf(
         TestOption(
             key     = "model",
             label   = "Model",
-            choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
-            default = "litertlm/gemma-4-E2B-it.litertlm"
+            choices = models,
+            default = models.first()
         ),
         TestOption(
             key     = "backend",
@@ -49,6 +51,7 @@ class EdgeMMEvalTest : BaseTest {
             default = "all (200)"
         )
     )
+    }
 
     override suspend fun preflight(
         config: ResolvedConfig,

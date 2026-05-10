@@ -6,12 +6,14 @@ struct AccuracyTest: BaseTest {
     let description = "MMLU 100-question MCQ accuracy evaluation"
     let tags: [TestTag] = [.bench]
 
-    var options: [TestOption] {[
+    var options: [TestOption] {
+        let models = ModelPathResolver.listModels()
+        return [
         TestOption(
             key: "model",
             label: "Model",
-            choices: ["litertlm/gemma-4-E2B-it.litertlm"],
-            defaultValue: "litertlm/gemma-4-E2B-it.litertlm"
+            choices: models,
+            defaultValue: models.first ?? ModelCatalog.gemma4E2b.relativePath
         ),
         TestOption(
             key: "backend",
@@ -19,7 +21,8 @@ struct AccuracyTest: BaseTest {
             choices: ["auto", "cpu", "gpu", "npu"],
             defaultValue: "auto"
         )
-    ]}
+        ]
+    }
 
     func preflight(
         config: ResolvedConfig,

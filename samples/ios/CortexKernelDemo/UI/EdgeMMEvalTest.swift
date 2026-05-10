@@ -6,12 +6,14 @@ struct EdgeMMEvalTest: BaseTest {
     let description = "200 samples · 7 modalities · accuracy benchmark"
     let tags: [TestTag] = [.auto]
 
-    var options: [TestOption] {[
+    var options: [TestOption] {
+        let models = ModelPathResolver.listModels()
+        return [
         TestOption(
             key: "model",
             label: "Model",
-            choices: ["litertlm/gemma-4-E2B-it.litertlm"],
-            defaultValue: "litertlm/gemma-4-E2B-it.litertlm"
+            choices: models,
+            defaultValue: models.first ?? ModelCatalog.gemma4E2b.relativePath
         ),
         TestOption(
             key: "backend",
@@ -26,7 +28,8 @@ struct EdgeMMEvalTest: BaseTest {
                       "combination (28)", "structured_output (30)", "tool_call (12)"],
             defaultValue: "all (200)"
         ),
-    ]}
+        ]
+    }
 
     func preflight(
         config: ResolvedConfig,
