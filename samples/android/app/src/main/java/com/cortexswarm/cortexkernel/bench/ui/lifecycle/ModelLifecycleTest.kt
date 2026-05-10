@@ -15,12 +15,14 @@ class ModelLifecycleTest : BaseTest {
     override val name        = "Model Lifecycle"
     override val description = "Load, warm-up, and unload the model engine"
     override val tags        = listOf(TestTag.MANUAL, TestTag.AUTO)
-    override val options     = listOf(
+    override val options = run {
+        val models = ModelPathResolver.listModels(AppContextHolder.app)
+        listOf(
         TestOption(
             key     = "model",
             label   = "Model",
-            choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
-            default = "litertlm/gemma-4-E2B-it.litertlm"
+            choices = models,
+            default = models.first()
         ),
         TestOption(
             key     = "backend",
@@ -29,6 +31,7 @@ class ModelLifecycleTest : BaseTest {
             default = "auto"
         )
     )
+    }
 
     override suspend fun preflight(
         config: ResolvedConfig,

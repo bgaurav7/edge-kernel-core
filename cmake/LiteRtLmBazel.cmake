@@ -15,7 +15,7 @@ function(setup_litert_lm PLATFORM)
   get_filename_component(_cortexkernel_root
                          "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
   set(_litert_lm_src_dir
-      "${_cortexkernel_root}/third_party/litert_lm/LiteRT-LM-0.10.2")
+      "${_cortexkernel_root}/third_party/litert_lm/LiteRT-LM-0.11.0")
   if(NOT EXISTS "${_litert_lm_src_dir}/WORKSPACE")
     message(FATAL_ERROR
             "LiteRT-LM source not found at ${_litert_lm_src_dir}. Run: make setup-deps ai litertlm")
@@ -133,12 +133,9 @@ function(setup_litert_lm PLATFORM)
     set(_bazel_env "${CMAKE_COMMAND}" -E env)
   endif()
 
-  if(PLATFORM STREQUAL "MACOS" AND CK_LITERTLM_MACOS_METAL_GPU)
-    # Build the macOS GPU dylib alongside LiteRT-LM so Metal-backed delegate
-    # artifacts are present in the Bazel output tree used by this integration.
-    list(APPEND _bazel_targets "//tflite/delegates/gpu:tensorflow_lite_gpu_dylib")
-    message(STATUS "LiteRT-LM: enabling macOS GPU delegate artifact build")
-  endif()
+  # Note: the Metal GPU delegate (libLiteRtMetalAccelerator.dylib) is shipped as
+  # a prebuilt in prebuilt/macos_arm64/ and does NOT need to be built via Bazel.
+  # At runtime, DYLD_LIBRARY_PATH points to the prebuilt dir so dlopen finds it.
 
   list(APPEND _bazel_args ${_bazel_targets})
 
@@ -502,6 +499,12 @@ if __name__ == "__main__":
         continue()
       endif()
       if(_litert_lm_item MATCHES ".*/external/androidndk/.*/libc\\+\\+abi\\.a$")
+        continue()
+      endif()
+      # Bazel builds litert_lm with -z,max-page-size=4096 (4 KB). Strip it so our
+      # consumer target (CortexKernelAiLiteRtLm) can apply -z,max-page-size=16384 via
+      # target_link_options without being overridden by this propagated flag.
+      if(_litert_lm_item STREQUAL "-Wl,-z,max-page-size=4096")
         continue()
       endif()
       list(APPEND _litert_lm_filtered_items "${_litert_lm_item}")

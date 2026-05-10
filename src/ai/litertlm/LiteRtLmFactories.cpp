@@ -36,7 +36,12 @@ std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
           settings.vision_accelerator, settings.audio_accelerator,
           static_cast<int>(settings.wait_timeout_seconds),
           settings.allow_modality_fallback,
-          resolveProbeMultimodal(settings.probe_multimodal_on_init)}};
+          resolveProbeMultimodal(settings.probe_multimodal_on_init),
+          {},  // probeImageBase64: use built-in default
+          settings.history_overflow_policy,
+          static_cast<int>(settings.max_history_tokens),
+          settings.enable_speculative_decoding,
+          settings.model_family}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmChatCompletion>(config);
 }
 
@@ -50,7 +55,12 @@ std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
           settings.vision_accelerator, settings.audio_accelerator,
           static_cast<int>(settings.wait_timeout_seconds),
           settings.allow_modality_fallback,
-          resolveProbeMultimodal(settings.probe_multimodal_on_init)}};
+          resolveProbeMultimodal(settings.probe_multimodal_on_init),
+          {},  // probeImageBase64: use built-in default
+          settings.history_overflow_policy,
+          static_cast<int>(settings.max_history_tokens),
+          settings.enable_speculative_decoding,
+          settings.model_family}};
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmTextGeneration>(config);
 }
 

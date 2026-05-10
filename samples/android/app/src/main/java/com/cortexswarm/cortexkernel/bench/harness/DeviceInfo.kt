@@ -14,10 +14,21 @@ object DeviceInfo {
             .invoke(null, "ro.soc.model", "") as String
     }.getOrNull()?.takeIf { it.isNotEmpty() } ?: Build.HARDWARE
 
+    val cpuAbi: String get() = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+
+    // Goldfish = old AVD, ranchu = new QEMU2 AVD. Both lack a real GPU/NPU.
+    val isEmulator: Boolean get() =
+        Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+        Build.HARDWARE.contains("ranchu",   ignoreCase = true) ||
+        Build.FINGERPRINT.startsWith("generic") ||
+        Build.FINGERPRINT.startsWith("unknown")
+
     fun toMap(): Map<String, String> = mapOf(
         "manufacturer" to manufacturer,
         "model"        to model,
         "os_version"   to osVersion,
-        "soc_model"    to socModel
+        "soc_model"    to socModel,
+        "cpu_abi"      to cpuAbi,
+        "is_emulator"  to isEmulator.toString()
     )
 }

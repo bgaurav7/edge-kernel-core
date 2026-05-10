@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
@@ -14,7 +15,7 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.bench.ui.home.SampleModelPaths
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,9 +42,21 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
     private val connectorMutex = Mutex()
     private var cachedConnector: LiteRtLmChatCompletion? = null
 
+    private val _selectedModelRel = MutableStateFlow(
+        ModelPathResolver.listModels(application).first()
+    )
+    val selectedModelRel: StateFlow<String> = _selectedModelRel
+
     fun modelAbsolutePath(): String =
-        File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
-            .absolutePath
+        File(getApplication<Application>().filesDir, _selectedModelRel.value).absolutePath
+
+    fun setModel(rel: String) {
+        if (_selectedModelRel.value == rel) return
+        viewModelScope.launch {
+            connectorMutex.withLock { cachedConnector = null }
+            _selectedModelRel.value = rel
+        }
+    }
 
     fun analyseImageFromUri(uri: Uri, prompt: String) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -133,6 +146,7 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
                 settings.visionAccelerator = LiteRtLmAccelerator.GPU
                 settings.allowFallback = true
                 settings.waitTimeoutSeconds = 120
+                settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
                 LiteRtLmChatCompletion(modelPath, settings).also { cachedConnector = it }
             }
         }

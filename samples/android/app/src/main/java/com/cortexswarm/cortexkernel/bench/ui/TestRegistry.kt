@@ -4,6 +4,7 @@ import com.cortexswarm.cortexkernel.bench.harness.BaseTest
 import com.cortexswarm.cortexkernel.bench.ui.accuracy.AccuracyTest
 import com.cortexswarm.cortexkernel.bench.ui.backend.BackendTest
 import com.cortexswarm.cortexkernel.bench.ui.connector.ConnectorTest
+import com.cortexswarm.cortexkernel.bench.ui.edgemmeval.EdgeMMEvalTest
 import com.cortexswarm.cortexkernel.bench.ui.lifecycle.ModelLifecycleTest
 import com.cortexswarm.cortexkernel.bench.ui.perf.PerformanceBenchTest
 import com.cortexswarm.cortexkernel.bench.ui.tooluse.ToolUseTest
@@ -17,6 +18,7 @@ object TestRegistry {
         ToolUseTest(),
         AccuracyTest(),
         PerformanceBenchTest(),
+        EdgeMMEvalTest(),
         // MemoryTest(),      ← added by future epic
     )
 

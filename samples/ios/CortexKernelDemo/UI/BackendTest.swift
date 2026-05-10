@@ -7,15 +7,18 @@ struct BackendTest: BaseTest {
     let description = "CPU / GPU / NPU / AUTO backend availability and performance"
     let tags: [TestTag] = [.manual, .auto, .bench]
 
-    var options: [TestOption] {[
+    var options: [TestOption] {
+        let models = ModelPathResolver.listModels()
+        return [
         TestOption(key: "model",      label: "Model",
-                   choices: ["litertlm/gemma-4-E2B-it.litertlm"],
-                   defaultValue: "litertlm/gemma-4-E2B-it.litertlm"),
+                   choices: models,
+                   defaultValue: models.first ?? ModelCatalog.gemma4E2b.relativePath),
         TestOption(key: "backend",    label: "Backend",
                    choices: ["auto", "cpu", "gpu", "npu"], defaultValue: "auto"),
         TestOption(key: "max_tokens", label: "Max tokens",
                    choices: ["64", "128", "256", "512"], defaultValue: "128")
-    ]}
+        ]
+    }
 
     func preflight(
         config: ResolvedConfig,

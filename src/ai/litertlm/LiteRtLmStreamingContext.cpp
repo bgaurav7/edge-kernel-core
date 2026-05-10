@@ -2,6 +2,8 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include "LiteRtLmChatMapping.h"
+
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
 #include <com/cortexswarm/cortexkernel/core/ToolCallChunk.h>
@@ -55,19 +57,10 @@ void LiteRtLmStreamingContext::on_litert_chunk(
     return;
   }
 
-  // Extract delta text — same logic as MessageToInferenceResult
+  // Extract delta text — delegates to shared extractTextContent
   std::string delta;
   if (chunk->contains("content")) {
-    const auto& content = (*chunk)["content"];
-    if (content.is_string()) {
-      delta = content.get<std::string>();
-    } else if (content.is_array()) {
-      for (const auto& part : content) {
-        if (part.value("type", "") == "text") {
-          delta += part.value("text", "");
-        }
-      }
-    }
+    delta = extractTextContent((*chunk)["content"]);
   }
 
   namespace core = com::cortexswarm::cortexkernel::core;

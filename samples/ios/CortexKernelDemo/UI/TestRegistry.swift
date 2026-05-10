@@ -7,6 +7,7 @@ struct TestRegistry {
         ToolUseTest(),
         AccuracyTest(),
         PerformanceBenchTest(),
+        EdgeMMEvalTest(),
         // MemoryTest(),      ← added by future epic
     ]
 

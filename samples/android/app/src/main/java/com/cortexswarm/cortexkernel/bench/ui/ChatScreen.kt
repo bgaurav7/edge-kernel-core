@@ -40,12 +40,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,10 +84,14 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     val status by vm.status.observeAsState("")
     val busy by vm.isBusy.observeAsState(false)
     val toolsEnabled by vm.toolsEnabled.observeAsState(true)
+    val thinkingEnabled by vm.thinkingEnabled.observeAsState(false)
     val streamingText by vm.streamingText.observeAsState(null)
+    val truncationNotice by vm.truncationNotice.observeAsState(null)
+    val selectedModel by vm.selectedModelRel.collectAsState()
     var input by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     val context = LocalContext.current
+    val models = remember(context) { ModelPathResolver.listModels(context) }
 
     // Decode thumbnail for the input preview area.
     var inputThumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -122,12 +131,25 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.padding(end = 8.dp)
                     ) {
                         Text(
+                            "Think",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (thinkingEnabled) MaterialTheme.colorScheme.tertiary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Switch(
+                            checked = thinkingEnabled,
+                            onCheckedChange = { vm.setThinkingEnabled(it) },
+                            enabled = !busy
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
                             "Tools",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (toolsEnabled) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(4.dp))
                         Switch(
                             checked = toolsEnabled,
                             onCheckedChange = { vm.setToolsEnabled(it) },
@@ -144,6 +166,36 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .fillMaxSize()
         ) {
+            // Model selector
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Model:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                Spacer(Modifier.width(4.dp))
+                var modelMenuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { modelMenuExpanded = true }, enabled = !busy) {
+                        Text(
+                            selectedModel.substringAfterLast("/").removeSuffix(".litertlm"),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = modelMenuExpanded,
+                        onDismissRequest = { modelMenuExpanded = false }
+                    ) {
+                        models.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(m.substringAfterLast("/"), style = MaterialTheme.typography.bodySmall) },
+                                onClick = { vm.setModel(m); modelMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+            }
+
             val listState = rememberLazyListState()
 
             LaunchedEffect(chatLines.size, streamingText != null) {
@@ -174,6 +226,15 @@ fun ChatScreen(modifier: Modifier = Modifier) {
             )
 
             Spacer(Modifier.height(8.dp))
+
+            truncationNotice?.let { notice ->
+                Text(
+                    text = notice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
 
             // Thumbnail preview with dismiss button.
             inputThumbnail?.let { bmp ->
@@ -311,6 +372,47 @@ private fun ChatBubble(line: ChatLine) {
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp)
                 )
+            }
+        }
+        "thinking" -> {
+            var expanded by remember { mutableStateOf(false) }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth(0.95f)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Thinking…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontStyle = FontStyle.Italic
+                        )
+                        IconButton(
+                            onClick = { expanded = !expanded },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Text(
+                                if (expanded) "▲" else "▼",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
+                    }
+                    if (expanded) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            line.text,
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
         "tool_call" -> Text(

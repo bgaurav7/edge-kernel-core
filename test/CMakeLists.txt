@@ -64,8 +64,13 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmMultimodalMappingTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTextGenerationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmBackendCompatibilityTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ConnectorFactoryTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ChatCompletionContractTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/TextGenerationContractTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/LiteRtLmMultimodalAcceleratorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
@@ -76,14 +81,15 @@ else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
                                                 ${_CK_TEST_LIBS})
 endif()
-set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 target_include_directories(${PROJECT_NAME}
                            PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm"
                                    "${CMAKE_CURRENT_SOURCE_DIR}")
 
 target_compile_definitions(
   ${PROJECT_NAME}
-  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
+  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\""
+          "CK_TEST_FIXTURES_DIR=\"${CMAKE_CURRENT_LIST_DIR}/../samples/shared/datasets/fixtures\"")
 
 if(CK_WITH_LITERTLM)
   target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
@@ -92,7 +98,12 @@ if(CK_WITH_LITERTLM)
   # LiteRT-LM internal types that only exist when CK_WITH_LITERTLM is ON.
   target_sources(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineCreationTierTest.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineCreationTierTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmBackendResolverTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModalityStrippingTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModelFamilyTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModelDefaultsTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmResponsePostProcessorTest.cpp)
 endif()
 
 # Warnings: same bar on in-tree libraries and the test executable.
@@ -110,7 +121,6 @@ if(NOT TEST_INSTALLED_VERSION)
       -Wall -Wpedantic -Wextra -Werror
       -Wno-unused-parameter   # Gluecodium JNI: _jinstance unused by JNI convention
       -Wno-sign-compare       # Gluecodium common: JniCallbackErrorChecking int/size_t loop
-      -Wno-c++20-designator   # LiteRtLmEnginePoolConfig{.x=y} used as C++17 Clang extension
     )
   elseif(MSVC)
     foreach(_lib IN LISTS _CK_TEST_LIBS)
@@ -185,4 +195,57 @@ if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
                                                               -fprofile-arcs -ftest-coverage)
   target_link_options(CortexKernelIntegrationTests PRIVATE -fprofile-arcs
                                                            -ftest-coverage)
+endif()
+
+# ---- EdgeMMEval quality benchmark — separate from unit/integration tests ----
+# Run with: make test-edgemmeval
+
+if(CK_WITH_LITERTLM)
+  add_executable(CortexKernelEdgeMMEvalTests
+    edgemmeval/main.cpp
+    edgemmeval/EdgeMMEvalTest.cpp)
+
+  target_include_directories(CortexKernelEdgeMMEvalTests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/testutil
+    ${CMAKE_CURRENT_SOURCE_DIR}/edgemmeval)
+
+  target_link_libraries(CortexKernelEdgeMMEvalTests
+    PRIVATE
+    doctest::doctest
+    ${_CK_TEST_LIBS}
+    litert_lm)
+
+  target_compile_definitions(CortexKernelEdgeMMEvalTests PRIVATE CK_WITH_LITERTLM=1)
+  set_target_properties(CortexKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
+
+  if(NOT TEST_INSTALLED_VERSION)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE
+        -Wall -Wpedantic -Wextra -Werror
+        -Wno-unused-parameter
+        -Wno-sign-compare
+        -Wno-old-style-cast)
+    elseif(MSVC)
+      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE /W4 /WX)
+      target_compile_definitions(CortexKernelEdgeMMEvalTests
+                                 PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
+    endif()
+  endif()
+
+  # UBSan only — ASan excluded (same reason as other test targets)
+  if(ENABLE_SANITIZERS AND NOT TEST_INSTALLED_VERSION)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE
+                             -fsanitize=undefined -fno-omit-frame-pointer -g)
+      target_link_options(CortexKernelEdgeMMEvalTests PRIVATE -fsanitize=undefined)
+    endif()
+  endif()
+
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME EdgeMMEvalTests
+      COMMAND CortexKernelEdgeMMEvalTests
+      WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    set_tests_properties(EdgeMMEvalTests PROPERTIES LABELS "edgemmeval")
+  endif()
 endif()

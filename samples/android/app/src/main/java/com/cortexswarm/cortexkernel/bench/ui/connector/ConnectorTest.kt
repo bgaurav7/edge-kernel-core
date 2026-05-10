@@ -26,12 +26,14 @@ class ConnectorTest : BaseTest {
     override val name        = "AI Connector"
     override val description = "Chat, streaming, multi-turn"
     override val tags        = listOf(TestTag.MANUAL, TestTag.AUTO, TestTag.BENCH)
-    override val options     = listOf(
+    override val options = run {
+        val models = ModelPathResolver.listModels(AppContextHolder.app)
+        listOf(
         TestOption(
             key     = "model",
             label   = "Model",
-            choices = listOf("litertlm/gemma-4-E2B-it.litertlm"),
-            default = "litertlm/gemma-4-E2B-it.litertlm"
+            choices = models,
+            default = models.first()
         ),
         TestOption(
             key     = "backend",
@@ -46,6 +48,7 @@ class ConnectorTest : BaseTest {
             default = "1024"
         )
     )
+    }
 
     override suspend fun preflight(
         config: ResolvedConfig,

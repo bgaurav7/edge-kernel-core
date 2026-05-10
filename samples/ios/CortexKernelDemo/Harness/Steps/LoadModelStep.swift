@@ -7,7 +7,7 @@ struct LoadModelStep: FlowStep {
     func run(ctx: FlowContext, params: [String: Any]) async -> StepResult {
         let backend      = (params["backend"] as? String) ?? ctx.config.backend
         let relativePath = ctx.config.model == "default"
-            ? ModelCatalog.gemma4_2b.relativePath
+            ? ModelCatalog.gemma4E2b.relativePath
             : ctx.config.model
 
         guard ModelPathResolver.exists(relativePath) else {

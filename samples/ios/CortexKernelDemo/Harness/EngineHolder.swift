@@ -24,17 +24,18 @@ final class EngineHolder: @unchecked Sendable {
         }
 
         let settings = LiteRtLmSettings(
-            modelPath:           path,
-            accelerator:         accelerator,
-            numThreads:          4,
-            enableVision:        false,
-            enableAudio:         false,
-            visionAccelerator:   .gpu,
-            audioAccelerator:    .cpu,
-            allowFallback:       true,
-            waitTimeoutSeconds:  120,
-            maxBatchSize:        1,
-            normalizeEmbeddings: true
+            modelPath:             path,
+            accelerator:           accelerator,
+            numThreads:            4,
+            enableVision:          false,
+            enableAudio:           false,
+            visionAccelerator:     .gpu,
+            audioAccelerator:      .cpu,
+            allowFallback:         backend.lowercased() == "auto",
+            waitTimeoutSeconds:    120,
+            maxBatchSize:          1,
+            normalizeEmbeddings:   true,
+            historyOverflowPolicy: .rollingWindow
         )
         let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
 
@@ -60,4 +61,85 @@ final class EngineHolder: @unchecked Sendable {
     }
 
     func keyFor(path: String, backend: String) -> String { "\(path):\(backend)" }
+
+    // Single entry-point for backend tests: supports any combination of
+    // text backend + optional vision/audio modalities in one engine.
+    func loadWithModalities(path: String, backend: String,
+                            vision: Bool, audio: Bool) -> LiteRtLmChatCompletion {
+        var key = "\(path):\(backend)"
+        if vision { key += ":vision" }
+        if audio  { key += ":audio" }
+        return cacheEngine(key: key) {
+            let accel: LiteRtLmAccelerator
+            switch backend.lowercased() {
+            case "gpu":  accel = .gpu
+            case "npu":  accel = .npu
+            case "auto": accel = .auto
+            default:     accel = .cpu
+            }
+            return LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: accel, numThreads: 4,
+                enableVision: vision, enableAudio: audio,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: backend.lowercased() == "auto",
+                waitTimeoutSeconds: 120, maxBatchSize: 1,
+                normalizeEmbeddings: true,
+                historyOverflowPolicy: .rollingWindow))
+        }
+    }
+
+    func keyForModalities(path: String, backend: String, vision: Bool, audio: Bool) -> String {
+        var key = "\(path):\(backend)"
+        if vision { key += ":vision" }
+        if audio  { key += ":audio" }
+        return key
+    }
+
+    func loadForVision(path: String) -> LiteRtLmChatCompletion {
+        cacheEngine(key: "\(path):vision") {
+            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: .auto, numThreads: 4,
+                enableVision: true, enableAudio: false,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: true, waitTimeoutSeconds: 120,
+                maxBatchSize: 1, normalizeEmbeddings: true,
+                historyOverflowPolicy: .rollingWindow))
+        }
+    }
+
+    func loadForAudio(path: String) -> LiteRtLmChatCompletion {
+        cacheEngine(key: "\(path):audio") {
+            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: .auto, numThreads: 4,
+                enableVision: false, enableAudio: true,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: true, waitTimeoutSeconds: 120,
+                maxBatchSize: 1, normalizeEmbeddings: true,
+                historyOverflowPolicy: .rollingWindow))
+        }
+    }
+
+    func loadForVisionAndAudio(path: String) -> LiteRtLmChatCompletion {
+        cacheEngine(key: "\(path):vision+audio") {
+            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+                modelPath: path, accelerator: .auto, numThreads: 4,
+                enableVision: true, enableAudio: true,
+                visionAccelerator: .gpu, audioAccelerator: .cpu,
+                allowFallback: true, waitTimeoutSeconds: 120,
+                maxBatchSize: 1, normalizeEmbeddings: true,
+                historyOverflowPolicy: .rollingWindow))
+        }
+    }
+
+    private func cacheEngine(key: String, build: () -> LiteRtLmChatCompletion) -> LiteRtLmChatCompletion {
+        lock.lock()
+        if let existing = engines[key] { lock.unlock(); return existing }
+        lock.unlock()
+        let engine = build()
+        lock.lock(); engines[key] = engine; lock.unlock()
+        return engine
+    }
+
+    func supportsVision() -> Bool { true }
+    func supportsAudio() -> Bool { true }
 }

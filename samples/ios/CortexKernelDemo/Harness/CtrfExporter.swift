@@ -125,6 +125,50 @@ struct CtrfExporter {
         try ReportStore.write(json: json, timestamped: timestamped)
     }
 
+    static func write(
+        _ results: [EdgeMMResult],
+        config: ResolvedConfig,
+        startMs: Double,
+        stopMs: Double,
+        timestamped: Bool = false
+    ) throws {
+        let device = DeviceInfo.toMap()
+        let tests: [[String: Any]] = results.map { r in
+            var extra: [String: Any] = [
+                "step":     "connector.run_edgemm_sample",
+                "tag":      "edgemmeval",
+                "model":    config.model,
+                "backend":  config.backend,
+                "modality": r.sample.modality,
+                "test_id":  r.sample.test_id,
+                "score":    r.score,
+                "metric":   r.metric
+            ]
+            if r.skipped { extra["skip_reason"] = r.skipReason ?? "skipped" }
+            if r.completionTokens > 0 {
+                extra["tokens_per_sec"]    = r.tokensPerSec
+                extra["completion_tokens"] = r.completionTokens
+                extra["prompt_tokens"]     = r.promptTokens
+            }
+            device.forEach { extra["device_\($0)"] = $1 }
+
+            var entry: [String: Any] = [
+                "name":     "edgemmeval · \(r.sample.test_id)",
+                "status":   r.skipped ? "skipped" : (r.passed ? "passed" : "failed"),
+                "duration": Int(r.durationMs),
+                "suite":    "EdgeMMEval / \(r.sample.modality)",
+                "extra":    extra
+            ]
+            if !r.passed && !r.skipped && !r.output.isEmpty {
+                let ref = String((r.sample.reference ?? "").prefix(100))
+                let got = String(r.output.prefix(100))
+                entry["message"] = "expected: \(ref) | got: \(got)"
+            }
+            return entry
+        }
+        try writeTests(tests, start: startMs, stop: stopMs, timestamped: timestamped)
+    }
+
     private static func appVersion() -> String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0"
     }

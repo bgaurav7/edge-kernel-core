@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
@@ -111,6 +112,7 @@ fun AccuracyScreen(config: ResolvedConfig) {
             val settings  = LiteRtLmSettings(modelPath)
             settings.accelerator      = LiteRtLmAccelerator.CPU
             settings.waitTimeoutSeconds = 120
+            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
             val engine = LiteRtLmChatCompletion(modelPath, settings)
 
             val exec = ExecutionSettings(0.0f, 32, 1.0f, emptyList(), 1, emptyList())

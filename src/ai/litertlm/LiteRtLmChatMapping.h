@@ -29,6 +29,10 @@ namespace cortexkernel::litertlm {
 com::cortexswarm::cortexkernel::core::InferenceResult MessageToInferenceResult(
     const ::litert::lm::Message& Json);
 
+// Extract combined text from a LiteRT-LM "content" value:
+// string → returns it directly; array → concatenates "text"-typed parts.
+std::string extractTextContent(const ::litert::lm::Message& content);
+
 #endif
 
 }  // namespace cortexkernel::litertlm

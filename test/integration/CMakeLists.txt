@@ -17,6 +17,7 @@ add_executable(
   litertlm/SessionReuseTest.cpp
   litertlm/TextGenerationIntegrationTest.cpp
   litertlm/EngineCreationFallbackTest.cpp
+  litertlm/BudgetGuardIntegrationTest.cpp
   ../core/ai/ChatCompletionContractTest.cpp
   ../core/ai/TextGenerationContractTest.cpp)
 

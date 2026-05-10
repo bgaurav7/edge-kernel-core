@@ -220,19 +220,75 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
     CHECK(!result.metadata.empty());
   }
 
-  TEST_CASE("5.6 image message rejected when vision disabled in config") {
+  TEST_CASE("5.6 image stripped when vision unavailable, inference proceeds") {
     CountingFailCreator cc;
     auto engine = makeFailEngine(cc);
-    // enableVision=false
+    // enableVision=false — engine reports visionAvailable()==false
     ck::LiteRtLmChatCompletion chat(chatConfig(false), engine);
 
     std::vector<core::ChatMessage> history = {makeImageMsg(core::ChatRole::USER)};
 
     auto result = chat.run_completion(history, defaultSettings());
-    CHECK(cc.count.load() == 0);  // multimodal validation fires before pool
-    auto it = result.metadata.find("error");
+    // Image was stripped: pool creator called (inference attempted with stripped history).
+    CHECK(cc.count.load() == 1);
+    auto it = result.metadata.find("strippedVisionTurns");
     REQUIRE(it != result.metadata.end());
-    CHECK(it->second.find("enableVision") != std::string::npos);
+    CHECK(it->second == "1");
+  }
+
+  TEST_CASE("5.7 streaming: stripped image emits synchronous header chunk with stripping metadata") {
+    // A local listener that captures chunk metadata (CountingStreamingListener only stores text).
+    struct MetadataListener final
+        : public com::cortexswarm::cortexkernel::core::StreamingListener {
+      std::vector<std::unordered_map<std::string, std::string>> chunk_metas;
+      std::atomic<int> chunk_count{0};
+      std::atomic<int> error_count{0};
+      std::atomic<int> complete_count{0};
+      std::string last_error;
+
+     private:
+      std::once_flag terminal_once_;
+      std::promise<void> terminal_promise_;
+
+     public:
+      void on_chunk(const core::StreamChunk& chunk) override {
+        chunk_metas.push_back(chunk.metadata);
+        ++chunk_count;
+      }
+      void on_error(const std::string& msg) override {
+        last_error = msg;
+        ++error_count;
+        std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });
+      }
+      void on_complete(const std::optional<core::TokenUsage>&) override {
+        ++complete_count;
+        std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });
+      }
+      bool wait(std::chrono::milliseconds timeout = std::chrono::milliseconds{5000}) {
+        return terminal_promise_.get_future().wait_for(timeout) == std::future_status::ready;
+      }
+    };
+
+    CountingFailCreator cc;
+    auto engine = makeFailEngine(cc);
+    ck::LiteRtLmChatCompletion chat(chatConfig(false), engine);  // vision disabled
+
+    auto listener = std::make_shared<MetadataListener>();
+    std::vector<core::ChatMessage> history = {makeImageMsg(core::ChatRole::USER)};
+
+    chat.run_completion_streaming(history, defaultSettings(), listener);
+
+    // Header chunk is emitted synchronously (before the inference thread is spawned),
+    // so chunk_count is already 1 when run_completion_streaming returns.
+    CHECK(listener->chunk_count.load() == 1);
+    REQUIRE(listener->chunk_metas.size() == 1);
+    const auto& meta = listener->chunk_metas[0];
+    CHECK(meta.count("strippedVisionTurns") == 1);
+    CHECK(meta.at("strippedVisionTurns") == "1");
+
+    // Async: inference thread fails (no model in CountingFailCreator).
+    CHECK(listener->wait());
+    CHECK(listener->error_count.load() == 1);
   }
 
 }  // TEST_SUITE

@@ -65,23 +65,27 @@ std::string urlToPath(const std::string& url) {
     case LiteRtLmAccelerator::NPU:
       return ::litert::lm::Backend::NPU;
     case LiteRtLmAccelerator::GPU:
-#if defined(__APPLE__) && TARGET_OS_OSX
-      return ::litert::lm::Backend::GPU;   // macOS: Metal via ML Drift
-#elif defined(__ANDROID__)
-      return ::litert::lm::Backend::GPU;   // Android: OpenCL via ML Drift
-#else
-      // GPU not validated on iOS, Linux, Windows, or Embedded.
-      // iOS falls here intentionally: resolveProbeMultimodal disables probe,
-      // and ENGINE fallback to CPU is handled by allowFallback=true.
-      return ::litert::lm::Backend::CPU;
-#endif
+      // Always pass GPU through to the runtime — EnginePool falls back to CPU
+      // via allowFallback when the GPU accelerator is unavailable (broken
+      // prebuilt, missing .dylib/.so/.dll, or no OpenCL driver).
+      // Platform notes:
+      //   macOS  — Metal (libLiteRtMetalAccelerator.dylib, reliable)
+      //   Android — OpenCL via ML Drift (Adreno native)
+      //   Windows — OpenCL (driver-dependent; CPU sampler workaround internal)
+      //   iOS     — Metal code path exists; prebuilt .dylib broken for third-party
+      //             (allowFallback recovers to CPU automatically)
+      //   Linux   — OpenCL if driver present (allowFallback recovers to CPU)
+      return ::litert::lm::Backend::GPU;
     case LiteRtLmAccelerator::AUTO:
-#if (defined(__APPLE__) && TARGET_OS_OSX) || defined(__ANDROID__)
-      // Prefer GPU on platforms where it is supported; EnginePool handles
-      // failure and falls back to CPU when allowFallback = true.
+      // Pick the best available backend for the platform automatically.
+      // Engine creation failure (missing driver/lib) triggers CPU fallback
+      // via allowFallback — no manual override needed here.
+#if defined(__APPLE__) || defined(__ANDROID__) || defined(_WIN32)
+      // Apple (macOS + iOS): Metal. Android: OpenCL. Windows: OpenCL.
+      // allowFallback recovers to CPU if the accelerator lib is absent.
       return ::litert::lm::Backend::GPU;
 #else
-      // iOS, Linux, Windows, Embedded: default to CPU.
+      // Linux + Embedded: GPU not uniformly available — default to CPU.
       return ::litert::lm::Backend::CPU;
 #endif
   }

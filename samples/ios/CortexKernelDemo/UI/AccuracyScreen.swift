@@ -88,17 +88,18 @@ final class AccuracyViewModel: ObservableObject, @unchecked Sendable {
             }
 
             let settings = LiteRtLmSettings(
-                modelPath:           path,
-                accelerator:         .cpu,
-                numThreads:          4,
-                enableVision:        false,
-                enableAudio:         false,
-                visionAccelerator:   .gpu,
-                audioAccelerator:    .cpu,
-                allowFallback:       true,
-                waitTimeoutSeconds:  120,
-                maxBatchSize:        1,
-                normalizeEmbeddings: true
+                modelPath:             path,
+                accelerator:           .cpu,
+                numThreads:            4,
+                enableVision:          false,
+                enableAudio:           false,
+                visionAccelerator:     .gpu,
+                audioAccelerator:      .cpu,
+                allowFallback:         true,
+                waitTimeoutSeconds:    120,
+                maxBatchSize:          1,
+                normalizeEmbeddings:   true,
+                historyOverflowPolicy: .stop
             )
             let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
 

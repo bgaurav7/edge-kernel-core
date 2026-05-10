@@ -6,7 +6,14 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		CK00000000000001 /* sample_image.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CK00000000000003 /* sample_image.jpg */; };
+		CK00000000000002 /* sample_audio.wav in Resources */ = {isa = PBXBuildFile; fileRef = CK00000000000004 /* sample_audio.wav */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
+		CK00000000000003 /* sample_image.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = sample_image.jpg; path = ../shared/datasets/fixtures/images/sample_image.jpg; sourceTree = SOURCE_ROOT; };
+		CK00000000000004 /* sample_audio.wav */ = {isa = PBXFileReference; lastKnownFileType = com.microsoft.waveform-audio; name = sample_audio.wav; path = ../shared/datasets/fixtures/audio/sample_audio.wav; sourceTree = SOURCE_ROOT; };
 		2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CortexKernelDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -34,6 +41,7 @@
 			children = (
 				2108BAF92F965CBF0000B78A /* CortexKernelDemo */,
 				2108BAF82F965CBF0000B78A /* Products */,
+				CK00000000000005 /* Fixtures */,
 			);
 			sourceTree = "<group>";
 		};
@@ -43,6 +51,15 @@
 				2108BAF72F965CBF0000B78A /* CortexKernelDemo.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		CK00000000000005 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				CK00000000000003 /* sample_image.jpg */,
+				CK00000000000004 /* sample_audio.wav */,
+			);
+			name = Fixtures;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -140,6 +157,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CK00000000000001 /* sample_image.jpg in Resources */,
+				CK00000000000002 /* sample_audio.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

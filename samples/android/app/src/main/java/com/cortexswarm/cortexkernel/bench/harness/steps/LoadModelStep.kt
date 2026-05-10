@@ -31,7 +31,17 @@ class LoadModelStep(private val app: Application) : FlowStep {
         val key  = EngineHolder.keyFor(path, backend)
 
         val t0 = System.currentTimeMillis()
-        EngineHolder.load(path, backend)
+        try {
+            EngineHolder.load(path, backend)
+        } catch (e: Throwable) {
+            return StepResult(
+                stepName   = "load_model",
+                stepType   = name,
+                durationMs = (System.currentTimeMillis() - t0).toDouble(),
+                passed     = false,
+                error      = "Backend '$backend' unavailable: ${e.message}"
+            )
+        }
         val durationMs = (System.currentTimeMillis() - t0).toDouble()
 
         ctx.data[ContextKeys.ENGINE_KEY]  = key

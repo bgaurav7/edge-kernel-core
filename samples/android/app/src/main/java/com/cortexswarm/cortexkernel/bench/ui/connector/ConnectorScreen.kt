@@ -22,6 +22,7 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
+import com.cortexswarm.cortexkernel.bench.harness.DeviceInfo
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
@@ -32,12 +33,16 @@ import java.util.concurrent.CountDownLatch
 
 @Composable
 fun ConnectorScreen(config: ResolvedConfig) {
-    val scope = rememberCoroutineScope()
+    val scope      = rememberCoroutineScope()
+    val app        = AppContextHolder.app
+    val isEmulator = remember { DeviceInfo.isEmulator }
 
     var prompt       by remember { mutableStateOf("") }
     var response     by remember { mutableStateOf("") }
     var streaming    by remember { mutableStateOf(true) }
     var isLoading    by remember { mutableStateOf(false) }
+    var hasImage     by remember { mutableStateOf(false) }
+    var hasAudio     by remember { mutableStateOf(false) }
     var ttftMs       by remember { mutableStateOf(-1.0) }
     var totalMs      by remember { mutableStateOf(-1.0) }
     var tokenCount   by remember { mutableStateOf(0) }
@@ -49,14 +54,20 @@ fun ConnectorScreen(config: ResolvedConfig) {
 
     val relativePath = config.model.takeIf { it != "default" }
         ?: "litertlm/gemma-4-E2B-it.litertlm"
-    val modelPath = ModelPathResolver.resolve(AppContextHolder.app, relativePath)
-    val engineKey = EngineHolder.keyFor(modelPath, config.backend)
+    val modelPath = ModelPathResolver.resolve(app, relativePath)
+
+    // Engine key changes when modalities change — triggers re-load
+    val engineKey = remember(modelPath, config.backend, hasImage, hasAudio) {
+        EngineHolder.keyForModalities(modelPath, config.backend, hasImage, hasAudio)
+    }
 
     LaunchedEffect(engineKey) {
         if (EngineHolder.get(engineKey) == null) {
             engineLoading = true
             engineStatus  = "Loading model…"
-            withContext(Dispatchers.IO) { EngineHolder.load(modelPath, config.backend) }
+            withContext(Dispatchers.IO) {
+                EngineHolder.loadWithModalities(modelPath, config.backend, hasImage, hasAudio)
+            }
             engineLoading = false
             engineStatus  = ""
             errorMessage  = null
@@ -94,7 +105,8 @@ fun ConnectorScreen(config: ResolvedConfig) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Streaming", style = MaterialTheme.typography.bodySmall)
-            Switch(checked = streaming, onCheckedChange = { streaming = it }, enabled = !isLoading && !engineLoading)
+            Switch(checked = streaming, onCheckedChange = { streaming = it },
+                   enabled = !isLoading && !engineLoading)
         }
 
         // Response area
@@ -118,8 +130,7 @@ fun ConnectorScreen(config: ResolvedConfig) {
         }
 
         errorMessage?.let { err ->
-            Text(err,
-                 style = MaterialTheme.typography.bodySmall,
+            Text(err, style = MaterialTheme.typography.bodySmall,
                  color = MaterialTheme.colorScheme.error)
         }
 
@@ -132,6 +143,42 @@ fun ConnectorScreen(config: ResolvedConfig) {
                 MetricChip("Total",  "${totalMs.toLong()}ms")
                 MetricChip("Tokens", "$tokenCount")
                 MetricChip("Tok/s",  "%.1f".format(tokensPerSec))
+            }
+        }
+
+        // Attachment toggles
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment     = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected  = hasImage,
+                onClick   = { hasImage = !hasImage },
+                label     = { Text("Image") },
+                enabled   = !isLoading && !isEmulator,
+                leadingIcon = {
+                    Text(if (hasImage) "📷" else "🖼️",
+                         style = MaterialTheme.typography.bodySmall)
+                }
+            )
+            FilterChip(
+                selected  = hasAudio,
+                onClick   = { hasAudio = !hasAudio },
+                label     = { Text("Audio") },
+                enabled   = !isLoading,
+                leadingIcon = {
+                    Text(if (hasAudio) "🎵" else "🔇",
+                         style = MaterialTheme.typography.bodySmall)
+                }
+            )
+            if (hasImage || hasAudio) {
+                val attached = buildList {
+                    if (hasImage) add("sample_image.jpg")
+                    if (hasAudio) add("sample_audio.wav")
+                }
+                Text(attached.joinToString(", "),
+                     style = MaterialTheme.typography.labelSmall,
+                     color = MaterialTheme.colorScheme.primary)
             }
         }
 
@@ -149,7 +196,7 @@ fun ConnectorScreen(config: ResolvedConfig) {
             onClick = {
                 val engine = EngineHolder.get(engineKey)
                 if (engine == null) {
-                    errorMessage = "Engine not loaded. Load the model in Model Lifecycle first."
+                    errorMessage = "Engine not loaded. Wait for model to finish loading."
                     return@Button
                 }
                 errorMessage  = null
@@ -159,8 +206,19 @@ fun ConnectorScreen(config: ResolvedConfig) {
                 tokenCount    = 0
                 tokensPerSec  = 0.0
 
-                val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
-                val userMsg  = ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap())
+                // Build parts: image → audio → text
+                val parts = mutableListOf<ContentPart>()
+                if (hasImage) {
+                    val bytes = app.assets.open("datasets/fixtures/images/sample_image.jpg").readBytes()
+                    parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
+                }
+                if (hasAudio) {
+                    val bytes = app.assets.open("datasets/fixtures/audio/sample_audio.wav").readBytes()
+                    parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+                }
+                parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt })
+
+                val userMsg = ChatMessage(ChatRole.USER, parts, emptyList(), emptyMap())
                 chatHistory.add(userMsg)
 
                 val maxT = config.maxTokens

@@ -4,6 +4,7 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmEnginePool.h"
+#include "LiteRtLmModelCapabilities.h"
 #include "LiteRtLmEngineLease.h"
 #include "absl/status/statusor.h"
 #include <memory>
@@ -36,6 +37,13 @@ class LiteRtLmEngine {
   // Hint: start loading in the background without waiting.
   void preload();
 
+  // Block until the engine is loaded, then atomically read and return
+  // {visionAvailable, audioAvailable} while the lease is still held.
+  // Safer than ensureLoaded() + separate visionAvailable() calls: reading the
+  // flags while the lease is held prevents a TOCTOU where a concurrent eviction
+  // could make the entry disappear between the load-complete and the query.
+  absl::StatusOr<std::pair<bool, bool>> ensureLoadedModalities();
+
   // Pool access for monitoring and testing.
   LiteRtLmEnginePool& pool();
 
@@ -53,14 +61,18 @@ class LiteRtLmEngine {
   // Before the engine loads, returns the configured intent (enableAudio).
   bool audioAvailable() const;
 
-  // Returns true if the vision probe actually executed during engine creation.
-  // False before the engine loads, and false for CPU-vision or text-only engines.
-  bool probeActuallyRan() const;
+  // Returns which modality executors were validated by a live probe during creation.
+  // Returns zeroed struct before the engine loads or for text-only engines.
+  ModalitiesProbed modalitiesProbed() const;
+
+  // Returns static model capabilities detected from the model file.
+  // Returns a zeroed struct before the engine loads.
+  ModelCapabilities modelCapabilities() const;
 
  private:
   EngineConfig config_;
+  std::shared_ptr<LiteRtLmEnginePool> pool_;  // constructed before key_: pool ctor runs arch check
   LiteRtLmEngineKey key_;
-  std::shared_ptr<LiteRtLmEnginePool> pool_;
 };
 #endif
 

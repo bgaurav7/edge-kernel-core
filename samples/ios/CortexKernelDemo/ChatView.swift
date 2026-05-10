@@ -60,6 +60,12 @@ struct ChatView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                if let notice = viewModel.truncationNotice {
+                    Text(notice)
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                }
+
                 // Thumbnail preview with dismiss button.
                 if let img = selectedImage {
                     ZStack(alignment: .topTrailing) {
@@ -155,6 +161,13 @@ struct ChatView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 6) {
+                        Text("Think")
+                            .font(.subheadline)
+                            .foregroundStyle(viewModel.thinkingEnabled ? Color.purple : .secondary)
+                        Toggle("Think", isOn: $viewModel.thinkingEnabled)
+                            .labelsHidden()
+                            .disabled(viewModel.busy)
+                        Divider().frame(height: 20)
                         Text("Tools")
                             .font(.subheadline)
                             .foregroundStyle(viewModel.toolsEnabled ? .primary : .secondary)
@@ -209,6 +222,8 @@ struct ChatView: View {
                         .padding(.leading, 4)
                 }
             }
+        case "thinking":
+            ThinkingBubble(text: line.text)
         case "tool_call":
             Text("→ Calling \(line.text)")
                 .font(.caption)
@@ -239,6 +254,44 @@ struct ChatView: View {
         } else {
             Text(raw)
         }
+    }
+}
+
+private struct ThinkingBubble: View {
+    let text: String
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "brain")
+                        .font(.caption2)
+                    Text("Thinking…")
+                        .font(.caption)
+                        .italic()
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption2)
+                }
+                .foregroundStyle(Color.purple.opacity(0.8))
+            }
+            .buttonStyle(.plain)
+
+            if expanded {
+                Text(text)
+                    .font(.caption)
+                    .italic()
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.purple.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 

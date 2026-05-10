@@ -44,7 +44,7 @@ struct ReportScreen: View {
         .sheet(isPresented: $showSettings) {
             settingsSheet
         }
-        .sheet(isPresented: $showShareSheet) {
+        .sheet(isPresented: $showShareSheet, onDismiss: { shareURL = nil }) {
             if let url = shareURL { ShareSheet(url: url) }
         }
         .confirmationDialog("Delete \(fileToDelete?.lastPathComponent ?? "")?",

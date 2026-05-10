@@ -1,0 +1,20 @@
+{
+  "flow": "edgemmeval_multiturn",
+  "tag": "auto",
+  "config": { "model": "litertlm/gemma-4-E2B-it.litertlm", "backend": "cpu" },
+  "steps": [
+    { "step": "lifecycle.load_model" },
+    { "step": "lifecycle.warm_up", "params": { "prompt": "Hi" } },
+    {
+      "step": "dataset.load_edgemmeval",
+      "params": { "source": "metadata", "modalities": ["multiturn"] }
+    },
+    {
+      "step": "connector.run_edgemm_sample",
+      "params": {},
+      "repeat_for_dataset": true
+    },
+    { "step": "dataset.score_edgemmeval" },
+    { "step": "lifecycle.unload_model" }
+  ]
+}

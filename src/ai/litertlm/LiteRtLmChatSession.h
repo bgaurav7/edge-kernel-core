@@ -6,6 +6,7 @@
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineLease.h"
 #include "LiteRtLmHistoryTracker.h"
+#include "LiteRtLmModelFamily.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
 #include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
@@ -65,6 +66,7 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
     int tool_choice_mode = -1;
     std::string forced_tool_name;
     bool constrained_decoding_enabled = false;
+    bool enable_thinking = false;
 
     bool matches(
         const com::cortexswarm::cortexkernel::core::ExecutionSettings& s) const {
@@ -73,7 +75,8 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
              tools_fingerprint == fingerprintTools(s.tools) &&
              tool_choice_mode == toolChoiceMode(s.tool_choice) &&
              forced_tool_name == forcedToolName(s.tool_choice) &&
-             constrained_decoding_enabled == s.constrained_decoding.has_value();
+             constrained_decoding_enabled == s.constrained_decoding.has_value() &&
+             enable_thinking == s.enable_thinking;
     }
 
     static std::size_t fingerprintTools(
@@ -93,7 +96,8 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
       const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings);
 
   ::litert::lm::SessionConfig buildSessionConfig(
-      const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) const;
+      const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
+      LiteRtLmModelFamily family) const;
 
   com::cortexswarm::cortexkernel::core::ChatMessage responseToAssistantMessage(
       const ::litert::lm::Message& response) const;
@@ -106,6 +110,7 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
 
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::optional<LiteRtLmEngineLease> lease_;
+  std::optional<LiteRtLmModelFamily> cached_family_;
   std::unique_ptr<::litert::lm::Conversation> conv_;
   // CoW snapshot of conv_ captured immediately after a tool-call response.
   // Restored if the subsequent SendMessage fails with a template error,

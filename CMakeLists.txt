@@ -60,7 +60,7 @@ cpmaddpackage(
 
 # Single source of truth (also GLUECODIUM_VERSION on native targets).
 set(CK_GLUECODIUM_VERSION "14.1.1")
-set(CK_CXX_STANDARD 17)
+set(CK_CXX_STANDARD 20)
 
 cpmaddpackage(
   NAME

@@ -22,7 +22,6 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
-import com.cortexswarm.cortexkernel.bench.harness.BackendProber
 import com.cortexswarm.cortexkernel.bench.harness.DeviceInfo
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
@@ -33,112 +32,207 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.CountDownLatch
 
 private data class BackendResult(
-    val backend: String,
-    val available: Boolean,
-    val ttftMs: Double = 0.0,
-    val totalMs: Double = 0.0,
-    val tokenCount: Int = 0,
-    val tokensPerSec: Double = 0.0,
-    val error: String? = null
+    val backend:        String,
+    val available:      Boolean,
+    val ttftMs:         Double  = 0.0,
+    val totalMs:        Double  = 0.0,
+    val tokenCount:     Int     = 0,
+    val tokensPerSec:   Double  = 0.0,
+    val actualBackend:  String  = "",
+    val backendTier:    String  = "",
+    val contextWindow:  String  = "",
+    val supportsVision: Boolean = false,
+    val supportsAudio:  Boolean = false,
+    // reflects what was actually sent
+    val hadImage:       Boolean = false,
+    val hadAudio:       Boolean = false,
+    val error:          String? = null
 )
 
 @Composable
 fun BackendScreen(config: ResolvedConfig) {
-    val scope = rememberCoroutineScope()
-    val app   = AppContextHolder.app
-
-    var prompt       by remember { mutableStateOf("Say hello in one sentence.") }
-    var isRunning    by remember { mutableStateOf(false) }
-    var status       by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var results      by remember { mutableStateOf<List<BackendResult>>(emptyList()) }
-    val deviceInfo   = remember { DeviceInfo.toMap() }
+    val scope      = rememberCoroutineScope()
+    val app        = AppContextHolder.app
+    var prompt     by remember { mutableStateOf("Say hello in one sentence.") }
+    var hasImage   by remember { mutableStateOf(false) }
+    var hasAudio   by remember { mutableStateOf(false) }
+    var isRunning  by remember { mutableStateOf(false) }
+    var status     by remember { mutableStateOf("") }
+    var results    by remember { mutableStateOf<List<BackendResult>>(emptyList()) }
+    val deviceInfo = remember { DeviceInfo.toMap() }
+    val isEmulator = remember { DeviceInfo.isEmulator }
 
     val relativePath = config.model.takeIf { it != "default" }
         ?: "litertlm/gemma-4-E2B-it.litertlm"
-    val modelPath    = ModelPathResolver.resolve(app, relativePath)
+    val modelPath = ModelPathResolver.resolve(app, relativePath)
+    val modelName = relativePath.substringAfterLast("/")
 
-    fun runBackend(backend: String, onResult: (BackendResult) -> Unit) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                withContext(Dispatchers.Main) { status = "Loading $backend engine…" }
-                val key = EngineHolder.keyFor(modelPath, backend)
-                val engine = try {
-                    EngineHolder.load(modelPath, backend)
-                } catch (e: Throwable) {
-                    onResult(BackendResult(backend, false, error = "Not supported: ${e.message}"))
-                    return@launch
-                }
-
-                withContext(Dispatchers.Main) { status = "Running inference on $backend…" }
-
-                val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
-                val messages = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
-                val exec     = ExecutionSettings(config.temperature, config.maxTokens, 1.0f, emptyList(), 1, emptyList())
-
-                var firstChunkNs = -1L
-                var tokenCount   = 0
-                var responseErr: String? = null
-                val latch = CountDownLatch(1)
-
-                val t0 = SystemClock.elapsedRealtimeNanos()
-                engine.runCompletionStreaming(messages, exec, object : StreamingListener {
-                    override fun onChunk(chunk: StreamChunk) {
-                        if (firstChunkNs < 0) firstChunkNs = SystemClock.elapsedRealtimeNanos() - t0
-                        tokenCount++
-                    }
-                    override fun onComplete(usage: TokenUsage?) { latch.countDown() }
-                    override fun onError(message: String) { responseErr = message; latch.countDown() }
-                })
-                latch.await()
-                val totalNs = SystemClock.elapsedRealtimeNanos() - t0
-
-                EngineHolder.unload(key)
-
-                if (responseErr != null) {
-                    onResult(BackendResult(backend, true, error = responseErr))
-                    return@launch
-                }
-
-                val totalMs      = totalNs / 1_000_000.0
-                val firstChunkMs = firstChunkNs / 1_000_000.0
-                val decodeMs     = totalMs - firstChunkMs
-                val tps          = if (decodeMs > 0) tokenCount * 1000.0 / decodeMs else 0.0
-                onResult(BackendResult(backend, true, firstChunkMs, totalMs, tokenCount, tps))
-            } catch (e: Throwable) {
-                onResult(BackendResult(backend, false, error = "Not supported: ${e.message}"))
-            }
+    suspend fun runBackend(backend: String): BackendResult {
+        withContext(Dispatchers.Main) { status = "Loading $backend engine…" }
+        val key    = EngineHolder.keyForModalities(modelPath, backend, hasImage, hasAudio)
+        val engine = try {
+            EngineHolder.loadWithModalities(modelPath, backend, hasImage, hasAudio)
+        } catch (e: Throwable) {
+            return BackendResult(backend, available = false, error = e.message)
         }
+
+        val attrs          = withContext(Dispatchers.IO) {
+            runCatching { engine.fetchModelInfo().attributes }.getOrDefault(emptyMap())
+        }
+        val actualBackend  = attrs["accelerator"] ?: backend
+        val backendTier    = attrs["backendTier"]  ?: ""
+        val contextWindow  = attrs["contextWindowTokens"] ?: ""
+        val supportsVision = attrs["supports_vision"] == "true"
+        val supportsAudio  = attrs["supports_audio"]  == "true"
+
+        withContext(Dispatchers.Main) { status = "Running inference on $backend…" }
+
+        // Build message parts: image → audio → text (order matters for some models)
+        val parts = mutableListOf<ContentPart>()
+        if (hasImage) {
+            val bytes = withContext(Dispatchers.IO) {
+                app.assets.open("datasets/fixtures/images/sample_image.jpg").readBytes()
+            }
+            parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
+        }
+        if (hasAudio) {
+            val bytes = withContext(Dispatchers.IO) {
+                app.assets.open("datasets/fixtures/audio/sample_audio.wav").readBytes()
+            }
+            parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+        }
+        parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt })
+
+        val messages = listOf(ChatMessage(ChatRole.USER, parts, emptyList(), emptyMap()))
+        val exec     = ExecutionSettings(config.temperature, config.maxTokens, 1.0f, emptyList(), 1, emptyList())
+
+        var firstChunkNs = -1L
+        var tokenCount   = 0
+        var responseErr: String? = null
+        val latch = CountDownLatch(1)
+
+        val t0 = SystemClock.elapsedRealtimeNanos()
+        engine.runCompletionStreaming(messages, exec, object : StreamingListener {
+            override fun onChunk(chunk: StreamChunk) {
+                if (firstChunkNs < 0) firstChunkNs = SystemClock.elapsedRealtimeNanos() - t0
+                tokenCount++
+            }
+            override fun onComplete(usage: TokenUsage?) { latch.countDown() }
+            override fun onError(message: String)       { responseErr = message; latch.countDown() }
+        })
+        latch.await()
+        val totalNs = SystemClock.elapsedRealtimeNanos() - t0
+        EngineHolder.unload(key)
+
+        if (responseErr != null) {
+            return BackendResult(backend, available = true, error = responseErr,
+                actualBackend = actualBackend, backendTier = backendTier,
+                contextWindow = contextWindow, supportsVision = supportsVision,
+                supportsAudio = supportsAudio, hadImage = hasImage, hadAudio = hasAudio)
+        }
+
+        val totalMs      = totalNs / 1_000_000.0
+        val firstChunkMs = firstChunkNs / 1_000_000.0
+        val decodeMs     = totalMs - firstChunkMs
+        val tps          = if (decodeMs > 0) tokenCount * 1000.0 / decodeMs else 0.0
+        return BackendResult(
+            backend        = backend,
+            available      = true,
+            ttftMs         = firstChunkMs,
+            totalMs        = totalMs,
+            tokenCount     = tokenCount,
+            tokensPerSec   = tps,
+            actualBackend  = actualBackend,
+            backendTier    = backendTier,
+            contextWindow  = contextWindow,
+            supportsVision = supportsVision,
+            supportsAudio  = supportsAudio,
+            hadImage       = hasImage,
+            hadAudio       = hasAudio
+        )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Device: ${deviceInfo["model"] ?: "unknown"}",
-             style = MaterialTheme.typography.bodySmall,
-             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("SoC: ${deviceInfo["soc_model"] ?: "unknown"}",
-             style = MaterialTheme.typography.bodySmall,
-             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // ── Device info ──────────────────────────────────────────────────────
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${deviceInfo["manufacturer"] ?: ""} ${deviceInfo["model"] ?: "unknown"}",
+                 style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("SoC: ${deviceInfo["soc_model"] ?: "unknown"}  |  ABI: ${deviceInfo["cpu_abi"] ?: "unknown"}",
+                 style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("OS: ${deviceInfo["os_version"] ?: "unknown"}",
+                 style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Model: $modelName",
+                 style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         HorizontalDivider()
 
+        if (isEmulator) {
+            Text("Emulator detected — Image attachment disabled (vision uses GPU, crashes on goldfish/ranchu).",
+                 style = MaterialTheme.typography.bodySmall,
+                 color = MaterialTheme.colorScheme.error)
+        }
+
+        // ── Prompt + attachments ─────────────────────────────────────────────
         OutlinedTextField(
             value         = prompt,
             onValueChange = { prompt = it },
-            label         = { Text("Inference Prompt") },
+            label         = { Text("Prompt") },
             modifier      = Modifier.fillMaxWidth(),
             minLines      = 2,
-            maxLines      = 4,
+            maxLines      = 5,
             enabled       = !isRunning
         )
 
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment     = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected  = hasImage,
+                onClick   = { hasImage = !hasImage },
+                label     = { Text("Image") },
+                enabled   = !isRunning && !isEmulator,
+                leadingIcon = {
+                    Text(if (hasImage) "📷" else "🖼️",
+                         style = MaterialTheme.typography.bodySmall)
+                }
+            )
+            FilterChip(
+                selected  = hasAudio,
+                onClick   = { hasAudio = !hasAudio },
+                label     = { Text("Audio") },
+                enabled   = !isRunning,
+                leadingIcon = {
+                    Text(if (hasAudio) "🎵" else "🔇",
+                         style = MaterialTheme.typography.bodySmall)
+                }
+            )
+            if (hasImage || hasAudio) {
+                val attached = buildList {
+                    if (hasImage) add("sample_image.jpg")
+                    if (hasAudio) add("sample_audio.wav")
+                }
+                Text(attached.joinToString(", "),
+                     style = MaterialTheme.typography.labelSmall,
+                     color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        // ── Status ────────────────────────────────────────────────────────────
         if (status.isNotEmpty()) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (isRunning) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -147,53 +241,52 @@ fun BackendScreen(config: ResolvedConfig) {
             }
         }
 
-        errorMessage?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall,
-                 color = MaterialTheme.colorScheme.error)
-        }
-
+        // ── Results ───────────────────────────────────────────────────────────
         if (results.isNotEmpty()) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
                     .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                    .padding(12.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 results.forEach { r -> BackendResultCard(r) }
             }
         } else {
             Box(
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
                     .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
                     .padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Tap a button to test a backend",
+                Text("Tap a button to run inference",
                      style = MaterialTheme.typography.bodySmall,
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
+        // ── Backend buttons ───────────────────────────────────────────────────
         val backends = listOf("cpu", "gpu", "npu", "auto")
+        // GPU/NPU/AUTO crash on emulator even for text; image additionally requires GPU.
+        val safeOnEmulator = setOf("cpu")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             backends.forEach { backend ->
+                val allowed = !isEmulator || backend in safeOnEmulator
                 Button(
                     onClick = {
-                        isRunning    = true
-                        errorMessage = null
-                        status       = ""
-                        runBackend(backend) { result ->
-                            scope.launch(Dispatchers.Main) {
-                                results = results.filter { it.backend != backend } + result
+                        isRunning = true
+                        scope.launch(Dispatchers.IO) {
+                            val result = try { runBackend(backend) }
+                            catch (e: Throwable) { BackendResult(backend, false, error = e.message) }
+                            withContext(Dispatchers.Main) {
+                                results   = results.filter { it.backend != backend } + result
                                 isRunning = false
-                                status = ""
+                                status    = ""
                             }
                         }
                     },
-                    enabled  = !isRunning,
+                    enabled  = !isRunning && allowed,
                     modifier = Modifier.weight(1f)
                 ) { Text(backend.uppercase()) }
             }
@@ -201,25 +294,18 @@ fun BackendScreen(config: ResolvedConfig) {
 
         Button(
             onClick = {
-                isRunning    = true
-                errorMessage = null
-                results      = emptyList()
-                status       = ""
-                val backendsToTest = backends
-                var remaining = backendsToTest.size
-                val collected = mutableListOf<BackendResult>()
-                backendsToTest.forEach { backend ->
-                    runBackend(backend) { result ->
-                        scope.launch(Dispatchers.Main) {
-                            collected.add(result)
-                            remaining--
-                            if (remaining == 0) {
-                                results   = collected.sortedBy { it.backend }
-                                isRunning = false
-                                status    = ""
-                            }
-                        }
+                isRunning = true
+                results   = emptyList()
+                val compareBackends = if (isEmulator) listOf("cpu") else backends
+                scope.launch(Dispatchers.IO) {
+                    val collected = mutableListOf<BackendResult>()
+                    for (backend in compareBackends) {
+                        val result = try { runBackend(backend) }
+                        catch (e: Throwable) { BackendResult(backend, false, error = e.message) }
+                        collected.add(result)
+                        withContext(Dispatchers.Main) { results = collected.toList() }
                     }
+                    withContext(Dispatchers.Main) { isRunning = false; status = "" }
                 }
             },
             enabled  = !isRunning,
@@ -230,10 +316,9 @@ fun BackendScreen(config: ResolvedConfig) {
 
 @Composable
 private fun BackendResultCard(result: BackendResult) {
-    val borderColor = when {
-        !result.available || result.error != null -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.primary
-    }
+    val ok          = result.available && result.error == null
+    val borderColor = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -241,10 +326,30 @@ private fun BackendResultCard(result: BackendResult) {
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(result.backend.uppercase(),
-             style      = MaterialTheme.typography.labelMedium,
-             fontWeight = FontWeight.Bold,
-             color      = borderColor)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(result.backend.uppercase(),
+                 style = MaterialTheme.typography.labelMedium,
+                 fontWeight = FontWeight.Bold,
+                 color = borderColor)
+            if (ok && result.actualBackend.isNotEmpty()) {
+                val tierLabel = when (result.backendTier) {
+                    "cpu_fallback" -> " ⚠ fallback"
+                    "text_only"    -> " ⚠ text-only"
+                    else           -> ""
+                }
+                Text("→ ${result.actualBackend.uppercase()}$tierLabel",
+                     style = MaterialTheme.typography.labelSmall,
+                     color = if (result.backendTier == "requested" || result.backendTier.isEmpty())
+                                 MaterialTheme.colorScheme.onSurfaceVariant
+                             else
+                                 MaterialTheme.colorScheme.error)
+            }
+        }
+
         if (!result.available) {
             Text("Not available", style = MaterialTheme.typography.bodySmall,
                  color = MaterialTheme.colorScheme.error)
@@ -257,6 +362,19 @@ private fun BackendResultCard(result: BackendResult) {
                 MetricCell("Total",  "${result.totalMs.toLong()}ms")
                 MetricCell("Tokens", "${result.tokenCount}")
                 MetricCell("Tok/s",  "%.1f".format(result.tokensPerSec))
+            }
+            val tags = buildList {
+                if (result.contextWindow.isNotEmpty() && result.contextWindow != "unknown")
+                    add("CTX ${result.contextWindow}")
+                if (result.hadImage)       add("📷 image")
+                if (result.hadAudio)       add("🎵 audio")
+                if (result.supportsVision && !result.hadImage) add("Vision ✓")
+                if (result.supportsAudio  && !result.hadAudio) add("Audio ✓")
+            }
+            if (tags.isNotEmpty()) {
+                Text(tags.joinToString("  ·  "),
+                     style = MaterialTheme.typography.labelSmall,
+                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

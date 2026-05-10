@@ -31,4 +31,9 @@ enum ContextKeys {
     static let backendMetrics         = "backend_metrics"
     // Dynamic key helper: "bench_metrics_<backend>" — used by AccumulateMetricsStep
     static func benchMetricsKey(backend: String) -> String { "bench_metrics_\(backend)" }
+    // EdgeMMEval
+    static let edgemmDataset          = "edgemm_dataset"
+    static let edgemmResults          = "edgemm_results"
+    static let edgemmCurrentIdx       = "edgemm_current_idx"
+    static let edgemmModalityStats    = "edgemm_modality_stats"
 }

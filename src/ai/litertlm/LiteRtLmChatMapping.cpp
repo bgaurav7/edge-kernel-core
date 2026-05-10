@@ -38,6 +38,58 @@ using com::cortexswarm::cortexkernel::core::ToolResult;
 
 using ::litert::lm::Message;
 
+// Replace invalid UTF-8 byte sequences with the Unicode replacement character
+// U+FFFD (0xEF 0xBF 0xBD). nlohmann::json throws type_error.316 at
+// serialization time on any non-UTF-8 byte, so sanitize text parts first.
+static std::string sanitizeUtf8(const std::string& input) {
+  static const char kRepl[] = "\xEF\xBF\xBD";  // U+FFFD
+  std::string out;
+  out.reserve(input.size());
+  const auto* p   = reinterpret_cast<const unsigned char*>(input.data());
+  const auto* end = p + input.size();
+  while (p < end) {
+    unsigned char b = *p;
+    int seqLen = 0;
+    uint32_t cp = 0;
+    if (b < 0x80) {
+      out.push_back(static_cast<char>(b));
+      ++p;
+      continue;
+    } else if (b < 0xC2) {
+      // Continuation byte or overlong 2-byte lead (0xC0/0xC1) — invalid start
+      out.append(kRepl);
+      ++p;
+      continue;
+    } else if (b < 0xE0) {
+      seqLen = 2; cp = b & 0x1F;
+    } else if (b < 0xF0) {
+      seqLen = 3; cp = b & 0x0F;
+    } else if (b < 0xF5) {
+      seqLen = 4; cp = b & 0x07;
+    } else {
+      out.append(kRepl); ++p; continue;
+    }
+    if (p + seqLen > end) { out.append(kRepl); ++p; continue; }
+    bool valid = true;
+    for (int i = 1; i < seqLen; ++i) {
+      unsigned char cb = p[i];
+      if ((cb & 0xC0) != 0x80) { valid = false; break; }
+      cp = (cp << 6) | (cb & 0x3F);
+    }
+    if (!valid) { out.append(kRepl); ++p; continue; }
+    // Reject overlong encodings and surrogate halves
+    if ((seqLen == 2 && cp < 0x80)   ||
+        (seqLen == 3 && cp < 0x800)  ||
+        (seqLen == 4 && cp < 0x10000)||
+        (cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF) {
+      out.append(kRepl); ++p; continue;
+    }
+    for (int i = 0; i < seqLen; ++i) out.push_back(static_cast<char>(p[i]));
+    p += seqLen;
+  }
+  return out;
+}
+
 // Gemma models encode quote characters in tool-call JSON as the special token
 // <|"|>.  Strip all occurrences so callers receive plain string values.
 std::string StripSpecialTokens(std::string_view S) {
@@ -244,7 +296,7 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
       if (Tr.is_error) {
         ResponseJson["is_error"] = true;
       }
-      return nlohmann::ordered_json{{"name", Tr.name}, {"response", std::move(ResponseJson)}};
+      return nlohmann::ordered_json{{"type", "tool_response"}, {"name", Tr.name}, {"response", std::move(ResponseJson)}};
     };
 
     nlohmann::ordered_json ContentArray = nlohmann::ordered_json::array();
@@ -277,7 +329,7 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
       case ContentPartType::TEXT:
         if (Part.text.has_value() && !Part.text->empty()) {
           ContentArray.push_back(
-              nlohmann::ordered_json{{"type", "text"}, {"text", *Part.text}});
+              nlohmann::ordered_json{{"type", "text"}, {"text", sanitizeUtf8(*Part.text)}});
         }
         break;
       case ContentPartType::IMAGE: {
@@ -295,22 +347,24 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
         break;
       }
       case ContentPartType::BINARY:
-        // Legacy: audio routed via BINARY+mime before AUDIO type existed.
-        if (Part.binary_mime_type.has_value() &&
-            Part.binary_mime_type->find("audio") != std::string::npos &&
-            Part.binary_bytes.has_value()) {
-          std::vector<uint8_t> Bytes;
-          Bytes.reserve(Part.binary_bytes->size());
-          for (int8_t Byte : *Part.binary_bytes) {
-            Bytes.push_back(static_cast<uint8_t>(Byte));
-          }
-          ContentArray.push_back(nlohmann::ordered_json{
-              {"type", "audio"}, {"blob", base64Encode(Bytes)}});
-        }
         break;
     }
   }
   return Message{{"role", Role}, {"content", ContentArray}};
+}
+
+std::string extractTextContent(const Message& content) {
+  if (content.is_string()) return content.get<std::string>();
+  if (content.is_array()) {
+    std::string result;
+    for (const auto& part : content) {
+      if (part.value("type", "") == "text") {
+        result += part.value("text", "");
+      }
+    }
+    return result;
+  }
+  return {};
 }
 
 InferenceResult MessageToInferenceResult(const Message& Json) {
@@ -325,14 +379,18 @@ InferenceResult MessageToInferenceResult(const Message& Json) {
     return Result;
   }
   if (Json.contains("content")) {
-    const auto& Content = Json["content"];
-    if (Content.is_string()) {
-      Result.text = Content.get<std::string>();
-    } else if (Content.is_array()) {
-      for (const auto& Part : Content) {
-        if (Part.value("type", "") == "text") {
-          Result.text += Part.value("text", "");
-        }
+    Result.text = extractTextContent(Json["content"]);
+  }
+  // Extract thinking content from the channel set up by recreateConversation.
+  // Present when thinking mode was enabled and the model emitted <think> tokens;
+  // the LiteRT-LM channel mechanism moved them out of "content" into this field.
+  if (Json.contains("channels")) {
+    const auto& channels = Json["channels"];
+    if (channels.is_object() && channels.contains("thought") &&
+        channels["thought"].is_string()) {
+      const std::string thinking = channels["thought"].get<std::string>();
+      if (!thinking.empty()) {
+        Result.metadata["thinking"] = thinking;
       }
     }
   }

@@ -15,6 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
 import com.cortexswarm.com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
@@ -31,7 +32,9 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolResult
-import com.cortexswarm.cortexkernel.bench.ui.home.SampleModelPaths
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private const val TAG = "ToolsDemo"
 
@@ -43,8 +46,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val connectorRef = AtomicReference<LiteRtLmChatCompletion?>(null)
     private val modelPathRef = AtomicReference<String?>(null)
 
+    private val _selectedModelRel = MutableStateFlow(
+        ModelPathResolver.listModels(getApplication()).first()
+    )
+    val selectedModelRel: StateFlow<String> = _selectedModelRel
+
     private val _toolsEnabled = MutableLiveData(true)
     val toolsEnabled: LiveData<Boolean> = _toolsEnabled
+
+    private val _thinkingEnabled = MutableLiveData(false)
+    val thinkingEnabled: LiveData<Boolean> = _thinkingEnabled
 
     private val weatherTool = ToolDefinition(
         "get_weather",
@@ -77,13 +88,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _streamingText = MutableLiveData<String?>(null)
     val streamingText: LiveData<String?> = _streamingText
 
+    private val _truncationNotice = MutableLiveData<String?>(null)
+    val truncationNotice: LiveData<String?> = _truncationNotice
+
     fun modelAbsolutePath(): String =
-        File(getApplication<Application>().filesDir, SampleModelPaths.LITERTLM_RELATIVE)
-            .absolutePath
+        File(getApplication<Application>().filesDir, _selectedModelRel.value).absolutePath
+
+    fun setModel(rel: String) {
+        if (_selectedModelRel.value == rel) return
+        _selectedModelRel.value = rel
+        connectorRef.set(null)
+        modelPathRef.set(null)
+        refreshModelStatus()
+    }
 
     fun setToolsEnabled(enabled: Boolean) {
         if (_toolsEnabled.value == enabled) return
         _toolsEnabled.value = enabled
+    }
+
+    fun setThinkingEnabled(enabled: Boolean) {
+        if (_thinkingEnabled.value == enabled) return
+        _thinkingEnabled.value = enabled
     }
 
     fun refreshModelStatus() {
@@ -131,6 +157,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (!File(modelPath).isFile) { refreshModelStatus(); return }
 
         _isBusy.value = true
+        _truncationNotice.value = null
         _status.value = "Running on-device inference…"
 
         // Store text-only placeholder in history for image messages — same pattern as audio.
@@ -159,6 +186,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val connector = connectorForPath(modelPath)
                 val tools = if (_toolsEnabled.value == true) listOf(weatherTool) else emptyList()
                 val exec = ExecutionSettings(0.2f, 512, 0.95f, emptyList(), 1, tools)
+                exec.enableThinking = _thinkingEnabled.value == true
 
                 var iterations = 0
                 val maxIterations = 5
@@ -182,8 +210,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.ifEmpty { "(empty response)" }
+                        val thinkingContent = result.metadata["thinking"]
+                        if (!thinkingContent.isNullOrEmpty()) {
+                            displayLines.add(ChatLine("thinking", thinkingContent))
+                        }
                         displayLines.add(ChatLine("assistant", answer, iterMetrics))
                         chatHistory.add(makeTextMsg(ChatRole.ASSISTANT, answer))
+                        if (result.metadata["truncated"] == "true") {
+                            val dropped = result.metadata["droppedTurns"] ?: "?"
+                            _truncationNotice.postValue("Context trimmed: $dropped older turn(s) removed to fit model window.")
+                        }
                         done = true
                     } else {
                         val emptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
@@ -326,6 +362,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         settings.visionAccelerator = LiteRtLmAccelerator.GPU
         settings.allowFallback = true
         settings.waitTimeoutSeconds = 120
+        settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
         val created = LiteRtLmChatCompletion(modelPath, settings)
         modelPathRef.set(modelPath)
         connectorRef.set(created)
@@ -359,6 +396,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         when (line.tag) {
             "user" -> "You: ${line.text}"
             "assistant" -> "Assistant: ${line.text}"
+            "thinking" -> "<think> ${line.text} </think>"
             "tool_call" -> "→ Calling ${line.text}"
             "tool_result" -> "← Result: ${line.text}"
             else -> "Error: ${line.text}"

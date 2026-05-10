@@ -262,13 +262,16 @@ TEST_SUITE("LiteRtLmEnginePool") {
 
     pool.preloadEngine(key, cpuConfig("model_a"));
 
-    // Busy-wait for at most 2 s until state is IDLE.
+    // Busy-wait for at most 2 s until loading thread has finished.
+    // Post-Fix-6: background thread transitions LOADING → LOAD_COMPLETING (not IDLE)
+    // to prevent the LRU eviction race between lock release and set_value().
+    // IDLE is reached only after the first lease is released.
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
     while (pool.engineState(key) == ck::LiteRtLmEngineState::LOADING &&
            std::chrono::steady_clock::now() < deadline) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::IDLE);
+    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOAD_COMPLETING);
 
     // Subsequent acquire should not create another engine.
     auto lease = pool.acquireEngine(key, cpuConfig("model_a"));

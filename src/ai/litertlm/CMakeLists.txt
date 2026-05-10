@@ -15,7 +15,7 @@ endif()
 set(LITERT_THIRD_PARTY_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../third_party")
 
 if(CK_WITH_LITERTLM)
-  set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.10.2")
+  set(LITERT_LM_DIR "${LITERT_THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-0.11.0")
   if(NOT EXISTS "${LITERT_LM_DIR}/WORKSPACE")
     message(FATAL_ERROR
             "LiteRT-LM source not found at ${LITERT_LM_DIR}. Run: make setup-deps")
@@ -71,6 +71,28 @@ if(CK_LITERTLM_MACOS_METAL_GPU)
   endif()
 endif()
 
+# iOS Metal GPU: same physical option as macOS but gated on iOS platform.
+# NOTE: As of LiteRT-LM 0.11.0, the iOS prebuilt libLiteRtMetalAccelerator.dylib
+# ships with the correct arm64 architecture and is usable by third-party apps.
+option(CK_LITERTLM_IOS_METAL_GPU
+       "Enable iOS LiteRT-LM GPU acceleration via Metal (requires correct prebuilt)" OFF)
+
+if(CK_LITERTLM_IOS_METAL_GPU)
+  if(NOT CK_WITH_LITERTLM)
+    message(FATAL_ERROR
+            "CK_LITERTLM_IOS_METAL_GPU=ON requires CK_WITH_LITERTLM=ON.")
+  endif()
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    message(FATAL_ERROR
+            "CK_LITERTLM_IOS_METAL_GPU=ON is supported only on iOS builds.")
+  endif()
+  if(NOT CK_LITERTLM_PLATFORM STREQUAL "IOS_DEVICE" AND
+     NOT CK_LITERTLM_PLATFORM STREQUAL "IOS_SIM")
+    message(FATAL_ERROR
+            "CK_LITERTLM_IOS_METAL_GPU=ON requires CK_LITERTLM_PLATFORM=IOS_DEVICE or IOS_SIM.")
+  endif()
+endif()
+
 set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbeddingSession.cpp LiteRtLmEmbedding.cpp
                    LiteRtLmFactories.cpp LiteRtLmHistoryTracker.cpp
                    LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp)
@@ -79,11 +101,19 @@ if(CK_WITH_LITERTLM)
        LiteRtLmEngine.cpp
        LiteRtLmEngineLease.cpp
        LiteRtLmEnginePool.cpp
+       LiteRtLmGpuHealthState.cpp
+       LiteRtLmBackendResolver.cpp
        LiteRtLmChatMapping.cpp
        LiteRtLmMultimodalMapping.cpp
        LiteRtLmConstraintMapping.cpp
        LiteRtLmStreamingContext.cpp
-       LiteRtLmChatSession.cpp)
+       LiteRtLmChatSession.cpp
+       LiteRtLmTokenEstimator.cpp
+       LiteRtLmHistoryTruncator.cpp
+       LiteRtLmModelFamily.cpp
+       LiteRtLmModelDefaults.cpp
+       LiteRtLmResponsePostProcessor.cpp)
+
 endif()
 
 if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
@@ -129,6 +159,9 @@ if(CK_WITH_LITERTLM)
   add_dependencies(CortexKernelAiLiteRtLm litert_lm)
   target_link_libraries(CortexKernelAiLiteRtLm PRIVATE litert_lm)
   target_compile_definitions(CortexKernelAiLiteRtLm PRIVATE CK_WITH_LITERTLM=1)
+  if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
+    target_compile_definitions(CortexKernelAiLiteRtLm PRIVATE CK_LITERTLM_SHARED=1)
+  endif()
 endif()
 
 if(CK_LITERTLM_MACOS_METAL_GPU)
@@ -142,6 +175,19 @@ if(CK_LITERTLM_MACOS_METAL_GPU)
                                                     ${FOUNDATION_FRAMEWORK})
   target_compile_definitions(CortexKernelAiLiteRtLm
                              PRIVATE CK_LITERTLM_MACOS_METAL_GPU=1)
+endif()
+
+if(CK_LITERTLM_IOS_METAL_GPU)
+  find_library(METAL_FRAMEWORK Metal)
+  find_library(FOUNDATION_FRAMEWORK Foundation)
+  if(NOT METAL_FRAMEWORK OR NOT FOUNDATION_FRAMEWORK)
+    message(FATAL_ERROR
+            "CK_LITERTLM_IOS_METAL_GPU=ON requires Metal and Foundation frameworks.")
+  endif()
+  target_link_libraries(CortexKernelAiLiteRtLm PRIVATE ${METAL_FRAMEWORK}
+                                                    ${FOUNDATION_FRAMEWORK})
+  target_compile_definitions(CortexKernelAiLiteRtLm
+                             PRIVATE CK_LITERTLM_IOS_METAL_GPU=1)
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")

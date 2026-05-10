@@ -2,6 +2,15 @@
 
 package com.cortexswarm.cortexkernel.ai.litertlm
 
+enum LiteRtLmHistoryOverflowPolicy {
+    // Return structured error when KV cache budget is exceeded; caller manages history.
+    STOP,
+    // Drop oldest non-system turns until history fits budget; metadata["truncated"]="true" set.
+    TRUNCATE_MIDDLE,
+    // Like TRUNCATE_MIDDLE but applied proactively on every call for predictable memory depth.
+    ROLLING_WINDOW
+}
+
 enum LiteRtLmAccelerator {
     CPU,
     GPU,
@@ -14,6 +23,46 @@ enum LiteRtLmToolResultFormat {
     GEMMA,
     GEMMA3,
     QWEN
+}
+
+// Identifies the model family for behavior-specific defaults (sampler params,
+// thinking mode, constrained-decoding format). AUTO triggers runtime detection
+// from the model filename. Set explicitly to skip detection or to override it.
+enum LiteRtLmModelFamily {
+    // Detect from model filename. Recommended for most callers.
+    AUTO,
+    // Gemma 2 (GenericDataProcessor)
+    GEMMA2,
+    // Gemma 3 / Gemma 3n (Gemma3DataProcessor)
+    GEMMA3,
+    // Gemma 4 (Gemma4DataProcessor — MTP drafter, thinking capable)
+    GEMMA4,
+    // Qwen 2 (GenericDataProcessor)
+    QWEN2,
+    // Qwen 2.5 (GenericDataProcessor)
+    QWEN2_5,
+    // Qwen 3 (Qwen3DataProcessor — thinking capable via enable_thinking Jinja var)
+    QWEN3,
+    // Phi-3 (GenericDataProcessor)
+    PHI3,
+    // Phi-3.5 (GenericDataProcessor)
+    PHI3_5,
+    // Phi-4 (GenericDataProcessor)
+    PHI4,
+    // Llama 3.x (GenericDataProcessor)
+    LLAMA3,
+    // SmolLM 2 (GenericDataProcessor)
+    SMOLLM2,
+    // SmolLM 3 (GenericDataProcessor — thinking capable)
+    SMOLLM3,
+    // Mistral 7B (GenericDataProcessor)
+    MISTRAL,
+    // DeepSeek-R1 / R1-Distill (GenericDataProcessor — thinking capable)
+    DEEPSEEK_R1,
+    // Falcon 3 (GenericDataProcessor)
+    FALCON3,
+    // Unknown or unsupported model — uses GenericDataProcessor
+    GENERIC
 }
 
 struct LiteRtLmSettings {
@@ -48,4 +97,21 @@ struct LiteRtLmSettings {
     // on known-good devices. Defaults to false on iOS (Metal prebuilt packaging
     // issue causes probe to always fail).
     probeMultimodalOnInit: Boolean = true
+    // KV cache overflow policy — applied before every runCompletion call.
+    // Prevents SIGSEGV from exceeding the compiled KV cache window.
+    // Default STOP: return structured error; caller manages history length.
+    historyOverflowPolicy: LiteRtLmHistoryOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+    // Maximum safe prefill tokens. 0 = auto (compiledKvWindow - decodeReserve = 432).
+    // Override when using a re-exported model with a larger cache_length.
+    maxHistoryTokens: Int = 0
+    // Enable MTP speculative decoding when the model contains a drafter sub-model.
+    // Requires a Gemma 4 model downloaded after 2026-05-05.
+    // Delivers >2x decode throughput on GPU; smaller gain on CPU.
+    // Set false to disable for benchmarking or regression isolation.
+    enableSpeculativeDecoding: Boolean = true
+    // Override automatic model-family detection. AUTO (default) detects from the
+    // model filename. Set explicitly when the filename is non-standard or when you
+    // need guaranteed behaviour (e.g. QWEN3 to ensure thinking-mode channels are
+    // configured correctly regardless of filename).
+    modelFamily: LiteRtLmModelFamily = LiteRtLmModelFamily.AUTO
 }

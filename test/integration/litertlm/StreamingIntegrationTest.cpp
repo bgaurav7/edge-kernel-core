@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 #include "testutil/FakeStreamingListener.h"
 #include "testutil/ModelGuard.h"
+#include "testutil/ConnectorTestFixture.h"
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -85,7 +86,7 @@ TEST_CASE("Streaming — on_chunk fires at least once") {
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
+  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
 
   StreamResult r;
   cc->run_completion_streaming(
@@ -109,7 +110,7 @@ TEST_CASE("Streaming — on_complete fires exactly once, on_error zero times") {
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
+  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
 
   StreamResult r;
   cc->run_completion_streaming(
@@ -131,7 +132,7 @@ TEST_CASE("Streaming — accumulated text matches blocking result") {
   lime_ai::LiteRtLmSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-4-E2B-it", settings);
+  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
 
   lime_core::ExecutionSettings exec;
   exec.max_tokens = 64;

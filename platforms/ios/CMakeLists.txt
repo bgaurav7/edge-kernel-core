@@ -10,7 +10,16 @@ set(CK_XCFRAMEWORK_DEV_BUILD_DIR
     "${CK_XCFRAMEWORK_ROOT_DIR}/build/xcframework/device")
 set(CK_XCFRAMEWORK_OUT_DIR "${CMAKE_CURRENT_LIST_DIR}/XCFrameworks")
 set(CK_LITERTLM_SRC_DIR
-    "${CK_XCFRAMEWORK_ROOT_DIR}/third_party/litert_lm/LiteRT-LM-0.10.2")
+    "${CK_XCFRAMEWORK_ROOT_DIR}/third_party/litert_lm/LiteRT-LM-0.11.0")
+set(CK_LITERTLM_PREBUILT_IOS_DIR "${CK_LITERTLM_SRC_DIR}/prebuilt/ios_arm64")
+set(CK_LITERTLM_PREBUILT_SIM_DIR "${CK_LITERTLM_SRC_DIR}/prebuilt/ios_sim_arm64")
+
+# Enable Metal GPU delegate build for iOS. Requires LiteRT-LM Bazel build with
+# GPU support and produces libLiteRtMetalAccelerator.dylib for device + sim.
+# The resulting dylib must be embedded in the app as a framework so the runtime
+# auto_registration.cc can dlopen it from the bundle path at startup.
+option(CK_LITERTLM_IOS_METAL_GPU
+       "Build Metal GPU delegate for iOS via Bazel and stage into prebuilt dirs" OFF)
 
 add_custom_target(
   build_litertlm
@@ -19,6 +28,15 @@ add_custom_target(
   COMMAND bazel build --compilation_mode=opt --strip=always --config=ios_arm64
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
   WORKING_DIRECTORY "${CK_LITERTLM_SRC_DIR}")
+
+if(CK_LITERTLM_IOS_METAL_GPU)
+  message(STATUS
+    "CK_LITERTLM_IOS_METAL_GPU=ON — NOTE: as of LiteRT-LM 0.10.2 the iOS "
+    "prebuilt libLiteRtMetalAccelerator.dylib is packaged as a macOS x86_64 "
+    "binary (wrong arch). GPU acceleration via Metal is not yet available for "
+    "third-party iOS apps. This option enables the cmake infrastructure for "
+    "when a correct prebuilt becomes available.")
+endif()
 
 add_custom_target(
   configure_xcframework_sim
@@ -31,6 +49,7 @@ add_custom_target(
     -DCMAKE_SUPPRESS_REGENERATION=ON
     -DCK_WITH_LITERTLM=ON
     -DCK_LITERTLM_PREBUILT=ON
+    "-DCK_LITERTLM_IOS_METAL_GPU=${CK_LITERTLM_IOS_METAL_GPU}"
     -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO
     -DCMAKE_XCODE_ATTRIBUTE_ENABLE_PARALLEL_BUILD=YES
     -DCMAKE_XCODE_ATTRIBUTE_PARALLELIZE_TARGETS=YES)
@@ -46,6 +65,7 @@ add_custom_target(
     -DCMAKE_SUPPRESS_REGENERATION=ON
     -DCK_WITH_LITERTLM=ON
     -DCK_LITERTLM_PREBUILT=ON
+    "-DCK_LITERTLM_IOS_METAL_GPU=${CK_LITERTLM_IOS_METAL_GPU}"
     -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO
     -DCMAKE_XCODE_ATTRIBUTE_ENABLE_PARALLEL_BUILD=YES
     -DCMAKE_XCODE_ATTRIBUTE_PARALLELIZE_TARGETS=YES)

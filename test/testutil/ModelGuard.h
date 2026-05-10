@@ -11,6 +11,7 @@ inline const char* getLiteRtModelBPath() { return std::getenv("LITERT_MODEL_B_PA
 inline const char* getLiteRtImagePath() { return std::getenv("LITERT_IMAGE_PATH"); }
 inline const char* getLiteRtAudioPath() { return std::getenv("LITERT_AUDIO_PATH"); }
 inline const char* getLlamaModelPath() { return std::getenv("LLAMA_MODEL_PATH"); }
+inline const char* getEdgeMMEvalDatasetDir() { return std::getenv("EDGEMMEVAL_DATASET_DIR"); }
 
 // Place at the top of a TEST_CASE body to skip when the required env var is
 // absent or the path does not exist on disk.
@@ -57,6 +58,17 @@ inline const char* getLlamaModelPath() { return std::getenv("LLAMA_MODEL_PATH");
     const char* _ck_llama_path = std::getenv("LLAMA_MODEL_PATH");             \
     if (!_ck_llama_path || !std::filesystem::exists(_ck_llama_path)) {        \
       MESSAGE("LLAMA_MODEL_PATH unset or file absent — skipping");             \
+      return;                                                                   \
+    }                                                                          \
+  } while (false)
+
+// Skips when EDGEMMEVAL_DATASET_DIR is unset or the directory does not exist.
+// Set to the root of the EdgeMMEval dataset (contains images/ and audio/ subdirs).
+#define SKIP_IF_NO_EDGEMMEVAL_DATASET()                                        \
+  do {                                                                         \
+    const char* _ck_ds = std::getenv("EDGEMMEVAL_DATASET_DIR");               \
+    if (!_ck_ds || !std::filesystem::is_directory(_ck_ds)) {                  \
+      MESSAGE("EDGEMMEVAL_DATASET_DIR unset or not a directory — skipping");   \
       return;                                                                   \
     }                                                                          \
   } while (false)

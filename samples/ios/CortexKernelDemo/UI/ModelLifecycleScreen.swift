@@ -19,7 +19,7 @@ final class ModelLifecycleViewModel: ObservableObject, @unchecked Sendable {
 
     var relativePath: String {
         config.model == "default"
-            ? ModelCatalog.gemma4_2b.relativePath
+            ? ModelCatalog.gemma4E2b.relativePath
             : config.model
     }
 

@@ -182,6 +182,8 @@ make dev
 2. From repo root:
    ```bash
    make dev i
+   # or with a different model:
+   make dev i m=gemma-3n-e2b
    ```
    This runs `make platform i`, builds the sample with `xcodebuild`, installs on the booted Simulator, launches the app, then streams **foreground logs in the same terminal** (stop with Ctrl+C).
 
@@ -193,10 +195,37 @@ make dev
 2. From repo root:
    ```bash
    make dev a
+   # or with a different model:
+   make dev a m=gemma-3n-e2b
    ```
    This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
 
 3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. The sample uses a composite build (`includeBuild("../../platforms/android")`) — no checked-in AAR required.
+
+### Working with Models
+
+The `m=<model-id>` short form selects which model is downloaded and pushed to the device. Supported IDs:
+
+| ID | Description | Modalities | Size |
+|---|---|---|---|
+| `gemma-4-e2b` | Gemma 4 E2B IT (default) | text + vision + audio | ~2.6 GB |
+| `gemma-3n-e2b` | Gemma 3n E2B IT | text + vision + audio | ~2.5 GB |
+| `gemma-3n-e4b` | Gemma 3n E4B IT | text + vision + audio | ~4.0 GB |
+| `gemma-3-1b` | Gemma 3 1B IT | text only | ~850 MB |
+
+```bash
+# Download a model without running the sample
+make download-model gemma-3n-e2b
+
+# List all available model IDs
+make download-model
+
+# Push a model to the running device/simulator and relaunch the app
+make dev a m=gemma-3n-e2b
+make dev i m=gemma-3-1b
+```
+
+**Dynamic model discovery** — all sample screens (Chat, Vision, Audio, Structured Output, and every test configuration screen) scan the device's model directory at startup and populate a **Model** dropdown automatically. Any model pushed via `make dev a m=...` / `make dev i m=...` appears in the dropdown on the next screen open — no rebuild required. The app falls back to `gemma-4-E2B-it.litertlm` when no models are found.
 
 ---
 

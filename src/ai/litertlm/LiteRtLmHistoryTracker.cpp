@@ -1,4 +1,5 @@
 #include "LiteRtLmHistoryTracker.h"
+#include "LiteRtLmUtils.h"
 
 #include <com/cortexswarm/cortexkernel/core/ChatRole.h>
 #include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
@@ -10,15 +11,6 @@
 #endif
 
 namespace cortexkernel::litertlm {
-
-namespace {
-
-void mixHash(std::size_t& h, std::size_t v) {
-  static constexpr std::size_t kPhi = 0x9e3779b97f4a7c15ULL;
-  h ^= v + kPhi + (h << 6) + (h >> 2);
-}
-
-}  // namespace
 
 std::size_t LiteRtLmHistoryTracker::fingerprint(
     const com::cortexswarm::cortexkernel::core::ChatMessage& msg) {

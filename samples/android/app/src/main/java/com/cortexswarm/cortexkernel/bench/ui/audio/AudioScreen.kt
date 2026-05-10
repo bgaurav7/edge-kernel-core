@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,16 +35,24 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cortexswarm.cortexkernel.bench.R
+import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,8 +63,11 @@ fun AudioScreen(
     val state by viewModel.state.collectAsState()
     val lines by viewModel.lines.collectAsState()
     val isRecording by viewModel.isRecording.collectAsState()
+    val selectedModel by viewModel.selectedModelRel.collectAsState()
     val listState = rememberLazyListState()
     val isLoading = state is AudioUiState.Loading
+    val context = LocalContext.current
+    val models = remember(context) { ModelPathResolver.listModels(context) }
 
     LaunchedEffect(lines.size, isLoading) {
         if (lines.isNotEmpty() || isLoading) {
@@ -155,6 +167,39 @@ fun AudioScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
+            // Model selector
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    "Model:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(4.dp))
+                var modelMenuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { modelMenuExpanded = true }, enabled = !isLoading && !isRecording) {
+                        Text(
+                            selectedModel.substringAfterLast("/").removeSuffix(".litertlm"),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = modelMenuExpanded,
+                        onDismissRequest = { modelMenuExpanded = false }
+                    ) {
+                        models.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(m.substringAfterLast("/"), style = MaterialTheme.typography.bodySmall) },
+                                onClick = { viewModel.setModel(m); modelMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+            }
+
             if (lines.isEmpty() && state is AudioUiState.Idle) {
                 Box(
                     modifier = Modifier

@@ -6,41 +6,47 @@ import SwiftUI
 // MARK: - ViewModel
 
 final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
-    @Published var response       = ""
-    @Published var streaming      = true
-    @Published var isLoading      = false
+    @Published var response        = ""
+    @Published var streaming       = true
+    @Published var isLoading       = false
     @Published var isLoadingEngine = false
-    @Published var engineStatus   = ""
+    @Published var engineStatus    = ""
     @Published var errorMessage: String? = nil
     @Published var ttftMs:        Double? = nil
     @Published var totalMs:       Double? = nil
     @Published var tokenCount:    Int     = 0
     @Published var tokensPerSec:  Double  = 0.0
 
-    let config: ResolvedConfig
+    let config:      ResolvedConfig
+    let isSimulator: Bool
     private var chatHistory: [ChatMessage] = []
-    private let engineKey: String
     private let modelPath: String
 
     init(config: ResolvedConfig) {
-        self.config = config
+        self.config      = config
+        self.isSimulator = DeviceInfo.isSimulator
         let relativePath = config.model == "default"
-            ? ModelCatalog.gemma4_2b.relativePath
+            ? ModelCatalog.gemma4E2b.relativePath
             : config.model
-        let path = ModelPathResolver.resolve(relativePath)
-        self.modelPath = path
-        self.engineKey = EngineHolder.shared.keyFor(path: path, backend: config.backend)
+        self.modelPath = ModelPathResolver.resolve(relativePath)
     }
 
-    func ensureEngineLoaded() {
-        guard EngineHolder.shared.get(key: engineKey) == nil else { return }
+    private func engineKey(hasImage: Bool, hasAudio: Bool) -> String {
+        EngineHolder.shared.keyForModalities(path: modelPath, backend: config.backend,
+                                             vision: hasImage, audio: hasAudio)
+    }
+
+    func ensureEngineLoaded(hasImage: Bool, hasAudio: Bool) {
+        let key = engineKey(hasImage: hasImage, hasAudio: hasAudio)
+        guard EngineHolder.shared.get(key: key) == nil else { return }
         isLoadingEngine = true
         engineStatus    = "Loading model…"
         let path    = modelPath
         let backend = config.backend
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
-            _ = EngineHolder.shared.load(path: path, backend: backend)
+            _ = EngineHolder.shared.loadWithModalities(path: path, backend: backend,
+                                                       vision: hasImage, audio: hasAudio)
             await MainActor.run {
                 self.isLoadingEngine = false
                 self.engineStatus    = ""
@@ -48,21 +54,31 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
         }
     }
 
-    func send(prompt: String) {
-        guard let engine = EngineHolder.shared.get(key: engineKey) else {
-            ensureEngineLoaded()
+    func send(prompt: String, hasImage: Bool, hasAudio: Bool) {
+        let key = engineKey(hasImage: hasImage, hasAudio: hasAudio)
+        guard let engine = EngineHolder.shared.get(key: key) else {
+            ensureEngineLoaded(hasImage: hasImage, hasAudio: hasAudio)
             return
         }
-        errorMessage  = nil
-        isLoading     = true
-        response      = ""
-        ttftMs        = nil
-        totalMs       = nil
-        tokenCount    = 0
-        tokensPerSec  = 0.0
+        errorMessage = nil
+        isLoading    = true
+        response     = ""
+        ttftMs       = nil
+        totalMs      = nil
+        tokenCount   = 0
+        tokensPerSec = 0.0
 
-        let part    = ContentPart(type: .text, text: prompt, metadata: [:])
-        let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
+        // Build parts: image → audio → text
+        var parts: [ContentPart] = []
+        if hasImage, let url = ModelPathResolver.fixtureURL("sample_image", withExtension: "jpg") {
+            parts.append(ContentPart(type: .image, imageUrl: url.path, metadata: [:]))
+        }
+        if hasAudio, let url = ModelPathResolver.fixtureURL("sample_audio", withExtension: "wav") {
+            parts.append(ContentPart(type: .audio, audioUrl: url.path, metadata: [:]))
+        }
+        parts.append(ContentPart(type: .text, text: prompt, metadata: [:]))
+
+        let userMsg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
         chatHistory.append(userMsg)
 
         let exec = ExecutionSettings(
@@ -75,7 +91,7 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
             toolChoice:          nil,
             constrainedDecoding: nil
         )
-        let snapshot   = chatHistory
+        let snapshot     = chatHistory
         let useStreaming = streaming
 
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -87,20 +103,16 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
 
                 if useStreaming {
                     var localTokens = 0
-                    try await runStreamingAsync(
-                        engine: engine,
-                        history: snapshot,
-                        settings: exec
-                    ) { chunk in
+                    try await runStreamingAsync(engine: engine, history: snapshot, settings: exec) { chunk in
                         let nowSec = CACurrentMediaTime()
                         if firstChunkSec < 0 { firstChunkSec = nowSec - t0 }
                         let text = chunk.text
                         let capturedTtft = firstChunkSec * 1_000
                         Task { @MainActor [weak self] in
                             guard let self else { return }
-                            self.response    += text
-                            self.tokenCount  += 1
-                            self.ttftMs       = capturedTtft
+                            self.response   += text
+                            self.tokenCount += 1
+                            self.ttftMs      = capturedTtft
                         }
                         finalText   += text
                         localTokens += 1
@@ -127,8 +139,11 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
                     }
                 }
 
-                let assistPart = ContentPart(type: .text, text: finalText.trimmingCharacters(in: .whitespacesAndNewlines), metadata: [:])
-                let assistMsg  = ChatMessage(role: .assistant, parts: [assistPart], toolResults: [], metadata: [:])
+                let assistPart = ContentPart(type: .text,
+                                             text: finalText.trimmingCharacters(in: .whitespacesAndNewlines),
+                                             metadata: [:])
+                let assistMsg  = ChatMessage(role: .assistant, parts: [assistPart],
+                                             toolResults: [], metadata: [:])
                 await MainActor.run { [weak self] in self?.chatHistory.append(assistMsg) }
 
             } catch {
@@ -142,13 +157,13 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
     }
 
     func resetConversation() {
-        chatHistory   = []
-        response      = ""
-        errorMessage  = nil
-        ttftMs        = nil
-        totalMs       = nil
-        tokenCount    = 0
-        tokensPerSec  = 0.0
+        chatHistory  = []
+        response     = ""
+        errorMessage = nil
+        ttftMs       = nil
+        totalMs      = nil
+        tokenCount   = 0
+        tokensPerSec = 0.0
     }
 }
 
@@ -156,7 +171,9 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
 
 struct ConnectorScreen: View {
     @StateObject private var vm: ConnectorViewModel
-    @State private var prompt = ""
+    @State private var prompt   = ""
+    @State private var hasImage = false
+    @State private var hasAudio = false
 
     init(config: ResolvedConfig) {
         _vm = StateObject(wrappedValue: ConnectorViewModel(config: config))
@@ -204,6 +221,37 @@ struct ConnectorScreen: View {
                 }
             }
 
+            // Attachment toggles
+            HStack(spacing: 8) {
+                Toggle(isOn: $hasImage) {
+                    Label("Image", systemImage: hasImage ? "camera.fill" : "photo")
+                        .font(.caption)
+                }
+                .toggleStyle(.button)
+                .buttonStyle(.bordered)
+                .tint(hasImage ? .accentColor : .secondary)
+                .disabled(vm.isLoading || vm.isSimulator)
+
+                Toggle(isOn: $hasAudio) {
+                    Label("Audio", systemImage: hasAudio ? "music.note" : "speaker.slash")
+                        .font(.caption)
+                }
+                .toggleStyle(.button)
+                .buttonStyle(.bordered)
+                .tint(hasAudio ? .accentColor : .secondary)
+                .disabled(vm.isLoading)
+
+                if hasImage || hasAudio {
+                    let attached: [String] = [
+                        hasImage ? "sample_image.jpg" : nil,
+                        hasAudio ? "sample_audio.wav" : nil
+                    ].compactMap { $0 }
+                    Text(attached.joined(separator: ", "))
+                        .font(.caption2)
+                        .foregroundColor(.accentColor)
+                }
+            }
+
             TextEditor(text: $prompt)
                 .font(.body)
                 .frame(height: 72)
@@ -214,7 +262,7 @@ struct ConnectorScreen: View {
                 let p = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !p.isEmpty else { return }
                 prompt = ""
-                vm.send(prompt: p)
+                vm.send(prompt: p, hasImage: hasImage, hasAudio: hasAudio)
             } label: {
                 HStack(spacing: 6) {
                     if vm.isLoading { ProgressView().controlSize(.small) }
@@ -223,7 +271,8 @@ struct ConnectorScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || vm.isLoading || vm.isLoadingEngine)
+            .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                      || vm.isLoading || vm.isLoadingEngine)
 
             Button("Clear / New conversation") { vm.resetConversation(); prompt = "" }
                 .buttonStyle(.bordered)
@@ -232,7 +281,9 @@ struct ConnectorScreen: View {
         }
         .padding()
         .navigationTitle("AI Connector")
-        .onAppear { vm.ensureEngineLoaded() }
+        .onAppear { vm.ensureEngineLoaded(hasImage: hasImage, hasAudio: hasAudio) }
+        .onChange(of: hasImage) { vm.ensureEngineLoaded(hasImage: hasImage, hasAudio: hasAudio) }
+        .onChange(of: hasAudio) { vm.ensureEngineLoaded(hasImage: hasImage, hasAudio: hasAudio) }
     }
 }
 

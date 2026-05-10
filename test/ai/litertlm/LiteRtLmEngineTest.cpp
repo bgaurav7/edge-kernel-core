@@ -99,9 +99,21 @@ TEST_CASE("Different accelerator configs produce distinct engine keys") {
   auto key_gpu  = ck::LiteRtLmEngineKey::fromConfig(config_gpu);
   auto key_auto = ck::LiteRtLmEngineKey::fromConfig(config_auto);
 
+  // CPU is always distinct from GPU/AUTO.
   CHECK(!(key_cpu == key_gpu));
   CHECK(!(key_cpu == key_auto));
-  CHECK(!(key_gpu == key_auto));
+
+  // AUTO is normalized to the platform-effective best backend so that an AUTO
+  // request and an equivalent explicit request share the same pool entry rather
+  // than loading the same model twice.
+  //   Android : AUTO → NPU  (differs from GPU key)
+  //   iOS     : AUTO → CPU  (same as CPU key; differs from GPU key)
+  //   macOS / Windows / Linux : AUTO → GPU  (same as GPU key)
+#if defined(__ANDROID__)
+  CHECK(!(key_gpu == key_auto));   // AUTO=NPU ≠ GPU
+#else
+  CHECK(key_gpu == key_auto);      // AUTO=GPU on iOS/macOS/Windows/Linux
+#endif
 }
 
 TEST_CASE("Identical configs produce equal engine keys") {

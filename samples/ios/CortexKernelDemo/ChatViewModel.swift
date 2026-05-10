@@ -50,8 +50,10 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     @Published var status: String = ""
     @Published var busy: Bool = false
     @Published var toolsEnabled: Bool = true
+    @Published var thinkingEnabled: Bool = false
     @Published var isRecording: Bool = false
     @Published var streamingText: String? = nil
+    @Published var truncationNotice: String? = nil
 
     private var chatHistory: [ChatMessage] = []
     private var cachedConnector: LiteRtLmChatCompletion?
@@ -290,6 +292,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     private func dispatchMessage(_ userMsg: ChatMessage) {
         busy = true
         streamingText = nil
+        truncationNotice = nil
         status = "Running on-device inference…"
         let isAudio = userMsg.parts.first?.type == .audio
         let hasImage = userMsg.parts.contains { $0.type == .image }
@@ -319,7 +322,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 allowFallback: true,
                 waitTimeoutSeconds: 120,
                 maxBatchSize: 1,
-                normalizeEmbeddings: true
+                normalizeEmbeddings: true,
+                historyOverflowPolicy: .rollingWindow
             )
             cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
         }
@@ -333,7 +337,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             candidateCount: 1,
             tools: tools,
             toolChoice: nil,
-            constrainedDecoding: nil
+            constrainedDecoding: nil,
+            enableThinking: thinkingEnabled
         )
 
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -369,10 +374,19 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
                     let finalText = result.text.isEmpty ? "(empty response)" : result.text
                     let metricsSnapshot = iterMetrics
+                    let truncated = result.metadata["truncated"] == "true"
+                    let dropped = result.metadata["droppedTurns"]
+                    let thinkingContent = result.metadata["thinking"]
                     await MainActor.run {
                         self.streamingText = nil
+                        if let thinking = thinkingContent, !thinking.isEmpty {
+                            self.lines.append(ChatLine(tag: "thinking", text: thinking))
+                        }
                         self.lines.append(ChatLine(tag: "assistant", text: finalText, metrics: metricsSnapshot))
                         self.chatHistory.append(self.makeTextMessage(role: .assistant, text: finalText))
+                        if truncated {
+                            self.truncationNotice = "Context trimmed: \(dropped ?? "?") older turn(s) removed to fit model window."
+                        }
                         self.busy = false
                         self.refreshStatus()
                     }
