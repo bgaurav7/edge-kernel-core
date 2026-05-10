@@ -193,7 +193,6 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
   }
   std::string thinkingFmt;
   switch (detectedFamily) {
-    case LiteRtLmModelFamily::GEMMA4:      thinkingFmt = "gemma4_channel"; break;
     case LiteRtLmModelFamily::DEEPSEEK_R1:
     case LiteRtLmModelFamily::QWEN3:
     case LiteRtLmModelFamily::SMOLLM3:     thinkingFmt = "standard_think"; break;

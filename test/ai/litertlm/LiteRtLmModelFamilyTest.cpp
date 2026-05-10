@@ -84,19 +84,12 @@ TEST_SUITE("LiteRtLmModelFamily") {
   }
 
   TEST_CASE("familySupportsThinking") {
-    CHECK(ck::familySupportsThinking(MF::GEMMA4) == true);
     CHECK(ck::familySupportsThinking(MF::QWEN3) == true);
     CHECK(ck::familySupportsThinking(MF::DEEPSEEK_R1) == true);
     CHECK(ck::familySupportsThinking(MF::SMOLLM3) == true);
+    CHECK(ck::familySupportsThinking(MF::GEMMA4) == false);
     CHECK(ck::familySupportsThinking(MF::GEMMA3) == false);
     CHECK(ck::familySupportsThinking(MF::GENERIC) == false);
-  }
-
-  TEST_CASE("thinkingTokens — Gemma4 channel tokens") {
-    std::string start, end;
-    ck::thinkingTokens(MF::GEMMA4, start, end);
-    CHECK(start == "<|channel>thought\n");
-    CHECK(end == "<channel|>");
   }
 
   TEST_CASE("thinkingTokens — Qwen3") {
