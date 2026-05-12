@@ -14,7 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT="${ROOT}/samples/ios/CortexKernel.xcodeproj"
 PBXPROJ="${PROJECT}/project.pbxproj"
-SCHEME="CortexKernelDemo"
+SCHEME="CortexKernelBench"
 BUNDLE_ID="com.cortexswarm.cortexkernel.bench"
 DERIVED="${ROOT}/build/ios-sample"
 PREFER_SIM_NAME="${IOS_SIMULATOR_NAME:-}"
@@ -194,7 +194,7 @@ run_on_simulator() {
 
   xcrun simctl launch booted "${BUNDLE_ID}" >/dev/null
 
-  exec command log stream --style compact --predicate 'process == "CortexKernelDemo"' --level debug
+  exec command log stream --style compact --predicate 'process == "CortexKernelBench"' --level debug
 }
 
 run_on_physical_device() {
@@ -271,7 +271,7 @@ elif detect_physical_ios_destination; then
   else
     printf '%s\n' "Connected iOS device found, but no signing team is configured for command-line device builds." >&2
     printf '%s\n' "  Set DEVELOPMENT_TEAM (or IOS_DEVELOPMENT_TEAM) to your 10-character Team ID from developer.apple.com / Xcode → Settings → Accounts," >&2
-    printf '%s\n' "  or open ${PROJECT} in Xcode, select the CortexKernelDemo target → Signing & Capabilities → Team, then re-run." >&2
+    printf '%s\n' "  or open ${PROJECT} in Xcode, select the CortexKernelBench target → Signing & Capabilities → Team, then re-run." >&2
     printf '%s\n' "Falling back to Simulator." >&2
     run_on_simulator
   fi

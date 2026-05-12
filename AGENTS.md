@@ -77,11 +77,11 @@ EngineHolder.kt before attempting GPU init.
 | Memory C++ impl | `src/memory/inmemory/MemoryImpl.cpp` |
 | LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
-| iOS SwiftUI demo | `samples/ios/CortexKernelDemo/CortexKernelApp.swift` |
-| Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/demo/MainActivity.kt` |
+| iOS SwiftUI demo | `samples/ios/CortexKernelBench/CortexKernelApp.swift` |
+| Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/bench/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
 | Android test registry | `samples/android/.../ui/TestRegistry.kt` |
-| iOS test registry | `samples/ios/CortexKernelDemo/UI/TestRegistry.swift` |
+| iOS test registry | `samples/ios/CortexKernelBench/UI/TestRegistry.swift` |
 | Model path resolution (both platforms) | `samples/android/.../harness/ModelPathResolver.kt`, `samples/ios/.../Harness/ModelPathResolver.swift` |
 | C++ unit tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
 

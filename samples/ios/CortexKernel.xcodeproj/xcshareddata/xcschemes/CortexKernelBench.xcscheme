@@ -15,8 +15,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "2108BAF62F965CBF0000B78A"
-               BuildableName = "CortexKernelDemo.app"
-               BlueprintName = "CortexKernelDemo"
+               BuildableName = "CortexKernelBench.app"
+               BlueprintName = "CortexKernelBench"
                ReferencedContainer = "container:CortexKernel.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -48,8 +48,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "2108BAF62F965CBF0000B78A"
-            BuildableName = "CortexKernelDemo.app"
-            BlueprintName = "CortexKernelDemo"
+            BuildableName = "CortexKernelBench.app"
+            BlueprintName = "CortexKernelBench"
             ReferencedContainer = "container:CortexKernel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -65,8 +65,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "2108BAF62F965CBF0000B78A"
-            BuildableName = "CortexKernelDemo.app"
-            BlueprintName = "CortexKernelDemo"
+            BuildableName = "CortexKernelBench.app"
+            BlueprintName = "CortexKernelBench"
             ReferencedContainer = "container:CortexKernel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

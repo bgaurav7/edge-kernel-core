@@ -31,5 +31,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CortexKernelDemo"
+rootProject.name = "CortexKernelBench"
 include(":app")

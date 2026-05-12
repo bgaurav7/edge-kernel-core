@@ -7,7 +7,7 @@ import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
  * Loads native libraries before JNI. Names match CMake `OUTPUT_NAME` for Android
  * (`CortexKernelMemory`, `CortexKernelCore`, `CortexKernelAiLiteRtLm` from CMake).
  */
-class CortexKernelDemoApplication : Application() {
+class CortexKernelBenchApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("CortexKernelCore")
