@@ -162,7 +162,7 @@ The authoritative version is `project(VERSION x.y.z)` in root `CMakeLists.txt`. 
 
 1. `platforms/android/gradle.properties` — `cortexKernelVersion`
 2. `samples/android/gradle.properties` — `cortexKernelVersion`
-3. `samples/ios/CortexKernel.xcodeproj/project.pbxproj` — `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
+3. `samples/ios/CortexKernelBench.xcodeproj/project.pbxproj` — `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
 
 Always bump with:
 ```bash

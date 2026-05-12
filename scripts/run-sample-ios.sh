@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-PROJECT="${ROOT}/samples/ios/CortexKernel.xcodeproj"
+PROJECT="${ROOT}/samples/ios/CortexKernelBench.xcodeproj"
 PBXPROJ="${PROJECT}/project.pbxproj"
 SCHEME="CortexKernelBench"
 BUNDLE_ID="com.cortexswarm.cortexkernel.bench"

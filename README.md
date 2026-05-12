@@ -7,7 +7,7 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 ## Repository Structure
 
 ```
-cortexkernel/
+cortexkernel-core/
 ├── idl/                       # LimeIDL — versioned public API contract
 │   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
@@ -187,7 +187,7 @@ make dev
    ```
    This runs `make platform i`, builds the sample with `xcodebuild`, then installs on a **connected iPhone/iPad** if `xcodebuild -showdestinations` lists one **and** a development team is available (`DEVELOPMENT_TEAM` / `IOS_DEVELOPMENT_TEAM`, or Team set in Xcode and saved into the project); otherwise it uses the **Simulator**. It launches the app and streams **logs in the same terminal** (stop with Ctrl+C). Use `IOS_USE_SIMULATOR=1` to force the Simulator, or `IOS_DEVICE_UDID=…` to pick a specific device.
 
-3. Alternatively, open `samples/ios/CortexKernel.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
+3. Alternatively, open `samples/ios/CortexKernelBench.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
 
 ### Android Sample (emulator/device, CLI)
 

@@ -91,7 +91,7 @@ def patch_test_memory_version(project_root: pathlib.Path, semver: str) -> None:
 
 def patch_ios_pbxproj(project_root: pathlib.Path, semver: str) -> None:
     build_num = semver_to_build_number(semver)
-    pbx = project_root / "samples/ios/CortexKernel.xcodeproj/project.pbxproj"
+    pbx = project_root / "samples/ios/CortexKernelBench.xcodeproj/project.pbxproj"
     text = pbx.read_text(encoding="utf-8")
     text, n_mark = re.subn(
         r'MARKETING_VERSION = "[^"]*";',
