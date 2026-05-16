@@ -18,7 +18,7 @@ cortexkernel-core/
 │   └── ai/litertlm/           # CortexKernelAiLiteRtLm (LiteRtLmChatCompletion.cpp)
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
-│   ├── ios/                   # CMake builds xcframeworks; Package.swift is the SPM wrapper
+│   ├── ios/                   # CMake builds xcframeworks; CortexKernel*/Package.swift SPM wrappers
 │   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
 ├── test/                      # doctest suite — CMake subproject
 ├── samples/
@@ -135,6 +135,10 @@ cmake --build build/ios --target build_xcframeworks
 ```
 
 Produces `platforms/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
+
+Swift Package Manager exposes each xcframework as its own local package:
+`platforms/ios/CortexKernelCore`, `CortexKernelMemory`, and `CortexKernelAiLiteRtLm`
+(products: `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`).
 
 ### Android (AAR → Maven Local)
 

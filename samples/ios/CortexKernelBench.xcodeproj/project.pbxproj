@@ -118,7 +118,9 @@
 			productRefGroup = 2108BAF82F965CBF0000B78A /* Products */;
 			projectDirPath = "";
 			packageReferences = (
-				2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios" */,
+				2108BB202F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelCore" */,
+				2108BB212F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelMemory" */,
+				2108BB222F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelAiLiteRtLm" */,
 			);
 			projectRoot = "";
 			targets = (
@@ -128,26 +130,34 @@
 /* End PBXProject section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios" */ = {
+		2108BB202F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelCore" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = "../../platforms/ios";
+			relativePath = "../../platforms/ios/CortexKernelCore";
+		};
+		2108BB212F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelMemory" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../platforms/ios/CortexKernelMemory";
+		};
+		2108BB222F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelAiLiteRtLm" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../platforms/ios/CortexKernelAiLiteRtLm";
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		2108BB112F965CBF0000B78A /* CortexKernelCoreKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios" */;
+			package = 2108BB202F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelCore" */;
 			productName = CortexKernelCoreKit;
 		};
 		2108BB122F965CBF0000B78A /* CortexKernelAiLiteRtLmKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios" */;
+			package = 2108BB222F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelAiLiteRtLm" */;
 			productName = CortexKernelAiLiteRtLmKit;
 		};
 		2108BB132F965CBF0000B78A /* CortexKernelMemoryKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 2108BB102F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios" */;
+			package = 2108BB212F965CBF0000B78A /* XCLocalSwiftPackageReference "../../platforms/ios/CortexKernelMemory" */;
 			productName = CortexKernelMemoryKit;
 		};
 /* End XCSwiftPackageProductDependency section */

@@ -20,7 +20,7 @@ cortexkernel/
 │   └── ai/litertlm/            # CortexKernelAiLiteRtLm library: chat/generate/embed connector implementations
 ├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
-│   ├── ios/                    # CMake builds xcframeworks; Package.swift is the SPM wrapper
+│   ├── ios/                    # CMake builds xcframeworks; CortexKernel*/Package.swift SPM wrappers
 │   └── standalone/             # CMake CLI: src/main.cpp using cxxopts
 ├── test/                       # doctest suite — CMake subproject covering all three libraries
 ├── cmake/                      # CPM.cmake bootstrap, tools.cmake (sanitizers/ccache), plist template
@@ -28,7 +28,7 @@ cortexkernel/
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
 │   ├── android/                # Kotlin demo app; Maven Local AARs (make platform a)
-│   ├── ios/                    # SwiftUI demo; depends on platforms/ios/Package.swift
+│   ├── ios/                    # SwiftUI demo; depends on platforms/ios/CortexKernel*/Package.swift
 │   └── shared/                 # Cross-platform harness data: flow JSON configs, EdgeMMEval fixtures
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
 ├── scripts/run-sample-android.sh
@@ -300,7 +300,7 @@ make format f       # apply fixes
 **Modify with care:**
 - `idl/**/*.lime` — changing method signatures or class names breaks all platform bindings simultaneously; plan the cascade before editing
 - `CMakeLists.txt` (root) — controls all three library targets, CPM dependency versions, and Gluecodium version; test all build paths after changes
-- `platforms/ios/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
+- `platforms/ios/CortexKernel*/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
 - `platforms/android/gradle/libs.versions.toml` — version pins; verify AGP/Kotlin compatibility before bumping
 
 **Do not modify without human review:**
