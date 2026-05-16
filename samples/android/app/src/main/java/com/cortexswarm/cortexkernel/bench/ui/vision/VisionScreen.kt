@@ -1,5 +1,7 @@
 package com.cortexswarm.cortexkernel.bench.ui.vision
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.res.painterResource
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.cortexswarm.cortexkernel.bench.R
 import androidx.compose.material3.DropdownMenu
@@ -70,13 +73,14 @@ fun VisionScreen(
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var selectedImageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var prompt by remember { mutableStateOf("Describe what you see in this image.") }
-    val context = LocalContext.current.applicationContext
-    val models = remember(context) { ModelPathResolver.listModels(context) }
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val models = remember(appContext) { ModelPathResolver.listModels(appContext) }
 
     LaunchedEffect(selectedImageUri) {
         selectedImageBitmap = selectedImageUri?.let { uri ->
             withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
+                appContext.contentResolver.openInputStream(uri)?.use { stream ->
                     BitmapFactory.decodeStream(stream)?.asImageBitmap()
                 }
             }
@@ -92,6 +96,19 @@ fun VisionScreen(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean -> if (success) selectedImageUri = cameraImageUri }
+
+    val launchCamera: () -> Unit = {
+        val dir = File(appContext.filesDir, "camera").also { it.mkdirs() }
+        val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(
+            appContext, "${appContext.packageName}.fileprovider", file)
+        cameraImageUri = uri
+        cameraLauncher.launch(uri)
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) launchCamera() }
 
     val isLoading = state is VisionUiState.Loading
 
@@ -199,12 +216,13 @@ fun VisionScreen(
             }
             OutlinedButton(
                 onClick = {
-                    val dir = File(context.filesDir, "camera").also { it.mkdirs() }
-                    val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
-                    val uri = FileProvider.getUriForFile(
-                        context, "${context.packageName}.fileprovider", file)
-                    cameraImageUri = uri
-                    cameraLauncher.launch(uri)
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        launchCamera()
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
                 },
                 enabled = !isLoading,
                 modifier = Modifier.weight(1f)
