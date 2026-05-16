@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmConstraintMapping.h"
+#include "LiteRtLmGpuHealthState.h"
 #include "LiteRtLmModelDefaults.h"
 #include "LiteRtLmModelFamily.h"
 #include "LiteRtLmResponsePostProcessor.h"
@@ -229,6 +230,7 @@ LiteRtLmChatSession::responseToAssistantMessage(
 
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::errorResult(
     const std::string& message) {
+  processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLmSession] " << message << "\n";
   com::cortexswarm::cortexkernel::core::InferenceResult result;
   result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;

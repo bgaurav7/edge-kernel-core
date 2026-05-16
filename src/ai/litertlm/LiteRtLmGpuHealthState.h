@@ -1,7 +1,7 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
 #include <atomic>
+#include <string>
 
 namespace cortexkernel::litertlm {
 
@@ -12,6 +12,9 @@ namespace cortexkernel::litertlm {
 //
 // Thread safety: all fields are std::atomic and safe to read/write from any
 // thread without holding the pool mutex.
+//
+// Always compiled (including CK_WITH_LITERTLM=OFF stubs) so shared sources such
+// as LiteRtLmTextGeneration::errorResult can record failures without #ifdefs.
 struct GpuHealthState {
   // iOS: set when SIGSEGV/SIGBUS recovery leaves the Metal GPU context dirty.
   // Once set, GPU and AUTO backends are permanently downgraded to CPU for
@@ -23,10 +26,17 @@ struct GpuHealthState {
   // (installing the correct dylib requires a restart).
   std::atomic<bool> macosArchPoisoned{false};
 
+  // Android: AVD / QEMU or WebGPU-without-OpenCL environments where GPU engine
+  // creation succeeds (SwiftShader) but CPU top-p sampling cannot read GPU logits
+  // (top_p_cpu_sampler / litert_tensor_buffer). Set at pool init from system
+  // properties, or reactively on the first matching inference error.
+  std::atomic<bool> androidGpuPoisoned{false};
+
   // Returns true if any GPU path is known-bad for this process.
   bool isGpuPoisoned() const noexcept {
     return iosPoisoned.load(std::memory_order_acquire) ||
-           macosArchPoisoned.load(std::memory_order_acquire);
+           macosArchPoisoned.load(std::memory_order_acquire) ||
+           androidGpuPoisoned.load(std::memory_order_acquire);
   }
 
   // Resets all poison flags.  ONLY for test isolation — see PRODUCTION WARNING
@@ -35,7 +45,12 @@ struct GpuHealthState {
   void resetForTest() noexcept {
     iosPoisoned.store(false, std::memory_order_release);
     macosArchPoisoned.store(false, std::memory_order_release);
+    androidGpuPoisoned.store(false, std::memory_order_release);
   }
+
+  // If message indicates GPU/sampler tensor-buffer failure, poison Android GPU
+  // for the remainder of this process (subsequent engine keys use CPU).
+  void recordInferenceGpuFailure(const std::string& message) noexcept;
 };
 
 // Returns the process-wide GpuHealthState singleton.
@@ -43,6 +58,7 @@ struct GpuHealthState {
 // via the healthState parameter in the pool constructor.
 GpuHealthState& processGpuHealthState() noexcept;
 
-}  // namespace cortexkernel::litertlm
+// Android: detect emulator / QEMU once per process (see androidGpuPoisoned).
+void ensureAndroidGpuEnvironmentCheckRan(GpuHealthState& health);
 
-#endif  // CK_WITH_LITERTLM
+}  // namespace cortexkernel::litertlm

@@ -60,6 +60,12 @@ GPU on Android requires `libOpenCL.so` at runtime. Both AndroidManifest.xml
 files (library + sample) declare it with `android:required="false"` so the
 app installs on non-OpenCL devices; EnginePool falls back to CPU on those.
 
+**Emulator / AVD:** `GpuHealthState::androidGpuPoisoned` is set at pool init
+from `ro.kernel.qemu`, `ro.hardware` (goldfish/ranchu), etc. AUTO/GPU/NPU
+requests are downgraded to CPU before engine creation (WebGPU+SwiftShader
+otherwise passes creation but fails in `top_p_cpu_sampler`). Apps keep using
+`AUTO`; no sample-level backend guards required.
+
 ### Known incompatible chipsets
 Samsung Exynos with ANGLE-CL (e.g. Xclipse 960) fails at GPU kernel
 compilation. If Exynos devices are in scope, add a chipset denylist in

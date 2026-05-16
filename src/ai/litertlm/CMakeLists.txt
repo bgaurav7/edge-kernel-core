@@ -95,13 +95,13 @@ endif()
 
 set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbeddingSession.cpp LiteRtLmEmbedding.cpp
                    LiteRtLmFactories.cpp LiteRtLmHistoryTracker.cpp
-                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp)
+                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp
+                   LiteRtLmGpuHealthState.cpp)
 if(CK_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
        LiteRtLmEngine.cpp
        LiteRtLmEngineLease.cpp
        LiteRtLmEnginePool.cpp
-       LiteRtLmGpuHealthState.cpp
        LiteRtLmBackendResolver.cpp
        LiteRtLmChatMapping.cpp
        LiteRtLmMultimodalMapping.cpp

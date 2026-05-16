@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmChatMapping.h"
+#include "LiteRtLmGpuHealthState.h"
 
 #include <com/cortexswarm/cortexkernel/core/FinishReason.h>
 #include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
@@ -107,6 +108,7 @@ void LiteRtLmStreamingContext::fire_complete() {
 void LiteRtLmStreamingContext::fire_error(const std::string& message) {
   bool expected = false;
   if (!terminated_.compare_exchange_strong(expected, true)) return;
+  processGpuHealthState().recordInferenceGpuFailure(message);
   if (pre_terminate_fn_) pre_terminate_fn_();
   listener_->on_error(message);
 }

@@ -1,5 +1,7 @@
 #include "LiteRtLmTextGeneration.h"
 
+#include "LiteRtLmGpuHealthState.h"
+
 #include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
 
 #include <iostream>
@@ -177,6 +179,7 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_mo
 
 com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmTextGeneration::errorResult(
     const std::string& message) {
+  processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLm] " << message << "\n";
   com::cortexswarm::cortexkernel::core::InferenceResult result;
   result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;

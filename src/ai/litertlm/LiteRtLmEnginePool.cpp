@@ -58,8 +58,9 @@
 namespace cortexkernel::litertlm {
 
 // ─── normalizeAccelerator ─────────────────────────────────────────────────────
-// Maps AUTO → platform-best backend; reads poison flags from health to
-// substitute CPU for GPU where the GPU is known-bad.
+// Maps AUTO → platform-best backend; reads GpuHealthState poison flags to
+// substitute CPU for GPU/NPU where accelerators are known-bad (iOS SIGSEGV,
+// macOS dylib arch, Android emulator / WebGPU sampler incompatibility).
 // Fix 5: pure read — no side effects.  The macOS arch check is triggered once
 // by GpuHealthState::ensureMacosArchCheckRan(), called from the pool constructor.
 static com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator
@@ -67,13 +68,13 @@ normalizeAccelerator(
     com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accel,
     const GpuHealthState& health) {
   using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
-#if defined(__APPLE__)
-  if (health.iosPoisoned.load(std::memory_order_acquire) ||
-      health.macosArchPoisoned.load(std::memory_order_acquire)) {
+  if (health.isGpuPoisoned()) {
     if (accel == Accel::GPU || accel == Accel::AUTO) return Accel::CPU;
+#if defined(__ANDROID__)
+    if (accel == Accel::NPU) return Accel::CPU;
+#endif
     return accel;
   }
-#endif
   if (accel != Accel::AUTO) return accel;
 #if defined(__ANDROID__)
   return Accel::NPU;
@@ -108,9 +109,8 @@ LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config,
 
   // Vision: substitute CPU if GPU is poisoned.
   Accel effectiveVisionAccel = config.visionAccelerator;
-  if (health.iosPoisoned.load(std::memory_order_acquire) ||
-      health.macosArchPoisoned.load(std::memory_order_acquire)) {
-    if (effectiveVisionAccel == Accel::GPU) effectiveVisionAccel = Accel::CPU;
+  if (health.isGpuPoisoned() && effectiveVisionAccel == Accel::GPU) {
+    effectiveVisionAccel = Accel::CPU;
   }
 
   return {config.modelPath,
@@ -717,15 +717,18 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
                    << " from model context window " << caps.contextWindowTokens;
   }
 
-#if defined(__APPLE__)
-  if (health.iosPoisoned.load(std::memory_order_acquire) ||
-      health.macosArchPoisoned.load(std::memory_order_acquire)) {
-    if (effectiveCfg.accelerator == Accel::GPU || effectiveCfg.accelerator == Accel::AUTO)
-      effectiveCfg.accelerator = Accel::CPU;
-    if (effectiveCfg.visionAccelerator == Accel::GPU)
-      effectiveCfg.visionAccelerator = Accel::CPU;
-  }
+  if (health.isGpuPoisoned()) {
+    if (effectiveCfg.accelerator == Accel::GPU || effectiveCfg.accelerator == Accel::AUTO
+#if defined(__ANDROID__)
+        || effectiveCfg.accelerator == Accel::NPU
 #endif
+    ) {
+      effectiveCfg.accelerator = Accel::CPU;
+    }
+    if (effectiveCfg.visionAccelerator == Accel::GPU) {
+      effectiveCfg.visionAccelerator = Accel::CPU;
+    }
+  }
   ResolvedBackends resolved = resolveBackends(effectiveCfg, caps);
 
   // Step 3: Text-only fast path.
@@ -772,6 +775,7 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
   // Fix 5: trigger the macOS arch check eagerly in the constructor so that
   // normalizeAccelerator() and fromConfig() are pure reads thereafter.
   ensureMacosArchCheckRan(*healthState_);
+  ensureAndroidGpuEnvironmentCheckRan(*healthState_);
   creator_ = [this](const EngineConfig& cfg) -> absl::StatusOr<EngineCreationResult> {
     return defaultCreator(cfg, *healthState_);
   };
@@ -787,6 +791,7 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
   litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
 #endif
   ensureMacosArchCheckRan(*healthState_);
+  ensureAndroidGpuEnvironmentCheckRan(*healthState_);
   // Fix 7: populate modelCapabilities in the adapter so test-injected engines
   // don't produce zeroed caps in fetch_model_info() diagnostics.
   creator_ = [c = std::move(creator)](const EngineConfig& cfg)
