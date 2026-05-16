@@ -70,6 +70,8 @@ android {
     }
     packaging {
         jniLibs {
+            // CortexKernel AARs use c++_static (no packaged libc++_shared from our JNI).
+            // Keep pickFirst for other native SDKs that still ship libc++_shared.so.
             pickFirsts += "**/libc++_shared.so"
         }
     }

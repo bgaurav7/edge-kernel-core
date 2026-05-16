@@ -153,6 +153,8 @@ Build **both** mobile stacks: `make platform` (xcframeworks + AARs).
 
 AAR output: `platforms/android/CortexKernel*/build/outputs/aar/`.
 
+Published Android JNI libraries are linked with **`c++_static`** (LLVM libc++ inside each `libCortexKernel*.so`), so they do **not** ship `libc++_shared.so`. Use an NDK compatible with the version pinned in `platforms/android/gradle/libs.versions.toml` (`ndk = …`) when rebuilding or integrating other native code.
+
 ### Format checks
 
 ```bash
