@@ -27,7 +27,7 @@ cortexkernel/
 ├── docs/                       # Doxygen + m.css docs; GenerateDocs CMake target
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
-│   ├── android/                # Kotlin demo app; composite Gradle build pointing to platforms/android
+│   ├── android/                # Kotlin demo app; Maven Local AARs (make platform a)
 │   ├── ios/                    # SwiftUI demo; depends on platforms/ios/Package.swift
 │   └── shared/                 # Cross-platform harness data: flow JSON configs, EdgeMMEval fixtures
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
@@ -195,7 +195,7 @@ make platform a
 # or: make android   (forwards to platform a)
 ```
 
-Or `cd platforms/android && ./gradlew assembleRelease`. Requires Android SDK with NDK and `JAVA_HOME`.
+Or `cd platforms/android && ./gradlew publishToMavenLocal` (publishes all three AARs to `~/.m2/repository`). Requires Android SDK with NDK and `JAVA_HOME`.
 Also set `ANDROID_NDK_HOME` for LiteRT-LM Bazel Android builds.
 
 ### Mobile samples (Simulator / emulator)

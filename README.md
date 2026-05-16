@@ -22,7 +22,7 @@ cortexkernel-core/
 │   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
 ├── test/                      # doctest suite — CMake subproject
 ├── samples/
-│   ├── android/               # Kotlin demo app (composite Gradle build)
+│   ├── android/               # Kotlin demo app (Maven Local AARs from make platform a)
 │   └── ios/                   # SwiftUI demo app
 ├── cmake/                     # CPM.cmake, tools.cmake (sanitizers/ccache), plist template
 ├── docs/                      # Doxygen + m.css docs
@@ -136,22 +136,37 @@ cmake --build build/ios --target build_xcframeworks
 
 Produces `platforms/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
 
-### Android (AAR)
+### Android (AAR → Maven Local)
+
+`make platform a` builds release AARs and publishes them to the local Maven
+repository (`~/.m2/repository`) so downstream projects (e.g. `cortexkernel`) can
+resolve them via `mavenLocal()`:
 
 ```bash
 make platform a
 # or: make android   (forwards to platform a)
 ```
 
-Or:
+Or from Gradle directly:
+
+```bash
+cd platforms/android && ./gradlew publishToMavenLocal
+```
+
+Published coordinates (version from `platforms/android/gradle.properties`,
+`cortexKernelVersion`):
+
+- `com.cortexswarm.cortexkernel:CortexKernelCore`
+- `com.cortexswarm.cortexkernel:CortexKernelMemory`
+- `com.cortexswarm.cortexkernel:CortexKernelAiLiteRtLm`
+
+To build AAR files under `build/outputs/aar/` without publishing:
 
 ```bash
 cd platforms/android && ./gradlew assembleRelease
 ```
 
-Build **both** mobile stacks: `make platform` (xcframeworks + AARs).
-
-AAR output: `platforms/android/CortexKernel*/build/outputs/aar/`.
+Build **both** mobile stacks: `make platform` (xcframeworks + Maven Local AARs).
 
 Published Android JNI libraries are linked with **`c++_static`** (LLVM libc++ inside each `libCortexKernel*.so`), so they do **not** ship `libc++_shared.so`. Use an NDK compatible with the version pinned in `platforms/android/gradle/libs.versions.toml` (`ndk = …`) when rebuilding or integrating other native code.
 
@@ -202,7 +217,7 @@ make dev
    ```
    This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
 
-3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. The sample uses a composite build (`includeBuild("../../platforms/android")`) — no checked-in AAR required.
+3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. Publish core AARs to Maven Local first (`make platform a`); the sample resolves them via `mavenLocal()` like `cortexkernel`.
 
 ### Working with Models
 

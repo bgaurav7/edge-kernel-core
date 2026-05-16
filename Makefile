@@ -22,7 +22,7 @@ XCFRAMEWORK_VERSION ?=
 XCODE_DEVELOPER_DIR ?=
 ANDROID_DIR := platforms/android
 SAMPLE_ANDROID_DIR := samples/android
-ANDROID_GRADLE_TASK ?= assembleRelease
+ANDROID_GRADLE_TASK ?= publishToMavenLocal
 # Model selection — used by `make test` and `make dev`.
 # Override with MODEL_ID=<id>, m=<id> (short form), or use: make download-model <id>
 MODEL_ID   ?= gemma-4-e2b
@@ -92,8 +92,8 @@ help:
 	@echo ""
 	@echo "  make dev              build + run standalone CLI ($(DEV_ARGS))"
 	@echo "  make dev <a|i>        Android sample or iOS sample (platform + install/logs; iOS uses device if available else Simulator)"
-	@echo "  make platform         iOS xcframeworks + Android AARs"
-	@echo "  make platform <a|i>   Android-only or iOS-only platform artifacts"
+	@echo "  make platform         iOS xcframeworks + Android AARs (Maven Local)"
+	@echo "  make platform <a|i>   Android publishToMavenLocal or iOS xcframeworks"
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format <c|f>     check-only or apply-fixes"
 	@echo "  parallel build jobs:  PARALLEL_JOBS defaults to CPU count ($(_CK_NCPU)); cmake build + inner iOS Xcode (override: make PARALLEL_JOBS=12 <target>)"

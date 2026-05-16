@@ -79,6 +79,7 @@ android {
 
 dependencies {
     val cortexKernelVersion = cortexKernelVersion()
+    // Resolved from mavenLocal() — publish first: make platform a
     implementation("com.cortexswarm.cortexkernel:CortexKernelCore:$cortexKernelVersion")
     implementation("com.cortexswarm.cortexkernel:CortexKernelMemory:$cortexKernelVersion")
     implementation("com.cortexswarm.cortexkernel:CortexKernelAiLiteRtLm:$cortexKernelVersion")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install/run the Android sample (platform AARs must already be built: make platform a).
+# Install/run the Android sample (requires cortexkernel-core AARs in Maven Local: make platform a).
 # Starts an emulator if none is connected, launches the app, then foreground adb logcat.
 
 set -euo pipefail
@@ -19,7 +19,7 @@ MODEL_DEST_SUBDIR="litertlm"
 usage() {
   printf '%s\n' "Usage: $(basename "$0")" >&2
   printf '%s\n' "  Builds :app:assembleDebug, installs with adb -s \$ANDROID_SERIAL, launches, logcat." >&2
-  printf '%s\n' "  Prerequisites: Gluecodium in Maven Local, ANDROID_HOME, emulator + platform tools on PATH." >&2
+  printf '%s\n' "  Prerequisites: make platform a (Maven Local AARs), Gluecodium in Maven Local, ANDROID_HOME." >&2
   printf '%s\n' "  Installs in place by default; auto-uninstalls only for install errors that require it." >&2
 }
 
@@ -265,6 +265,27 @@ wait_for_android_serial 60 || {
 }
 
 wait_for_boot_completed || exit 1
+
+require_cortexkernel_maven_local() {
+  local version
+  version="$(grep -E '^cortexKernelVersion=' "${SAMPLE_ANDROID}/gradle.properties" | cut -d= -f2- | tr -d '[:space:]')"
+  if [[ -z "${version}" ]]; then
+    printf '%s\n' "cortexKernelVersion missing in ${SAMPLE_ANDROID}/gradle.properties" >&2
+    exit 1
+  fi
+  local m2_root="${M2_REPO:-${HOME}/.m2/repository}/com/cortexswarm/cortexkernel"
+  local artifact aar
+  for artifact in CortexKernelCore CortexKernelMemory CortexKernelAiLiteRtLm; do
+    aar="${m2_root}/${artifact}/${version}/${artifact}-${version}.aar"
+    if [[ ! -f "${aar}" ]]; then
+      printf '%s\n' "Missing Maven Local artifact: ${aar}" >&2
+      printf '%s\n' "Publish cortexkernel-core AARs first: make platform a" >&2
+      exit 1
+    fi
+  done
+}
+
+require_cortexkernel_maven_local
 
 cd "${SAMPLE_ANDROID}" || exit 1
 ./gradlew ':app:assembleDebug'

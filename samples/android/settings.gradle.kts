@@ -12,20 +12,11 @@ pluginManagement {
     }
 }
 
-// Build the Memory AAR from ../../platforms/android (debug/release variants) instead of a hardcoded AAR path.
-includeBuild("../../platforms/android") {
-    dependencySubstitution {
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelCore")).using(project(":CortexKernelCore"))
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelMemory")).using(project(":CortexKernelMemory"))
-        substitute(module("com.cortexswarm.cortexkernel:CortexKernelAiLiteRtLm")).using(
-            project(":CortexKernelAiLiteRtLm"),
-        )
-    }
-}
-
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // CortexKernel AARs from platforms/android (make platform a → publishToMavenLocal).
+        mavenLocal()
         google()
         mavenCentral()
     }

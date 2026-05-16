@@ -136,7 +136,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 - **C++ STL on Android:** Gradle passes `-DANDROID_STL=c++_static` into CMake for all three library modules. Release AARs therefore do **not** contain `libc++_shared.so` from CortexKernel’s own build; the runtime is linked into each `libCortexKernel*.so`. LiteRT **prebuilt** `.so` files shipped in `CortexKernelAiLiteRtLm` were checked with `llvm-readobj --needed-libs` (pinned LiteRT-LM 0.11.0): they list only `libc` / `libm` / `libdl` / `liblog` (plus EGL/GLES where applicable), not `libc++_shared.so`.
 - All `.so` targets set `-z,max-page-size=16384` (Android 15+/16 requirement). Do not remove.
 - LiteRT-LM Android Bazel builds require `ANDROID_NDK_HOME` pointing to a valid NDK root (r28b+ expected by current integration checks).
-- The sample app uses a **composite Gradle build** (`includeBuild("../../platforms/android")`); no checked-in AAR is required for development.
+- The sample app resolves **Maven Local AARs** (`mavenLocal()` in `samples/android/settings.gradle.kts`). Run `make platform a` (or `./gradlew publishToMavenLocal` in `platforms/android`) before building the sample.
 - `cortexKernelVersion` in both `platforms/android/gradle.properties` and `samples/android/gradle.properties` must be kept in sync with `project(VERSION ...)` in root `CMakeLists.txt`. Use `make set-version` to update all four locations atomically.
 
 ---
