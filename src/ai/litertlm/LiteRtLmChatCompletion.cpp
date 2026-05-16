@@ -9,6 +9,7 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
+#include "LiteRtLmGpuHealthState.h"
 #include "LiteRtLmHistoryTruncator.h"
 #include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmTokenEstimator.h"
@@ -59,6 +60,8 @@ std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attri
           {"supports_audio",   audio  ? "true" : "false"},
           {"multimodal",      (vision || audio) ? "true" : "false"},
           {"accelerator",      acceleratorName(config_.engineConfig.accelerator)},
+          {"gpu_incompatible_environment",
+           processGpuHealthState().isGpuPoisoned() ? "true" : "false"},
           {"connector",        "LiteRtLmChatCompletion"}};
 #else
   return {{"streaming_capability", "TOKEN"},
@@ -230,6 +233,8 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
        caps.contextWindowTokens > 0 ? std::to_string(caps.contextWindowTokens) : "unknown"},
       {"connector", "LiteRtLmChatCompletion"},
       {"thinkingTokenFormat", thinkingFmt},
+      {"gpu_incompatible_environment",
+       processGpuHealthState().isGpuPoisoned() ? "true" : "false"},
   };
 #else
   info.attributes = {

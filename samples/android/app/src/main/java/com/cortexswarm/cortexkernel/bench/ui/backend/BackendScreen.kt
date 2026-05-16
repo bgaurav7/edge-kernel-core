@@ -60,7 +60,6 @@ fun BackendScreen(config: ResolvedConfig) {
     var status     by remember { mutableStateOf("") }
     var results    by remember { mutableStateOf<List<BackendResult>>(emptyList()) }
     val deviceInfo = remember { DeviceInfo.toMap() }
-    val isEmulator = remember { DeviceInfo.isEmulator }
 
     val relativePath = config.model.takeIf { it != "default" }
         ?: "litertlm/gemma-4-E2B-it.litertlm"
@@ -177,12 +176,6 @@ fun BackendScreen(config: ResolvedConfig) {
 
         HorizontalDivider()
 
-        if (isEmulator) {
-            Text("Emulator detected — Image attachment disabled (vision uses GPU, crashes on goldfish/ranchu).",
-                 style = MaterialTheme.typography.bodySmall,
-                 color = MaterialTheme.colorScheme.error)
-        }
-
         // ── Prompt + attachments ─────────────────────────────────────────────
         OutlinedTextField(
             value         = prompt,
@@ -202,7 +195,7 @@ fun BackendScreen(config: ResolvedConfig) {
                 selected  = hasImage,
                 onClick   = { hasImage = !hasImage },
                 label     = { Text("Image") },
-                enabled   = !isRunning && !isEmulator,
+                enabled   = !isRunning,
                 leadingIcon = {
                     Text(if (hasImage) "📷" else "🖼️",
                          style = MaterialTheme.typography.bodySmall)
@@ -268,11 +261,8 @@ fun BackendScreen(config: ResolvedConfig) {
 
         // ── Backend buttons ───────────────────────────────────────────────────
         val backends = listOf("cpu", "gpu", "npu", "auto")
-        // GPU/NPU/AUTO crash on emulator even for text; image additionally requires GPU.
-        val safeOnEmulator = setOf("cpu")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             backends.forEach { backend ->
-                val allowed = !isEmulator || backend in safeOnEmulator
                 Button(
                     onClick = {
                         isRunning = true
@@ -286,7 +276,7 @@ fun BackendScreen(config: ResolvedConfig) {
                             }
                         }
                     },
-                    enabled  = !isRunning && allowed,
+                    enabled  = !isRunning,
                     modifier = Modifier.weight(1f)
                 ) { Text(backend.uppercase()) }
             }
@@ -296,8 +286,8 @@ fun BackendScreen(config: ResolvedConfig) {
             onClick = {
                 isRunning = true
                 results   = emptyList()
-                val compareBackends = if (isEmulator) listOf("cpu") else backends
                 scope.launch(Dispatchers.IO) {
+                    val compareBackends = backends
                     val collected = mutableListOf<BackendResult>()
                     for (backend in compareBackends) {
                         val result = try { runBackend(backend) }

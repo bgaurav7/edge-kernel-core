@@ -30,7 +30,7 @@ class RecordBackendMetricsStep : FlowStep {
             "total_ms"       to totalMs,
             "token_count"    to tokenCount,
             "tokens_per_sec" to tokensPerSec,
-            "device"         to DeviceInfo.toMap()
+            "device" to DeviceInfo.toMap()
         )
 
         return StepResult(

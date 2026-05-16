@@ -61,4 +61,7 @@ GpuHealthState& processGpuHealthState() noexcept;
 // Android: detect emulator / QEMU once per process (see androidGpuPoisoned).
 void ensureAndroidGpuEnvironmentCheckRan(GpuHealthState& health);
 
+// True on AVD/QEMU/generic fingerprint devices (testable on host via mocks).
+bool isAndroidGpuIncompatibleEnvironment() noexcept;
+
 }  // namespace cortexkernel::litertlm

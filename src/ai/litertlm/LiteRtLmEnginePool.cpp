@@ -728,13 +728,22 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
     if (effectiveCfg.visionAccelerator == Accel::GPU) {
       effectiveCfg.visionAccelerator = Accel::CPU;
     }
+#if defined(__ANDROID__)
+    // AVD CPU + XNNPACK: INT4/INT2 MTP drafter and multimodal init often fail.
+    // Force text-only, no speculative decoding (see Tier 3 mtp_drafter errors).
+    if (health.androidGpuPoisoned.load(std::memory_order_acquire)) {
+      effectiveCfg.enableSpeculativeDecoding = false;
+      effectiveCfg.enableVision = false;
+      effectiveCfg.enableAudio = false;
+    }
+#endif
   }
   ResolvedBackends resolved = resolveBackends(effectiveCfg, caps);
 
   // Step 3: Text-only fast path.
   if (!resolved.visionBackend.has_value() && !resolved.audioBackend.has_value()) {
     std::optional<::litert::lm::Backend> lastSuccessful;
-    auto eng = tryCreateEngine(cfg, caps, resolved.textChain,
+    auto eng = tryCreateEngine(effectiveCfg, caps, resolved.textChain,
                                 std::nullopt, std::nullopt,
                                 std::nullopt, &lastSuccessful);
     if (!eng.ok()) return eng.status();
@@ -748,16 +757,16 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
 
   // Step 4: Multimodal — attempt three tiers.
   std::optional<::litert::lm::Backend> lastSuccessful;
-  if (auto r = attemptTier1(cfg, caps, resolved, health, &lastSuccessful)) {
+  if (auto r = attemptTier1(effectiveCfg, caps, resolved, health, &lastSuccessful)) {
     return std::move(*r);
   }
-  if (!cfg.allowModalityFallback) {
+  if (!effectiveCfg.allowModalityFallback) {
     return absl::InternalError("Engine creation failed and allowModalityFallback=false");
   }
-  if (auto r = attemptTier2(cfg, caps, resolved, ModalitiesProbed{}, &lastSuccessful)) {
+  if (auto r = attemptTier2(effectiveCfg, caps, resolved, ModalitiesProbed{}, &lastSuccessful)) {
     return std::move(*r);
   }
-  if (auto r = attemptTier3(cfg, caps, resolved, ModalitiesProbed{}, &lastSuccessful)) {
+  if (auto r = attemptTier3(effectiveCfg, caps, resolved, ModalitiesProbed{}, &lastSuccessful)) {
     return std::move(*r);
   }
   return absl::InternalError("All engine creation tiers failed.");

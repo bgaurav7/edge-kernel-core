@@ -22,7 +22,6 @@ import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamChunk
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.StreamingListener
 import com.cortexswarm.com.cortexswarm.cortexkernel.core.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
-import com.cortexswarm.cortexkernel.bench.harness.DeviceInfo
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
@@ -35,8 +34,6 @@ import java.util.concurrent.CountDownLatch
 fun ConnectorScreen(config: ResolvedConfig) {
     val scope      = rememberCoroutineScope()
     val app        = AppContextHolder.app
-    val isEmulator = remember { DeviceInfo.isEmulator }
-
     var prompt       by remember { mutableStateOf("") }
     var response     by remember { mutableStateOf("") }
     var streaming    by remember { mutableStateOf(true) }
@@ -155,7 +152,7 @@ fun ConnectorScreen(config: ResolvedConfig) {
                 selected  = hasImage,
                 onClick   = { hasImage = !hasImage },
                 label     = { Text("Image") },
-                enabled   = !isLoading && !isEmulator,
+                enabled   = !isLoading,
                 leadingIcon = {
                     Text(if (hasImage) "📷" else "🖼️",
                          style = MaterialTheme.typography.bodySmall)

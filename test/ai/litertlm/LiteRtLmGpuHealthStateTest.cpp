@@ -40,6 +40,7 @@ TEST_SUITE("LiteRtLmGpuHealthState") {
     health.resetForTest();
     CHECK_FALSE(health.isGpuPoisoned());
   }
+
 }
 
 #endif  // CK_WITH_LITERTLM

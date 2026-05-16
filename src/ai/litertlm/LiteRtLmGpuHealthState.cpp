@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 #include "absl/log/absl_log.h"
 #if defined(__ANDROID__)
+#include <android/log.h>
 #include <sys/system_properties.h>
 #endif
 #include <cstring>
@@ -10,6 +11,34 @@
 #endif
 
 namespace cortexkernel::litertlm {
+
+namespace {
+
+#if defined(CK_WITH_LITERTLM) && defined(__ANDROID__)
+bool detectAndroidGpuIncompatibleEnvironment() {
+  auto propertyContains = [](const char* name, const char* needle) {
+    char value[PROP_VALUE_MAX] = {};
+    if (__system_property_get(name, value) <= 0) return false;
+    return std::strstr(value, needle) != nullptr;
+  };
+  if (propertyContains("ro.kernel.qemu", "1")) return true;
+  if (propertyContains("ro.boot.qemu", "1")) return true;
+  if (propertyContains("ro.hardware", "goldfish")) return true;
+  if (propertyContains("ro.hardware", "ranchu")) return true;
+  if (propertyContains("ro.product.model", "sdk_gphone")) return true;
+  if (propertyContains("ro.product.model", "Emulator")) return true;
+  char fingerprint[PROP_VALUE_MAX] = {};
+  if (__system_property_get("ro.build.fingerprint", fingerprint) > 0) {
+    if (std::strncmp(fingerprint, "generic", 7) == 0) return true;
+    if (std::strncmp(fingerprint, "unknown", 7) == 0) return true;
+    if (std::strstr(fingerprint, "generic_arm64") != nullptr) return true;
+    if (std::strstr(fingerprint, "sdk_gphone") != nullptr) return true;
+  }
+  return false;
+}
+#endif
+
+}  // namespace
 
 GpuHealthState& processGpuHealthState() noexcept {
   static GpuHealthState instance;
@@ -36,31 +65,26 @@ void GpuHealthState::recordInferenceGpuFailure(const std::string& message) noexc
 #endif
 }
 
+bool isAndroidGpuIncompatibleEnvironment() noexcept {
+#if defined(CK_WITH_LITERTLM) && defined(__ANDROID__)
+  return detectAndroidGpuIncompatibleEnvironment();
+#else
+  return false;
+#endif
+}
+
 void ensureAndroidGpuEnvironmentCheckRan(GpuHealthState& health) {
 #ifdef CK_WITH_LITERTLM
 #if defined(__ANDROID__)
   static std::once_flag sOnce;
   std::call_once(sOnce, [&health] {
-    auto propertyContains = [](const char* name, const char* needle) {
-      char value[PROP_VALUE_MAX] = {};
-      if (__system_property_get(name, value) <= 0) return false;
-      return std::strstr(value, needle) != nullptr;
-    };
-    const bool incompatible = propertyContains("ro.kernel.qemu", "1") ||
-                              propertyContains("ro.hardware", "goldfish") ||
-                              propertyContains("ro.hardware", "ranchu");
-    bool fingerprintGeneric = false;
-    char fingerprint[PROP_VALUE_MAX] = {};
-    if (__system_property_get("ro.build.fingerprint", fingerprint) > 0) {
-      fingerprintGeneric =
-          std::strncmp(fingerprint, "generic", 7) == 0 ||
-          std::strncmp(fingerprint, "unknown", 7) == 0;
-    }
-    if (!incompatible && !fingerprintGeneric) return;
+    if (!detectAndroidGpuIncompatibleEnvironment()) return;
     health.androidGpuPoisoned.store(true, std::memory_order_release);
     ABSL_LOG(WARNING) << "[CortexKernel] Android emulator or GPU-incompatible "
                          "environment detected — GPU/NPU backends disabled for "
-                         "this process; using CPU.";
+                         "this process; using CPU text-only (no vision/MTP).";
+    __android_log_print(ANDROID_LOG_WARN, "CortexKernel",
+                        "Emulator/GPU-incompatible environment: CPU text-only");
   });
 #else
   (void)health;
