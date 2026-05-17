@@ -60,6 +60,7 @@ android {
     sourceSets {
         getByName("main") {
             kotlin.srcDirs(
+                "src/main/kotlin",
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelAiLiteRtLm/android-kotlin-cpp/main/android-kotlin",
             )
             jniLibs.srcDir(layout.buildDirectory.dir("litert-jni-libs"))
@@ -147,6 +148,6 @@ afterEvaluate {
 }
 
 dependencies {
-    compileOnly(project(":CortexKernelCore"))
+    api(project(":CortexKernelCore"))
     implementation(libs.androidx.annotation)
 }

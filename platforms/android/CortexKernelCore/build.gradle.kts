@@ -61,6 +61,7 @@ android {
         getByName("main") {
             // Full Gluecodium Android output: COMMON runtime + Kernel Lime “main” Kotlin.
             kotlin.srcDirs(
+                "src/main/kotlin",
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelCore/android-kotlin-cpp/common/android-kotlin",
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelCore/android-kotlin-cpp/main/android-kotlin",
             )

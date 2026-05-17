@@ -61,6 +61,7 @@ android {
         getByName("main") {
             // MAIN_ONLY: Lime “main” Kotlin only; Gluecodium runtime from :CortexKernelCore (compileOnly).
             kotlin.srcDirs(
+                "src/main/kotlin",
                 "${layout.buildDirectory.get().asFile}/generated/gluecodium/CortexKernelMemory/android-kotlin-cpp/main/android-kotlin",
             )
         }
@@ -108,7 +109,7 @@ afterEvaluate {
 }
 
 dependencies {
-    compileOnly(project(":CortexKernelCore"))
+    api(project(":CortexKernelCore"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.annotation)
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowRegistry
 import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
 import com.cortexswarm.cortexkernel.bench.ui.FlowStatusScreen
@@ -48,6 +49,7 @@ import com.cortexswarm.cortexkernel.bench.ui.vision.VisionScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppContextHolder.init(application)
         FlowRegistry.registerAll()
         setContent {
             CortexKernelTheme {
