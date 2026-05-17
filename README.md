@@ -138,7 +138,7 @@ Produces `platforms/ios/XCFrameworks/*.xcframework` (simulator arm64 + device ar
 
 Swift Package Manager exposes each xcframework as its own local package:
 `platforms/ios/CortexKernelCore`, `CortexKernelMemory`, and `CortexKernelAiLiteRtLm`
-(products: `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`).
+(products: `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`). Link those `Kit` products in Xcode; see [SPM Kit suffix](#key-concepts) for which `import` to use in Swift.
 
 ### Android (AAR → Maven Local)
 
@@ -271,7 +271,7 @@ LiteRT-LM prebuild targets.
 - **Module dependency chain** — `CortexKernelCore` owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` are `MAIN_ONLY` and link `CortexKernelCore` privately. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
 - **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`hello_world`, `greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
-- **SPM Kit suffix** — Swift Package products are named `CortexKernelCoreKit` etc. to avoid shadowing the xcframework Swift module names. In Swift source, use `import CortexKernelCore` (the module name), not the product name.
+- **SPM Kit suffix** — Link `CortexKernelCoreKit`, `CortexKernelMemoryKit`, and `CortexKernelAiLiteRtLmKit` in Xcode (not the bare xcframework names). In Swift: `import CortexKernelCore` for Core types; `import CortexKernelMemoryKit` / `import CortexKernelAiLiteRtLmKit` for connector factories; `import CortexKernelMemory` / `import CortexKernelAiLiteRtLm` for Gluecodium types only when not using factories. `CortexKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
 
 ---
 

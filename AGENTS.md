@@ -187,6 +187,8 @@ cmake --build build/ios --target build_xcframeworks
 ```
 
 Requires Xcode and `JAVA_HOME`. Produces `platforms/ios/XCFrameworks/*.xcframework`.
+SPM wrappers under `platforms/ios/CortexKernel*/` expose `*Kit` library products; see
+`CONVENTIONS.md` §7 for link vs `import` rules.
 
 ### Android (AAR)
 
@@ -273,7 +275,7 @@ make format f       # apply fixes
 
 2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelMemory` and `CortexKernelAiLiteRtLm` do not bundle the Gluecodium runtime. Using them without `CortexKernelCore` linked first causes missing-symbol errors.
 
-3. **SPM product name ≠ Swift module name** — SPM products are `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`. Swift `import` uses framework module names: `CortexKernelCore`, `CortexKernelMemory`, `CortexKernelAiLiteRtLm`. Link the `Kit` products; import the non-`Kit` names.
+3. **SPM product name ≠ Swift `import` (iOS)** — Link `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`. Use `import CortexKernelCore` for Core types (no `CortexKernelCoreKit` module). Use `import CortexKernelAiLiteRtLmKit` / `import CortexKernelMemoryKit` for connector factories; Gluecodium types may use `import CortexKernelMemory` / `import CortexKernelAiLiteRtLm` when the Kit product is linked. See `CONVENTIONS.md` §7.
 
 4. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
 
