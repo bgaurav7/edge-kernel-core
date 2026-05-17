@@ -84,7 +84,7 @@ EngineHolder.kt before attempting GPU init.
 | LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelBench/CortexKernelApp.swift` |
-| Android app | `samples/android/app/src/main/java/com/cortexswarm/cortexkernel/bench/MainActivity.kt` |
+| Android app | `samples/android/app/src/main/kotlin/com/cortexswarm/cortexkernel/bench/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
 | Android test registry | `samples/android/.../ui/TestRegistry.kt` |
 | iOS test registry | `samples/ios/CortexKernelBench/UI/TestRegistry.swift` |
