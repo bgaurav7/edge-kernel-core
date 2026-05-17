@@ -576,7 +576,8 @@ clean:
 	fi
 
 _clean-android:
-	@find "$(CURDIR)/third_party/litert_lm" -mindepth 1 -maxdepth 1 -type d -name 'LiteRT-LM-*' -exec rm -rf "{}/bazel-out" + 2>/dev/null || true
+	@find "$(CURDIR)/third_party/litert_lm" -mindepth 1 -maxdepth 1 -type d -name 'LiteRT-LM-*' \
+	  -exec sh -c 'rm -rf "$$1"/bazel-out "$$1"/bazel-bin "$$1"/bazel-testlogs; rm -f "$$1"/bazel-LiteRT-LM-*' _ {} \; 2>/dev/null || true
 	@find "$(CURDIR)/$(ANDROID_DIR)" -mindepth 2 -maxdepth 2 -type d -name '.cxx' -exec rm -rf {} + 2>/dev/null || true
 	cd $(ANDROID_DIR) && ./gradlew clean
 	cd $(SAMPLE_ANDROID_DIR) && ./gradlew clean
