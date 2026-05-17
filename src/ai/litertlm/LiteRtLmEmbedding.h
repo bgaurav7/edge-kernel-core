@@ -2,11 +2,11 @@
 
 #include "LiteRtLmEmbeddingSession.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
 
 namespace cortexkernel::litertlm {
 
-class LiteRtLmEmbedding final : public com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmEmbedding {
+class LiteRtLmEmbedding final : public cortexkernel::ai::litertlm::LiteRtLmEmbedding {
  public:
   struct Config {
     std::string modelId;
@@ -22,7 +22,7 @@ class LiteRtLmEmbedding final : public com::cortexswarm::cortexkernel::ai::liter
   std::vector<float> generate_embedding(const std::string& text) override;
   std::vector<std::vector<float>> generate_embeddings(
       const std::vector<std::string>& texts) override;
-  com::cortexswarm::cortexkernel::core::ModelInfo fetch_model_info() override;
+  cortexkernel::core::ModelInfo fetch_model_info() override;
 
  private:
   static std::vector<float> l2normalize(std::vector<float> values);

@@ -26,16 +26,16 @@ namespace cortexkernel::litertlm {
 // and modality flags share one Engine instance.
 struct LiteRtLmEngineKey {
   std::string modelPath;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
   bool enableVision = false;
   bool enableAudio = false;
   // Two engines using the same model/flags but different vision/audio backends
   // must be separate pool entries — include them in the key.
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator visionAccelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::GPU;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator audioAccelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  cortexkernel::ai::litertlm::LiteRtLmAccelerator visionAccelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::GPU;
+  cortexkernel::ai::litertlm::LiteRtLmAccelerator audioAccelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
 
   bool operator==(const LiteRtLmEngineKey&) const noexcept;
 

@@ -5,15 +5,15 @@
 #include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmUtils.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/ToolCall.h>
-#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
-#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/ToolCall.h>
+#include <cortexkernel/core/ToolDefinition.h>
+#include <cortexkernel/core/ToolParameter.h>
+#include <cortexkernel/core/ToolParameterType.h>
+#include <cortexkernel/core/ToolResult.h>
 
 #include <nlohmann/json.hpp>
 
@@ -21,20 +21,20 @@ namespace cortexkernel::litertlm {
 
 namespace {
 
-using com::cortexswarm::cortexkernel::core::ChatMessage;
-using com::cortexswarm::cortexkernel::core::ChatRole;
-using com::cortexswarm::cortexkernel::core::ContentPart;
-using com::cortexswarm::cortexkernel::core::ContentPartType;
-using com::cortexswarm::cortexkernel::core::ExecutionSettings;
-using com::cortexswarm::cortexkernel::core::FinishReason;
-using com::cortexswarm::cortexkernel::core::InferenceResult;
-using com::cortexswarm::cortexkernel::core::ToolCall;
-using com::cortexswarm::cortexkernel::core::ToolChoice;
-using com::cortexswarm::cortexkernel::core::ToolChoiceMode;
-using com::cortexswarm::cortexkernel::core::ToolDefinition;
-using com::cortexswarm::cortexkernel::core::ToolParameter;
-using com::cortexswarm::cortexkernel::core::ToolParameterType;
-using com::cortexswarm::cortexkernel::core::ToolResult;
+using cortexkernel::core::ChatMessage;
+using cortexkernel::core::ChatRole;
+using cortexkernel::core::ContentPart;
+using cortexkernel::core::ContentPartType;
+using cortexkernel::core::ExecutionSettings;
+using cortexkernel::core::FinishReason;
+using cortexkernel::core::InferenceResult;
+using cortexkernel::core::ToolCall;
+using cortexkernel::core::ToolChoice;
+using cortexkernel::core::ToolChoiceMode;
+using cortexkernel::core::ToolDefinition;
+using cortexkernel::core::ToolParameter;
+using cortexkernel::core::ToolParameterType;
+using cortexkernel::core::ToolResult;
 
 using ::litert::lm::Message;
 

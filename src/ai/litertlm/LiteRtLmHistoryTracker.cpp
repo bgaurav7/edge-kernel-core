@@ -1,8 +1,8 @@
 #include "LiteRtLmHistoryTracker.h"
 #include "LiteRtLmUtils.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPartType.h>
 
 #include <functional>
 
@@ -13,7 +13,7 @@
 namespace cortexkernel::litertlm {
 
 std::size_t LiteRtLmHistoryTracker::fingerprint(
-    const com::cortexswarm::cortexkernel::core::ChatMessage& msg) {
+    const cortexkernel::core::ChatMessage& msg) {
   std::size_t h = std::hash<int>{}(static_cast<int>(msg.role));
   for (const auto& part : msg.parts) {
     mixHash(h, std::hash<int>{}(static_cast<int>(part.type)));
@@ -51,7 +51,7 @@ std::size_t LiteRtLmHistoryTracker::fingerprint(
 }
 
 PrefixDiffResult LiteRtLmHistoryTracker::diff(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& incoming) const {
+    const std::vector<cortexkernel::core::ChatMessage>& incoming) const {
   if (fingerprints_.empty()) {
     return {PrefixDiffKind::FIRST_CALL, {}};
   }
@@ -74,7 +74,7 @@ PrefixDiffResult LiteRtLmHistoryTracker::diff(
 }
 
 void LiteRtLmHistoryTracker::update(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history) {
+    const std::vector<cortexkernel::core::ChatMessage>& history) {
   fingerprints_.clear();
   fingerprints_.reserve(history.size());
   for (const auto& msg : history) {
@@ -108,7 +108,7 @@ void LiteRtLmHistoryTracker::syncFromLiteRtHistory(
 }
 
 PrefixDiffResult LiteRtLmHistoryTracker::diffWithLiteRtConversion(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& incoming) const {
+    const std::vector<cortexkernel::core::ChatMessage>& incoming) const {
   // No cached state at all → FIRST_CALL.
   if (litert_history_size_ == 0 && fingerprints_.empty()) {
     return {PrefixDiffKind::FIRST_CALL, {}};
@@ -129,7 +129,7 @@ PrefixDiffResult LiteRtLmHistoryTracker::diffWithLiteRtConversion(
   }
 
   // Prefix matches — the new messages are everything beyond the cached boundary.
-  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> newMsgs(
+  std::vector<cortexkernel::core::ChatMessage> newMsgs(
       incoming.begin() + static_cast<std::ptrdiff_t>(litert_history_size_),
       incoming.end());
   return {PrefixDiffKind::EXTENSION, std::move(newMsgs)};

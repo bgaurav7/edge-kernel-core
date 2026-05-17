@@ -8,10 +8,10 @@
 #include "LiteRtLmHistoryTracker.h"
 #include "LiteRtLmModelFamily.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/InferenceResult.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/InferenceResult.h>
+#include <cortexkernel/core/StreamingListener.h>
 
 #include "absl/status/status.h"
 #include "runtime/conversation/conversation.h"
@@ -42,16 +42,16 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   LiteRtLmChatSession(const LiteRtLmChatSession&) = delete;
   LiteRtLmChatSession& operator=(const LiteRtLmChatSession&) = delete;
 
-  com::cortexswarm::cortexkernel::core::InferenceResult run_completion(
-      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-      const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings);
+  cortexkernel::core::InferenceResult run_completion(
+      const std::vector<cortexkernel::core::ChatMessage>& history,
+      const cortexkernel::core::ExecutionSettings& settings);
 
   // Spawns a detached background thread. Mutex held for setup + SendMessageAsync
   // only; released before WaitUntilDone. Listener callbacks fire from that thread.
   void run_completion_streaming(
-      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-      const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
-      std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener);
+      const std::vector<cortexkernel::core::ChatMessage>& history,
+      const cortexkernel::core::ExecutionSettings& settings,
+      std::shared_ptr<cortexkernel::core::StreamingListener> listener);
 
   // Destroy the current Conversation and release the engine lease.
   // Returns false (no-op) if a streaming call is still waiting on WaitUntilDone.
@@ -69,7 +69,7 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
     bool enable_thinking = false;
 
     bool matches(
-        const com::cortexswarm::cortexkernel::core::ExecutionSettings& s) const {
+        const cortexkernel::core::ExecutionSettings& s) const {
       return temperature == s.temperature && top_p == s.top_p &&
              max_tokens == s.max_tokens &&
              tools_fingerprint == fingerprintTools(s.tools) &&
@@ -80,29 +80,29 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
     }
 
     static std::size_t fingerprintTools(
-        const std::vector<com::cortexswarm::cortexkernel::core::ToolDefinition>& tools);
+        const std::vector<cortexkernel::core::ToolDefinition>& tools);
 
     static int toolChoiceMode(
-        const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc);
+        const std::optional<cortexkernel::core::ToolChoice>& tc);
 
     static std::string forcedToolName(
-        const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc);
+        const std::optional<cortexkernel::core::ToolChoice>& tc);
   };
 
   absl::Status ensureLease();
 
   absl::Status recreateConversation(
-      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& preface,
-      const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings);
+      const std::vector<cortexkernel::core::ChatMessage>& preface,
+      const cortexkernel::core::ExecutionSettings& settings);
 
   ::litert::lm::SessionConfig buildSessionConfig(
-      const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
+      const cortexkernel::core::ExecutionSettings& settings,
       LiteRtLmModelFamily family) const;
 
-  com::cortexswarm::cortexkernel::core::ChatMessage responseToAssistantMessage(
+  cortexkernel::core::ChatMessage responseToAssistantMessage(
       const ::litert::lm::Message& response) const;
 
-  static com::cortexswarm::cortexkernel::core::InferenceResult errorResult(
+  static cortexkernel::core::InferenceResult errorResult(
       const std::string& message);
 
   // Returns true if the LiteRT-LM response contains at least one tool call.

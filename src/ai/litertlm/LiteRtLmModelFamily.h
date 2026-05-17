@@ -2,13 +2,13 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <string>
 
 namespace cortexkernel::litertlm {
 
 using LiteRtLmModelFamily =
-    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmModelFamily;
+    cortexkernel::ai::litertlm::LiteRtLmModelFamily;
 
 // Detects the model family from the model file path by matching basename
 // patterns (case-insensitive). Called automatically when EngineConfig.modelFamily

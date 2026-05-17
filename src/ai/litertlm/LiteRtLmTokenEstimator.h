@@ -21,8 +21,8 @@
 //
 // Reference: CMB-007 (60-rep text + image SIGSEGV), fixed by reducing to 20 reps.
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ContentPartType.h>
 
 #include <string>
 #include <vector>
@@ -54,17 +54,17 @@ class LiteRtLmTokenEstimator {
 
   // Estimate total prefill tokens for a full history.
   static int estimatePrefill(
-      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history);
+      const std::vector<cortexkernel::core::ChatMessage>& history);
 
   // Estimate tokens for one message.
-  static int estimateMessage(const com::cortexswarm::cortexkernel::core::ChatMessage& msg);
+  static int estimateMessage(const cortexkernel::core::ChatMessage& msg);
 
   // Estimate tokens for a text string (ceiling division).
   static int estimateText(const std::string& text);
 
   // True when history exceeds budget. budget=0 uses kSafePrefillBudget.
   static bool exceedsBudget(
-      const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+      const std::vector<cortexkernel::core::ChatMessage>& history,
       int budget = 0);
 
   // Returns override_budget when > 0, else kSafePrefillBudget.

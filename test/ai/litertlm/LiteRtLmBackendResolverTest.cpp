@@ -7,12 +7,12 @@
 
 #include "runtime/executor/executor_settings_base.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 
 namespace {
 
 namespace ck = cortexkernel::litertlm;
-using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 using Backend = ::litert::lm::Backend;
 
 ck::EngineConfig makeConfig(Accel accel, bool vision, Accel vaccl, bool audio, bool fallback = true) {

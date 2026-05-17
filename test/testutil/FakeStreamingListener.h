@@ -1,8 +1,8 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
-#include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -21,7 +21,7 @@ namespace TestUtil {
 // for unit tests, and by the happens-before from waitForTerminal() for integration tests).
 // waitForTerminal() blocks until exactly one of on_complete or on_error fires.
 struct CountingStreamingListener final
-    : public ::com::cortexswarm::cortexkernel::core::StreamingListener {
+    : public ::cortexkernel::core::StreamingListener {
   std::vector<std::string> chunks;
   std::atomic<int> chunk_count{0};
   std::atomic<int> complete_count{0};
@@ -33,11 +33,11 @@ struct CountingStreamingListener final
   std::promise<void> terminal_promise_;
 
  public:
-  void on_chunk(const ::com::cortexswarm::cortexkernel::core::StreamChunk& chunk) override {
+  void on_chunk(const ::cortexkernel::core::StreamChunk& chunk) override {
     chunks.push_back(chunk.text);
     ++chunk_count;
   }
-  void on_complete(const std::optional<::com::cortexswarm::cortexkernel::core::TokenUsage>&)
+  void on_complete(const std::optional<::cortexkernel::core::TokenUsage>&)
       override {
     ++complete_count;
     std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });

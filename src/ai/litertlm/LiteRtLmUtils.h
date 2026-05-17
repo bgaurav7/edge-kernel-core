@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 
 #ifdef CK_WITH_LITERTLM
 #include "runtime/engine/engine_settings.h"
@@ -18,7 +18,7 @@ std::string urlToPath(const std::string& url);
 
 #ifdef CK_WITH_LITERTLM
 ::litert::lm::Backend toBackend(
-    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator);
+    cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator);
 
 // Boost-style hash combiner. Uses the 64-bit Knuth golden-ratio constant so
 // it distributes well on both 32-bit and 64-bit size_t targets.

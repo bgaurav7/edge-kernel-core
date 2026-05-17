@@ -16,7 +16,7 @@
 namespace {
 
 namespace ck = cortexkernel::litertlm;
-using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 
 class MinimalFakeEngine final : public ::litert::lm::Engine {
  public:

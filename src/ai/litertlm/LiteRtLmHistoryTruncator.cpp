@@ -1,11 +1,11 @@
 #include "LiteRtLmHistoryTruncator.h"
 #include "LiteRtLmMultimodalMapping.h"
 
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPart.h>
 
 namespace cortexkernel::litertlm {
 
-namespace core = com::cortexswarm::cortexkernel::core;
+namespace core = cortexkernel::core;
 
 TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
     const std::vector<core::ChatMessage>& history, int budget) {

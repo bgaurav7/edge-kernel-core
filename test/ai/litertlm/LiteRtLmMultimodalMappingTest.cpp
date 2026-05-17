@@ -4,14 +4,14 @@
 #include "LiteRtLmEnginePool.h"
 #include "LiteRtLmMultimodalMapping.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
 
 #include <nlohmann/json.hpp>
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
+namespace ck_core = cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
 namespace {
@@ -342,7 +342,7 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
 TEST_SUITE("LiteRtLmEngineKey — multimodal key fields") {
 
   using namespace cortexkernel::litertlm;
-  namespace lm_idl = com::cortexswarm::cortexkernel::ai::litertlm;
+  namespace lm_idl = cortexkernel::ai::litertlm;
 
   TEST_CASE("keys with different visionAccelerator are not equal") {
     LiteRtLmEngineKey a;

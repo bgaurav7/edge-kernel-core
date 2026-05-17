@@ -42,7 +42,7 @@ class MinimalFakeEngine final : public ::litert::lm::Engine {
 };
 
 namespace ck = cortexkernel::litertlm;
-using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 
 // Factory that succeeds and increments a counter.
 ck::LiteRtLmEnginePool::EngineCreator makeCountingFactory(std::atomic<int>& counter) {

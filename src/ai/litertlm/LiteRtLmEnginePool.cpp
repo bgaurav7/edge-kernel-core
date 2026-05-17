@@ -63,11 +63,11 @@ namespace cortexkernel::litertlm {
 // macOS dylib arch, Android emulator / WebGPU sampler incompatibility).
 // Fix 5: pure read — no side effects.  The macOS arch check is triggered once
 // by GpuHealthState::ensureMacosArchCheckRan(), called from the pool constructor.
-static com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator
+static cortexkernel::ai::litertlm::LiteRtLmAccelerator
 normalizeAccelerator(
-    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accel,
+    cortexkernel::ai::litertlm::LiteRtLmAccelerator accel,
     const GpuHealthState& health) {
-  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   if (health.isGpuPoisoned()) {
     if (accel == Accel::GPU || accel == Accel::AUTO) return Accel::CPU;
 #if defined(__ANDROID__)
@@ -98,7 +98,7 @@ LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config) {
 
 LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config,
                                                   const GpuHealthState& health) {
-  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 
   // Fix 10: audio always runs on CPU — normalize non-CPU audioAccelerator to CPU
   // so pool key matches the engine that will actually be built.
@@ -671,7 +671,7 @@ static std::optional<EngineCreationResult> attemptTier3(
 
 static absl::StatusOr<EngineCreationResult> defaultCreator(
     const EngineConfig& cfg, GpuHealthState& health) {
-  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 
   // Step 1: Detect capabilities.
   // Model capabilities gate executor loading at resolve time (resolveBackends):
@@ -874,7 +874,7 @@ void LiteRtLmEnginePool::evictStalePoisonedKeysLocked(LiteRtLmEngineEntry* skip)
   // Only meaningful on iOS device builds where iosPoisoned can be set.
   // On macOS/Android/Windows this is always a no-op (iosPoisoned never becomes true).
 #if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST && !TARGET_OS_SIMULATOR
-  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   for (auto it = entries_.begin(); it != entries_.end(); ) {
     LiteRtLmEngineEntry* e = it->second.get();
     if (e == skip) { ++it; continue; }

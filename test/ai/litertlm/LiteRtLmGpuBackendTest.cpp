@@ -4,13 +4,13 @@
 #include "LiteRtLmEmbedding.h"
 #include "LiteRtLmTextGeneration.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 
 #include <cstdlib>
 #include <string>
 
-namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
-namespace lime_core = com::cortexswarm::cortexkernel::core;
+namespace lime_ai = cortexkernel::ai::litertlm;
+namespace lime_core = cortexkernel::core;
 
 #ifdef CK_WITH_LITERTLM
 TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {

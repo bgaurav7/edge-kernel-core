@@ -10,11 +10,11 @@
 
 #include "testutil/ModelGuard.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #include <cmath>
 #include <memory>
@@ -22,7 +22,7 @@
 
 namespace {
 
-namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace lime_ai = cortexkernel::ai::litertlm;
 
 }  // namespace
 

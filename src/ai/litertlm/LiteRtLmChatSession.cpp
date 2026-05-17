@@ -12,15 +12,15 @@
 
 #include "absl/log/log.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
-#include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
-#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/ToolChoice.h>
+#include <cortexkernel/core/ToolChoiceMode.h>
+#include <cortexkernel/core/ToolDefinition.h>
+#include <cortexkernel/core/ToolParameter.h>
+#include <cortexkernel/core/ToolParameterType.h>
 
 #include "absl/time/time.h"
 
@@ -43,19 +43,19 @@ int resolveTopK(const ::litert::lm::Engine& engine) {
 }  // namespace
 
 int LiteRtLmChatSession::SettingsSnapshot::toolChoiceMode(
-    const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc) {
+    const std::optional<cortexkernel::core::ToolChoice>& tc) {
   if (!tc.has_value()) return -1;
   return static_cast<int>(tc->mode);
 }
 
 std::string LiteRtLmChatSession::SettingsSnapshot::forcedToolName(
-    const std::optional<com::cortexswarm::cortexkernel::core::ToolChoice>& tc) {
+    const std::optional<cortexkernel::core::ToolChoice>& tc) {
   if (!tc.has_value() || !tc->forced_tool_name.has_value()) return {};
   return *tc->forced_tool_name;
 }
 
 std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
-    const std::vector<com::cortexswarm::cortexkernel::core::ToolDefinition>& tools) {
+    const std::vector<cortexkernel::core::ToolDefinition>& tools) {
   std::size_t h = 0;
   for (const auto& t : tools) {
     mixHash(h, std::hash<std::string>{}(t.name));
@@ -86,7 +86,7 @@ absl::Status LiteRtLmChatSession::ensureLease() {
 }
 
 ::litert::lm::SessionConfig LiteRtLmChatSession::buildSessionConfig(
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
+    const cortexkernel::core::ExecutionSettings& settings,
     LiteRtLmModelFamily family) const {
   auto sc = ::litert::lm::SessionConfig::CreateDefault();
   if (settings.max_tokens > 0) sc.SetMaxOutputTokens(settings.max_tokens);
@@ -120,8 +120,8 @@ absl::Status LiteRtLmChatSession::ensureLease() {
 }
 
 absl::Status LiteRtLmChatSession::recreateConversation(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& preface,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
+    const std::vector<cortexkernel::core::ChatMessage>& preface,
+    const cortexkernel::core::ExecutionSettings& settings) {
   conv_.reset();
   tracker_.reset();
 
@@ -211,10 +211,10 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   return absl::OkStatus();
 }
 
-com::cortexswarm::cortexkernel::core::ChatMessage
+cortexkernel::core::ChatMessage
 LiteRtLmChatSession::responseToAssistantMessage(
     const ::litert::lm::Message& response) const {
-  namespace core = com::cortexswarm::cortexkernel::core;
+  namespace core = cortexkernel::core;
   // Mirror MessageToInferenceResult metadata so the tracker stores the same
   // assistant message that the caller puts in history (preserving _tool_calls_json).
   auto inferResult = MessageToInferenceResult(response);
@@ -228,12 +228,12 @@ LiteRtLmChatSession::responseToAssistantMessage(
   return msg;
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::errorResult(
+cortexkernel::core::InferenceResult LiteRtLmChatSession::errorResult(
     const std::string& message) {
   processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLmSession] " << message << "\n";
-  com::cortexswarm::cortexkernel::core::InferenceResult result;
-  result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;
+  cortexkernel::core::InferenceResult result;
+  result.finish_reason = cortexkernel::core::FinishReason::OTHER;
   result.metadata["error"] = message;
   return result;
 }
@@ -257,9 +257,9 @@ bool LiteRtLmChatSession::reset() {
   return true;
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
+cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
+    const std::vector<cortexkernel::core::ChatMessage>& history,
+    const cortexkernel::core::ExecutionSettings& settings) {
   std::lock_guard<std::mutex> lock(mutex_);
 
   if (streaming_active_.load(std::memory_order_acquire)) {
@@ -306,7 +306,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
   }
 
   if (needRecreate) {
-    std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> preface;
+    std::vector<cortexkernel::core::ChatMessage> preface;
     if (history.size() > 1) {
       preface.assign(history.begin(), history.end() - 1);
     }
@@ -380,14 +380,14 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatSession::run_c
 }
 
 void LiteRtLmChatSession::run_completion_streaming(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
-    std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener) {
+    const std::vector<cortexkernel::core::ChatMessage>& history,
+    const cortexkernel::core::ExecutionSettings& settings,
+    std::shared_ptr<cortexkernel::core::StreamingListener> listener) {
   auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
   auto session = shared_from_this();
 
   std::thread([session, context, history, settings]() mutable {
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
 
     // Phase 1: Setup — hold mutex to access/modify session state and start async.
     uint64_t my_gen = 0;

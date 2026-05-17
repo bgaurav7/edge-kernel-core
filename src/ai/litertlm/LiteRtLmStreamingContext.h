@@ -1,6 +1,6 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/StreamingListener.h>
 
 #ifdef CK_WITH_LITERTLM
 
@@ -28,7 +28,7 @@ namespace cortexkernel::litertlm {
 class LiteRtLmStreamingContext {
  public:
   explicit LiteRtLmStreamingContext(
-      std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener);
+      std::shared_ptr<cortexkernel::core::StreamingListener> listener);
 
   // Called by the SendMessageAsync callback (LiteRT-LM internal thread).
   void on_litert_chunk(absl::StatusOr<::litert::lm::Message> chunk);
@@ -57,7 +57,7 @@ class LiteRtLmStreamingContext {
   void fire_complete();
   void fire_error(const std::string& message);
 
-  std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener_;
+  std::shared_ptr<cortexkernel::core::StreamingListener> listener_;
   std::atomic<bool> terminated_{false};
   std::atomic<bool> cancelled_{false};
   std::atomic<int32_t> chunk_index_{0};

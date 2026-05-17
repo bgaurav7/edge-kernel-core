@@ -2,9 +2,9 @@
 
 #include <vector>
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/InferenceResult.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/InferenceResult.h>
 
 #ifdef CK_WITH_LITERTLM
 #include "runtime/conversation/conversation.h"
@@ -19,14 +19,14 @@ namespace cortexkernel::litertlm {
 // templates see the full prior context. Pass 0 for a single-turn call (no
 // prior turns to inject).
 ::litert::lm::Preface BuildLiteRtLmPreface(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& History,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& Settings,
+    const std::vector<cortexkernel::core::ChatMessage>& History,
+    const cortexkernel::core::ExecutionSettings& Settings,
     std::size_t prefaceCount = 0);
 
 ::litert::lm::Message ToLiteRtLmMessage(
-    const com::cortexswarm::cortexkernel::core::ChatMessage& Msg);
+    const cortexkernel::core::ChatMessage& Msg);
 
-com::cortexswarm::cortexkernel::core::InferenceResult MessageToInferenceResult(
+cortexkernel::core::InferenceResult MessageToInferenceResult(
     const ::litert::lm::Message& Json);
 
 // Extract combined text from a LiteRT-LM "content" value:

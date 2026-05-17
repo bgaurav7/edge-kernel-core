@@ -137,7 +137,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 ## 8. Android Layer (`platforms/android/`, `samples/android/`)
 
 - Each native library corresponds to one Gradle module under `platforms/android/` (e.g. `CortexKernelCore`, `CortexKernelMemory`, `CortexKernelAiLiteRtLm`). Optional modules expose `MemoryConnectorFactory` / `LiteRtLmConnectorFactory` for native load + client creation; apps must not call `System.loadLibrary` directly.
-- Kotlin package root: **`com.cortexswarm`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `cortexkernel.memory.inmemory`) adds further sub-package nesting.
+- Kotlin package root: **`com.cortexswarm`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `cortexkernel.memory.inmemory`) adds further sub-package nesting. Lime `package` lines must **not** include `com.cortexswarm` when `GLUECODIUM_KOTLIN_PACKAGE` is set; use paths like `cortexkernel.core` only.
 - JNI `.so` names: `libCortexKernelCore.so`, `libCortexKernelMemory.so`, `libCortexKernelAiLiteRtLm.so`.
 - **C++ STL on Android:** Gradle passes `-DANDROID_STL=c++_static` into CMake for all three library modules. Release AARs therefore do **not** contain `libc++_shared.so` from CortexKernel’s own build; the runtime is linked into each `libCortexKernel*.so`. LiteRT **prebuilt** `.so` files shipped in `CortexKernelAiLiteRtLm` were checked with `llvm-readobj --needed-libs` (pinned LiteRT-LM 0.11.0): they list only `libc` / `libm` / `libdl` / `liblog` (plus EGL/GLES where applicable), not `libc++_shared.so`.
 - All `.so` targets set `-z,max-page-size=16384` (Android 15+/16 requirement). Do not remove.

@@ -9,20 +9,20 @@
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineConfig.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ExecutionSettings.h>
 
 #include <string>
 
 namespace {
 
 namespace ck = cortexkernel::litertlm;
-namespace ck_core = com::cortexswarm::cortexkernel::core;
-using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+namespace ck_core = cortexkernel::core;
+using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 
 static ck_core::ChatMessage makeTextMsg(const std::string& text) {
   ck_core::ChatMessage msg;

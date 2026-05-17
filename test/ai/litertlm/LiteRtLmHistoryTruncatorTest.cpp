@@ -3,15 +3,15 @@
 #include "LiteRtLmHistoryTruncator.h"
 #include "LiteRtLmTokenEstimator.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
 
 #include <string>
 #include <vector>
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
+namespace ck_core = cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
 namespace {

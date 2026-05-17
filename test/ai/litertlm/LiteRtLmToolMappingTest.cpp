@@ -6,22 +6,22 @@
 
 #include "LiteRtLmChatMapping.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
-#include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
-#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
-#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/ToolChoice.h>
+#include <cortexkernel/core/ToolChoiceMode.h>
+#include <cortexkernel/core/ToolDefinition.h>
+#include <cortexkernel/core/ToolParameter.h>
+#include <cortexkernel/core/ToolParameterType.h>
+#include <cortexkernel/core/ToolResult.h>
 
 #include <nlohmann/json.hpp>
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
+namespace ck_core = cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
 namespace {

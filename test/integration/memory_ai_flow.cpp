@@ -1,8 +1,8 @@
 #include <cortexkernel/memory/inmemory/Memory.h>
 #include <doctest/doctest.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ExecutionSettings.h>
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmEmbedding.h"
@@ -11,8 +11,8 @@
 #include <vector>
 
 namespace memory_ns = cortexkernel::memory::inmemory;
-namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
-namespace lime_core = com::cortexswarm::cortexkernel::core;
+namespace lime_ai = cortexkernel::ai::litertlm;
+namespace lime_core = cortexkernel::core;
 
 TEST_CASE("Memory and LiteRtLmSettings types coexist") {
   // MAIN_ONLY bindings from two different modules must be simultaneously

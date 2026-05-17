@@ -4,13 +4,13 @@
 
 #include "LiteRtLmChatCompletion.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/FinishReason.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -18,8 +18,8 @@
 
 namespace {
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
-namespace ck_ai = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace ck_core = cortexkernel::core;
+namespace ck_ai = cortexkernel::ai::litertlm;
 namespace ck_lm = cortexkernel::litertlm;
 
 static std::string modelPath() {

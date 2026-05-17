@@ -57,8 +57,8 @@ std::string urlToPath(const std::string& url) {
 
 #ifdef CK_WITH_LITERTLM
 ::litert::lm::Backend toBackend(
-    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator) {
-  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+    cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator) {
+  using cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   switch (accelerator) {
     case LiteRtLmAccelerator::CPU:
       return ::litert::lm::Backend::CPU;

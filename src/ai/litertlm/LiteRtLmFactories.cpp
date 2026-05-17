@@ -2,16 +2,16 @@
 #include "LiteRtLmEmbedding.h"
 #include "LiteRtLmTextGeneration.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
 
-namespace com::cortexswarm::cortexkernel::ai::litertlm {
+namespace cortexkernel::ai::litertlm {
 
 namespace {
 // Metal prebuilt packaging on iOS has the wrong architecture, so probe always
@@ -77,4 +77,4 @@ std::shared_ptr<LiteRtLmEmbedding> LiteRtLmEmbedding::make(
   return std::make_shared<::cortexkernel::litertlm::LiteRtLmEmbedding>(config);
 }
 
-}  // namespace com::cortexswarm::cortexkernel::ai::litertlm
+}  // namespace cortexkernel::ai::litertlm

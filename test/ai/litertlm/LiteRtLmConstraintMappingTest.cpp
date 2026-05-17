@@ -2,10 +2,10 @@
 
 #include "LiteRtLmConstraintMapping.h"
 
-#include <com/cortexswarm/cortexkernel/core/ConstrainedDecoding.h>
-#include <com/cortexswarm/cortexkernel/core/ConstraintType.h>
+#include <cortexkernel/core/ConstrainedDecoding.h>
+#include <cortexkernel/core/ConstraintType.h>
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
+namespace ck_core = cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
 TEST_SUITE("LiteRtLmConstraintMapping") {

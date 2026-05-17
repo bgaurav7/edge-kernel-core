@@ -15,11 +15,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ChatMessage
+import com.cortexswarm.cortexkernel.core.ChatRole
+import com.cortexswarm.cortexkernel.core.ContentPart
+import com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.cortexkernel.core.ExecutionSettings
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver

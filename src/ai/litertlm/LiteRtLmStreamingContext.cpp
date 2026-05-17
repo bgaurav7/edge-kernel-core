@@ -5,14 +5,14 @@
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmGpuHealthState.h"
 
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/ToolCallChunk.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/ToolCallChunk.h>
 
 namespace cortexkernel::litertlm {
 
 LiteRtLmStreamingContext::LiteRtLmStreamingContext(
-    std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener> listener)
+    std::shared_ptr<cortexkernel::core::StreamingListener> listener)
     : listener_(std::move(listener)) {}
 
 void LiteRtLmStreamingContext::on_litert_chunk(
@@ -32,7 +32,7 @@ void LiteRtLmStreamingContext::on_litert_chunk(
 
   // Assembled message with tool_calls → emit one ToolCallChunk per call then complete
   if (chunk->contains("tool_calls") && !(*chunk)["tool_calls"].empty()) {
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
     int tcIdx = 0;
     for (const auto& Tc : (*chunk)["tool_calls"]) {
       const auto& Fn = Tc.contains("function") ? Tc["function"] : Tc;
@@ -64,7 +64,7 @@ void LiteRtLmStreamingContext::on_litert_chunk(
     delta = extractTextContent((*chunk)["content"]);
   }
 
-  namespace core = com::cortexswarm::cortexkernel::core;
+  namespace core = cortexkernel::core;
   core::StreamChunk sc{std::move(delta), chunk_index_.fetch_add(1), {}};
   listener_->on_chunk(sc);
 }

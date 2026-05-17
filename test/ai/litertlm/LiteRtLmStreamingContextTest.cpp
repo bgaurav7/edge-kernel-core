@@ -3,9 +3,9 @@
 #include "LiteRtLmStreamingContext.h"
 #include "testutil/FakeStreamingListener.h"
 
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
-#include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/TokenUsage.h>
 
 #include <future>
 #include <optional>
@@ -13,7 +13,7 @@
 #include <thread>
 #include <vector>
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
+namespace ck_core = cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
 namespace {

@@ -57,8 +57,8 @@ std::vector<std::vector<float>> LiteRtLmEmbedding::generate_embeddings(
   }
 }
 
-com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmEmbedding::fetch_model_info() {
-  com::cortexswarm::cortexkernel::core::ModelInfo info;
+cortexkernel::core::ModelInfo LiteRtLmEmbedding::fetch_model_info() {
+  cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
   return info;

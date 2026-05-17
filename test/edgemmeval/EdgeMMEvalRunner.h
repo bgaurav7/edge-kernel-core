@@ -3,21 +3,21 @@
 #include "EdgeMMEvalScorer.h"
 #include "EdgeMMEvalTypes.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/ToolCall.h>
-#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
-#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/ToolCall.h>
+#include <cortexkernel/core/ToolDefinition.h>
+#include <cortexkernel/core/ToolParameter.h>
+#include <cortexkernel/core/ToolParameterType.h>
+#include <cortexkernel/core/ToolResult.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -34,8 +34,8 @@
 
 namespace EdgeMMEval {
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
-namespace ck_ai   = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace ck_core = cortexkernel::core;
+namespace ck_ai   = cortexkernel::ai::litertlm;
 
 // Accelerator selector for per-backend test cases
 enum class TestAccelerator {

@@ -179,7 +179,7 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
 ResolvedBackends resolveBackends(const EngineConfig& config,
                                  const ModelCapabilities& caps) {
   using namespace ::litert::lm;
-  using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   ResolvedBackends r;
 
   if (config.accelerator == Accel::AUTO) {

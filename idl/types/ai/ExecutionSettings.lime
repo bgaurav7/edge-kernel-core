@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package com.cortexswarm.cortexkernel.core
+package cortexkernel.core
 
 // Sampling and tool configuration for one inference call (no model-specific penalties here).
 struct ExecutionSettings {

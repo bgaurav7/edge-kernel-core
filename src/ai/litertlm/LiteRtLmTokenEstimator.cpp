@@ -1,11 +1,11 @@
 #include "LiteRtLmTokenEstimator.h"
 
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
 
 namespace cortexkernel::litertlm {
 
-namespace core = com::cortexswarm::cortexkernel::core;
+namespace core = cortexkernel::core;
 
 int LiteRtLmTokenEstimator::estimatePrefill(
     const std::vector<core::ChatMessage>& history) {

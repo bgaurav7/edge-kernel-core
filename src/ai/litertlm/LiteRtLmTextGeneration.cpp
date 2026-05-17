@@ -2,7 +2,7 @@
 
 #include "LiteRtLmGpuHealthState.h"
 
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/StreamingListener.h>
 
 #include <iostream>
 
@@ -43,9 +43,9 @@ std::unordered_map<std::string, std::string> LiteRtLmTextGeneration::fetch_attri
           {"supports_audio", "false"}};
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmTextGeneration::run_generation(
+cortexkernel::core::InferenceResult LiteRtLmTextGeneration::run_generation(
     const std::string& prompt,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
+    const cortexkernel::core::ExecutionSettings& settings) {
 #ifndef CK_WITH_LITERTLM
   (void)prompt;
   (void)settings;
@@ -94,8 +94,8 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmTextGeneration::ru
 
 void LiteRtLmTextGeneration::run_generation_streaming(
     const std::string& prompt,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
-    const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener) {
+    const cortexkernel::core::ExecutionSettings& settings,
+    const std::shared_ptr<cortexkernel::core::StreamingListener>& listener) {
 #ifndef CK_WITH_LITERTLM
   (void)prompt;
   (void)settings;
@@ -170,19 +170,19 @@ void LiteRtLmTextGeneration::run_generation_streaming(
 #endif
 }
 
-com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
-  com::cortexswarm::cortexkernel::core::ModelInfo info;
+cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
+  cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
   return info;
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmTextGeneration::errorResult(
+cortexkernel::core::InferenceResult LiteRtLmTextGeneration::errorResult(
     const std::string& message) {
   processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLm] " << message << "\n";
-  com::cortexswarm::cortexkernel::core::InferenceResult result;
-  result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;
+  cortexkernel::core::InferenceResult result;
+  result.finish_reason = cortexkernel::core::FinishReason::OTHER;
   result.metadata["error"] = message;
   return result;
 }

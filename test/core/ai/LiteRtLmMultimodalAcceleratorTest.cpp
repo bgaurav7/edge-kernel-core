@@ -4,15 +4,15 @@
 
 #include "testutil/ModelGuard.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmHistoryOverflowPolicy.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmHistoryOverflowPolicy.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ExecutionSettings.h>
 
 #include <filesystem>
 #include <string>
@@ -41,8 +41,8 @@
 
 namespace {
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
-namespace ck_ai   = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace ck_core = cortexkernel::core;
+namespace ck_ai   = cortexkernel::ai::litertlm;
 
 // EdgeMMEval sample IDs used for this test suite.
 static constexpr const char* kImageSample = "images/sample_image.jpg";

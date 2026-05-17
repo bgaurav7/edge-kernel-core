@@ -11,16 +11,16 @@
 #include "runtime/engine/engine_settings.h"
 #include "runtime/components/tokenizer.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatMessage.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/ConstrainedDecoding.h>
-#include <com/cortexswarm/cortexkernel/core/ConstraintType.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
+#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ConstrainedDecoding.h>
+#include <cortexkernel/core/ConstraintType.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/TokenUsage.h>
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -34,8 +34,8 @@
 namespace {
 
 namespace ck = cortexkernel::litertlm;
-namespace core = com::cortexswarm::cortexkernel::core;
-using Accel = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+namespace core = cortexkernel::core;
+using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
 
 // Minimal Engine stub — abort if inference methods are reached.
 // Pool-level tests using CountingFailCreator never get this far.
@@ -239,7 +239,7 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
   TEST_CASE("5.7 streaming: stripped image emits synchronous header chunk with stripping metadata") {
     // A local listener that captures chunk metadata (CountingStreamingListener only stores text).
     struct MetadataListener final
-        : public com::cortexswarm::cortexkernel::core::StreamingListener {
+        : public cortexkernel::core::StreamingListener {
       std::vector<std::unordered_map<std::string, std::string>> chunk_metas;
       std::atomic<int> chunk_count{0};
       std::atomic<int> error_count{0};

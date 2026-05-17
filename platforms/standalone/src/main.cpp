@@ -1,21 +1,21 @@
 #include <memory/version.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ConstrainedDecoding.h>
-#include <com/cortexswarm/cortexkernel/core/ConstraintType.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
-#include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
-#include <com/cortexswarm/cortexkernel/core/ToolChoice.h>
-#include <com/cortexswarm/cortexkernel/core/ToolChoiceMode.h>
-#include <com/cortexswarm/cortexkernel/core/ToolDefinition.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameter.h>
-#include <com/cortexswarm/cortexkernel/core/ToolParameterType.h>
-#include <com/cortexswarm/cortexkernel/core/ToolResult.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ConstrainedDecoding.h>
+#include <cortexkernel/core/ConstraintType.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/TokenUsage.h>
+#include <cortexkernel/core/ToolChoice.h>
+#include <cortexkernel/core/ToolChoiceMode.h>
+#include <cortexkernel/core/ToolDefinition.h>
+#include <cortexkernel/core/ToolParameter.h>
+#include <cortexkernel/core/ToolParameterType.h>
+#include <cortexkernel/core/ToolResult.h>
 
 #include <cxxopts.hpp>
 #include <nlohmann/json.hpp>
@@ -35,9 +35,9 @@
 
 namespace {
 
-com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
+cortexkernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
     const std::string& s) {
-  using com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   if (s == "gpu") {
     return LiteRtLmAccelerator::GPU;
   }
@@ -100,7 +100,7 @@ int main(int argc, char* argv[]) {
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
 
     auto makeUserMsg = [](const std::string& text) {
       core::ChatMessage msg;
@@ -176,7 +176,7 @@ int main(int argc, char* argv[]) {
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
-    com::cortexswarm::cortexkernel::core::ExecutionSettings settings;
+    cortexkernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation(prompt, settings);
     if (result.text.empty()) {
       std::cerr << "FAIL: empty response\n";
@@ -285,7 +285,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "FAIL: stream mode requires CK_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
 
     cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
 
@@ -393,7 +393,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "FAIL: tools mode requires CK_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
 
     cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
 
@@ -507,7 +507,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "FAIL: constrained mode requires CK_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
 
     core::ConstraintType ct;
     if (constraintType == "regex") {
@@ -577,7 +577,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "FAIL: audio-verify mode requires CK_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = com::cortexswarm::cortexkernel::core;
+    namespace core = cortexkernel::core;
     namespace ck   = cortexkernel::litertlm;
 
     std::cout << "[audio-verify] Creating engine with enableAudio=true, audioAccelerator=CPU...\n";

@@ -12,8 +12,8 @@ namespace cortexkernel::litertlm {
 
 namespace {
 
-using com::cortexswarm::cortexkernel::core::ContentPart;
-using com::cortexswarm::cortexkernel::core::ContentPartType;
+using cortexkernel::core::ContentPart;
+using cortexkernel::core::ContentPartType;
 
 nlohmann::ordered_json bytesToBlobJson(
     const std::vector<int8_t>& raw, const std::string& type) {

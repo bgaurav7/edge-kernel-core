@@ -1,14 +1,14 @@
 #pragma once
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <string>
 
 namespace cortexkernel::litertlm {
 
 struct EngineConfig {
   std::string modelPath;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::AUTO;
+  cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::AUTO;
   // Controls TEXT-BACKEND chain fallback only: when true, lower-tier text
   // backends (GPU→CPU, NPU→GPU→CPU) are appended to the chain by
   // resolveBackends().  Modality-tier fallback (Tier 2 CPU vision, Tier 3
@@ -26,10 +26,10 @@ struct EngineConfig {
   bool allowTextBackendFallback() const { return allowFallback; }
   bool enableVision = false;
   bool enableAudio = false;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator visionAccelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::GPU;
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator audioAccelerator =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  cortexkernel::ai::litertlm::LiteRtLmAccelerator visionAccelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::GPU;
+  cortexkernel::ai::litertlm::LiteRtLmAccelerator audioAccelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
   int waitTimeoutSeconds = 30;
   // Whether to attempt Tier 2 (CPU modalities) and Tier 3 (text-only) when the
   // requested vision/audio backend fails. When false, creation fails immediately
@@ -48,9 +48,9 @@ struct EngineConfig {
   // that need a specific probe image — production code always uses the default.
   std::string probeImageBase64;
   // KV cache overflow policy — applied before every SendMessage call.
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy
+  cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy
       historyOverflowPolicy =
-          com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy::STOP;
+          cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy::STOP;
   // Maximum safe prefill tokens (0 = use LiteRtLmTokenEstimator::kSafePrefillBudget).
   int maxHistoryTokens = 0;
   // Enable MTP speculative decoding when the model contains a drafter sub-model.
@@ -59,8 +59,8 @@ struct EngineConfig {
   // Model family hint for behaviour-specific defaults (sampler params, thinking
   // channels, constrained-decoding format). AUTO detects from the model filename
   // at session creation time.
-  com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmModelFamily modelFamily =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmModelFamily::AUTO;
+  cortexkernel::ai::litertlm::LiteRtLmModelFamily modelFamily =
+      cortexkernel::ai::litertlm::LiteRtLmModelFamily::AUTO;
 };
 
 }  // namespace cortexkernel::litertlm

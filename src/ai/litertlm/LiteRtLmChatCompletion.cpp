@@ -1,9 +1,9 @@
 #include "LiteRtLmChatCompletion.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/StreamingListener.h>
 
 #include <iostream>
 
@@ -18,8 +18,8 @@
 
 namespace {
 const char* acceleratorName(
-    com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator acc) {
-  using Acc = com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+    cortexkernel::ai::litertlm::LiteRtLmAccelerator acc) {
+  using Acc = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
   switch (acc) {
     case Acc::CPU:  return "CPU";
     case Acc::GPU:  return "GPU";
@@ -72,9 +72,9 @@ std::unordered_map<std::string, std::string> LiteRtLmChatCompletion::fetch_attri
 #endif
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::run_completion(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings) {
+cortexkernel::core::InferenceResult LiteRtLmChatCompletion::run_completion(
+    const std::vector<cortexkernel::core::ChatMessage>& history,
+    const cortexkernel::core::ExecutionSettings& settings) {
 #ifndef CK_WITH_LITERTLM
   (void)history;
   (void)settings;
@@ -83,7 +83,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
   if (history.empty()) {
     return errorResult("history must not be empty");
   }
-  if (history.back().role == com::cortexswarm::cortexkernel::core::ChatRole::SYSTEM) {
+  if (history.back().role == cortexkernel::core::ChatRole::SYSTEM) {
     return errorResult("last message must not be SYSTEM role");
   }
   // Determine actual modality availability after load-time fallback.
@@ -104,7 +104,7 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
     return *validation.error;
   }
 
-  std::vector<com::cortexswarm::cortexkernel::core::ChatMessage> effective_history =
+  std::vector<cortexkernel::core::ChatMessage> effective_history =
       std::move(validation.history);
   std::unordered_map<std::string, std::string> combined_meta = std::move(validation.meta);
   if (auto err = applyBudgetPolicy(effective_history, combined_meta); err.has_value()) {
@@ -120,15 +120,15 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::ru
 }
 
 void LiteRtLmChatCompletion::run_completion_streaming(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
-    const com::cortexswarm::cortexkernel::core::ExecutionSettings& settings,
-    const std::shared_ptr<com::cortexswarm::cortexkernel::core::StreamingListener>& listener) {
+    const std::vector<cortexkernel::core::ChatMessage>& history,
+    const cortexkernel::core::ExecutionSettings& settings,
+    const std::shared_ptr<cortexkernel::core::StreamingListener>& listener) {
 #ifndef CK_WITH_LITERTLM
   (void)history;
   (void)settings;
   listener->on_error("LiteRT-LM not compiled in");
 #else
-  namespace core = com::cortexswarm::cortexkernel::core;
+  namespace core = cortexkernel::core;
   if (history.empty()) {
     listener->on_error("history must not be empty");
     return;
@@ -177,8 +177,8 @@ void LiteRtLmChatCompletion::run_completion_streaming(
 #endif
 }
 
-com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
-  com::cortexswarm::cortexkernel::core::ModelInfo info;
+cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
+  cortexkernel::core::ModelInfo info;
   info.model_id = config_.modelId;
 #ifdef CK_WITH_LITERTLM
   const bool vision = engine_->visionAvailable();
@@ -248,11 +248,11 @@ com::cortexswarm::cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_mo
   return info;
 }
 
-com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::errorResult(
+cortexkernel::core::InferenceResult LiteRtLmChatCompletion::errorResult(
     const std::string& message) {
   std::cerr << "[LiteRtLm] " << message << "\n";
-  com::cortexswarm::cortexkernel::core::InferenceResult result;
-  result.finish_reason = com::cortexswarm::cortexkernel::core::FinishReason::OTHER;
+  cortexkernel::core::InferenceResult result;
+  result.finish_reason = cortexkernel::core::FinishReason::OTHER;
   result.metadata["error"] = message;
   return result;
 }
@@ -260,10 +260,10 @@ com::cortexswarm::cortexkernel::core::InferenceResult LiteRtLmChatCompletion::er
 #ifdef CK_WITH_LITERTLM
 
 MultimodalValidationResult stripUnavailableModalities(
-    const std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+    const std::vector<cortexkernel::core::ChatMessage>& history,
     bool vision_ok,
     bool audio_ok) {
-  namespace core = com::cortexswarm::cortexkernel::core;
+  namespace core = cortexkernel::core;
 
   MultimodalValidationResult result;
   result.history = history;
@@ -335,13 +335,13 @@ MultimodalValidationResult stripUnavailableModalities(
   return result;
 }
 
-std::optional<com::cortexswarm::cortexkernel::core::InferenceResult>
+std::optional<cortexkernel::core::InferenceResult>
 LiteRtLmChatCompletion::applyBudgetPolicy(
-    std::vector<com::cortexswarm::cortexkernel::core::ChatMessage>& history,
+    std::vector<cortexkernel::core::ChatMessage>& history,
     std::unordered_map<std::string, std::string>& truncation_meta) const {
-  namespace core = com::cortexswarm::cortexkernel::core;
+  namespace core = cortexkernel::core;
   using Policy =
-      com::cortexswarm::cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy;
+      cortexkernel::ai::litertlm::LiteRtLmHistoryOverflowPolicy;
 
   const auto caps = engine_->modelCapabilities();
   const int budget = LiteRtLmTokenEstimator::effectiveBudget(

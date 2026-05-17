@@ -15,13 +15,13 @@
 #include "LiteRtLmTextGeneration.h"
 #include "testutil/FakeStreamingListener.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
-#include <com/cortexswarm/cortexkernel/core/StreamChunk.h>
-#include <com/cortexswarm/cortexkernel/core/StreamingListener.h>
-#include <com/cortexswarm/cortexkernel/core/TokenUsage.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/FinishReason.h>
+#include <cortexkernel/core/StreamChunk.h>
+#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -33,8 +33,8 @@
 
 namespace {
 
-namespace ck_ai = com::cortexswarm::cortexkernel::ai::litertlm;
-namespace ck_core = com::cortexswarm::cortexkernel::core;
+namespace ck_ai = cortexkernel::ai::litertlm;
+namespace ck_core = cortexkernel::core;
 namespace ck_lm = cortexkernel::litertlm;
 
 // ── Streaming helpers ──────────────────────────────────────────────────────

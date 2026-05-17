@@ -2,10 +2,10 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #include <cstdlib>
 #include <memory>
@@ -28,7 +28,7 @@ inline std::string testModelId() {
 }
 }  // namespace detail
 
-namespace ck_ai = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace ck_ai = cortexkernel::ai::litertlm;
 
 inline std::string testModelId() { return detail::testModelId(); }
 

@@ -4,9 +4,9 @@
 
 #include <doctest/doctest.h>
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ExecutionSettings.h>
 
 #include <cortexkernel/memory/inmemory/Memory.h>
 
@@ -15,8 +15,8 @@
 #include <string>
 #include <vector>
 
-namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
-namespace lime_core = com::cortexswarm::cortexkernel::core;
+namespace lime_ai = cortexkernel::ai::litertlm;
+namespace lime_core = cortexkernel::core;
 
 // ── LiteRtLmSettings ──────────────────────────────────────────────────────────
 static_assert(std::is_same_v<decltype(lime_ai::LiteRtLmSettings::model_path), std::string>,

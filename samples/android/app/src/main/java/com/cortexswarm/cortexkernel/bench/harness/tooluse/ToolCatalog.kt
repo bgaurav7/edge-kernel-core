@@ -1,8 +1,8 @@
 package com.cortexswarm.cortexkernel.bench.harness.tooluse
 
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolDefinition
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameter
-import com.cortexswarm.com.cortexswarm.cortexkernel.core.ToolParameterType
+import com.cortexswarm.cortexkernel.core.ToolDefinition
+import com.cortexswarm.cortexkernel.core.ToolParameter
+import com.cortexswarm.cortexkernel.core.ToolParameterType
 
 object ToolCatalog {
 

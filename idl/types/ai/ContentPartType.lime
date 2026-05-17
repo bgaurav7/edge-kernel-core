@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package com.cortexswarm.cortexkernel.core
+package cortexkernel.core
 
 // Discriminator for ContentPart optional-field groups.
 enum ContentPartType {

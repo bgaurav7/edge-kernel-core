@@ -9,13 +9,13 @@
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngine.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 
 #include <memory>
 #include <string>
 
-namespace lime_ai = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace lime_ai = cortexkernel::ai::litertlm;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Runtime tests — require $LITERT_MODEL_PATH and a full CK_WITH_LITERTLM build.

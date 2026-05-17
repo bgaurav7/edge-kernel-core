@@ -4,14 +4,14 @@
 
 #include "LiteRtLmChatCompletion.h"
 
-#include <com/cortexswarm/cortexkernel/core/ChatRole.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPart.h>
-#include <com/cortexswarm/cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPart.h>
+#include <cortexkernel/core/ContentPartType.h>
 
 namespace {
 
 namespace ck   = cortexkernel::litertlm;
-namespace core = com::cortexswarm::cortexkernel::core;
+namespace core = cortexkernel::core;
 
 core::ChatMessage makeMsg(core::ChatRole role,
                           std::vector<core::ContentPart> parts) {

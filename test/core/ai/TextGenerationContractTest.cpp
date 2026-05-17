@@ -10,11 +10,11 @@
 #include "testutil/FakeStreamingListener.h"
 #include "testutil/ModelGuard.h"
 
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <com/cortexswarm/cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
-#include <com/cortexswarm/cortexkernel/core/ExecutionSettings.h>
-#include <com/cortexswarm/cortexkernel/core/FinishReason.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/core/ExecutionSettings.h>
+#include <cortexkernel/core/FinishReason.h>
 
 #include <chrono>
 #include <memory>
@@ -24,8 +24,8 @@
 
 namespace {
 
-namespace ck_core = com::cortexswarm::cortexkernel::core;
-namespace ck_ai   = com::cortexswarm::cortexkernel::ai::litertlm;
+namespace ck_core = cortexkernel::core;
+namespace ck_ai   = cortexkernel::ai::litertlm;
 
 static ck_ai::LiteRtLmSettings offlineSettings() {
   ck_ai::LiteRtLmSettings s;
