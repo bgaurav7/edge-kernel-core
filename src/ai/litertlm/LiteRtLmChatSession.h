@@ -7,6 +7,7 @@
 #include "LiteRtLmEngineLease.h"
 #include "LiteRtLmHistoryTracker.h"
 #include "LiteRtLmModelFamily.h"
+#include "LiteRtLmStreamingContext.h"
 
 #include <cortexkernel/core/ChatMessage.h>
 #include <cortexkernel/core/ExecutionSettings.h>
@@ -56,6 +57,10 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   // Destroy the current Conversation and release the engine lease.
   // Returns false (no-op) if a streaming call is still waiting on WaitUntilDone.
   bool reset();
+
+  // Best-effort cancel of the in-flight streaming call, if any.
+  // No-op if idle. Thread-safe.
+  void cancel_active_stream();
 
  private:
   struct SettingsSnapshot {
@@ -129,6 +134,13 @@ class LiteRtLmChatSession : public std::enable_shared_from_this<LiteRtLmChatSess
   // detect whether a newer call has taken ownership of conv_/tracker_ before
   // the old call's WaitUntilDone returns.
   std::atomic<uint64_t> session_gen_{0};
+  // Weak reference to the active streaming context. Set under active_context_mutex_ as soon as
+  // a streaming call is claimed (before setup/prefill); cleared by
+  // pre_terminate_fn before listener wakes.
+  // cancel_active_stream() locks active_context_mutex_ temporarily to safely lock the weak_ptr,
+  // allowing cancel to interrupt Phase 1 setup without waiting on the main session mutex_.
+  std::mutex active_context_mutex_;
+  std::weak_ptr<LiteRtLmStreamingContext> active_context_;
 };
 
 }  // namespace cortexkernel::litertlm

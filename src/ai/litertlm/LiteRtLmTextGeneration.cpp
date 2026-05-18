@@ -110,6 +110,17 @@ void LiteRtLmTextGeneration::run_generation_streaming(
   auto engine = engine_;
   auto cfg_copy = config_;
 
+  {
+    std::lock_guard<std::mutex> lk(active_context_mutex_);
+    active_context_ = context;
+  }
+  // Clear active_context_ before listener wakes so cancel() doesn't race.
+  auto self = this;
+  context->set_pre_terminate_fn([self]() {
+    std::lock_guard<std::mutex> lk(self->active_context_mutex_);
+    self->active_context_.reset();
+  });
+
   std::thread([context, engine, prompt, settings, cfg_copy]() mutable {
     auto leaseResult = engine->acquireLease();
     if (!leaseResult.ok()) {
@@ -175,6 +186,19 @@ cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
   return info;
+}
+
+void LiteRtLmTextGeneration::cancel() {
+#ifdef CK_WITH_LITERTLM
+  std::shared_ptr<LiteRtLmStreamingContext> ctx;
+  {
+    std::lock_guard<std::mutex> lk(active_context_mutex_);
+    ctx = active_context_.lock();
+  }
+  if (ctx) {
+    ctx->cancel();
+  }
+#endif
 }
 
 cortexkernel::core::InferenceResult LiteRtLmTextGeneration::errorResult(

@@ -248,6 +248,12 @@ cortexkernel::core::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   return info;
 }
 
+void LiteRtLmChatCompletion::cancel() {
+#ifdef CK_WITH_LITERTLM
+  if (session_) session_->cancel_active_stream();
+#endif
+}
+
 cortexkernel::core::InferenceResult LiteRtLmChatCompletion::errorResult(
     const std::string& message) {
   std::cerr << "[LiteRtLm] " << message << "\n";

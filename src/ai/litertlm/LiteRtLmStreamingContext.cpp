@@ -83,7 +83,22 @@ void LiteRtLmStreamingContext::on_wait_complete(absl::Status wait_status) {
 
 void LiteRtLmStreamingContext::cancel() {
   cancelled_.store(true);
-  fire_error("streaming cancelled");
+  fire_cancelled();
+}
+
+void LiteRtLmStreamingContext::fire_cancelled() {
+  bool expected = false;
+  if (!terminated_.compare_exchange_strong(expected, true)) return;
+  // Emit a terminal CANCELLED chunk so SDK can observe FinishReason without
+  // string-matching the subsequent on_error message.
+  namespace core = cortexkernel::core;
+  core::StreamChunk terminal;
+  terminal.text = "";
+  terminal.index = chunk_index_.fetch_add(1);
+  terminal.finish_reason = core::FinishReason::CANCELLED;
+  listener_->on_chunk(terminal);
+  if (pre_terminate_fn_) pre_terminate_fn_();
+  listener_->on_error("streaming cancelled");
 }
 
 bool LiteRtLmStreamingContext::is_cancelled() const noexcept {

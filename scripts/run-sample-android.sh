@@ -288,7 +288,8 @@ require_cortexkernel_maven_local() {
 require_cortexkernel_maven_local
 
 cd "${SAMPLE_ANDROID}" || exit 1
-./gradlew ':app:assembleDebug'
+# --no-daemon: do not leave a Gradle JVM running after the build.
+./gradlew ':app:assembleDebug' --no-daemon
 
 APK="${SAMPLE_ANDROID}/app/build/outputs/apk/debug/app-debug.apk"
 if [[ ! -f "$APK" ]]; then

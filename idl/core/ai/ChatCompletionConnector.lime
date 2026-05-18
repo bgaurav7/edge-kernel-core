@@ -15,5 +15,4 @@ interface ChatCompletionConnector: AiConnector {
         listener: StreamingListener
     )
 
-    fun fetchModelInfo(): ModelInfo
 }

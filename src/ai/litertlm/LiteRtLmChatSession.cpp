@@ -24,6 +24,8 @@
 
 #include "absl/time/time.h"
 
+#include <functional>
+
 #include <iostream>
 #include <thread>
 
@@ -391,6 +393,8 @@ void LiteRtLmChatSession::run_completion_streaming(
 
     // Phase 1: Setup — hold mutex to access/modify session state and start async.
     uint64_t my_gen = 0;
+    bool send_started = false;
+    std::function<void()> release_streaming_claim;
     {
       std::lock_guard<std::mutex> lock(session->mutex_);
 
@@ -400,8 +404,34 @@ void LiteRtLmChatSession::run_completion_streaming(
         return;
       }
 
+      // Claim the streaming slot immediately so cancel_active_stream() works
+      // during conversation setup / prefill (before the first token).
+      my_gen = session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
+      session->streaming_active_.store(true, std::memory_order_release);
+      {
+        std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
+        session->active_context_ = context;
+      }
+      release_streaming_claim = [session, my_gen]() {
+        std::lock_guard<std::mutex> lock(session->mutex_);
+        if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
+          session->streaming_active_.store(false, std::memory_order_release);
+          std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
+          session->active_context_.reset();
+        }
+      };
+      context->set_pre_terminate_fn([session, my_gen]() {
+        std::lock_guard<std::mutex> lock(session->mutex_);
+        if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
+          session->streaming_active_.store(false, std::memory_order_release);
+          std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
+          session->active_context_.reset();
+        }
+      });
+
       if (auto s = session->ensureLease(); !s.ok()) {
         context->on_wait_complete(s);
+        release_streaming_claim();
         return;
       }
 
@@ -420,6 +450,7 @@ void LiteRtLmChatSession::run_completion_streaming(
         }
         if (auto s = session->recreateConversation(preface, settings); !s.ok()) {
           context->on_wait_complete(s);
+          release_streaming_claim();
           return;
         }
         session->pre_tool_snapshot_.reset();
@@ -440,24 +471,15 @@ void LiteRtLmChatSession::run_completion_streaming(
         session->conv_.reset();
         session->tracker_.reset();
         context->on_wait_complete(status);
+        release_streaming_claim();
         return;
       }
 
-      // Mark streaming active and capture generation. Register the
-      // pre_terminate_fn while still under the mutex — before
-      // SendMessageAsync's callback thread could conceivably fire — so
-      // there is no window where fire_complete runs with no hook set.
-      session->streaming_active_.store(true, std::memory_order_release);
-      my_gen = session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
-      context->set_pre_terminate_fn([session, my_gen]() {
-        std::lock_guard<std::mutex> lock(session->mutex_);
-        // Only clear if we still own the session (no newer call started).
-        if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
-          session->streaming_active_.store(false, std::memory_order_release);
-        }
-      });
+      send_started = true;
     }
     // Lock released — WaitUntilDone runs without blocking other callers.
+
+    if (!send_started || context->is_cancelled()) return;
 
     // Phase 2: Wait for inference to complete (no mutex held).
     auto wait_status = session->lease_->engine()->WaitUntilDone(
@@ -490,6 +512,17 @@ void LiteRtLmChatSession::run_completion_streaming(
 
     context->on_wait_complete(wait_status);
   }).detach();
+}
+
+void LiteRtLmChatSession::cancel_active_stream() {
+  std::shared_ptr<LiteRtLmStreamingContext> ctx;
+  {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    ctx = active_context_.lock();
+  }
+  if (ctx) {
+    ctx->cancel();
+  }
 }
 
 }  // namespace cortexkernel::litertlm

@@ -12,6 +12,8 @@ enum FinishReason {
     CONTENT_FILTER,
     // Model is requesting tool invocation instead of generating text
     TOOL_CALL,
+    // Request was explicitly cancelled before completion via cancel()
+    CANCELLED,
     // Backend-specific reason not covered above
     OTHER
 }

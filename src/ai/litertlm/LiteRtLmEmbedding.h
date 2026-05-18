@@ -23,6 +23,8 @@ class LiteRtLmEmbedding final : public cortexkernel::ai::litertlm::LiteRtLmEmbed
   std::vector<std::vector<float>> generate_embeddings(
       const std::vector<std::string>& texts) override;
   cortexkernel::core::ModelInfo fetch_model_info() override;
+  // Embeddings are synchronous; cancel() is a no-op.
+  void cancel() override {}
 
  private:
   static std::vector<float> l2normalize(std::vector<float> values);

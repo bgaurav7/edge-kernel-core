@@ -9,5 +9,4 @@ interface EmbeddingConnector: AiConnector {
     // Outer list length matches texts; inner lists are embeddings of uniform dimension
     fun generateEmbeddings(texts: List<String>): List<List<Float>>
 
-    fun fetchModelInfo(): ModelInfo
 }

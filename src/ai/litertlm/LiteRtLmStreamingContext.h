@@ -55,6 +55,7 @@ class LiteRtLmStreamingContext {
 
  private:
   void fire_complete();
+  void fire_cancelled();
   void fire_error(const std::string& message);
 
   std::shared_ptr<cortexkernel::core::StreamingListener> listener_;

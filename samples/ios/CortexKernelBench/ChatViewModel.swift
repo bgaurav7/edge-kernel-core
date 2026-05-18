@@ -27,6 +27,29 @@ struct ChatLine: Identifiable {
 
 typealias ToolLine = ChatLine
 
+/// Thread-safe flag set when the user taps Stop (read from streaming callbacks).
+private final class UserCancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set(_ v: Bool) { lock.lock(); value = v; lock.unlock() }
+    func get() -> Bool { lock.lock(); defer { lock.unlock() }; return value }
+}
+
+/// Bumped on each send and on stop — stale inference tasks must not commit a full reply.
+private final class InferenceEpoch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    @discardableResult
+    func increment() -> Int {
+        lock.lock()
+        value += 1
+        let v = value
+        lock.unlock()
+        return v
+    }
+    func get() -> Int { lock.lock(); defer { lock.unlock() }; return value }
+}
+
 // MARK: - StreamCollector
 
 private final class StreamCollector: StreamingListener {
@@ -58,6 +81,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     private var chatHistory: [ChatMessage] = []
     private var cachedConnector: LiteRtLmChatCompletion?
     private var streamListener: (any StreamingListener)?
+    private let userCancelled = UserCancelFlag()
+    private let inferenceEpoch = InferenceEpoch()
 
     private var modelPath: String {
         let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -98,6 +123,16 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             ? "Ready."
             : "Model missing at \(modelPath). Run `make download-model`, then `make dev i`."
         if chatHistory.isEmpty { setupSystemMessage() }
+    }
+
+    /// Cancel in-flight streaming. Partial text already received is kept in the UI and
+    /// committed to history when native cancel completes.
+    func stopGeneration() {
+        userCancelled.set(true)
+        inferenceEpoch.increment()
+        cachedConnector?.cancel()
+        busy = false
+        status = "Cancelled."
     }
 
     // MARK: - Text / multimodal send
@@ -236,7 +271,20 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             var lastMetadata: [String: String] = [:]
             var firstChunkTime: Date? = nil
             var tokenCount = 0
+            var computedMetrics = ""
             var resumed = false
+            let cancelFlag = userCancelled
+
+            func resumeCancelled() {
+                let result = ChatViewModel.buildStreamResult(
+                    text: textBuffer,
+                    toolCalls: toolCallMap,
+                    finishReason: .cancelled,
+                    metadata: lastMetadata,
+                    usage: nil
+                )
+                continuation.resume(returning: (result, computedMetrics))
+            }
 
             let collector = StreamCollector(
                 chunk: { [weak self] chunk in
@@ -260,21 +308,30 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 complete: { usage in
                     guard !resumed else { return }
                     resumed = true
-                    var metricsStr = ""
+                    if cancelFlag.get() || lastFinishReason == .cancelled {
+                        resumeCancelled()
+                        return
+                    }
                     if let start = firstChunkTime {
                         let elapsed = Date().timeIntervalSince(start)
                         let tps = elapsed > 0 ? Double(tokenCount) / elapsed : 0
-                        metricsStr = String(format: "%d tok · %.1f tok/s", tokenCount, tps)
+                        computedMetrics = String(format: "%d tok · %.1f tok/s", tokenCount, tps)
                     }
                     let result = ChatViewModel.buildStreamResult(
                         text: textBuffer, toolCalls: toolCallMap,
                         finishReason: lastFinishReason, metadata: lastMetadata, usage: usage
                     )
-                    continuation.resume(returning: (result, metricsStr))
+                    continuation.resume(returning: (result, computedMetrics))
                 },
                 error: { message in
                     guard !resumed else { return }
                     resumed = true
+                    if cancelFlag.get()
+                        || lastFinishReason == .cancelled
+                        || Self.isStreamingCancelledMessage(message) {
+                        resumeCancelled()
+                        return
+                    }
                     continuation.resume(returning: (InferenceResult(
                         text: "", finishReason: .other, usage: nil, toolCalls: [],
                         metadata: ["error": message]
@@ -343,6 +400,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
 
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
+            let epoch = inferenceEpoch.increment()
+            userCancelled.set(false)
             var history = await MainActor.run { self.chatHistory }
             // Restore real message (with bytes) as the last entry for this request.
             if isAudio || hasImage { history[history.count - 1] = userMsg }
@@ -371,19 +430,37 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                     result = r
                 }
 
+                if !shouldApplyInferenceResult(epoch: epoch, result: result) {
+                    await MainActor.run { self.streamingText = nil }
+                    return
+                }
+
+                if result.finishReason == .cancelled {
+                    let metricsSnapshot = iterMetrics
+                    await MainActor.run {
+                        self.commitAssistantTurn(result: result, metrics: metricsSnapshot)
+                        self.busy = false
+                        self.refreshStatus()
+                    }
+                    return
+                }
+
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
                     let finalText = result.text.isEmpty ? "(empty response)" : result.text
                     let metricsSnapshot = iterMetrics
                     let truncated = result.metadata["truncated"] == "true"
                     let dropped = result.metadata["droppedTurns"]
-                    let thinkingContent = result.metadata["thinking"]
                     await MainActor.run {
-                        self.streamingText = nil
-                        if let thinking = thinkingContent, !thinking.isEmpty {
-                            self.lines.append(ChatLine(tag: "thinking", text: thinking))
-                        }
-                        self.lines.append(ChatLine(tag: "assistant", text: finalText, metrics: metricsSnapshot))
-                        self.chatHistory.append(self.makeTextMessage(role: .assistant, text: finalText))
+                        self.commitAssistantTurn(
+                            result: InferenceResult(
+                                text: finalText,
+                                finishReason: result.finishReason,
+                                usage: result.usage,
+                                toolCalls: [],
+                                metadata: result.metadata
+                            ),
+                            metrics: metricsSnapshot
+                        )
                         if truncated {
                             self.truncationNotice = "Context trimmed: \(dropped ?? "?") older turn(s) removed to fit model window."
                         }
@@ -412,13 +489,20 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 }
             }
 
-            await MainActor.run {
-                self.streamingText = nil
-                self.lines.append(ChatLine(tag: "error", text: "Max tool iterations reached"))
-                self.busy = false
-                self.refreshStatus()
+            if epoch == inferenceEpoch.get() {
+                await MainActor.run {
+                    self.streamingText = nil
+                    self.lines.append(ChatLine(tag: "error", text: "Max tool iterations reached"))
+                    self.busy = false
+                    self.refreshStatus()
+                }
             }
         }
+    }
+
+    private func shouldApplyInferenceResult(epoch: Int, result: InferenceResult) -> Bool {
+        if epoch == inferenceEpoch.get() { return true }
+        return result.finishReason == .cancelled
     }
 
     // MARK: - Helpers
@@ -430,6 +514,25 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     func makeTextMessage(role: ChatRole, text: String) -> ChatMessage {
         let part = ContentPart(type: .text, text: text, metadata: [:])
         return ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:])
+    }
+
+    /// Persists a completed or partial assistant reply to the transcript and model history.
+    private func commitAssistantTurn(result: InferenceResult, metrics: String) {
+        let answer = result.text
+        guard !answer.isEmpty else {
+            streamingText = nil
+            return
+        }
+        if let thinking = result.metadata["thinking"], !thinking.isEmpty {
+            lines.append(ChatLine(tag: "thinking", text: thinking))
+        }
+        lines.append(ChatLine(tag: "assistant", text: answer, metrics: metrics))
+        chatHistory.append(makeTextMessage(role: .assistant, text: answer))
+        streamingText = nil
+    }
+
+    private static func isStreamingCancelledMessage(_ message: String) -> Bool {
+        message.localizedCaseInsensitiveContains("streaming cancelled")
     }
 }
 

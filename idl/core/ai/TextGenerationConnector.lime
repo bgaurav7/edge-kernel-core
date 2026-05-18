@@ -13,5 +13,4 @@ interface TextGenerationConnector: AiConnector {
         listener: StreamingListener
     )
 
-    fun fetchModelInfo(): ModelInfo
 }

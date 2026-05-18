@@ -62,6 +62,7 @@ class LiteRtLmChatCompletion final
       const std::shared_ptr<cortexkernel::core::StreamingListener>& listener)
       override;
   cortexkernel::core::ModelInfo fetch_model_info() override;
+  void cancel() override;
 
  private:
   static cortexkernel::core::InferenceResult errorResult(

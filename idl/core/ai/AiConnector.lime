@@ -9,4 +9,11 @@ interface AiConnector {
 
     // Capability map (streaming_capability, context_length, supports_vision, …)
     fun fetchAttributes(): Map<String, String>
+
+    // Full model metadata including id and capability attributes.
+    fun fetchModelInfo(): ModelInfo
+
+    // Best-effort cancel of the in-flight request on this connector instance.
+    // No-op if no request is active. Safe to call multiple times. Thread-safe.
+    fun cancel()
 }

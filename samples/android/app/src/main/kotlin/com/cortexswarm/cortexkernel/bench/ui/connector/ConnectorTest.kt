@@ -18,6 +18,7 @@ import com.cortexswarm.cortexkernel.bench.harness.steps.CloseConversationStep
 import com.cortexswarm.cortexkernel.bench.harness.steps.CreateConversationStep
 import com.cortexswarm.cortexkernel.bench.harness.steps.GenerateStep
 import com.cortexswarm.cortexkernel.bench.harness.steps.SendMessageStep
+import com.cortexswarm.cortexkernel.bench.harness.steps.CancelStreamingStep
 import com.cortexswarm.cortexkernel.bench.harness.steps.SendStreamingStep
 
 class ConnectorTest : BaseTest {
@@ -83,6 +84,7 @@ class ConnectorTest : BaseTest {
         FlowRegistry.register("connector.assert_first_chunk_ms",     AssertFirstChunkMsStep())
         FlowRegistry.register("connector.assert_context_reference",  AssertContextReferenceStep())
         FlowRegistry.register("connector.assert_constrained_output", AssertConstrainedOutputStep())
+        FlowRegistry.register("connector.cancel_streaming",          CancelStreamingStep())
     }
 
     override fun flowFiles() = listOf(
@@ -90,6 +92,7 @@ class ConnectorTest : BaseTest {
         "connector_multi_turn.json",
         "connector_system_prompt.json",
         "connector_streaming.json",
+        "connector_cancel.json",
         "token_generation_bench.json"
     )
 }

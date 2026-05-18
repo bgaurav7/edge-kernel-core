@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cortexkernel/core/FinishReason.h>
 #include <cortexkernel/core/StreamChunk.h>
 #include <cortexkernel/core/StreamingListener.h>
 #include <cortexkernel/core/TokenUsage.h>
@@ -27,6 +28,8 @@ struct CountingStreamingListener final
   std::atomic<int> complete_count{0};
   std::atomic<int> error_count{0};
   std::string last_error;
+  // finish_reason of the last received chunk (nullopt if no chunks received).
+  std::optional<::cortexkernel::core::FinishReason> last_finish_reason;
 
  private:
   std::once_flag terminal_once_;
@@ -36,6 +39,9 @@ struct CountingStreamingListener final
   void on_chunk(const ::cortexkernel::core::StreamChunk& chunk) override {
     chunks.push_back(chunk.text);
     ++chunk_count;
+    if (chunk.finish_reason.has_value()) {
+      last_finish_reason = chunk.finish_reason;
+    }
   }
   void on_complete(const std::optional<::cortexkernel::core::TokenUsage>&)
       override {

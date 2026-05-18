@@ -112,9 +112,12 @@ struct ChatView: View {
                     .focused($isFieldFocused)
                     .disabled(viewModel.busy || viewModel.isRecording)
 
-                    // Show Send when field focused, has text, or image attached; mic otherwise.
-                    if isFieldFocused || !input.isEmpty || selectedImage != nil {
-                        Button(viewModel.busy ? "…" : "Send") {
+                    if viewModel.busy {
+                        Button("Stop") {
+                            viewModel.stopGeneration()
+                        }
+                    } else if isFieldFocused || !input.isEmpty || selectedImage != nil {
+                        Button("Send") {
                             let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
                             let img = selectedImage
                             input = ""
@@ -124,8 +127,7 @@ struct ChatView: View {
                             viewModel.send(text, image: img)
                         }
                         .disabled(
-                            viewModel.busy ||
-                            (input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedImage == nil)
+                            input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedImage == nil
                         )
                     } else {
                         Button {

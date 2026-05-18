@@ -122,10 +122,17 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
 
     ctx.on_litert_chunk(textChunk("He"));
     ctx.cancel();
-    ctx.on_litert_chunk(textChunk("llo"));
-    ctx.on_litert_chunk(::litert::lm::Message{});
+    ctx.on_litert_chunk(textChunk("llo"));  // ignored — already terminated
+    ctx.on_litert_chunk(::litert::lm::Message{});  // ignored
 
-    CHECK(listener->chunks.size() == 1);
+    // cancel() emits the real "He" chunk + a CANCELLED terminal chunk (text="")
+    // before on_error fires.  Subsequent "llo" and EOS are discarded.
+    CHECK(listener->chunks.size() == 2);
+    CHECK(listener->chunks[0] == "He");
+    CHECK(listener->chunks[1] == "");  // CANCELLED terminal chunk
+    REQUIRE(listener->last_finish_reason.has_value());
+    CHECK(listener->last_finish_reason.value() ==
+          cortexkernel::core::FinishReason::CANCELLED);
     CHECK(listener->error_count == 1);
     CHECK(listener->complete_count == 0);
     CHECK(ctx.is_cancelled());
@@ -201,20 +208,29 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
 
       int total_terminal = listener->complete_count + listener->error_count;
       CHECK(total_terminal == 1);
-      CHECK(listener->chunks.size() <= 1);  // at most one chunk forwarded before terminal
+      // cancel() emits a CANCELLED terminal chunk before on_error, so at most
+      // 2 chunks: one real text chunk (if tA won the race) + one CANCELLED chunk.
+      CHECK(listener->chunks.size() <= 2);
     }
   }
 
-  TEST_CASE("Cancel before any chunk: no chunks forwarded, one terminal") {
+  TEST_CASE("Cancel before any chunk: CANCELLED chunk emitted then on_error") {
     // RUN UNDER: make test
-    // Reason: cancel() before first on_litert_chunk must set terminal state without forwarding any chunk
+    // Reason: cancel() must emit a terminal CANCELLED-reason chunk before on_error
+    // so SDK can distinguish cancellation from errors without string matching.
 
     auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
     ck_lm::LiteRtLmStreamingContext ctx(listener);
 
     ctx.cancel();
 
-    CHECK(listener->chunks.size() == 0);
+    // Exactly one CANCELLED terminal chunk (text="") followed by on_error.
+    CHECK(listener->chunk_count == 1);
+    CHECK(listener->chunks.size() == 1);
+    CHECK(listener->chunks[0] == "");
+    CHECK(listener->last_finish_reason.has_value());
+    CHECK(listener->last_finish_reason.value() ==
+          cortexkernel::core::FinishReason::CANCELLED);
     CHECK(listener->error_count == 1);
     CHECK(listener->complete_count == 0);
     CHECK(listener->complete_count + listener->error_count == 1);
@@ -236,6 +252,29 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     CHECK(listener->complete_count + listener->error_count == 1);
     CHECK(listener->complete_count == 1);
     CHECK(listener->error_count == 0);
+  }
+
+  TEST_CASE("pre_terminate_fn runs before on_error fires on cancel") {
+    // RUN UNDER: make test
+    // Reason: the session relies on pre_terminate_fn clearing streaming_active_ before
+    // the listener wakes; verify the ordering guarantee holds for cancel().
+
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
+    ck_lm::LiteRtLmStreamingContext ctx(listener);
+
+    bool fn_ran_before_error = false;
+    bool fn_ran = false;
+    ctx.set_pre_terminate_fn([&] {
+      fn_ran = true;
+      // At this point on_error must not have fired yet.
+      fn_ran_before_error = (listener->error_count.load() == 0);
+    });
+
+    ctx.cancel();
+
+    CHECK(fn_ran);
+    CHECK(fn_ran_before_error);
+    CHECK(listener->error_count == 1);
   }
 
   TEST_CASE("Zero-token stream: on_complete fires exactly once, no hang") {

@@ -9,6 +9,8 @@ import androidx.lifecycle.MutableLiveData
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import org.json.JSONArray
@@ -45,6 +47,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val worker = Executors.newSingleThreadExecutor()
     private val connectorRef = AtomicReference<LiteRtLmChatCompletion?>(null)
     private val modelPathRef = AtomicReference<String?>(null)
+    /** Set by [stopGeneration]; worker treats cancel as non-fatal. */
+    private val userCancelled = AtomicBoolean(false)
+    /** Bumped on each send and on stop — stale workers must not commit a full reply. */
+    private val inferenceEpoch = AtomicInteger(0)
 
     private val _selectedModelRel = MutableStateFlow(
         ModelPathResolver.listModels(getApplication()).first()
@@ -100,6 +106,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         connectorRef.set(null)
         modelPathRef.set(null)
         refreshModelStatus()
+    }
+
+    /**
+     * Cancel in-flight streaming. Partial text already received is kept in the UI and
+     * committed to history when native cancel completes.
+     */
+    fun stopGeneration() {
+        userCancelled.set(true)
+        inferenceEpoch.incrementAndGet()
+        connectorRef.get()?.cancel()
+        _isBusy.postValue(false)
+        // Keep streaming bubble visible until the worker commits partial text to history.
+        _status.postValue("Cancelled.")
     }
 
     fun setToolsEnabled(enabled: Boolean) {
@@ -175,6 +194,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         postLines()
 
         worker.execute {
+            val epoch = inferenceEpoch.incrementAndGet()
+            userCancelled.set(false)
             try {
                 // Restore the real message (with image bytes) as the last entry for this request.
                 val requestHistory = if (hasImage) {
@@ -208,14 +229,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         Pair(r, "")
                     }
 
+                    if (!shouldApplyInferenceResult(epoch, result)) {
+                        done = true
+                        continue
+                    }
+
+                    if (result.finishReason == FinishReason.CANCELLED) {
+                        commitAssistantTurn(result, iterMetrics)
+                        done = true
+                        continue
+                    }
+
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.ifEmpty { "(empty response)" }
-                        val thinkingContent = result.metadata["thinking"]
-                        if (!thinkingContent.isNullOrEmpty()) {
-                            displayLines.add(ChatLine("thinking", thinkingContent))
-                        }
-                        displayLines.add(ChatLine("assistant", answer, iterMetrics))
-                        chatHistory.add(makeTextMsg(ChatRole.ASSISTANT, answer))
+                        commitAssistantTurn(
+                            InferenceResult(answer, result.finishReason, emptyList(), result.metadata),
+                            iterMetrics,
+                        )
                         if (result.metadata["truncated"] == "true") {
                             val dropped = result.metadata["droppedTurns"] ?: "?"
                             _truncationNotice.postValue("Context trimmed: $dropped older turn(s) removed to fit model window.")
@@ -248,12 +278,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (!done) displayLines.add(ChatLine("error", "Max tool iterations reached"))
             } catch (e: Throwable) {
+                if (isStreamingCancelled(e)) {
+                    if (epoch == inferenceEpoch.get()) {
+                        commitAssistantTurn(
+                            InferenceResult(
+                                _streamingText.value.orEmpty(),
+                                FinishReason.CANCELLED,
+                                emptyList(),
+                                emptyMap(),
+                            ),
+                            "",
+                        )
+                    }
+                    return@execute
+                }
+                if (epoch != inferenceEpoch.get()) return@execute
                 Log.e(TAG, "inference failed", e)
                 displayLines.add(ChatLine("error", e.message ?: "unknown error"))
             } finally {
+                _streamingText.postValue(null)
                 postLines()
-                _isBusy.postValue(false)
-                refreshModelStatusOnMain()
+                if (epoch == inferenceEpoch.get()) {
+                    _isBusy.postValue(false)
+                    refreshModelStatusOnMain()
+                }
             }
         }
     }
@@ -307,9 +355,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             override fun onError(message: String) { errorMsg = message; latch.countDown() }
         })
         latch.await()
-        _streamingText.postValue(null)
 
-        errorMsg?.let { throw RuntimeException(it) }
+        if (userCancelled.get() || lastFinishReason == FinishReason.CANCELLED) {
+            return Pair(
+                InferenceResult(textBuilder.toString(), FinishReason.CANCELLED, emptyList(), lastMetadata),
+                computedMetrics,
+            )
+        }
+
+        errorMsg?.let { msg ->
+            if (isStreamingCancelledMessage(msg)) {
+                return Pair(
+                    InferenceResult(textBuilder.toString(), FinishReason.CANCELLED, emptyList(), lastMetadata),
+                    computedMetrics,
+                )
+            }
+            throw RuntimeException(msg)
+        }
 
         if (toolCallMap.isNotEmpty() && lastFinishReason == FinishReason.TOOL_CALL) {
             val sortedEntries = toolCallMap.entries.sortedBy { it.key }
@@ -402,6 +464,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             else -> "Error: ${line.text}"
         }
     }
+
+    /** Persists a completed or partial assistant reply to the transcript and model history. */
+    private fun commitAssistantTurn(result: InferenceResult, metrics: String) {
+        val answer = result.text
+        if (answer.isEmpty()) return
+        val thinkingContent = result.metadata["thinking"]
+        if (!thinkingContent.isNullOrEmpty()) {
+            displayLines.add(ChatLine("thinking", thinkingContent))
+        }
+        displayLines.add(ChatLine("assistant", answer, metrics))
+        chatHistory.add(makeTextMsg(ChatRole.ASSISTANT, answer))
+        _streamingText.postValue(null)
+    }
+
+    private fun shouldApplyInferenceResult(epoch: Int, result: InferenceResult): Boolean {
+        if (epoch == inferenceEpoch.get()) return true
+        return result.finishReason == FinishReason.CANCELLED
+    }
+
+    private fun isStreamingCancelled(e: Throwable): Boolean =
+        userCancelled.get() || isStreamingCancelledMessage(e.message)
+
+    private fun isStreamingCancelledMessage(message: String?): Boolean =
+        message != null && message.contains("streaming cancelled", ignoreCase = true)
 
 }
 

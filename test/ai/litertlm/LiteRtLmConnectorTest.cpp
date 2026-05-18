@@ -50,3 +50,23 @@ TEST_CASE("LiteRtLmEngine lifecycle") {
     e2.reset();
   }
 }
+
+TEST_CASE("LiteRtLmChatCompletion.cancel() when idle — no crash") {
+  // Reason: cancel() on a connector with no active stream must be a no-op.
+  // Does not require a real model — the session has no active_context_ weak_ptr.
+  SKIP_IF_NO_MODEL();
+  const char* modelPath = getLiteRtModelPath();
+
+  cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+  cfg.modelId = "test";
+  cfg.engineConfig.modelPath = modelPath;
+  cfg.engineConfig.accelerator =
+      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  cfg.engineConfig.allowFallback = true;
+
+  cortexkernel::litertlm::LiteRtLmChatCompletion connector(cfg);
+
+  // Must not crash or assert.
+  connector.cancel();
+  connector.cancel();  // double cancel also safe
+}

@@ -289,16 +289,22 @@ fun ChatScreen(modifier: Modifier = Modifier) {
                 )
                 Spacer(Modifier.width(8.dp))
 
-                Button(
-                    onClick = {
-                        val uri = selectedImageUri
-                        vm.sendUserMessage(input.trim(), uri)
-                        input = ""
-                        selectedImageUri = null
-                    },
-                    enabled = !busy && (input.isNotBlank() || selectedImageUri != null)
-                ) {
-                    Text(if (busy) "…" else "Send")
+                if (busy) {
+                    Button(onClick = { vm.stopGeneration() }) {
+                        Text("Stop")
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            val uri = selectedImageUri
+                            vm.sendUserMessage(input.trim(), uri)
+                            input = ""
+                            selectedImageUri = null
+                        },
+                        enabled = input.isNotBlank() || selectedImageUri != null
+                    ) {
+                        Text("Send")
+                    }
                 }
             }
         }

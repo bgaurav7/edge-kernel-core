@@ -4,6 +4,12 @@
 
 #include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
 
+#ifdef CK_WITH_LITERTLM
+#include "LiteRtLmStreamingContext.h"
+#include <memory>
+#include <mutex>
+#endif
+
 namespace cortexkernel::litertlm {
 
 class LiteRtLmTextGeneration final
@@ -29,12 +35,17 @@ class LiteRtLmTextGeneration final
       override;
   cortexkernel::core::ModelInfo fetch_model_info() override;
 
+  // Best-effort cancel of the in-flight streaming call, if any.
+  void cancel() override;
+
  private:
   static cortexkernel::core::InferenceResult errorResult(
       const std::string& message);
   Config config_;
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmEngine> engine_;
+  std::weak_ptr<LiteRtLmStreamingContext> active_context_;
+  std::mutex active_context_mutex_;
 #endif
 };
 
