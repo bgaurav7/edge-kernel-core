@@ -6,14 +6,20 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
+#include "runtime/conversation/conversation.h" // Add this!
 #include <memory>
 #include <mutex>
 #endif
 
+namespace litert::lm {
+class Conversation;
+}
+
 namespace cortexkernel::litertlm {
 
 class LiteRtLmTextGeneration final
-    : public cortexkernel::ai::litertlm::LiteRtLmTextGeneration {
+    : public cortexkernel::ai::litertlm::LiteRtLmTextGeneration,
+      public std::enable_shared_from_this<LiteRtLmTextGeneration> {
  public:
   struct Config {
     std::string modelId;
@@ -45,6 +51,7 @@ class LiteRtLmTextGeneration final
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
+  std::shared_ptr<::litert::lm::Conversation> active_conv_; // Add this!
   std::mutex active_context_mutex_;
 #endif
 };

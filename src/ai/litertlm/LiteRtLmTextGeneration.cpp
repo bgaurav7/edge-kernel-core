@@ -114,14 +114,13 @@ void LiteRtLmTextGeneration::run_generation_streaming(
     std::lock_guard<std::mutex> lk(active_context_mutex_);
     active_context_ = context;
   }
-  // Clear active_context_ before listener wakes so cancel() doesn't race.
-  auto self = this;
+  auto self = std::static_pointer_cast<LiteRtLmTextGeneration>(shared_from_this());
   context->set_pre_terminate_fn([self]() {
     std::lock_guard<std::mutex> lk(self->active_context_mutex_);
     self->active_context_.reset();
   });
 
-  std::thread([context, engine, prompt, settings, cfg_copy]() mutable {
+  std::thread([self, context, engine, prompt, settings, cfg_copy]() mutable {
     auto leaseResult = engine->acquireLease();
     if (!leaseResult.ok()) {
       context->on_wait_complete(leaseResult.status());
@@ -156,8 +155,16 @@ void LiteRtLmTextGeneration::run_generation_streaming(
     // Hold conversation in shared_ptr so the SendMessageAsync callback keeps
     // it alive even if WaitUntilDone times out and this thread exits.
     auto conv = std::shared_ptr<::litert::lm::Conversation>(std::move(*conv_result));
+    {
+      std::lock_guard<std::mutex> lk(self->active_context_mutex_);
+      self->active_conv_ = conv;
+    }
 
-    if (context->is_cancelled()) return;
+    if (context->is_cancelled()) {
+      std::lock_guard<std::mutex> lk(self->active_context_mutex_);
+      self->active_conv_.reset();
+      return;
+    }
 
     ::litert::lm::Message user_msg;
     user_msg["role"] = "user";
@@ -170,12 +177,20 @@ void LiteRtLmTextGeneration::run_generation_streaming(
         });
 
     if (!status.ok()) {
+      {
+        std::lock_guard<std::mutex> lk(self->active_context_mutex_);
+        self->active_conv_.reset();
+      }
       context->on_wait_complete(status);
       return;
     }
 
     auto wait_status = lease.engine()->WaitUntilDone(
         absl::Seconds(cfg_copy.engineConfig.waitTimeoutSeconds));
+    {
+      std::lock_guard<std::mutex> lk(self->active_context_mutex_);
+      self->active_conv_.reset();
+    }
     context->on_wait_complete(wait_status);
   }).detach();
 #endif
@@ -191,12 +206,17 @@ cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
 void LiteRtLmTextGeneration::cancel() {
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmStreamingContext> ctx;
+  std::shared_ptr<::litert::lm::Conversation> conv;
   {
     std::lock_guard<std::mutex> lk(active_context_mutex_);
     ctx = active_context_.lock();
+    conv = active_conv_;
   }
   if (ctx) {
     ctx->cancel();
+  }
+  if (conv) {
+    conv->CancelProcess();
   }
 #endif
 }

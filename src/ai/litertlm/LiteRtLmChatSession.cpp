@@ -522,6 +522,11 @@ void LiteRtLmChatSession::cancel_active_stream() {
   }
   if (ctx) {
     ctx->cancel();
+    // Interrupt the native engine loop.
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (conv_) {
+      conv_->CancelProcess();
+    }
   }
 }
 

@@ -264,6 +264,9 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
   // ASSISTANT with recorded tool calls → re-emit tool_calls so the preface is correct
   if (Msg.role == ChatRole::ASSISTANT) {
     auto It = Msg.metadata.find("_tool_calls_json");
+    if (It == Msg.metadata.end()) {
+      It = Msg.metadata.find("__tool_calls");
+    }
     if (It != Msg.metadata.end() && !It->second.empty()) {
       try {
         auto ToolCallsJson = nlohmann::ordered_json::parse(It->second);
@@ -272,6 +275,12 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
           if (Part.type == ContentPartType::TEXT && Part.text.has_value()) {
             Text += *Part.text;
           }
+        }
+        // If there's NO text but we have multimodal stripping metadata,
+        // we MUST use an array content even for tool calls to avoid ambiguity.
+        bool hasStripping = Msg.metadata.count("strippedVisionTurns") || Msg.metadata.count("strippedAudioTurns");
+        if (Text.empty() && hasStripping) {
+             return Message{{"role", Role}, {"content", nlohmann::ordered_json::array()}, {"tool_calls", ToolCallsJson}};
         }
         return Message{{"role", Role}, {"content", Text}, {"tool_calls", ToolCallsJson}};
       } catch (const std::exception&) {}
