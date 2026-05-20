@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cortexkernel/core/ChatMessage.h>
 #include <cortexkernel/core/ContentPart.h>
 #include <cortexkernel/core/ContentPartType.h>
 
@@ -49,6 +50,11 @@ class LiteRtLmMultimodalMapping {
 
   static bool isTextOnly(
       const std::vector<cortexkernel::core::ContentPart>& parts);
+
+  // Returns true if the last message in history has any TEXT, IMAGE, or AUDIO
+  // parts remaining after validation/stripping.
+  static bool finalTurnHasProcessableContent(
+      const std::vector<cortexkernel::core::ChatMessage>& history);
 };
 
 #endif  // CK_WITH_LITERTLM

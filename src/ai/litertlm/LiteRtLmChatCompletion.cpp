@@ -1,6 +1,7 @@
 #include "LiteRtLmChatCompletion.h"
 
 #include <cortexkernel/core/ChatRole.h>
+#include <cortexkernel/core/ContentPartType.h>
 #include <cortexkernel/core/FinishReason.h>
 #include <cortexkernel/core/StreamChunk.h>
 #include <cortexkernel/core/StreamingListener.h>
@@ -171,6 +172,13 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     header_chunk.index = 0;
     header_chunk.metadata = std::move(combined_meta);
     listener->on_chunk(header_chunk);
+  }
+
+  if (!LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
+          effective_history)) {
+    listener->on_error(
+        "message has no remaining content after modality stripping");
+    return;
   }
 
   session_->run_completion_streaming(effective_history, settings, listener);

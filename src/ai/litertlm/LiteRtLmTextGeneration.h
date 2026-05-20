@@ -6,7 +6,7 @@
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
-#include "runtime/conversation/conversation.h" // Add this!
+#include "runtime/conversation/conversation.h"
 #include <memory>
 #include <mutex>
 #endif
@@ -51,7 +51,7 @@ class LiteRtLmTextGeneration final
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
-  std::shared_ptr<::litert::lm::Conversation> active_conv_; // Add this!
+  std::shared_ptr<::litert::lm::Conversation> active_conv_;
   std::mutex active_context_mutex_;
 #endif
 };

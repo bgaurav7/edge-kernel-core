@@ -392,94 +392,96 @@ void LiteRtLmChatSession::run_completion_streaming(
     namespace core = cortexkernel::core;
 
     // Phase 1: Setup — hold mutex to access/modify session state and start async.
+    // Terminal callbacks (on_wait_complete → pre_terminate_fn) MUST run only after
+    // releasing mutex_ — pre_terminate_fn re-acquires mutex_ and would deadlock.
     uint64_t my_gen = 0;
     bool send_started = false;
-    std::function<void()> release_streaming_claim;
+    absl::Status setup_status = absl::OkStatus();
     {
       std::lock_guard<std::mutex> lock(session->mutex_);
 
       if (session->streaming_active_.load(std::memory_order_acquire)) {
-        context->on_wait_complete(
-            absl::UnavailableError("streaming already in progress"));
-        return;
-      }
-
-      // Claim the streaming slot immediately so cancel_active_stream() works
-      // during conversation setup / prefill (before the first token).
-      my_gen = session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
-      session->streaming_active_.store(true, std::memory_order_release);
-      {
-        std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
-        session->active_context_ = context;
-      }
-      release_streaming_claim = [session, my_gen]() {
-        std::lock_guard<std::mutex> lock(session->mutex_);
-        if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
-          session->streaming_active_.store(false, std::memory_order_release);
+        setup_status = absl::UnavailableError("streaming already in progress");
+      } else {
+        // Claim the streaming slot immediately so cancel_active_stream() works
+        // during conversation setup / prefill (before the first token).
+        my_gen = session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
+        session->streaming_active_.store(true, std::memory_order_release);
+        {
           std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
-          session->active_context_.reset();
+          session->active_context_ = context;
         }
-      };
-      context->set_pre_terminate_fn([session, my_gen]() {
-        std::lock_guard<std::mutex> lock(session->mutex_);
-        if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
-          session->streaming_active_.store(false, std::memory_order_release);
-          std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
-          session->active_context_.reset();
-        }
-      });
+        context->set_pre_terminate_fn([session, my_gen]() {
+          std::lock_guard<std::mutex> lock(session->mutex_);
+          if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
+            session->streaming_active_.store(false, std::memory_order_release);
+            std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
+            session->active_context_.reset();
+          }
+        });
 
-      if (auto s = session->ensureLease(); !s.ok()) {
-        context->on_wait_complete(s);
-        release_streaming_claim();
-        return;
+        if (auto s = session->ensureLease(); !s.ok()) {
+          setup_status = s;
+        }
+
+        if (setup_status.ok()) {
+          auto diff = session->tracker_.diffWithLiteRtConversion(history);
+          // Streaming only handles the simple +1 case; if there are multiple new
+          // messages (e.g. tool result + user follow-up in one shot) we recreate.
+          bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
+                              !session->conv_ ||
+                              !session->last_settings_.matches(settings) ||
+                              diff.newMessages.size() > 1;
+
+          if (needRecreate) {
+            std::vector<core::ChatMessage> preface;
+            if (history.size() > 1) {
+              preface.assign(history.begin(), history.end() - 1);
+            }
+            if (auto s = session->recreateConversation(preface, settings); !s.ok()) {
+              setup_status = s;
+            } else {
+              session->pre_tool_snapshot_.reset();
+            }
+          }
+        }
+
+        if (setup_status.ok() && context->is_cancelled()) {
+          setup_status = absl::CancelledError("streaming cancelled");
+        }
+
+        if (setup_status.ok()) {
+          ::litert::lm::OptionalArgs asyncArgs;
+          asyncArgs.decoding_constraint =
+              ToLiteRtLmConstraintArg(settings.constrained_decoding);
+          auto status = session->conv_->SendMessageAsync(
+              ToLiteRtLmMessage(history.back()),
+              [context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
+                context->on_litert_chunk(std::move(chunk));
+              },
+              std::move(asyncArgs));
+
+          if (!status.ok()) {
+            session->conv_.reset();
+            session->tracker_.reset();
+            setup_status = status;
+          } else {
+            send_started = true;
+          }
+        }
       }
+    }
 
-      auto diff = session->tracker_.diffWithLiteRtConversion(history);
-      // Streaming only handles the simple +1 case; if there are multiple new
-      // messages (e.g. tool result + user follow-up in one shot) we recreate.
-      bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
-                          !session->conv_ ||
-                          !session->last_settings_.matches(settings) ||
-                          diff.newMessages.size() > 1;
+    if (!setup_status.ok()) {
+      context->on_wait_complete(setup_status);
+      return;
+    }
 
-      if (needRecreate) {
-        std::vector<core::ChatMessage> preface;
-        if (history.size() > 1) {
-          preface.assign(history.begin(), history.end() - 1);
-        }
-        if (auto s = session->recreateConversation(preface, settings); !s.ok()) {
-          context->on_wait_complete(s);
-          release_streaming_claim();
-          return;
-        }
-        session->pre_tool_snapshot_.reset();
-      }
-
-      if (context->is_cancelled()) return;
-
-      ::litert::lm::OptionalArgs asyncArgs;
-      asyncArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
-      auto status = session->conv_->SendMessageAsync(
-          ToLiteRtLmMessage(history.back()),
-          [context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
-            context->on_litert_chunk(std::move(chunk));
-          },
-          std::move(asyncArgs));
-
-      if (!status.ok()) {
-        session->conv_.reset();
-        session->tracker_.reset();
-        context->on_wait_complete(status);
-        release_streaming_claim();
-        return;
-      }
-
-      send_started = true;
+    if (!send_started || context->is_cancelled()) {
+      context->on_wait_complete(absl::CancelledError("streaming cancelled"));
+      return;
     }
     // Lock released — WaitUntilDone runs without blocking other callers.
-
-    if (!send_started || context->is_cancelled()) return;
 
     // Phase 2: Wait for inference to complete (no mutex held).
     auto wait_status = session->lease_->engine()->WaitUntilDone(
@@ -517,16 +519,21 @@ void LiteRtLmChatSession::run_completion_streaming(
 void LiteRtLmChatSession::cancel_active_stream() {
   std::shared_ptr<LiteRtLmStreamingContext> ctx;
   {
-    std::lock_guard<std::mutex> lock(active_context_mutex_);
-    ctx = active_context_.lock();
-  }
-  if (ctx) {
-    ctx->cancel();
-    // Interrupt the native engine loop.
+    // Match setup lock order: mutex_ then active_context_mutex_
     std::lock_guard<std::mutex> lock(mutex_);
-    if (conv_) {
+    {
+      std::lock_guard<std::mutex> active_lock(active_context_mutex_);
+      ctx = active_context_.lock();
+    }
+    if (ctx && conv_) {
       conv_->CancelProcess();
     }
+  }
+
+  if (ctx) {
+    // Must run outside mutex_ because ctx->cancel() invokes pre_terminate_fn
+    // which re-acquires mutex_, causing a deadlock if held here.
+    ctx->cancel();
   }
 }
 

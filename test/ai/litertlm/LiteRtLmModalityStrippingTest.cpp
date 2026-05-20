@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmMultimodalMapping.h"
 
 #include <cortexkernel/core/ChatRole.h>
 #include <cortexkernel/core/ContentPart.h>
@@ -161,6 +162,48 @@ TEST_SUITE("stripUnavailableModalities") {
     // Input unchanged — stripUnavailableModalities copies before stripping.
     REQUIRE(h[0].parts.size() == 2);
     CHECK(h[0].parts[1].type == core::ContentPartType::IMAGE);
+  }
+}
+
+TEST_SUITE("finalTurnHasProcessableContent") {
+
+  TEST_CASE("User message with non-empty TEXT — returns true") {
+    std::vector<core::ChatMessage> h = {
+        makeMsg(core::ChatRole::USER, {textPart("hello")})};
+    CHECK(ck::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(h));
+  }
+
+  TEST_CASE("User message with only IMAGE — returns true") {
+    std::vector<core::ChatMessage> h = {
+        makeMsg(core::ChatRole::USER, {imagePart()})};
+    CHECK(ck::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(h));
+  }
+
+  TEST_CASE("User message with only AUDIO — returns true") {
+    std::vector<core::ChatMessage> h = {
+        makeMsg(core::ChatRole::USER, {audioPart()})};
+    CHECK(ck::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(h));
+  }
+
+  TEST_CASE("User message with empty text — returns false") {
+    std::vector<core::ChatMessage> h = {
+        makeMsg(core::ChatRole::USER, {textPart("")})};
+    CHECK(!ck::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(h));
+  }
+
+  TEST_CASE("Empty history — returns false") {
+    std::vector<core::ChatMessage> h = {};
+    CHECK(!ck::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(h));
+  }
+
+  TEST_CASE("History where last turn was stripped to empty — returns false") {
+    // Simulated after stripping: last user message had only an image which was removed.
+    std::vector<core::ChatMessage> h = {
+        makeMsg(core::ChatRole::USER, {textPart("context")}),
+        makeMsg(core::ChatRole::ASSISTANT, {textPart("reply")}),
+        makeMsg(core::ChatRole::USER, {}) // image was here, now empty
+    };
+    CHECK(!ck::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(h));
   }
 }
 

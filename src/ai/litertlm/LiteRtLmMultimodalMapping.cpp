@@ -132,6 +132,25 @@ bool LiteRtLmMultimodalMapping::isTextOnly(
   return !containsImage(parts) && !containsAudio(parts);
 }
 
+bool LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
+    const std::vector<cortexkernel::core::ChatMessage>& history) {
+  if (history.empty()) return false;
+  const auto& msg = history.back();
+  for (const auto& part : msg.parts) {
+    switch (part.type) {
+      case cortexkernel::core::ContentPartType::TEXT:
+        if (part.text.has_value() && !part.text->empty()) return true;
+        break;
+      case cortexkernel::core::ContentPartType::IMAGE:
+      case cortexkernel::core::ContentPartType::AUDIO:
+        return true;
+      default:
+        break;
+    }
+  }
+  return false;
+}
+
 }  // namespace cortexkernel::litertlm
 
 #endif  // CK_WITH_LITERTLM

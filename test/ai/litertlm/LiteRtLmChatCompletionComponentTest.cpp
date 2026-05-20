@@ -236,7 +236,7 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
     CHECK(it->second == "1");
   }
 
-  TEST_CASE("5.7 streaming: stripped image emits synchronous header chunk with stripping metadata") {
+  TEST_CASE("5.7 streaming: stripped image emits synchronous header chunk and strip error") {
     // A local listener that captures chunk metadata (CountingStreamingListener only stores text).
     struct MetadataListener final
         : public cortexkernel::core::StreamingListener {
@@ -246,11 +246,6 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
       std::atomic<int> complete_count{0};
       std::string last_error;
 
-     private:
-      std::once_flag terminal_once_;
-      std::promise<void> terminal_promise_;
-
-     public:
       void on_chunk(const core::StreamChunk& chunk) override {
         chunk_metas.push_back(chunk.metadata);
         ++chunk_count;
@@ -258,14 +253,9 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
       void on_error(const std::string& msg) override {
         last_error = msg;
         ++error_count;
-        std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });
       }
       void on_complete(const std::optional<core::TokenUsage>&) override {
         ++complete_count;
-        std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });
-      }
-      bool wait(std::chrono::milliseconds timeout = std::chrono::milliseconds{5000}) {
-        return terminal_promise_.get_future().wait_for(timeout) == std::future_status::ready;
       }
     };
 
@@ -274,21 +264,51 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
     ck::LiteRtLmChatCompletion chat(chatConfig(false), engine);  // vision disabled
 
     auto listener = std::make_shared<MetadataListener>();
+    // Image-only message will be stripped to empty parts.
     std::vector<core::ChatMessage> history = {makeImageMsg(core::ChatRole::USER)};
 
     chat.run_completion_streaming(history, defaultSettings(), listener);
 
-    // Header chunk is emitted synchronously (before the inference thread is spawned),
-    // so chunk_count is already 1 when run_completion_streaming returns.
+    // 1. Header chunk with stripping metadata emitted synchronously.
     CHECK(listener->chunk_count.load() == 1);
     REQUIRE(listener->chunk_metas.size() == 1);
-    const auto& meta = listener->chunk_metas[0];
-    CHECK(meta.count("strippedVisionTurns") == 1);
-    CHECK(meta.at("strippedVisionTurns") == "1");
+    CHECK(listener->chunk_metas[0].at("strippedVisionTurns") == "1");
 
-    // Async: inference thread fails (no model in CountingFailCreator).
-    CHECK(listener->wait());
+    // 2. Synchronous strip error fires because history is empty after stripping.
     CHECK(listener->error_count.load() == 1);
+    CHECK(listener->last_error.find("no remaining content after modality stripping") != std::string::npos);
+
+    // 3. Pool never reached.
+    CHECK(cc.count.load() == 0);
+  }
+
+  TEST_CASE("5.8 cancel during streaming setup or wait — best-effort without model") {
+    CountingFailCreator cc;
+    auto engine = makeFailEngine(cc);
+    ck::LiteRtLmChatCompletion chat(chatConfig(), engine);
+
+    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
+    std::vector<core::ChatMessage> history = {makeTextMsg(core::ChatRole::USER, "Hello")};
+
+    // Starts async setup path.
+    chat.run_completion_streaming(history, defaultSettings(), listener);
+
+    // Immediately cancel. This exercises the path from completion -> session -> context.
+    // Since there's no model, the setup thread will likely still be in ensureLease() 
+    // or about to fail.
+    chat.cancel();
+
+    // Wait for the fail-creator or cancellation to finish.
+    CHECK(listener->waitForTerminal());
+
+    // Best-effort: ensure no crash and at least one error (either setup failure or cancel).
+    CHECK(listener->error_count.load() >= 1);
+    if (listener->last_error.find("streaming cancelled") != std::string::npos) {
+      // If cancel caught it, we might see the CANCELLED finish reason.
+      if (listener->chunk_count.load() > 0) {
+        CHECK(listener->last_finish_reason == core::FinishReason::CANCELLED);
+      }
+    }
   }
 
 }  // TEST_SUITE

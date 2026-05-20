@@ -1,25 +1,74 @@
 // Unit tests for LiteRtLmChatSession cancellation via cancel_active_stream().
 //
-// These tests exercise the session-level plumbing (active_context_ weak_ptr
-// lifecycle, streaming_active_ guard, double-cancel idempotence) without
-// requiring a real LiteRT-LM model.  They create a LiteRtLmStreamingContext
-// directly and manually wire it to the session's active_context_ field via the
-// public cancel_active_stream() method.
+// Cancellation test pyramid (LiteRT-LM):
+// 1. LiteRtLmStreamingContext (this file, first TEST_SUITE)
+//    - cancel(), CANCELLED chunk, idempotence, chunk suppression
+// 2. LiteRtLmChatSession::cancel_active_stream (this file, second TEST_SUITE)
+//    - idle session: no crash
+//    - [optional] active stream: see harness in LiteRtLmChatCompletionComponentTest.cpp
+// 3. LiteRtLmChatCompletion::cancel (component)
+//    - delegates to session_->cancel_active_stream()
+// 4. CancelIntegrationTest.cpp (integration, requires LITERT_MODEL_PATH)
+//    - Full path: connector.cancel() -> LiteRtLmChatCompletion::cancel()
+//      -> LiteRtLmChatSession::cancel_active_stream()
+//      -> LiteRtLmStreamingContext::cancel() -> CANCELLED + on_error
 
 #include <doctest/doctest.h>
 
 #ifdef CK_WITH_LITERTLM
 
+#include "LiteRtLmChatSession.h"
+#include "LiteRtLmEngine.h"
+#include "LiteRtLmEnginePool.h"
 #include "LiteRtLmStreamingContext.h"
 #include "testutil/FakeStreamingListener.h"
 
 #include <cortexkernel/core/FinishReason.h>
 #include <cortexkernel/core/StreamChunk.h>
 
+#include "runtime/engine/engine.h"
+
 #include <memory>
 
 namespace ck_lm = cortexkernel::litertlm;
 namespace core = cortexkernel::core;
+
+namespace {
+// Minimal Engine stub for session tests
+class MinimalFakeEngine final : public ::litert::lm::Engine {
+ public:
+  absl::StatusOr<std::unique_ptr<Session>> CreateSession(
+      const ::litert::lm::SessionConfig&) override {
+    return absl::UnimplementedError("MinimalFakeEngine");
+  }
+  const ::litert::lm::EngineSettings& GetEngineSettings() const override {
+    std::terminate();
+  }
+  const ::litert::lm::Tokenizer& GetTokenizer() const override {
+    std::terminate();
+  }
+  absl::StatusOr<::litert::lm::AudioExecutorProperties> GetAudioExecutorProperties()
+      const override {
+    return absl::UnimplementedError("fake");
+  }
+  absl::StatusOr<::litert::lm::VisionExecutorProperties> GetVisionExecutorProperties()
+      const override {
+    return absl::UnimplementedError("fake");
+  }
+};
+
+std::shared_ptr<ck_lm::LiteRtLmEngine> makeStubEngine() {
+  ck_lm::EngineConfig cfg;
+  cfg.modelPath = "/fake/model.task";
+  auto pool = std::make_shared<ck_lm::LiteRtLmEnginePool>(
+      ck_lm::LiteRtLmEnginePoolConfig{},
+      [](const ck_lm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        return std::make_unique<MinimalFakeEngine>();
+      });
+  return std::make_shared<ck_lm::LiteRtLmEngine>(cfg, pool);
+}
+}  // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: create a context with a fresh CountingStreamingListener.
@@ -118,6 +167,47 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
     // Must not crash:
     if (auto locked = weak.lock()) locked->cancel();
     CHECK(true);  // reached without crash
+  }
+
+  TEST_CASE("cancel before first token — fires CANCELLED and stops") {
+    auto [ctx, listener] = makeContext();
+    // Simulate session claiming the slot and calling cancel immediately
+    ctx->cancel();
+    
+    // Context is now cancelled. Incoming chunks should be ignored.
+    ctx->on_litert_chunk(::litert::lm::Message{{"content", "Hello"}});
+    
+    CHECK(listener->chunk_count == 1); // Only the CANCELLED finish reason chunk
+    CHECK(listener->error_count == 1);
+    CHECK(listener->complete_count == 0);
+  }
+
+  TEST_CASE("mid-generation cancel — stops further chunks") {
+    auto [ctx, listener] = makeContext();
+    
+    ctx->on_litert_chunk(::litert::lm::Message{{"content", "Word 1"}});
+    CHECK(listener->chunk_count == 1);
+    
+    ctx->cancel();
+    CHECK(listener->chunk_count == 2); // 1 + CANCELLED chunk
+    
+    // Subsequent chunk should be ignored
+    ctx->on_litert_chunk(::litert::lm::Message{{"content", "Word 2"}});
+    CHECK(listener->chunk_count == 2);
+  }
+}
+
+TEST_SUITE("LiteRtLmChatSession — cancel_active_stream") {
+
+  TEST_CASE("cancel_active_stream on idle session — no crash") {
+    // Requires LITERT_MODEL_PATH for full E2E; see CancelIntegrationTest.cpp.
+    auto engine = makeStubEngine();
+    auto session = std::make_shared<ck_lm::LiteRtLmChatSession>(engine);
+    
+    // No stream active, active_context_ is empty.
+    // Must not crash or call any (non-existent) listeners.
+    session->cancel_active_stream();
+    CHECK(true); 
   }
 }
 
