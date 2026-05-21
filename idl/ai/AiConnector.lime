@@ -8,7 +8,7 @@ interface AiConnector {
     // Canonical model id for this instance (e.g. "llama-3-8b-instruct")
     fun fetchModelId(): String
 
-    // Capability map (streaming_capability, context_length, supports_vision, …)
+    // Capability map (streamingCapability, contextLength, supportsVision, …)
     fun fetchAttributes(): Map<String, String>
 
     // Full model metadata including id and capability attributes.

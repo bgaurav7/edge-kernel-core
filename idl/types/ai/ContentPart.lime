@@ -20,3 +20,10 @@ struct ContentPart {
     // MIME type (e.g. "image/jpeg", "audio/wav"); required with `data` for non-TEXT types
     mimeType: String?
 }
+
+// Common MIME types for ContentPart.mimeType.
+struct MimeTypes {
+    const IMAGE_JPEG: String = "image/jpeg"
+    const IMAGE_PNG: String = "image/png"
+    const AUDIO_WAV: String = "audio/wav"
+}

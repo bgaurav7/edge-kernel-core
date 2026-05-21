@@ -262,23 +262,23 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
     SKIP_IF_NO_MODEL();
     auto c = makeConnector(true, false);
     auto info = c->fetch_model_info();
-    CHECK(info.attributes.at("supports_vision") ==
-          ai::MetadataValues::VALUE_TRUE.c_str());
-    CHECK(info.attributes.at("multimodal") ==
-          ai::MetadataValues::VALUE_TRUE.c_str());
-    CHECK(info.attributes.at("supports_audio") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
+    CHECK(info.attributes.at(ai::MetadataKeys::SUPPORTS_VISION) ==
+          ai::MetadataValues::VALUE_TRUE);
+    CHECK(info.attributes.at(ai::MetadataKeys::MULTIMODAL) ==
+          ai::MetadataValues::VALUE_TRUE);
+    CHECK(info.attributes.at(ai::MetadataKeys::SUPPORTS_AUDIO) ==
+          ai::MetadataValues::VALUE_FALSE);
   }
 
   TEST_CASE("fetchModelInfo reflects enableVision=false enableAudio=false") {
     SKIP_IF_NO_MODEL();
     auto c = makeConnector(false, false);
     auto info = c->fetch_model_info();
-    CHECK(info.attributes.at("supports_vision") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
-    CHECK(info.attributes.at("supports_audio") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
-    CHECK(info.attributes.at("multimodal") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
+    CHECK(info.attributes.at(ai::MetadataKeys::SUPPORTS_VISION) ==
+          ai::MetadataValues::VALUE_FALSE);
+    CHECK(info.attributes.at(ai::MetadataKeys::SUPPORTS_AUDIO) ==
+          ai::MetadataValues::VALUE_FALSE);
+    CHECK(info.attributes.at(ai::MetadataKeys::MULTIMODAL) ==
+          ai::MetadataValues::VALUE_FALSE);
   }
 }

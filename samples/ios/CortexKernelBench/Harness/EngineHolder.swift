@@ -140,7 +140,4 @@ final class EngineHolder: @unchecked Sendable {
         lock.lock(); engines[key] = engine; lock.unlock()
         return engine
     }
-
-    func supportsVision() -> Bool { true }
-    func supportsAudio() -> Bool { true }
 }

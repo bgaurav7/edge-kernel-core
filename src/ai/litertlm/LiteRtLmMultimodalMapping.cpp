@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include <ai/Base64.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
 
 #include <algorithm>
@@ -37,8 +38,8 @@ std::optional<nlohmann::ordered_json> LiteRtLmMultimodalMapping::toImagePart(
     return std::nullopt;
   }
   nlohmann::ordered_json j;
-  j["type"] = "image";
-  j["blob"] = *part.data;
+  j[ai::JsonKeys::TYPE] = ai::JsonKeys::TYPE_VALUE_IMAGE;
+  j[ai::JsonKeys::BLOB] = *part.data;
   return j;
 }
 
@@ -48,8 +49,8 @@ std::optional<nlohmann::ordered_json> LiteRtLmMultimodalMapping::toAudioPart(
     return std::nullopt;
   }
   nlohmann::ordered_json j;
-  j["type"] = "audio";
-  j["blob"] = *part.data;
+  j[ai::JsonKeys::TYPE] = ai::JsonKeys::TYPE_VALUE_AUDIO;
+  j[ai::JsonKeys::BLOB] = *part.data;
   return j;
 }
 

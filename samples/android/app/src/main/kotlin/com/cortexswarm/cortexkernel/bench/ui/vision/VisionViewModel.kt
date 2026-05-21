@@ -15,6 +15,8 @@ import com.cortexswarm.cortexkernel.bench.media.MediaContentParts
 import com.cortexswarm.cortexkernel.core.ai.ContentPart
 import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
+import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +126,7 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
         val connector = connectorForPath(modelPath)
 
         val info = withContext(Dispatchers.IO) { connector.fetchModelInfo() }
-        if (info.attributes["visionAvailable"] != "true") {
+        if (info.attributes[MetadataKeys.VISION_AVAILABLE] != MetadataValues.VALUE_TRUE) {
             _state.value = VisionUiState.Error(
                 "Vision not available on this device — GPU backend failed or model lacks vision weights."
             )
@@ -138,7 +140,7 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
 
         _state.value = when (result.finishReason) {
             FinishReason.STOP -> VisionUiState.Result(result.text.ifEmpty { "(empty response)" })
-            else -> VisionUiState.Error(result.metadata["error"] ?: "Inference failed")
+            else -> VisionUiState.Error(result.metadata[MetadataKeys.ERROR] ?: "Inference failed")
         }
     }
 

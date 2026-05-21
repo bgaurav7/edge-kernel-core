@@ -7,8 +7,11 @@
 #include <cortexkernel/core/ai/AiSettings.h>
 #include <cortexkernel/core/ai/ChatMessage.h>
 #include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
+
+#include "LiteRtLmWire.h"
 #include <cortexkernel/core/ai/StreamingChunk.h>
 #include <cortexkernel/core/ai/ToolChoice.h>
 #include <cortexkernel/core/ai/ToolChoiceMode.h>
@@ -162,9 +165,9 @@ absl::Status LiteRtLmChatSession::recreateConversation(
       return absl::InternalError(
           "Unexpected Preface variant type: cannot inject enable_thinking");
     }
-    jp->extra_context["enable_thinking"] = thinkingEnabled
-                                               ? MetadataValues::VALUE_TRUE
-                                               : MetadataValues::VALUE_FALSE;
+    jp->extra_context[kExtraEnableThinking] =
+        thinkingEnabled ? MetadataValues::VALUE_TRUE
+                        : MetadataValues::VALUE_FALSE;
   }
 
   // Pre-fill only when there are actual preface messages (e.g. multiturn with
@@ -192,7 +195,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     ::cortexkernel::litertlm::thinkingTokens(family, startToken, endToken);
     if (!startToken.empty()) {
       builder.SetChannels({::litert::lm::Channel{
-          .channel_name = "thought",
+          .channel_name = ai::JsonKeys::THOUGHT,
           .start = startToken,
           .end = endToken,
       }});
@@ -246,7 +249,8 @@ ai::InferenceResult LiteRtLmChatSession::errorResult(
 
 bool LiteRtLmChatSession::responseContainsToolCall(
     const ::litert::lm::Message& response) {
-  return response.contains("tool_calls") && !response["tool_calls"].empty();
+  return response.contains(ai::JsonKeys::TOOL_CALLS) &&
+         !response[ai::JsonKeys::TOOL_CALLS].empty();
 }
 
 bool LiteRtLmChatSession::reset() {

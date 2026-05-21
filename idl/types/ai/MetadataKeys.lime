@@ -2,53 +2,66 @@
 
 package cortexkernel.core.ai
 
+# Map keys for InferenceResult.metadata, StreamChunk.metadata, ChatMessage.metadata,
+# and ModelInfo.attributes. Lime identifiers use SCREAMING_SNAKE; wire strings use
+# camelCase (except __tool_calls, a reserved internal encoding key).
 struct MetadataKeys {
+    // Model discovery and runtime capability (ModelInfo.attributes)
     const MODEL_TYPE: String = "modelType"
     const RESOLVED_FAMILY: String = "resolvedFamily"
     const VISION_AVAILABLE: String = "visionAvailable"
     const AUDIO_AVAILABLE: String = "audioAvailable"
-    const STREAMING_CAPABILITY: String = "streaming_capability"
+    const STREAMING_CAPABILITY: String = "streamingCapability"
     const BACKEND_TIER: String = "backendTier"
-    const THINKING_TOKEN_FORMAT: String = "thinkingTokenFormat"
-    const THINKING: String = "thinking"
-    const THINKING_DELTA: String = "thinking_delta"
-    const ERROR: String = "error"
-    const TRUNCATED: String = "truncated"
-    const BUDGET: String = "budget"
-    const ESTIMATED_TOKENS: String = "estimatedTokens"
-    const COMPILED_WINDOW: String = "compiledWindow"
     const CONTEXT_WINDOW_TOKENS: String = "contextWindowTokens"
-    const HINT: String = "hint"
-    const USAGE_PROMPT: String = "usage_prompt"
-    const USAGE_COMPLETION: String = "usage_completion"
-    const USAGE_TOTAL: String = "usage_total"
-    const TOOL_CALLS: String = "__tool_calls"
-    const SUPPORTS_VISION: String = "supports_vision"
-    const SUPPORTS_AUDIO: String = "supports_audio"
-    
-    // Capability and Runtime Metadata
-    const MULTIMODAL: String = "multimodal"
     const ACCELERATOR: String = "accelerator"
-    const GPU_INCOMPATIBLE: String = "gpu_incompatible_environment"
+    const MULTIMODAL: String = "multimodal"
     const CONNECTOR: String = "connector"
+    const GPU_INCOMPATIBLE: String = "gpuIncompatibleEnvironment"
     const PROBE_VISION: String = "probeRanVision"
     const PROBE_AUDIO: String = "probeRanAudio"
     const MODEL_HAS_VISION: String = "modelHasVision"
     const MODEL_HAS_AUDIO: String = "modelHasAudio"
     const MODEL_HAS_MTP_DRAFTER: String = "modelHasMtpDrafter"
     const SPECULATIVE_DECODING: String = "speculativeDecodingEnabled"
-    
-    // Modalitiy Stripping
-    const STRIPPED_VISION_TURNS: String = "strippedVisionTurns"
-    const STRIPPED_AUDIO_TURNS: String = "strippedAudioTurns"
-    const MODALITIES_STRIPPED: String = "modalitiesStripped"
-    
-    // Truncation details
+
+    // Connector capability flags (ModelInfo.attributes)
+    const SUPPORTS_VISION: String = "supportsVision"
+    const SUPPORTS_AUDIO: String = "supportsAudio"
+    const SUPPORTS_TOOL_CALLING: String = "supportsToolCalling"
+    const SUPPORTS_STRUCTURED_OUTPUT: String = "supportsStructuredOutput"
+    const SUPPORTS_EMBEDDINGS: String = "supportsEmbeddings"
+
+    // Thinking / reasoning (InferenceResult.metadata)
+    const THINKING_TOKEN_FORMAT: String = "thinkingTokenFormat"
+    const THINKING: String = "thinking"
+    const THINKING_DELTA: String = "thinkingDelta"
+
+    // Token usage (streaming final chunk metadata)
+    const USAGE_PROMPT: String = "usagePrompt"
+    const USAGE_COMPLETION: String = "usageCompletion"
+    const USAGE_TOTAL: String = "usageTotal"
+
+    // Tool calling (ChatMessage.metadata)
+    const TOOL_CALLS: String = "__tool_calls"
+
+    // History / budget / errors (InferenceResult.metadata)
+    const ERROR: String = "error"
+    const TRUNCATED: String = "truncated"
+    const BUDGET: String = "budget"
+    const ESTIMATED_TOKENS: String = "estimatedTokens"
+    const COMPILED_WINDOW: String = "compiledWindow"
+    const HINT: String = "hint"
     const DROPPED_TURNS: String = "droppedTurns"
     const TOKENS_AFTER: String = "tokensAfter"
     const TOKENS_BEFORE: String = "tokensBefore"
-    
-    // Embedding specifics
-    const EMBEDDING_DIMENSIONS: String = "embedding_dimensions"
-    const MAX_BATCH_SIZE: String = "max_batch_size"
+
+    // Modality stripping (InferenceResult.metadata)
+    const STRIPPED_VISION_TURNS: String = "strippedVisionTurns"
+    const STRIPPED_AUDIO_TURNS: String = "strippedAudioTurns"
+    const MODALITIES_STRIPPED: String = "modalitiesStripped"
+
+    // Embeddings (ModelInfo.attributes)
+    const EMBEDDING_DIMENSIONS: String = "embeddingDimensions"
+    const MAX_BATCH_SIZE: String = "maxBatchSize"
 }

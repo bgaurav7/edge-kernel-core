@@ -74,14 +74,15 @@ TEST_SUITE("Engine creation fallback [integration]") {
     litertlm::LiteRtLmChatCompletion connector(cfg);
 
     auto info = connector.fetch_model_info();
-    REQUIRE(info.attributes.count("backendTier") > 0);
-    CHECK(info.attributes.at("backendTier") == "requested");
-    CHECK(info.attributes.at("visionAvailable") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
-    CHECK(info.attributes.at("audioAvailable") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
-    CHECK(info.attributes.at("multimodal") ==
-          ai::MetadataValues::VALUE_FALSE.c_str());
+    REQUIRE(info.attributes.count(ai::MetadataKeys::BACKEND_TIER) > 0);
+    CHECK(info.attributes.at(ai::MetadataKeys::BACKEND_TIER) ==
+          ai::MetadataValues::TIER_REQUESTED);
+    CHECK(info.attributes.at(ai::MetadataKeys::VISION_AVAILABLE) ==
+          ai::MetadataValues::VALUE_FALSE);
+    CHECK(info.attributes.at(ai::MetadataKeys::AUDIO_AVAILABLE) ==
+          ai::MetadataValues::VALUE_FALSE);
+    CHECK(info.attributes.at(ai::MetadataKeys::MULTIMODAL) ==
+          ai::MetadataValues::VALUE_FALSE);
 
     // Text inference must work.
     auto history = std::vector<ai::ChatMessage>{makeUserMsg("Say: ok")};
@@ -100,13 +101,14 @@ TEST_SUITE("Engine creation fallback [integration]") {
     litertlm::LiteRtLmChatCompletion connector(cfg);
 
     auto info = connector.fetch_model_info();
-    REQUIRE(info.attributes.count("backendTier") > 0);
+    REQUIRE(info.attributes.count(ai::MetadataKeys::BACKEND_TIER) > 0);
 
-    const auto& tier = info.attributes.at("backendTier");
+    const auto& tier = info.attributes.at(ai::MetadataKeys::BACKEND_TIER);
     // Any of the three tiers is valid — the test verifies no crash and a known
     // value.
-    CHECK(
-        (tier == "requested" || tier == "cpu_fallback" || tier == "text_only"));
+    CHECK((tier == ai::MetadataValues::TIER_REQUESTED ||
+           tier == ai::MetadataValues::TIER_CPU_FALLBACK ||
+           tier == ai::MetadataValues::TIER_TEXT_ONLY));
 
     // Text inference must work on every tier.
     auto history = std::vector<ai::ChatMessage>{makeUserMsg("Say: ok")};
@@ -127,7 +129,8 @@ TEST_SUITE("Engine creation fallback [integration]") {
     litertlm::LiteRtLmChatCompletion connector(cfg);
 
     auto info = connector.fetch_model_info();
-    if (info.attributes.at("backendTier") != "text_only") {
+    if (info.attributes.at(ai::MetadataKeys::BACKEND_TIER) !=
+        ai::MetadataValues::TIER_TEXT_ONLY) {
       // Vision is available on this device — skip the rejection check.
       return;
     }
@@ -157,8 +160,8 @@ TEST_SUITE("Engine creation fallback [integration]") {
     litertlm::LiteRtLmChatCompletion connector(cfg);
 
     auto info = connector.fetch_model_info();
-    REQUIRE(info.attributes.count("backendTier") > 0);
-    REQUIRE(info.attributes.count("audioAvailable") > 0);
+    REQUIRE(info.attributes.count(ai::MetadataKeys::BACKEND_TIER) > 0);
+    REQUIRE(info.attributes.count(ai::MetadataKeys::AUDIO_AVAILABLE) > 0);
 
     // Text inference must work even with audio backend active.
     auto result =
@@ -167,8 +170,9 @@ TEST_SUITE("Engine creation fallback [integration]") {
     CHECK_FALSE(result.text.empty());
     CHECK(result.finish_reason == ai::FinishReason::STOP);
 
-    INFO("Audio engine tier: ", info.attributes.at("backendTier"),
-         " audioAvailable: ", info.attributes.at("audioAvailable"));
+    INFO("Audio engine tier: ", info.attributes.at(ai::MetadataKeys::BACKEND_TIER),
+         " audioAvailable: ",
+         info.attributes.at(ai::MetadataKeys::AUDIO_AVAILABLE));
 #endif
   }
 
@@ -204,8 +208,10 @@ TEST_SUITE("Engine creation fallback [integration]") {
     auto attrs = connector.fetch_attributes();
     // After load, attributes must match model_info.
     auto info = connector.fetch_model_info();
-    CHECK(attrs.at("supports_vision") == info.attributes.at("visionAvailable"));
-    CHECK(attrs.at("supports_audio") == info.attributes.at("audioAvailable"));
+    CHECK(attrs.at(ai::MetadataKeys::SUPPORTS_VISION) ==
+          info.attributes.at(ai::MetadataKeys::VISION_AVAILABLE));
+    CHECK(attrs.at(ai::MetadataKeys::SUPPORTS_AUDIO) ==
+          info.attributes.at(ai::MetadataKeys::AUDIO_AVAILABLE));
 #endif
   }
 }

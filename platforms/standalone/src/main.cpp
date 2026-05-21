@@ -14,6 +14,8 @@
 #include <cortexkernel/core/ToolParameter.h>
 #include <cortexkernel/core/ToolParameterType.h>
 #include <cortexkernel/core/ToolResult.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
 #include <memory/version.h>
 
 #include <condition_variable>
@@ -475,8 +477,9 @@ int main(int argc, char* argv[]) {
     ap.type = core::ContentPartType::TEXT;
     ap.text = "";
     assistantMsg.parts = {ap};
-    if (r1.metadata.count("__tool_calls")) {
-      assistantMsg.metadata["__tool_calls"] = r1.metadata.at("__tool_calls");
+    if (r1.metadata.count(cortexkernel::core::ai::MetadataKeys::TOOL_CALLS)) {
+      assistantMsg.metadata[cortexkernel::core::ai::MetadataKeys::TOOL_CALLS] =
+          r1.metadata.at(cortexkernel::core::ai::MetadataKeys::TOOL_CALLS);
     }
 
     core::ToolResult tr;
@@ -614,11 +617,17 @@ int main(int argc, char* argv[]) {
 
     auto info = connector->fetch_model_info();
     std::cout << "[audio-verify] audioAvailable: "
-              << info.attributes.at("audioAvailable") << "\n";
+              << info.attributes.at(cortexkernel::core::ai::MetadataKeys::
+                                       AUDIO_AVAILABLE)
+              << "\n";
     std::cout << "[audio-verify] backendTier: "
-              << info.attributes.at("backendTier") << "\n";
+              << info.attributes.at(
+                     cortexkernel::core::ai::MetadataKeys::BACKEND_TIER)
+              << "\n";
 
-    if (info.attributes.at("audioAvailable") != "true") {
+    if (info.attributes.at(cortexkernel::core::ai::MetadataKeys::
+                              AUDIO_AVAILABLE) !=
+        cortexkernel::core::ai::MetadataValues::VALUE_TRUE) {
       std::cout << "[audio-verify] SKIP — audio not available on this engine "
                 << "(engine fell to Tier 3 text-only fallback). "
                 << "Model may not contain audio weights.\n";

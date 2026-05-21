@@ -21,6 +21,8 @@ import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
 import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
+import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.DeviceInfo
@@ -79,11 +81,11 @@ fun BackendScreen(config: ResolvedConfig) {
         val attrs          = withContext(Dispatchers.IO) {
             runCatching { engine.fetchModelInfo().attributes }.getOrDefault(emptyMap())
         }
-        val actualBackend  = attrs["accelerator"] ?: backend
-        val backendTier    = attrs["backendTier"]  ?: ""
-        val contextWindow  = attrs["contextWindowTokens"] ?: ""
-        val supportsVision = attrs["supports_vision"] == "true"
-        val supportsAudio  = attrs["supports_audio"]  == "true"
+        val actualBackend  = attrs[MetadataKeys.ACCELERATOR] ?: backend
+        val backendTier    = attrs[MetadataKeys.BACKEND_TIER] ?: ""
+        val contextWindow  = attrs[MetadataKeys.CONTEXT_WINDOW_TOKENS] ?: ""
+        val supportsVision = attrs[MetadataKeys.SUPPORTS_VISION] == MetadataValues.VALUE_TRUE
+        val supportsAudio  = attrs[MetadataKeys.SUPPORTS_AUDIO] == MetadataValues.VALUE_TRUE
 
         withContext(Dispatchers.Main) { status = "Running inference on $backend…" }
 
@@ -328,8 +330,8 @@ private fun BackendResultCard(result: BackendResult) {
                  color = borderColor)
             if (ok && result.actualBackend.isNotEmpty()) {
                 val tierLabel = when (result.backendTier) {
-                    "cpu_fallback" -> " ⚠ fallback"
-                    "text_only"    -> " ⚠ text-only"
+                    MetadataValues.TIER_CPU_FALLBACK -> " ⚠ fallback"
+                    MetadataValues.TIER_TEXT_ONLY -> " ⚠ text-only"
                     else           -> ""
                 }
                 Text("→ ${result.actualBackend.uppercase()}$tierLabel",

@@ -125,7 +125,4 @@ object EngineHolder {
             LiteRtLmChatCompletion(path, settings)
         }
     }
-
-    fun supportsVision(): Boolean = true
-    fun supportsAudio(): Boolean = true
 }

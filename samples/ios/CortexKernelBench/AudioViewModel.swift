@@ -150,7 +150,7 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
             guard let self else { return }
 
             let info = connector.fetchModelInfo()
-            guard info.attributes["audioAvailable"] == "true" else {
+            guard info.attributes[MetadataKeys.audioAvailable] == MetadataValues.valueTrue else {
                 await MainActor.run {
                     self.lines.append(AudioLine(
                         tag: "error",
@@ -199,7 +199,7 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
                     let text = result.text.isEmpty ? "(empty response)" : result.text
                     self.lines.append(AudioLine(tag: "assistant", text: text))
                 default:
-                    let errText = result.metadata["error"] ?? "Transcription failed"
+                    let errText = result.metadata[MetadataKeys.error] ?? "Transcription failed"
                     self.lines.append(AudioLine(tag: "error", text: errText))
                 }
                 self.busy = false

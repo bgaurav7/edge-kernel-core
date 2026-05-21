@@ -64,11 +64,11 @@ final class BackendViewModel: ObservableObject, @unchecked Sendable {
                                                                 vision: hasImage, audio: hasAudio)
 
             let attrs          = engine.fetchModelInfo().attributes
-            let actualBackend  = attrs["accelerator"] ?? backend
-            let backendTier    = attrs["backendTier"]  ?? ""
-            let contextWindow  = attrs["contextWindowTokens"] ?? ""
-            let supportsVision = attrs["supports_vision"] == "true"
-            let supportsAudio  = attrs["supports_audio"]  == "true"
+            let actualBackend  = attrs[MetadataKeys.accelerator] ?? backend
+            let backendTier    = attrs[MetadataKeys.backendTier] ?? ""
+            let contextWindow  = attrs[MetadataKeys.contextWindowTokens] ?? ""
+            let supportsVision = attrs[MetadataKeys.supportsVision] == MetadataValues.valueTrue
+            let supportsAudio  = attrs[MetadataKeys.supportsAudio] == MetadataValues.valueTrue
 
             await MainActor.run { self.status = "Running inference on \(backend)…" }
 
@@ -147,11 +147,11 @@ final class BackendViewModel: ObservableObject, @unchecked Sendable {
                                                                     vision: hasImage, audio: hasAudio)
 
                 let attrs          = engine.fetchModelInfo().attributes
-                let actualBackend  = attrs["accelerator"] ?? backend
-                let backendTier    = attrs["backendTier"]  ?? ""
-                let contextWindow  = attrs["contextWindowTokens"] ?? ""
-                let supportsVision = attrs["supports_vision"] == "true"
-                let supportsAudio  = attrs["supports_audio"]  == "true"
+                let actualBackend  = attrs[MetadataKeys.accelerator] ?? backend
+                let backendTier    = attrs[MetadataKeys.backendTier] ?? ""
+                let contextWindow  = attrs[MetadataKeys.contextWindowTokens] ?? ""
+                let supportsVision = attrs[MetadataKeys.supportsVision] == MetadataValues.valueTrue
+                let supportsAudio  = attrs[MetadataKeys.supportsAudio] == MetadataValues.valueTrue
 
                 var parts: [ContentPart] = []
                 if hasImage, let url = ModelPathResolver.fixtureURL("sample_image", withExtension: "jpg") {
@@ -371,8 +371,8 @@ private struct BackendResultRow: View {
                 if ok, !result.actualBackend.isEmpty {
                     let tierLabel: String = {
                         switch result.backendTier {
-                        case "cpu_fallback": return " ⚠ fallback"
-                        case "text_only":   return " ⚠ text-only"
+                        case MetadataValues.tierCpuFallback: return " ⚠ fallback"
+                        case MetadataValues.tierTextOnly: return " ⚠ text-only"
                         default:            return ""
                         }
                     }()

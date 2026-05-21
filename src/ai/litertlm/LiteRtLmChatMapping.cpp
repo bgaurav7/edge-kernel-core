@@ -5,6 +5,7 @@
 #include <cortexkernel/core/ai/FinishReason.h>
 #include <cortexkernel/core/ai/InferenceResult.h>
 #include <cortexkernel/core/ai/JsonKeys.h>
+#include "LiteRtLmWire.h"
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/StreamingChunk.h>
 #include <cortexkernel/core/ai/ToolCall.h>
@@ -288,21 +289,7 @@ std::string StripSpecialTokens(std::string text) {
   using ai::JsonKeys;
   using ai::MetadataKeys;
 
-  std::string Role;
-  switch (Msg.role) {
-    case ChatRole::SYSTEM:
-      Role = "system";
-      break;
-    case ChatRole::USER:
-      Role = "user";
-      break;
-    case ChatRole::ASSISTANT:
-      Role = "model";
-      break;
-    case ChatRole::TOOL:
-      Role = "tool";
-      break;
-  }
+  const std::string Role = wireRoleForChatRole(Msg.role);
 
   if (Msg.role == ChatRole::TOOL) {
     nlohmann::ordered_json ContentArr = nlohmann::ordered_json::array();
@@ -318,10 +305,10 @@ std::string StripSpecialTokens(std::string text) {
       }
       if (Res.is_error) {
         if (resp.is_object())
-          resp["is_error"] = true;
+          resp[JsonKeys::IS_ERROR] = true;
         else
           resp = nlohmann::ordered_json{{JsonKeys::RESULT, textForJson(Res.result)},
-                                        {"is_error", true}};
+                                        {JsonKeys::IS_ERROR, true}};
       }
       ResJson[JsonKeys::RESPONSE] = resp;
       ContentArr.push_back(ResJson);
@@ -387,7 +374,7 @@ std::string StripSpecialTokens(std::string text) {
         const std::string text = textForJson(Part.text);
         if (!text.empty()) {
           ContentArr.push_back(
-              {{JsonKeys::TYPE, "text"}, {JsonKeys::TEXT, text}});
+              {{JsonKeys::TYPE, JsonKeys::TEXT}, {JsonKeys::TEXT, text}});
         }
         break;
       }
@@ -478,16 +465,16 @@ std::string extractTextContent(const ::litert::lm::Message& content) {
         p.tools = nlohmann::ordered_json::array();
         break;
       case ToolChoiceMode::AUTO:
-        p.extra_context["tool_choice"] = "auto";
+        p.extra_context[kExtraToolChoice] = kExtraToolChoiceAuto;
         break;
       case ToolChoiceMode::REQUIRED:
         if (Settings.tool_choice->forced_tool_name.has_value() &&
             !Settings.tool_choice->forced_tool_name->empty()) {
-          p.extra_context["tool_choice"] = "required";
-          p.extra_context["tool_choice_function"] =
+          p.extra_context[kExtraToolChoice] = kExtraToolChoiceRequired;
+          p.extra_context[kExtraToolChoiceFunction] =
               *Settings.tool_choice->forced_tool_name;
         } else {
-          p.extra_context["tool_choice"] = "required";
+          p.extra_context[kExtraToolChoice] = kExtraToolChoiceRequired;
         }
         break;
     }

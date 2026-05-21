@@ -8,6 +8,6 @@ struct ModelInfo {
     modelId: String
     // Human-readable name for UI display
     displayName: String?
-    // Backend-specific capabilities (e.g. context_length, streaming_capability, supports_vision)
+    // Backend-specific capabilities (e.g. contextLength, streamingCapability, supportsVision)
     attributes: Map<String, String>
 }

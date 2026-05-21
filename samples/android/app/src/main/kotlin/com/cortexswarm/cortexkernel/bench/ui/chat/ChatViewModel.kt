@@ -24,6 +24,8 @@ import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.core.ai.InferenceResult
+import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
+import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
 import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
 import com.cortexswarm.cortexkernel.core.ai.TokenUsage
@@ -226,7 +228,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         val r = connector.runCompletion(chatHistory.toList(), exec)
                         if (r.finishReason == FinishReason.OTHER) {
-                            throw RuntimeException(r.metadata["error"] ?: "inference failed")
+                            throw RuntimeException(r.metadata[MetadataKeys.ERROR] ?: "inference failed")
                         }
                         Pair(r, "")
                     }
@@ -248,7 +250,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             InferenceResult(answer, result.finishReason, emptyList(), result.metadata),
                             iterMetrics,
                         )
-                        if (result.metadata["truncated"] == "true") {
+                        if (result.metadata[MetadataKeys.TRUNCATED] == MetadataValues.VALUE_TRUE) {
                             _truncationNotice.postValue(
                                 "Context trimmed to fit the model window (older turns removed).",
                             )
@@ -395,7 +397,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 jsonArr.put(tcObj)
             }
             val metadata = lastMetadata.toMutableMap()
-            metadata["__tool_calls"] = jsonArr.toString()
+            metadata[MetadataKeys.TOOL_CALLS] = jsonArr.toString()
             return Pair(InferenceResult(textBuilder.toString(), FinishReason.TOOL_CALL, toolCalls, metadata), computedMetrics)
         }
 
@@ -472,7 +474,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun commitAssistantTurn(result: InferenceResult, metrics: String) {
         val answer = result.text
         if (answer.isEmpty()) return
-        val thinkingContent = result.metadata["thinking"]
+        val thinkingContent = result.metadata[MetadataKeys.THINKING]
         if (!thinkingContent.isNullOrEmpty()) {
             displayLines.add(ChatLine("thinking", thinkingContent))
         }

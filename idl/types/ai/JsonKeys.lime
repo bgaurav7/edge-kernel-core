@@ -19,4 +19,8 @@ struct JsonKeys {
     const TEXT: String = "text"
     const RESULT: String = "result"
     const RESPONSE: String = "response"
+    const IS_ERROR: String = "is_error"
+    const BLOB: String = "blob"
+    const TYPE_VALUE_IMAGE: String = "image"
+    const TYPE_VALUE_AUDIO: String = "audio"
 }

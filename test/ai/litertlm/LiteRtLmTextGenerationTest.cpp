@@ -111,7 +111,8 @@ TEST_SUITE("LiteRTLM TextGeneration — offline unit tests") {
     auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
 
     auto attrs = tg->fetch_attributes();
-    CHECK(attrs.at(ai::MetadataKeys::STREAMING_CAPABILITY) == "TOKEN");
+    CHECK(attrs.at(ai::MetadataKeys::STREAMING_CAPABILITY) ==
+          ai::MetadataValues::STREAMING_CAPABILITY_TOKEN);
     CHECK(attrs.at(ai::MetadataKeys::SUPPORTS_VISION) ==
           ai::MetadataValues::VALUE_FALSE);
     CHECK(attrs.at(ai::MetadataKeys::SUPPORTS_AUDIO) ==

@@ -1,6 +1,8 @@
 #include "LiteRtLmEnginePool.h"
 
 #include <cortexkernel/core/ai/ErrorMessages.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
+#include "LiteRtLmWire.h"
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmBackendResolver.h"
@@ -324,10 +326,13 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine,
   }
 
   ::litert::lm::Message probe_msg;
-  probe_msg["role"] = "user";
-  probe_msg["content"] = nlohmann::ordered_json::array();
-  probe_msg["content"].push_back({{"type", "text"}, {"text", "x"}});
-  probe_msg["content"].push_back({{"type", "image"}, {"blob", imageBase64}});
+  probe_msg[ai::JsonKeys::ROLE] = kWireRoleUser;
+  probe_msg[ai::JsonKeys::CONTENT] = nlohmann::ordered_json::array();
+  probe_msg[ai::JsonKeys::CONTENT].push_back(
+      {{ai::JsonKeys::TYPE, ai::JsonKeys::TEXT}, {ai::JsonKeys::TEXT, "x"}});
+  probe_msg[ai::JsonKeys::CONTENT].push_back(
+      {{ai::JsonKeys::TYPE, ai::JsonKeys::TYPE_VALUE_IMAGE},
+       {ai::JsonKeys::BLOB, imageBase64}});
 
   auto result = (*conv)->SendMessage(probe_msg);
   if (!result.ok()) {

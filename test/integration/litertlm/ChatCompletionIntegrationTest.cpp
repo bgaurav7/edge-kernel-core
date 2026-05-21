@@ -162,7 +162,7 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
     auto connector = makeConnector();
     auto info = connector->fetch_model_info();
     CHECK(!info.model_id.empty());
-    CHECK(info.attributes.count("streaming_capability") > 0);
-    CHECK(info.attributes.count("supports_vision") > 0);
+    CHECK(info.attributes.count(ai::MetadataKeys::STREAMING_CAPABILITY) > 0);
+    CHECK(info.attributes.count(ai::MetadataKeys::SUPPORTS_VISION) > 0);
   }
 }

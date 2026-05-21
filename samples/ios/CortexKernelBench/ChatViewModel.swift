@@ -255,7 +255,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             }
             if let data = try? JSONSerialization.data(withJSONObject: jsonArr),
                let str = String(data: data, encoding: .utf8) {
-                meta["__tool_calls"] = str
+                meta[MetadataKeys.toolCalls] = str
             }
             return InferenceResult(text: text, finishReason: .toolCall, usage: usage, toolCalls: calls, metadata: meta)
         }
@@ -422,7 +422,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 } else {
                     let r = connector.runCompletion(history: history, settings: exec)
                     if r.finishReason == .other {
-                        let errMsg = r.metadata["error"] ?? "inference failed"
+                        let errMsg = r.metadata[MetadataKeys.error] ?? "inference failed"
                         await MainActor.run {
                             self.streamingText = nil
                             self.lines.append(ChatLine(tag: "error", text: errMsg))
@@ -452,7 +452,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
                     let finalText = result.text.isEmpty ? "(empty response)" : result.text
                     let metricsSnapshot = iterMetrics
-                    let truncated = result.metadata["truncated"] == "true"
+                    let truncated = result.metadata[MetadataKeys.truncated] == MetadataValues.valueTrue
                     await MainActor.run {
                         self.commitAssistantTurn(
                             result: InferenceResult(
@@ -527,7 +527,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             streamingText = nil
             return
         }
-        if let thinking = result.metadata["thinking"], !thinking.isEmpty {
+        if let thinking = result.metadata[MetadataKeys.thinking], !thinking.isEmpty {
             lines.append(ChatLine(tag: "thinking", text: thinking))
         }
         lines.append(ChatLine(tag: "assistant", text: answer, metrics: metrics))

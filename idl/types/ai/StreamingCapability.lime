@@ -2,7 +2,7 @@
 
 package cortexkernel.core.ai
 
-// Documented values for ModelInfo.attributes["streaming_capability"]; informational for callers.
+// Documented values for ModelInfo.attributes["streamingCapability"]; informational for callers.
 enum StreamingCapability {
     // No incremental tokens; streaming API invokes onChunk once with full text then onComplete
     NONE,

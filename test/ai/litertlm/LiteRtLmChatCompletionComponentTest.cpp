@@ -156,7 +156,7 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
         makeTextMsg(ai::ChatRole::SYSTEM, "You are a bot")};
     auto result = chat.run_completion(badHistory, defaultSettings());
     CHECK(cc.count.load() == 1);  // count must not change
-    auto it = result.metadata.find("error");
+    auto it = result.metadata.find(ai::MetadataKeys::ERROR);
     REQUIRE(it != result.metadata.end());
     CHECK(it->second.find("SYSTEM") != std::string::npos);
   }
@@ -279,7 +279,8 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
     // 1. Header chunk with stripping metadata emitted synchronously.
     CHECK(listener->chunk_count.load() == 1);
     REQUIRE(listener->chunk_metas.size() == 1);
-    CHECK(listener->chunk_metas[0].at("strippedVisionTurns") == "1");
+    CHECK(listener->chunk_metas[0].at(ai::MetadataKeys::STRIPPED_VISION_TURNS) ==
+          "1");
 
     // 2. Synchronous strip error fires because history is empty after
     // stripping.

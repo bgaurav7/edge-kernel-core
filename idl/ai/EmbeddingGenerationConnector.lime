@@ -3,7 +3,7 @@
 package cortexkernel.core.ai
 
 
-// Text embedding backend; dimension from fetchAttributes()["embedding_dimensions"].
+// Text embedding backend; dimension from fetchAttributes()["embeddingDimensions"].
 interface EmbeddingGenerationConnector: AiConnector {
     fun generateEmbedding(text: String): List<Float>
 

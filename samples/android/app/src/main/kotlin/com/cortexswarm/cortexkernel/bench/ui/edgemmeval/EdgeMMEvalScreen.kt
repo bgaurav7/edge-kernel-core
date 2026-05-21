@@ -42,6 +42,8 @@ import com.cortexswarm.cortexkernel.core.ai.ChatRole
 import com.cortexswarm.cortexkernel.core.ai.ContentPart
 import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
+import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.core.ai.ToolDefinition
 import com.cortexswarm.cortexkernel.core.ai.ToolParameter
@@ -151,6 +153,11 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
             }
 
             val exec = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+            val modelAttrs = withContext(Dispatchers.IO) { engine.fetchModelInfo().attributes }
+            val visionAvailable =
+                modelAttrs[MetadataKeys.VISION_AVAILABLE] == MetadataValues.VALUE_TRUE
+            val audioAvailable =
+                modelAttrs[MetadataKeys.AUDIO_AVAILABLE] == MetadataValues.VALUE_TRUE
 
             // --- Run samples ---
             for ((idx, sample) in entries.withIndex()) {
@@ -164,8 +171,8 @@ fun EdgeMMEvalScreen(config: ResolvedConfig) {
                 var skipReason: String? = null
 
                 when {
-                    sample.needsImage && !EngineHolder.supportsVision() -> { skipped = true; skipReason = "vision_not_supported" }
-                    sample.needsAudio && !EngineHolder.supportsAudio()  -> { skipped = true; skipReason = "audio_not_supported" }
+                    sample.needsImage && !visionAvailable -> { skipped = true; skipReason = "vision_not_supported" }
+                    sample.needsAudio && !audioAvailable  -> { skipped = true; skipReason = "audio_not_supported" }
                 }
 
                 var inferOut = ScreenInferOut("")
@@ -607,7 +614,7 @@ private suspend fun inferImage(
     val engine = EngineHolder.loadForVision(modelPath)
     val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
         ?: return ScreenInferOut("__SKIP_fetchModelInfo_timeout")
-    if (info.attributes["visionAvailable"] != "true") return ScreenInferOut("__SKIP_vision_not_available")
+    if (info.attributes[MetadataKeys.VISION_AVAILABLE] != MetadataValues.VALUE_TRUE) return ScreenInferOut("__SKIP_vision_not_available")
     val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
     val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
     val textPart  = ContentPart(ContentPartType.TEXT).also { it.text       = prompt }
@@ -632,7 +639,7 @@ private suspend fun inferAudio(
     val engine = EngineHolder.loadForAudio(modelPath)
     val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
         ?: return ScreenInferOut("__SKIP_fetchModelInfo_timeout")
-    if (info.attributes["audioAvailable"] != "true") return ScreenInferOut("__SKIP_audio_not_available")
+    if (info.attributes[MetadataKeys.AUDIO_AVAILABLE] != MetadataValues.VALUE_TRUE) return ScreenInferOut("__SKIP_audio_not_available")
     val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
     val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
     val textPart  = ContentPart(ContentPartType.TEXT).also { it.text       = prompt }

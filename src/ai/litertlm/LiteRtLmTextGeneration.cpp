@@ -92,7 +92,7 @@ std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 std::unordered_map<std::string, std::string>
 LiteRtLmTextGeneration::fetch_attributes() {
   return {
-      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::CAPABILITY_TOKEN},
+      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
       {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
       {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE}};
 }

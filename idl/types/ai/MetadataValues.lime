@@ -2,34 +2,37 @@
 
 package cortexkernel.core.ai
 
+# Map values for ModelInfo.attributes and metadata fields keyed by MetadataKeys.
+# Lime identifiers use SCREAMING_SNAKE; wire strings use camelCase where multi-word.
 struct MetadataValues {
+    // Boolean attribute values (pair with MetadataKeys capability / availability fields)
     const VALUE_TRUE: String = "true"
     const VALUE_FALSE: String = "false"
+
+    // Generic state strings
     const ENABLED: String = "enabled"
     const DISABLED: String = "disabled"
     const UNKNOWN: String = "unknown"
 
-    // Accelerator values
-    const CPU: String = "CPU"
-    const GPU: String = "GPU"
-    const NPU: String = "NPU"
-    const AUTO: String = "AUTO"
-
-    // Backend tier values
+    // Backend tier (MetadataKeys.BACKEND_TIER)
     const TIER_REQUESTED: String = "requested"
-    const TIER_CPU_FALLBACK: String = "cpu_fallback"
-    const TIER_TEXT_ONLY: String = "text_only"
+    const TIER_CPU_FALLBACK: String = "cpuFallback"
+    const TIER_TEXT_ONLY: String = "textOnly"
     const TIER_STUB: String = "stub"
 
-    // Probe results
+    // Modality probe results (MetadataKeys.PROBE_VISION / PROBE_AUDIO)
     const PROBE_PASSED: String = "passed"
     const PROBE_FAILED: String = "failed"
-    const PROBE_NOT_RUN: String = "not_run"
+    const PROBE_NOT_RUN: String = "notRun"
 
-    // Thinking formats
-    const THINKING_STANDARD: String = "standard_think"
+    // Thinking token format (MetadataKeys.THINKING_TOKEN_FORMAT)
+    const THINKING_STANDARD: String = "standardThink"
     const THINKING_NONE: String = "none"
 
-    // Streaming capabilities
-    const CAPABILITY_TOKEN: String = "TOKEN"
+    // Streaming capability (MetadataKeys.STREAMING_CAPABILITY)
+    const STREAMING_CAPABILITY_TOKEN: String = "token"
+
+    // Modality labels (MetadataKeys.MODALITIES_STRIPPED; comma-separated when multiple)
+    const MODALITY_VISION: String = "vision"
+    const MODALITY_AUDIO: String = "audio"
 }

@@ -4,6 +4,8 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 #include <cortexkernel/core/ai/StreamingCallback.h>
+
+#include "LiteRtLmWire.h"
 #include <cortexkernel/core/ai/StreamingChunk.h>
 
 #include <iostream>
@@ -24,21 +26,6 @@ namespace {
 using ai::ErrorMessages;
 using ai::MetadataKeys;
 using ai::MetadataValues;
-
-[[maybe_unused]] const char* acceleratorName(ai::AiAccelerator acc) {
-  using Acc = ai::AiAccelerator;
-  switch (acc) {
-    case Acc::CPU:
-      return MetadataValues::CPU.c_str();
-    case Acc::GPU:
-      return MetadataValues::GPU.c_str();
-    case Acc::NPU:
-      return MetadataValues::NPU.c_str();
-    case Acc::AUTO:
-      return MetadataValues::AUTO.c_str();
-  }
-  return "UNKNOWN";
-}
 
 #ifdef CK_WITH_LITERTLM
 struct TruncateHistoryResult {
@@ -104,7 +91,7 @@ LiteRtLmChatCompletion::fetch_attributes() {
   const bool vision = engine_->visionAvailable();
   const bool audio = engine_->audioAvailable();
   return {
-      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::CAPABILITY_TOKEN},
+      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
       {MetadataKeys::SUPPORTS_VISION,
        vision ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE},
       {MetadataKeys::SUPPORTS_AUDIO,
@@ -113,14 +100,14 @@ LiteRtLmChatCompletion::fetch_attributes() {
                                      ? MetadataValues::VALUE_TRUE
                                      : MetadataValues::VALUE_FALSE},
       {MetadataKeys::ACCELERATOR,
-       acceleratorName(config_.engineConfig.accelerator)},
+       acceleratorWireName(config_.engineConfig.accelerator)},
       {MetadataKeys::GPU_INCOMPATIBLE, processGpuHealthState().isGpuPoisoned()
                                            ? MetadataValues::VALUE_TRUE
                                            : MetadataValues::VALUE_FALSE},
       {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
 #else
   return {
-      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::CAPABILITY_TOKEN},
+      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
       {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
       {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE},
       {MetadataKeys::MULTIMODAL, MetadataValues::VALUE_FALSE},
@@ -395,13 +382,13 @@ MultimodalValidationResult stripUnavailableModalities(
     if (stripped_vision_turns > 0) {
       result.meta[MetadataKeys::STRIPPED_VISION_TURNS] =
           std::to_string(stripped_vision_turns);
-      modalities = "vision";
+      modalities = MetadataValues::MODALITY_VISION;
     }
     if (stripped_audio_turns > 0) {
       result.meta[MetadataKeys::STRIPPED_AUDIO_TURNS] =
           std::to_string(stripped_audio_turns);
       if (!modalities.empty()) modalities += ",";
-      modalities += "audio";
+      modalities += MetadataValues::MODALITY_AUDIO;
     }
     result.meta[MetadataKeys::MODALITIES_STRIPPED] = modalities;
   }

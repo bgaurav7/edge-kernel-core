@@ -6,6 +6,7 @@
 #include <cortexkernel/core/ai/ContentPart.h>
 #include <cortexkernel/core/ai/ContentPartBuilder.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
 
 #include "LiteRtLmChatCompletion.h"
 
@@ -73,7 +74,8 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     REQUIRE(r.history[0].parts.size() == 1);
     CHECK(r.history[0].parts[0].type == ai::ContentPartType::TEXT);
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_VISION_TURNS) == "1");
-    CHECK(r.meta.at(ai::MetadataKeys::MODALITIES_STRIPPED) == "vision");
+    CHECK(r.meta.at(ai::MetadataKeys::MODALITIES_STRIPPED) ==
+          ai::MetadataValues::MODALITY_VISION);
     CHECK(r.meta.count(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) == 0);
   }
 
@@ -87,7 +89,8 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     REQUIRE(r.history[0].parts.size() == 1);
     CHECK(r.history[0].parts[0].type == ai::ContentPartType::TEXT);
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) == "1");
-    CHECK(r.meta.at(ai::MetadataKeys::MODALITIES_STRIPPED) == "audio");
+    CHECK(r.meta.at(ai::MetadataKeys::MODALITIES_STRIPPED) ==
+          ai::MetadataValues::MODALITY_AUDIO);
     CHECK(r.meta.count(ai::MetadataKeys::STRIPPED_VISION_TURNS) == 0);
   }
 
@@ -147,7 +150,9 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     CHECK(!r.error.has_value());
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_VISION_TURNS) == "1");
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) == "1");
-    CHECK(r.meta.at(ai::MetadataKeys::MODALITIES_STRIPPED) == "vision,audio");
+    CHECK(r.meta.at(ai::MetadataKeys::MODALITIES_STRIPPED) ==
+          ai::MetadataValues::MODALITY_VISION + "," +
+              ai::MetadataValues::MODALITY_AUDIO);
     CHECK(r.history[0].parts.empty());
   }
 }

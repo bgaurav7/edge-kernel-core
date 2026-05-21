@@ -46,6 +46,12 @@ struct RunEdgeMMSampleStep: FlowStep {
             constrainedDecoding: nil
         )
 
+        let modelAttrs = engine.fetchModelInfo().attributes
+        let visionAvailable =
+            modelAttrs[MetadataKeys.visionAvailable] == MetadataValues.valueTrue
+        let audioAvailable =
+            modelAttrs[MetadataKeys.audioAvailable] == MetadataValues.valueTrue
+
         for sample in dataset.entries {
             let t0 = CACurrentMediaTime()
             var output     = ""
@@ -53,10 +59,10 @@ struct RunEdgeMMSampleStep: FlowStep {
             var skipReason: String? = nil
             var inferOut = InferOut(text: "")
 
-            if sample.needsImage && !EngineHolder.shared.supportsVision() {
+            if sample.needsImage && !visionAvailable {
                 skipped    = true
                 skipReason = "vision_not_supported"
-            } else if sample.needsAudio && !EngineHolder.shared.supportsAudio() {
+            } else if sample.needsAudio && !audioAvailable {
                 skipped    = true
                 skipReason = "audio_not_supported"
             }
@@ -129,7 +135,7 @@ struct RunEdgeMMSampleStep: FlowStep {
         }
         let engine = EngineHolder.shared.loadForVision(path: modelPath)
         let info   = engine.fetchModelInfo()
-        guard info.attributes["visionAvailable"] == "true" else {
+        guard info.attributes[MetadataKeys.visionAvailable] == MetadataValues.valueTrue else {
             return InferOut(text: "__SKIP_vision_not_available")
         }
         let prompt = sample.prompt ?? "Describe this image."
@@ -149,7 +155,7 @@ struct RunEdgeMMSampleStep: FlowStep {
                     text:            r.text.trimmingCharacters(in: .whitespacesAndNewlines),
                     promptTok:       Int(r.usage?.promptTokens ?? 0),
                     completionTok:   Int(r.usage?.completionTokens ?? 0),
-                    thinkingContent: r.metadata["thinking"].flatMap { $0.isEmpty ? nil : $0 }
+                    thinkingContent: r.metadata[MetadataKeys.thinking].flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
@@ -168,7 +174,7 @@ struct RunEdgeMMSampleStep: FlowStep {
         }
         let engine = EngineHolder.shared.loadForAudio(path: modelPath)
         let info   = engine.fetchModelInfo()
-        guard info.attributes["audioAvailable"] == "true" else {
+        guard info.attributes[MetadataKeys.audioAvailable] == MetadataValues.valueTrue else {
             return InferOut(text: "__SKIP_audio_not_available")
         }
         let exec = ExecutionSettings(
@@ -188,7 +194,7 @@ struct RunEdgeMMSampleStep: FlowStep {
                     text:            r.text.trimmingCharacters(in: .whitespacesAndNewlines),
                     promptTok:       Int(r.usage?.promptTokens ?? 0),
                     completionTok:   Int(r.usage?.completionTokens ?? 0),
-                    thinkingContent: r.metadata["thinking"].flatMap { $0.isEmpty ? nil : $0 }
+                    thinkingContent: r.metadata[MetadataKeys.thinking].flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
@@ -247,7 +253,7 @@ struct RunEdgeMMSampleStep: FlowStep {
                 let result = engine.runCompletion(history: msgs, settings: exec)
                 let pt = Int(result.usage?.promptTokens ?? 0)
                 let ct = Int(result.usage?.completionTokens ?? 0)
-                let thinking = result.metadata["thinking"].flatMap { $0.isEmpty ? nil : $0 }
+                let thinking = result.metadata[MetadataKeys.thinking].flatMap { $0.isEmpty ? nil : $0 }
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
                     return InferOut(
                         text:            result.text.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -424,7 +430,7 @@ struct RunEdgeMMSampleStep: FlowStep {
                     text:            r.text.trimmingCharacters(in: .whitespacesAndNewlines),
                     promptTok:       Int(r.usage?.promptTokens ?? 0),
                     completionTok:   Int(r.usage?.completionTokens ?? 0),
-                    thinkingContent: r.metadata["thinking"].flatMap { $0.isEmpty ? nil : $0 }
+                    thinkingContent: r.metadata[MetadataKeys.thinking].flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
             group.addTask { try? await Task.sleep(nanoseconds: kSampleTimeoutNs); return nil }
@@ -464,7 +470,7 @@ struct RunEdgeMMSampleStep: FlowStep {
                     text:            r.text.trimmingCharacters(in: .whitespacesAndNewlines),
                     promptTok:       Int(r.usage?.promptTokens ?? 0),
                     completionTok:   Int(r.usage?.completionTokens ?? 0),
-                    thinkingContent: r.metadata["thinking"].flatMap { $0.isEmpty ? nil : $0 }
+                    thinkingContent: r.metadata[MetadataKeys.thinking].flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
             group.addTask {

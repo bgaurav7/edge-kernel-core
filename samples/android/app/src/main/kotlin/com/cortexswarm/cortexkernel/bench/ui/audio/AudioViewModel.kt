@@ -18,6 +18,8 @@ import com.cortexswarm.cortexkernel.core.ai.ChatRole
 import com.cortexswarm.cortexkernel.core.ai.ContentPart
 import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
+import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.Dispatchers
@@ -176,7 +178,7 @@ class AudioViewModel(application: Application) : AndroidViewModel(application) {
         val connector = connectorForPath(modelPath)
 
         val info = withContext(Dispatchers.IO) { connector.fetchModelInfo() }
-        if (info.attributes["audioAvailable"] != "true") {
+        if (info.attributes[MetadataKeys.AUDIO_AVAILABLE] != MetadataValues.VALUE_TRUE) {
             _state.value = AudioUiState.ModelNotSupported
             return
         }
@@ -204,7 +206,7 @@ class AudioViewModel(application: Application) : AndroidViewModel(application) {
                 _state.value = AudioUiState.Idle
             }
             else -> _state.value = AudioUiState.Error(
-                result.metadata["error"] ?: "Transcription failed"
+                result.metadata[MetadataKeys.ERROR] ?: "Transcription failed"
             )
         }
     }

@@ -108,7 +108,7 @@ final class VisionViewModel: ObservableObject {
         }
 
         let info = connector.fetchModelInfo()
-        guard info.attributes["visionAvailable"] == "true" else {
+        guard info.attributes[MetadataKeys.visionAvailable] == MetadataValues.valueTrue else {
             return .error("Vision not available on this device — GPU backend failed or model lacks vision weights.")
         }
 
@@ -122,7 +122,7 @@ final class VisionViewModel: ObservableObject {
         case .stop:
             return .result(result.text)
         default:
-            return .error(result.metadata["error"] ?? "Inference failed")
+            return .error(result.metadata[MetadataKeys.error] ?? "Inference failed")
         }
     }
 }

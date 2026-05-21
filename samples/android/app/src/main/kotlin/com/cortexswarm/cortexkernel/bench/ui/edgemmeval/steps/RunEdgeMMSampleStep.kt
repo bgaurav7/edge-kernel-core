@@ -8,6 +8,8 @@ import com.cortexswarm.cortexkernel.core.ai.ChatRole
 import com.cortexswarm.cortexkernel.core.ai.ContentPart
 import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
+import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.core.ai.ToolDefinition
 import com.cortexswarm.cortexkernel.core.ai.ToolParameter
@@ -53,6 +55,11 @@ class RunEdgeMMSampleStep : FlowStep {
             ?: return fail("Results list missing — ensure load_edgemmeval ran")
 
         val exec = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
+        val modelAttrs = engine.fetchModelInfo().attributes
+        val visionAvailable =
+            modelAttrs[MetadataKeys.VISION_AVAILABLE] == MetadataValues.VALUE_TRUE
+        val audioAvailable =
+            modelAttrs[MetadataKeys.AUDIO_AVAILABLE] == MetadataValues.VALUE_TRUE
 
         for (sample in dataset.entries) {
             val t0         = System.currentTimeMillis()
@@ -61,11 +68,11 @@ class RunEdgeMMSampleStep : FlowStep {
             var skipReason: String? = null
 
             when {
-                sample.needsImage && !EngineHolder.supportsVision() -> {
+                sample.needsImage && !visionAvailable -> {
                     skipped    = true
                     skipReason = "vision_not_supported"
                 }
-                sample.needsAudio && !EngineHolder.supportsAudio() -> {
+                sample.needsAudio && !audioAvailable -> {
                     skipped    = true
                     skipReason = "audio_not_supported"
                 }
@@ -147,7 +154,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
         return result?.let {
             InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
-                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+                it.metadata[MetadataKeys.THINKING]?.takeIf { t -> t.isNotEmpty() })
         } ?: InferOut("__TIMEOUT__")
     }
 
@@ -177,7 +184,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val result     = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
         return result?.let {
             InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
-                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+                it.metadata[MetadataKeys.THINKING]?.takeIf { t -> t.isNotEmpty() })
         } ?: InferOut("__TIMEOUT__")
     }
 
@@ -211,7 +218,7 @@ class RunEdgeMMSampleStep : FlowStep {
                         val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
                         return result?.let {
                             InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
-                                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+                                it.metadata[MetadataKeys.THINKING]?.takeIf { t -> t.isNotEmpty() })
                         } ?: InferOut("__TIMEOUT__")
                     }
                 }
@@ -238,7 +245,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val result = withTimeoutOrNull(30_000L) { multiEngine.runCompletion(history.toList(), exec) }
         return result?.let {
             InferOut(it.text.trim(), it.usage?.promptTokens ?: 0, it.usage?.completionTokens ?: 0,
-                it.metadata["thinking"]?.takeIf { t -> t.isNotEmpty() })
+                it.metadata[MetadataKeys.THINKING]?.takeIf { t -> t.isNotEmpty() })
         } ?: InferOut("__TIMEOUT__")
     }
 
@@ -269,7 +276,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val engine = EngineHolder.loadForVision(modelPath)
         val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
             ?: return InferOut("__SKIP_fetchModelInfo_timeout")
-        if (info.attributes["visionAvailable"] != "true") return InferOut("__SKIP_vision_not_available")
+        if (info.attributes[MetadataKeys.VISION_AVAILABLE] != MetadataValues.VALUE_TRUE) return InferOut("__SKIP_vision_not_available")
 
         val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
         val textPart  = ContentPart(ContentPartType.TEXT).also { it.text        = prompt }
@@ -279,7 +286,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
             ?: return InferOut("__TIMEOUT__")
         return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0,
-            result.metadata["thinking"]?.takeIf { it.isNotEmpty() })
+            result.metadata[MetadataKeys.THINKING]?.takeIf { it.isNotEmpty() })
     }
 
     private suspend fun runAudio(sample: EdgeMMSample, modelPath: String): InferOut {
@@ -293,7 +300,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val engine = EngineHolder.loadForAudio(modelPath)
         val info   = withTimeoutOrNull(30_000L) { engine.fetchModelInfo() }
             ?: return InferOut("__SKIP_fetchModelInfo_timeout")
-        if (info.attributes["audioAvailable"] != "true") return InferOut("__SKIP_audio_not_available")
+        if (info.attributes[MetadataKeys.AUDIO_AVAILABLE] != MetadataValues.VALUE_TRUE) return InferOut("__SKIP_audio_not_available")
         val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
         val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
         val textPart  = ContentPart(ContentPartType.TEXT).also { it.text       = prompt }
@@ -302,7 +309,7 @@ class RunEdgeMMSampleStep : FlowStep {
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
             ?: return InferOut("__TIMEOUT__")
         return InferOut(result.text.trim(), result.usage?.promptTokens ?: 0, result.usage?.completionTokens ?: 0,
-            result.metadata["thinking"]?.takeIf { it.isNotEmpty() })
+            result.metadata[MetadataKeys.THINKING]?.takeIf { it.isNotEmpty() })
     }
 
     private suspend fun runToolCall(
@@ -337,7 +344,7 @@ class RunEdgeMMSampleStep : FlowStep {
             ?: return InferOut("__TIMEOUT__")
         val pt = result.usage?.promptTokens ?: 0
         val ct = result.usage?.completionTokens ?: 0
-        val thinking = result.metadata["thinking"]?.takeIf { it.isNotEmpty() }
+        val thinking = result.metadata[MetadataKeys.THINKING]?.takeIf { it.isNotEmpty() }
         if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
             return InferOut(result.text.trim(), pt, ct, thinking)
         }

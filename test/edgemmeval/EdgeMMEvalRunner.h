@@ -532,9 +532,11 @@ class EdgeMMEvalRunner {
   // degraded response.
   static bool wasModalityStripped(const ai::InferenceResult& result,
                                   bool needVision, bool needAudio) {
-    if (needVision && result.metadata.count("strippedVisionTurns") > 0)
+    if (needVision &&
+        result.metadata.count(ai::MetadataKeys::STRIPPED_VISION_TURNS) > 0)
       return true;
-    if (needAudio && result.metadata.count("strippedAudioTurns") > 0)
+    if (needAudio &&
+        result.metadata.count(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) > 0)
       return true;
     return false;
   }

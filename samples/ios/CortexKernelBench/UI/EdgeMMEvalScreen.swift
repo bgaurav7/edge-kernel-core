@@ -100,6 +100,12 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 toolChoice: nil, constrainedDecoding: nil
             )
 
+            let modelAttrs = engine.fetchModelInfo().attributes
+            let visionAvailable =
+                modelAttrs[MetadataKeys.visionAvailable] == MetadataValues.valueTrue
+            let audioAvailable =
+                modelAttrs[MetadataKeys.audioAvailable] == MetadataValues.valueTrue
+
             let startMs = CACurrentMediaTime() * 1000
             var allResults: [EdgeMMResult] = []
 
@@ -113,10 +119,10 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 var skipped    = false
                 var skipReason: String? = nil
 
-                if sample.needsImage && !EngineHolder.shared.supportsVision() {
+                if sample.needsImage && !visionAvailable {
                     skipped    = true
                     skipReason = "vision_not_supported"
-                } else if sample.needsAudio && !EngineHolder.shared.supportsAudio() {
+                } else if sample.needsAudio && !audioAvailable {
                     skipped    = true
                     skipReason = "audio_not_supported"
                 }
@@ -209,7 +215,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: filePath) else { return (text: "__SKIP_image_not_found", promptTok: 0, completionTok: 0) }
         let engine = EngineHolder.shared.loadForVision(path: modelPath)
         let info   = engine.fetchModelInfo()
-        guard info.attributes["visionAvailable"] == "true" else { return (text: "__SKIP_vision_not_available", promptTok: 0, completionTok: 0) }
+        guard info.attributes[MetadataKeys.visionAvailable] == MetadataValues.valueTrue else { return (text: "__SKIP_vision_not_available", promptTok: 0, completionTok: 0) }
         let prompt = sample.prompt ?? "Describe this image."
         return await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
@@ -271,7 +277,7 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: filePath) else { return (text: "__SKIP_audio_not_found", promptTok: 0, completionTok: 0) }
         let engine = EngineHolder.shared.loadForAudio(path: modelPath)
         let info   = engine.fetchModelInfo()
-        guard info.attributes["audioAvailable"] == "true" else { return (text: "__SKIP_audio_not_available", promptTok: 0, completionTok: 0) }
+        guard info.attributes[MetadataKeys.audioAvailable] == MetadataValues.valueTrue else { return (text: "__SKIP_audio_not_available", promptTok: 0, completionTok: 0) }
         return await withTaskGroup(of: ScreenInferOut?.self) { group in
             group.addTask {
                 // Build inside task — avoids SE-0414 region capture of non-Sendable [ChatMessage]
