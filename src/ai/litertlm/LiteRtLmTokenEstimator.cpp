@@ -1,14 +1,13 @@
 #include "LiteRtLmTokenEstimator.h"
 
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ai/ContentPart.h>
 
 namespace cortexkernel::litertlm {
 
-namespace core = cortexkernel::core;
+namespace ai = ::cortexkernel::core::ai;
 
 int LiteRtLmTokenEstimator::estimatePrefill(
-    const std::vector<core::ChatMessage>& history) {
+    const std::vector<ai::ChatMessage>& history) {
   int total = 0;
   for (const auto& msg : history) {
     total += estimateMessage(msg);
@@ -16,17 +15,17 @@ int LiteRtLmTokenEstimator::estimatePrefill(
   return total;
 }
 
-int LiteRtLmTokenEstimator::estimateMessage(const core::ChatMessage& msg) {
+int LiteRtLmTokenEstimator::estimateMessage(const ai::ChatMessage& msg) {
   int tokens = kMessageOverhead;
   for (const auto& part : msg.parts) {
     switch (part.type) {
-      case core::ContentPartType::TEXT:
+      case ai::ContentPartType::TEXT:
         tokens += estimateText(part.text.value_or(""));
         break;
-      case core::ContentPartType::IMAGE:
+      case ai::ContentPartType::IMAGE:
         tokens += kImageTokens;
         break;
-      case core::ContentPartType::AUDIO:
+      case ai::ContentPartType::AUDIO:
         tokens += kAudioTokens;
         break;
       default:
@@ -43,7 +42,7 @@ int LiteRtLmTokenEstimator::estimateText(const std::string& text) {
 }
 
 bool LiteRtLmTokenEstimator::exceedsBudget(
-    const std::vector<core::ChatMessage>& history, int budget) {
+    const std::vector<ai::ChatMessage>& history, int budget) {
   return estimatePrefill(history) > effectiveBudget(budget);
 }
 
@@ -51,9 +50,11 @@ int LiteRtLmTokenEstimator::effectiveBudget(int override_budget) {
   return override_budget > 0 ? override_budget : kSafePrefillBudget;
 }
 
-int LiteRtLmTokenEstimator::effectiveBudget(int override_budget, int context_window_tokens) {
+int LiteRtLmTokenEstimator::effectiveBudget(int override_budget,
+                                            int context_window_tokens) {
   if (override_budget > 0) return override_budget;
-  if (context_window_tokens > kDecodeReserve) return context_window_tokens - kDecodeReserve;
+  if (context_window_tokens > kDecodeReserve)
+    return context_window_tokens - kDecodeReserve;
   return kSafePrefillBudget;
 }
 

@@ -1,252 +1,298 @@
 #include "LiteRtLmChatMapping.h"
 
-#ifdef CK_WITH_LITERTLM
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/InferenceResult.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/ToolCall.h>
+#include <cortexkernel/core/ai/ToolDefinition.h>
+#include <cortexkernel/core/ai/ToolParameter.h>
+#include <cortexkernel/core/ai/ToolParameterType.h>
+#include <cortexkernel/core/ai/ToolResult.h>
+
+#include <nlohmann/json.hpp>
 
 #include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmUtils.h"
 
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/ToolCall.h>
-#include <cortexkernel/core/ToolDefinition.h>
-#include <cortexkernel/core/ToolParameter.h>
-#include <cortexkernel/core/ToolParameterType.h>
-#include <cortexkernel/core/ToolResult.h>
-
-#include <nlohmann/json.hpp>
+#ifdef CK_WITH_LITERTLM
+#include "runtime/conversation/io_types.h"
+#endif
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
+#ifdef CK_WITH_LITERTLM
+
 namespace {
 
-using cortexkernel::core::ChatMessage;
-using cortexkernel::core::ChatRole;
-using cortexkernel::core::ContentPart;
-using cortexkernel::core::ContentPartType;
-using cortexkernel::core::ExecutionSettings;
-using cortexkernel::core::FinishReason;
-using cortexkernel::core::InferenceResult;
-using cortexkernel::core::ToolCall;
-using cortexkernel::core::ToolChoice;
-using cortexkernel::core::ToolChoiceMode;
-using cortexkernel::core::ToolDefinition;
-using cortexkernel::core::ToolParameter;
-using cortexkernel::core::ToolParameterType;
-using cortexkernel::core::ToolResult;
+using ai::ChatMessage;
+using ai::ChatRole;
+using ai::ContentPart;
+using ai::ContentPartType;
+using ai::FinishReason;
+using ai::InferenceResult;
+using ai::JsonKeys;
+using ai::MetadataKeys;
+using ai::StreamingChunk;
+using ai::ToolCall;
+using ai::ToolDefinition;
+using ai::ToolParameter;
+using ai::ToolParameterType;
+using ai::ToolResult;
 
-using ::litert::lm::Message;
+std::string extractTextContentInternal(const nlohmann::ordered_json& Content) {
+  if (Content.is_string()) {
+    return Content.get<std::string>();
+  }
+  if (Content.is_array()) {
+    std::string Text;
+    for (const auto& Part : Content) {
+      if (Part.is_object() && Part.contains(JsonKeys::TEXT) &&
+          Part[JsonKeys::TEXT].is_string()) {
+        Text += Part[JsonKeys::TEXT].get<std::string>();
+      }
+    }
+    return Text;
+  }
+  return {};
+}
 
-// Replace invalid UTF-8 byte sequences with the Unicode replacement character
-// U+FFFD (0xEF 0xBF 0xBD). nlohmann::json throws type_error.316 at
-// serialization time on any non-UTF-8 byte, so sanitize text parts first.
+std::vector<ToolCall> ExtractToolCalls(const nlohmann::ordered_json& Json) {
+  std::vector<ToolCall> ToolCalls;
+  if (!Json.contains(JsonKeys::TOOL_CALLS) ||
+      !Json[JsonKeys::TOOL_CALLS].is_array()) {
+    return ToolCalls;
+  }
+
+  int index = 0;
+  for (const auto& tc_json : Json[JsonKeys::TOOL_CALLS]) {
+    if (!tc_json.is_object() || !tc_json.contains(JsonKeys::FUNCTION)) continue;
+    const auto& fn = tc_json[JsonKeys::FUNCTION];
+    if (!fn.contains(JsonKeys::NAME) || !fn[JsonKeys::NAME].is_string())
+      continue;
+
+    ToolCall tc;
+    const std::string name = fn[JsonKeys::NAME].get<std::string>();
+    tc.id = tc_json.contains(JsonKeys::ID)
+                ? tc_json[JsonKeys::ID].get<std::string>()
+                : "call_" + name + "_" + std::to_string(index++);
+    tc.name = name;
+
+    if (fn.contains(JsonKeys::ARGUMENTS)) {
+      if (fn[JsonKeys::ARGUMENTS].is_string()) {
+        std::string args = fn[JsonKeys::ARGUMENTS].get<std::string>();
+
+        static const std::string kGemmaQuote = "<|\"|>";
+        size_t qpos;
+        while ((qpos = args.find(kGemmaQuote)) != std::string::npos) {
+          args.erase(qpos, kGemmaQuote.length());
+        }
+
+        try {
+          auto args_json = nlohmann::ordered_json::parse(args);
+          if (args_json.is_object()) {
+            for (auto it = args_json.begin(); it != args_json.end(); ++it) {
+              std::string val = it.value().is_string()
+                                    ? it.value().get<std::string>()
+                                    : it.value().dump();
+
+              size_t inner_qpos;
+              while ((inner_qpos = val.find(kGemmaQuote)) !=
+                     std::string::npos) {
+                val.erase(inner_qpos, kGemmaQuote.length());
+              }
+              tc.arguments[it.key()] = val;
+            }
+          } else {
+            tc.arguments["_raw"] = args;
+          }
+        } catch (...) {
+          tc.arguments["_raw"] = args;
+        }
+      } else if (fn[JsonKeys::ARGUMENTS].is_object()) {
+        for (auto it = fn[JsonKeys::ARGUMENTS].begin();
+             it != fn[JsonKeys::ARGUMENTS].end(); ++it) {
+          std::string val = it.value().is_string()
+                                ? it.value().get<std::string>()
+                                : it.value().dump();
+          static const std::string kGemmaQuote = "<|\"|>";
+          size_t inner_qpos;
+          while ((inner_qpos = val.find(kGemmaQuote)) != std::string::npos) {
+            val.erase(inner_qpos, kGemmaQuote.length());
+          }
+          tc.arguments[it.key()] = val;
+        }
+      }
+    }
+    ToolCalls.push_back(std::move(tc));
+  }
+  return ToolCalls;
+}
+
+// Replace invalid UTF-8 with U+FFFD so nlohmann::json does not throw at serialize.
 static std::string sanitizeUtf8(const std::string& input) {
-  static const char kRepl[] = "\xEF\xBF\xBD";  // U+FFFD
+  static const char kRepl[] = "\xEF\xBF\xBD";
   std::string out;
   out.reserve(input.size());
-  const auto* p   = reinterpret_cast<const unsigned char*>(input.data());
+  const auto* p = reinterpret_cast<const unsigned char*>(input.data());
   const auto* end = p + input.size();
   while (p < end) {
-    unsigned char b = *p;
-    int seqLen = 0;
+    const unsigned char b = *p;
+    int seq_len = 0;
     uint32_t cp = 0;
     if (b < 0x80) {
       out.push_back(static_cast<char>(b));
       ++p;
       continue;
-    } else if (b < 0xC2) {
-      // Continuation byte or overlong 2-byte lead (0xC0/0xC1) — invalid start
+    }
+    if (b < 0xC2) {
       out.append(kRepl);
       ++p;
       continue;
-    } else if (b < 0xE0) {
-      seqLen = 2; cp = b & 0x1F;
-    } else if (b < 0xF0) {
-      seqLen = 3; cp = b & 0x0F;
-    } else if (b < 0xF5) {
-      seqLen = 4; cp = b & 0x07;
-    } else {
-      out.append(kRepl); ++p; continue;
     }
-    if (p + seqLen > end) { out.append(kRepl); ++p; continue; }
+    if (b < 0xE0) {
+      seq_len = 2;
+      cp = b & 0x1F;
+    } else if (b < 0xF0) {
+      seq_len = 3;
+      cp = b & 0x0F;
+    } else if (b < 0xF5) {
+      seq_len = 4;
+      cp = b & 0x07;
+    } else {
+      out.append(kRepl);
+      ++p;
+      continue;
+    }
+    if (p + seq_len > end) {
+      out.append(kRepl);
+      ++p;
+      continue;
+    }
     bool valid = true;
-    for (int i = 1; i < seqLen; ++i) {
-      unsigned char cb = p[i];
-      if ((cb & 0xC0) != 0x80) { valid = false; break; }
+    for (int i = 1; i < seq_len; ++i) {
+      const unsigned char cb = p[i];
+      if ((cb & 0xC0) != 0x80) {
+        valid = false;
+        break;
+      }
       cp = (cp << 6) | (cb & 0x3F);
     }
-    if (!valid) { out.append(kRepl); ++p; continue; }
-    // Reject overlong encodings and surrogate halves
-    if ((seqLen == 2 && cp < 0x80)   ||
-        (seqLen == 3 && cp < 0x800)  ||
-        (seqLen == 4 && cp < 0x10000)||
-        (cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF) {
-      out.append(kRepl); ++p; continue;
+    if (!valid) {
+      out.append(kRepl);
+      ++p;
+      continue;
     }
-    for (int i = 0; i < seqLen; ++i) out.push_back(static_cast<char>(p[i]));
-    p += seqLen;
+    if ((seq_len == 2 && cp < 0x80) || (seq_len == 3 && cp < 0x800) ||
+        (seq_len == 4 && cp < 0x10000) || (cp >= 0xD800 && cp <= 0xDFFF) ||
+        cp > 0x10FFFF) {
+      out.append(kRepl);
+      ++p;
+      continue;
+    }
+    for (int i = 0; i < seq_len; ++i) {
+      out.push_back(static_cast<char>(p[i]));
+    }
+    p += seq_len;
   }
   return out;
 }
 
-// Gemma models encode quote characters in tool-call JSON as the special token
-// <|"|>.  Strip all occurrences so callers receive plain string values.
-std::string StripSpecialTokens(std::string_view S) {
-  constexpr std::string_view kGemmaQuote = "<|\"|>";
-  std::string Out;
-  Out.reserve(S.size());
-  std::size_t Start = 0;
-  std::size_t Pos;
-  while ((Pos = S.find(kGemmaQuote, Start)) != std::string_view::npos) {
-    Out.append(S.data() + Start, Pos - Start);
-    Start = Pos + kGemmaQuote.size();
-  }
-  Out.append(S.data() + Start, S.size() - Start);
-  return Out;
+static std::string textForJson(const std::optional<std::string>& text) {
+  return sanitizeUtf8(text.value_or(""));
 }
 
-nlohmann::ordered_json ToToolsJson(const std::vector<ToolDefinition>& Tools) {
-  if (Tools.empty()) {
+static std::string textForJson(const std::string& text) {
+  return sanitizeUtf8(text);
+}
+
+static const char* toolParameterTypeJson(ToolParameterType type) {
+  switch (type) {
+    case ToolParameterType::STRING:
+      return "string";
+    case ToolParameterType::INTEGER:
+      return "integer";
+    case ToolParameterType::FLOAT:
+      return "number";
+    case ToolParameterType::BOOLEAN:
+      return "boolean";
+    case ToolParameterType::OBJECT:
+      return "object";
+    case ToolParameterType::ARRAY:
+      return "array";
+    default:
+      return "string";
+  }
+}
+
+nlohmann::ordered_json ToToolsJson(const std::vector<ToolDefinition>& tools) {
+  if (tools.empty()) {
     return nlohmann::ordered_json::array();
   }
-  nlohmann::ordered_json Arr = nlohmann::ordered_json::array();
-  for (const auto& Tool : Tools) {
-    nlohmann::ordered_json Props = nlohmann::ordered_json::object();
-    nlohmann::ordered_json Required = nlohmann::ordered_json::array();
-    for (const auto& Param : Tool.parameters) {
-      std::string TypeStr;
-      switch (Param.type) {
-        case ToolParameterType::STRING:
-          TypeStr = "string";
-          break;
-        case ToolParameterType::INTEGER:
-          TypeStr = "integer";
-          break;
-        case ToolParameterType::FLOAT:
-          TypeStr = "number";
-          break;
-        case ToolParameterType::BOOLEAN:
-          TypeStr = "boolean";
-          break;
-        case ToolParameterType::OBJECT:
-          TypeStr = "object";
-          break;
-        case ToolParameterType::ARRAY:
-          TypeStr = "array";
-          break;
-        default:
-          TypeStr = "string";
-          break;
+  nlohmann::ordered_json arr = nlohmann::ordered_json::array();
+  for (const auto& tool : tools) {
+    nlohmann::ordered_json props = nlohmann::ordered_json::object();
+    nlohmann::ordered_json required = nlohmann::ordered_json::array();
+    for (const auto& param : tool.parameters) {
+      const std::string param_name = textForJson(param.name);
+      nlohmann::ordered_json prop = {
+          {JsonKeys::TYPE, toolParameterTypeJson(param.type)},
+          {"description", textForJson(param.description)}};
+      if (!param.enum_values.empty()) {
+        nlohmann::ordered_json enum_arr = nlohmann::ordered_json::array();
+        for (const auto& value : param.enum_values) {
+          enum_arr.push_back(textForJson(value));
+        }
+        prop["enum"] = std::move(enum_arr);
       }
-      nlohmann::ordered_json Prop = {{"type", TypeStr}, {"description", Param.description}};
-      if (!Param.enum_values.empty()) {
-        Prop["enum"] = Param.enum_values;
-      }
-      Props[Param.name] = std::move(Prop);
-      if (Param.required) {
-        Required.push_back(Param.name);
+      props[param_name] = std::move(prop);
+      if (param.required) {
+        required.push_back(param_name);
       }
     }
-    nlohmann::ordered_json FnDef{
-        {"name", Tool.name},
-        {"description", Tool.description},
-        {"parameters",
-         nlohmann::ordered_json{{"type", "object"},
-                                {"properties", Props},
-                                {"required", Required}}}};
-    Arr.push_back(nlohmann::ordered_json{{"type", "function"}, {"function", std::move(FnDef)}});
+    nlohmann::ordered_json fn_def{
+        {JsonKeys::NAME, textForJson(tool.name)},
+        {"description", textForJson(tool.description)},
+        {JsonKeys::PARAMETERS,
+         nlohmann::ordered_json{{JsonKeys::TYPE, "object"},
+                                {JsonKeys::PROPERTIES, props},
+                                {JsonKeys::REQUIRED, required}}}};
+    arr.push_back(
+        nlohmann::ordered_json{{JsonKeys::TYPE, "function"}, {"function", std::move(fn_def)}});
   }
-  return Arr;
+  return arr;
 }
 
-std::vector<ToolCall> ExtractToolCalls(const Message& Json) {
-  std::vector<ToolCall> Calls;
-  if (!Json.contains("tool_calls")) {
-    return Calls;
-  }
-  int Index = 0;
-  for (const auto& Tc : Json["tool_calls"]) {
-    ToolCall Call;
-    // ParseTextAndToolCalls wraps each entry: {"type":"function","function":{name,arguments}}
-    const auto& Fn = Tc.contains("function") ? Tc["function"] : Tc;
-    Call.name = Fn.value("name", "");
-    Call.id = Tc.value("id", "call_" + Call.name + "_" + std::to_string(Index));
-    const nlohmann::ordered_json* ArgsNode =
-        Fn.contains("arguments") ? &Fn["arguments"] : nullptr;
-    if (ArgsNode != nullptr && ArgsNode->is_object()) {
-      for (auto It = ArgsNode->begin(); It != ArgsNode->end(); ++It) {
-        const auto& Value = It.value();
-        Call.arguments[It.key()] = Value.is_string()
-            ? StripSpecialTokens(Value.get<std::string>())
-            : Value.dump();
-      }
-    } else if (ArgsNode != nullptr && ArgsNode->is_string()) {
-      try {
-        auto Parsed = nlohmann::ordered_json::parse(
-            StripSpecialTokens(ArgsNode->get<std::string>()));
-        for (auto It = Parsed.begin(); It != Parsed.end(); ++It) {
-          const auto& Value = It.value();
-          Call.arguments[It.key()] = Value.is_string()
-              ? StripSpecialTokens(Value.get<std::string>())
-              : Value.dump();
-        }
-      } catch (const std::exception&) {
-        Call.arguments["_raw"] = StripSpecialTokens(ArgsNode->get<std::string>());
-      }
+std::string StripSpecialTokens(std::string text) {
+  static const std::vector<std::string> special = {
+      "<|start_header_id|>", "<|end_header_id|>", "<|eot_id|>",
+      "<|im_start|>",        "<|im_end|>",        "<|endoftext|>"};
+  for (const auto& s : special) {
+    size_t pos;
+    while ((pos = text.find(s)) != std::string::npos) {
+      text.erase(pos, s.length());
     }
-    Calls.push_back(std::move(Call));
-    ++Index;
   }
-  return Calls;
+  return text;
 }
 
 }  // namespace
 
-::litert::lm::Preface BuildLiteRtLmPreface(const std::vector<ChatMessage>& History,
-                                        const ExecutionSettings& Settings,
-                                        std::size_t prefaceCount) {
-  nlohmann::ordered_json Messages = nlohmann::ordered_json::array();
-  const std::size_t Limit = std::min(prefaceCount, History.size());
-  for (std::size_t I = 0; I < Limit; ++I) {
-    Messages.push_back(ToLiteRtLmMessage(History[I]));
-  }
+::litert::lm::Message ToLiteRtLmMessage(const ai::ChatMessage& Msg) {
+  using ai::ChatRole;
+  using ai::ContentPartType;
+  using ai::JsonKeys;
+  using ai::MetadataKeys;
 
-  const bool suppressTools =
-      Settings.tool_choice.has_value() &&
-      Settings.tool_choice->mode == ToolChoiceMode::NONE;
-
-  ::litert::lm::JsonPreface Jp;
-  Jp.messages = std::move(Messages);
-  // When ToolChoiceMode::NONE, pass an empty tool list so the Jinja template
-  // sees a valid (empty) array and cannot call any tool.
-  Jp.tools = suppressTools ? nlohmann::ordered_json::array() : ToToolsJson(Settings.tools);
-  nlohmann::ordered_json ExtraCtx = nlohmann::ordered_json::object();
-  if (Settings.tool_choice.has_value()) {
-    switch (Settings.tool_choice->mode) {
-      case ToolChoiceMode::NONE:
-        break;
-      case ToolChoiceMode::REQUIRED:
-        ExtraCtx["tool_choice"] = "required";
-        if (Settings.tool_choice->forced_tool_name.has_value()) {
-          ExtraCtx["tool_choice_function"] = *Settings.tool_choice->forced_tool_name;
-        }
-        break;
-      case ToolChoiceMode::AUTO:
-        ExtraCtx["tool_choice"] = "auto";
-        break;
-      default:
-        ExtraCtx["tool_choice"] = "auto";
-        break;
-    }
-  }
-  Jp.extra_context = std::move(ExtraCtx);
-  return Jp;
-}
-
-Message ToLiteRtLmMessage(const ChatMessage& Msg) {
   std::string Role;
   switch (Msg.role) {
+    case ChatRole::SYSTEM:
+      Role = "system";
+      break;
     case ChatRole::USER:
       Role = "user";
       break;
@@ -256,102 +302,104 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
     case ChatRole::TOOL:
       Role = "tool";
       break;
-    case ChatRole::SYSTEM:
-      Role = "system";
-      break;
   }
 
-  // ASSISTANT with recorded tool calls → re-emit tool_calls so the preface is correct
-  if (Msg.role == ChatRole::ASSISTANT) {
-    auto It = Msg.metadata.find("_tool_calls_json");
-    if (It == Msg.metadata.end()) {
-      It = Msg.metadata.find("__tool_calls");
+  if (Msg.role == ChatRole::TOOL) {
+    nlohmann::ordered_json ContentArr = nlohmann::ordered_json::array();
+    for (const auto& Res : Msg.tool_results) {
+      nlohmann::ordered_json ResJson;
+      ResJson[JsonKeys::NAME] = textForJson(Res.name);
+      nlohmann::ordered_json resp;
+      try {
+        resp = nlohmann::ordered_json::parse(Res.result);
+      } catch (...) {
+        resp = nlohmann::ordered_json{
+            {JsonKeys::RESULT, textForJson(Res.result)}};
+      }
+      if (Res.is_error) {
+        if (resp.is_object())
+          resp["is_error"] = true;
+        else
+          resp = nlohmann::ordered_json{{JsonKeys::RESULT, textForJson(Res.result)},
+                                        {"is_error", true}};
+      }
+      ResJson[JsonKeys::RESPONSE] = resp;
+      ContentArr.push_back(ResJson);
     }
+    return ::litert::lm::Message{{JsonKeys::ROLE, Role},
+                                 {JsonKeys::CONTENT, ContentArr}};
+  }
+
+  if (Msg.role == ChatRole::ASSISTANT) {
+    auto It = Msg.metadata.find(MetadataKeys::TOOL_CALLS);
     if (It != Msg.metadata.end() && !It->second.empty()) {
       try {
         auto ToolCallsJson = nlohmann::ordered_json::parse(It->second);
         std::string Text;
         for (const auto& Part : Msg.parts) {
           if (Part.type == ContentPartType::TEXT && Part.text.has_value()) {
-            Text += *Part.text;
+            Text += textForJson(*Part.text);
           }
         }
-        // If there's NO text but we have multimodal stripping metadata,
-        // we MUST use an array content even for tool calls to avoid ambiguity.
-        bool hasStripping = Msg.metadata.count("strippedVisionTurns") || Msg.metadata.count("strippedAudioTurns");
+        bool hasStripping =
+            Msg.metadata.count(MetadataKeys::STRIPPED_VISION_TURNS) ||
+            Msg.metadata.count(MetadataKeys::STRIPPED_AUDIO_TURNS);
         if (Text.empty() && hasStripping) {
-             return Message{{"role", Role}, {"content", nlohmann::ordered_json::array()}, {"tool_calls", ToolCallsJson}};
+          return ::litert::lm::Message{
+              {JsonKeys::ROLE, Role},
+              {JsonKeys::CONTENT, nlohmann::ordered_json::array()},
+              {JsonKeys::TOOL_CALLS, ToolCallsJson}};
         }
-        return Message{{"role", Role}, {"content", Text}, {"tool_calls", ToolCallsJson}};
-      } catch (const std::exception&) {}
+        return ::litert::lm::Message{{JsonKeys::ROLE, Role},
+                                     {JsonKeys::CONTENT, Text},
+                                     {JsonKeys::TOOL_CALLS, ToolCallsJson}};
+      } catch (const std::exception&) {
+      }
     }
   }
 
-  if (Msg.role == ChatRole::TOOL && !Msg.tool_results.empty()) {
-    // Gemma4 Jinja template checks `message['content'] is sequence` (minijinja
-    // treats JSON arrays as sequences, JSON objects as mappings — not sequences).
-    // Always use an array so the template's tool-response branch is reached.
-    // "response" must be an object (template calls .items() on it).
-    auto MakeResponseEntry = [](const ToolResult& Tr) -> nlohmann::ordered_json {
-      nlohmann::ordered_json ResponseJson;
-      try {
-        ResponseJson = nlohmann::ordered_json::parse(Tr.result);
-      } catch (...) {
-        ResponseJson = Tr.result;
-      }
-      if (!ResponseJson.is_object()) {
-        ResponseJson = nlohmann::ordered_json{{"result", std::move(ResponseJson)}};
-      }
-      if (Tr.is_error) {
-        ResponseJson["is_error"] = true;
-      }
-      return nlohmann::ordered_json{{"type", "tool_response"}, {"name", Tr.name}, {"response", std::move(ResponseJson)}};
-    };
-
-    nlohmann::ordered_json ContentArray = nlohmann::ordered_json::array();
-    for (const ToolResult& Tr : Msg.tool_results) {
-      ContentArray.push_back(MakeResponseEntry(Tr));
-    }
-    return Message{{"role", Role}, {"content", std::move(ContentArray)}};
+  if (Msg.parts.size() == 1 && Msg.parts[0].type == ContentPartType::TEXT) {
+    return ::litert::lm::Message{{JsonKeys::ROLE, Role},
+                                 {JsonKeys::CONTENT, textForJson(Msg.parts[0].text)}};
   }
 
-  bool AllText = true;
+  bool allText = true;
   for (const auto& Part : Msg.parts) {
     if (Part.type != ContentPartType::TEXT) {
-      AllText = false;
+      allText = false;
       break;
     }
   }
-  if (AllText) {
-    std::string Text;
+
+  if (allText) {
+    std::string combined;
     for (const auto& Part : Msg.parts) {
-      if (Part.text.has_value()) {
-        Text += *Part.text;
-      }
+      combined += textForJson(Part.text);
     }
-    return Message{{"role", Role}, {"content", Text}};
+    return ::litert::lm::Message{{JsonKeys::ROLE, Role},
+                                 {JsonKeys::CONTENT, combined}};
   }
 
-  nlohmann::ordered_json ContentArray = nlohmann::ordered_json::array();
-  for (const ContentPart& Part : Msg.parts) {
+  nlohmann::ordered_json ContentArr = nlohmann::ordered_json::array();
+  for (const auto& Part : Msg.parts) {
     switch (Part.type) {
-      case ContentPartType::TEXT:
-        if (Part.text.has_value() && !Part.text->empty()) {
-          ContentArray.push_back(
-              nlohmann::ordered_json{{"type", "text"}, {"text", sanitizeUtf8(*Part.text)}});
+      case ContentPartType::TEXT: {
+        const std::string text = textForJson(Part.text);
+        if (!text.empty()) {
+          ContentArr.push_back(
+              {{JsonKeys::TYPE, "text"}, {JsonKeys::TEXT, text}});
         }
         break;
+      }
       case ContentPartType::IMAGE: {
-        auto ImageJson = LiteRtLmMultimodalMapping::toImagePart(Part);
-        if (ImageJson.has_value()) {
-          ContentArray.push_back(*ImageJson);
+        if (auto item = LiteRtLmMultimodalMapping::toImagePart(Part)) {
+          ContentArr.push_back(*item);
         }
         break;
       }
       case ContentPartType::AUDIO: {
-        auto AudioJson = LiteRtLmMultimodalMapping::toAudioPart(Part);
-        if (AudioJson.has_value()) {
-          ContentArray.push_back(*AudioJson);
+        if (auto item = LiteRtLmMultimodalMapping::toAudioPart(Part)) {
+          ContentArr.push_back(*item);
         }
         break;
       }
@@ -359,54 +407,95 @@ Message ToLiteRtLmMessage(const ChatMessage& Msg) {
         break;
     }
   }
-  return Message{{"role", Role}, {"content", ContentArray}};
+
+  return ::litert::lm::Message{{JsonKeys::ROLE, Role},
+                               {JsonKeys::CONTENT, ContentArr}};
 }
 
-std::string extractTextContent(const Message& content) {
-  if (content.is_string()) return content.get<std::string>();
-  if (content.is_array()) {
-    std::string result;
-    for (const auto& part : content) {
-      if (part.value("type", "") == "text") {
-        result += part.value("text", "");
+ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Msg) {
+  using ai::FinishReason;
+  using ai::JsonKeys;
+  using ai::MetadataKeys;
+
+  ai::InferenceResult Result;
+  if (Msg.contains(JsonKeys::TOOL_CALLS) &&
+      !Msg[JsonKeys::TOOL_CALLS].empty()) {
+    Result.tool_calls = ExtractToolCalls(Msg);
+    Result.metadata[MetadataKeys::TOOL_CALLS] =
+        StripSpecialTokens(Msg[JsonKeys::TOOL_CALLS].dump());
+    Result.finish_reason = FinishReason::TOOL_CALL;
+    return Result;
+  }
+  if (Msg.contains(JsonKeys::CONTENT)) {
+    Result.text = extractTextContentInternal(Msg[JsonKeys::CONTENT]);
+  }
+  if (Msg.contains(JsonKeys::CHANNELS)) {
+    const auto& channels = Msg[JsonKeys::CHANNELS];
+    if (channels.is_object() && channels.contains(JsonKeys::THOUGHT) &&
+        channels[JsonKeys::THOUGHT].is_string()) {
+      const std::string thinking =
+          channels[JsonKeys::THOUGHT].get<std::string>();
+      if (!thinking.empty()) {
+        Result.metadata[MetadataKeys::THINKING] = thinking;
       }
     }
-    return result;
+  }
+  Result.finish_reason =
+      Result.text.empty() ? FinishReason::OTHER : FinishReason::STOP;
+  return Result;
+}
+
+std::string extractTextContent(const ::litert::lm::Message& content) {
+  if (content.contains(JsonKeys::CONTENT)) {
+    return extractTextContentInternal(content[JsonKeys::CONTENT]);
   }
   return {};
 }
 
-InferenceResult MessageToInferenceResult(const Message& Json) {
-  InferenceResult Result;
-  Result.tool_calls = {};
-  if (Json.contains("tool_calls") && !Json["tool_calls"].is_null() &&
-      !Json["tool_calls"].empty()) {
-    Result.finish_reason = FinishReason::TOOL_CALL;
-    Result.text = "";
-    Result.tool_calls = ExtractToolCalls(Json);
-    Result.metadata["_tool_calls_json"] = StripSpecialTokens(Json["tool_calls"].dump());
-    return Result;
+::litert::lm::Preface BuildLiteRtLmPreface(
+    const std::vector<ai::ChatMessage>& History,
+    const ai::ExecutionSettings& Settings, std::size_t prefaceCount) {
+  ::litert::lm::JsonPreface p;
+  p.messages = nlohmann::ordered_json::array();
+  p.tools = nlohmann::ordered_json::array();
+  p.extra_context = nlohmann::ordered_json::object();
+
+  for (std::size_t i = 0; i < prefaceCount && i < History.size(); ++i) {
+    p.messages.push_back(ToLiteRtLmMessage(History[i]));
   }
-  if (Json.contains("content")) {
-    Result.text = extractTextContent(Json["content"]);
-  }
-  // Extract thinking content from the channel set up by recreateConversation.
-  // Present when thinking mode was enabled and the model emitted <think> tokens;
-  // the LiteRT-LM channel mechanism moved them out of "content" into this field.
-  if (Json.contains("channels")) {
-    const auto& channels = Json["channels"];
-    if (channels.is_object() && channels.contains("thought") &&
-        channels["thought"].is_string()) {
-      const std::string thinking = channels["thought"].get<std::string>();
-      if (!thinking.empty()) {
-        Result.metadata["thinking"] = thinking;
-      }
+
+  const bool suppress_tools =
+      Settings.tool_choice.has_value() &&
+      Settings.tool_choice->mode == ai::ToolChoiceMode::NONE;
+  // NONE: empty tools array so Jinja cannot invoke any function.
+  p.tools = suppress_tools ? nlohmann::ordered_json::array()
+                           : ToToolsJson(Settings.tools);
+
+  if (Settings.tool_choice.has_value()) {
+    using ai::ToolChoiceMode;
+    switch (Settings.tool_choice->mode) {
+      case ToolChoiceMode::NONE:
+        p.tools = nlohmann::ordered_json::array();
+        break;
+      case ToolChoiceMode::AUTO:
+        p.extra_context["tool_choice"] = "auto";
+        break;
+      case ToolChoiceMode::REQUIRED:
+        if (Settings.tool_choice->forced_tool_name.has_value() &&
+            !Settings.tool_choice->forced_tool_name->empty()) {
+          p.extra_context["tool_choice"] = "required";
+          p.extra_context["tool_choice_function"] =
+              *Settings.tool_choice->forced_tool_name;
+        } else {
+          p.extra_context["tool_choice"] = "required";
+        }
+        break;
     }
   }
-  Result.finish_reason = Result.text.empty() ? FinishReason::OTHER : FinishReason::STOP;
-  return Result;
+
+  return p;
 }
 
-}  // namespace cortexkernel::litertlm
-
 #endif  // CK_WITH_LITERTLM
+
+}  // namespace cortexkernel::litertlm

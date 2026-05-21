@@ -71,6 +71,9 @@ Samsung Exynos with ANGLE-CL (e.g. Xclipse 960) fails at GPU kernel
 compilation. If Exynos devices are in scope, add a chipset denylist in
 EngineHolder.kt before attempting GPU init.
 
+### C++ namespace aliases (litertlm)
+At the start of `namespace cortexkernel::litertlm {` (or the test’s namespace block), declare `namespace ai = ::cortexkernel::core::ai;` and use `ai::` for Gluecodium AI types. For internal impl headers, also `namespace litertlm = ::cortexkernel::litertlm;`. Do not spell out `cortexkernel::core::ai::` in new litertlm code. Factory entry points remain `ai::litertlm::LiteRtLm::…` (nested Gluecodium namespace).
+
 ---
 
 ## How to Read This Codebase
@@ -245,6 +248,7 @@ make format f       # apply fixes
 - Run `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` before declaring any C++ change complete
 - Verify formatting: `make format c` or `clang-format --dry-run --Werror` on changed files
 - When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
+- In `src/ai/litertlm/` use the `ai` namespace alias (`namespace ai = ::cortexkernel::core::ai;`) and `ai::` qualified types — see `CONVENTIONS.md` §3
 
 ### Never
 

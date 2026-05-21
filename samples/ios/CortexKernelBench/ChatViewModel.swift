@@ -52,16 +52,16 @@ private final class InferenceEpoch: @unchecked Sendable {
 
 // MARK: - StreamCollector
 
-private final class StreamCollector: StreamingListener {
-    private let chunkFn: (StreamChunk) -> Void
+private final class StreamCollector: StreamingCallback {
+    private let chunkFn: (StreamingChunk) -> Void
     private let completeFn: (TokenUsage?) -> Void
     private let errorFn: (String) -> Void
-    init(chunk: @escaping (StreamChunk) -> Void,
+    init(chunk: @escaping (StreamingChunk) -> Void,
          complete: @escaping (TokenUsage?) -> Void,
          error: @escaping (String) -> Void) {
         chunkFn = chunk; completeFn = complete; errorFn = error
     }
-    func onChunk(chunk: StreamChunk) { chunkFn(chunk) }
+    func onChunk(chunk: StreamingChunk) { chunkFn(chunk) }
     func onComplete(usage: TokenUsage?) { completeFn(usage) }
     func onError(message: String) { errorFn(message) }
 }
@@ -80,7 +80,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
 
     private var chatHistory: [ChatMessage] = []
     private var cachedConnector: LiteRtLmChatCompletion?
-    private var streamListener: (any StreamingListener)?
+    private var streamListener: (any StreamingCallback)?
     private let userCancelled = UserCancelFlag()
     private let inferenceEpoch = InferenceEpoch()
 
@@ -92,15 +92,15 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     private let weatherTool: ToolDefinition = {
         let locationParam = ToolParameter(
             name: "location",
-            description: "City or place name, e.g. London",
             type: .string,
+            description: "City or place name, e.g. London",
             required: true,
             enumValues: []
         )
         let unitParam = ToolParameter(
             name: "unit",
-            description: "Temperature unit",
             type: .string,
+            description: "Temperature unit",
             required: false,
             enumValues: ["celsius", "fahrenheit"]
         )
@@ -144,14 +144,10 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
 
         var parts: [ContentPart] = []
         if !text.isEmpty {
-            parts.append(ContentPart(type: .text, text: text, metadata: [:]))
+            parts.append(ContentPart(type: .text, text: text))
         }
         if let img = image, let jpegData = img.jpegData(compressionQuality: 0.8) {
-            parts.append(ContentPart(
-                type: .image,
-                imageBytes: jpegData.map { Int8(bitPattern: $0) },
-                metadata: [:]
-            ))
+            parts.append(MediaContentParts.fromImageBytes(jpegData))
         }
 
         let userMsg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
@@ -217,8 +213,16 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
         }
         guard FileManager.default.fileExists(atPath: modelPath) else { refreshStatus(); return }
 
-        let part = ContentPart(type: .audio, audioUrl: url.path, metadata: [:])
-        let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
+        guard let wavData = try? Data(contentsOf: url) else {
+            status = "Failed to read recorded audio"
+            return
+        }
+        let userMsg = ChatMessage(
+            role: .user,
+            parts: [MediaContentParts.fromAudioBytes(wavData)],
+            toolResults: [],
+            metadata: [:]
+        )
         lines.append(ChatLine(tag: "user", text: "[Audio]"))
         dispatchMessage(userMsg)
     }
@@ -251,7 +255,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             }
             if let data = try? JSONSerialization.data(withJSONObject: jsonArr),
                let str = String(data: data, encoding: .utf8) {
-                meta["_tool_calls_json"] = str
+                meta["__tool_calls"] = str
             }
             return InferenceResult(text: text, finishReason: .toolCall, usage: usage, toolCalls: calls, metadata: meta)
         }
@@ -368,7 +372,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
         chatHistory.append(historyMsg)
 
         if cachedConnector == nil {
-            let settings = LiteRtLmSettings(
+            let settings = AiSettings(
                 modelPath: modelPath,
                 accelerator: .auto,
                 numThreads: 4,
@@ -449,7 +453,6 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                     let finalText = result.text.isEmpty ? "(empty response)" : result.text
                     let metricsSnapshot = iterMetrics
                     let truncated = result.metadata["truncated"] == "true"
-                    let dropped = result.metadata["droppedTurns"]
                     await MainActor.run {
                         self.commitAssistantTurn(
                             result: InferenceResult(
@@ -462,7 +465,8 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                             metrics: metricsSnapshot
                         )
                         if truncated {
-                            self.truncationNotice = "Context trimmed: \(dropped ?? "?") older turn(s) removed to fit model window."
+                            self.truncationNotice =
+                                "Context trimmed to fit the model window (older turns removed)."
                         }
                         self.busy = false
                         self.refreshStatus()
@@ -512,7 +516,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
     }
 
     func makeTextMessage(role: ChatRole, text: String) -> ChatMessage {
-        let part = ContentPart(type: .text, text: text, metadata: [:])
+        let part = ContentPart(type: .text, text: text)
         return ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:])
     }
 
@@ -549,12 +553,12 @@ private final class RecorderDelegate: NSObject, AVAudioRecorderDelegate {
 // MARK: - Free helpers (called from Task.detached)
 
 func makeAssistantToolCallMessage(metadata: [String: String]) -> ChatMessage {
-    let part = ContentPart(type: .text, text: "", metadata: [:])
+    let part = ContentPart(type: .text, text: "")
     return ChatMessage(role: .assistant, parts: [part], toolResults: [], metadata: metadata)
 }
 
 func makeToolResultMessage(callId: String, name: String, resultJson: String) -> ChatMessage {
-    let part = ContentPart(type: .text, text: "", metadata: [:])
+    let part = ContentPart(type: .text, text: "")
     let result = ToolResult(callId: callId, name: name, result: resultJson, isError: false)
     return ChatMessage(role: .tool, parts: [part], toolResults: [result], metadata: [:])
 }

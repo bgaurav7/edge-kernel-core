@@ -14,8 +14,8 @@ project(
 # CortexKernelCore. Non-Xcode: three PackageProject installs in that dependency
 # order (find_package / CortexKernel::* imported targets).
 
-# macOS-only LiteRT-LM GPU path (Metal-backed through LiteRT-LM/Bazel). Keep
-# OFF by default to preserve CPU-first behavior across all platforms.
+# macOS-only LiteRT-LM GPU path (Metal-backed through LiteRT-LM/Bazel). Keep OFF
+# by default to preserve CPU-first behavior across all platforms.
 option(CK_LITERTLM_MACOS_METAL_GPU
        "Enable macOS LiteRT-LM GPU acceleration via Metal delegate" OFF)
 
@@ -122,8 +122,8 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
     "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
   # Swift module `CortexKernelCore` (Package.swift); Gluecodium
-  # `-import-underlying-module`.
-  # MAIN_ONLY frameworks (Memory, AiLiteRtLm) need Core's conversion glue public.
+  # `-import-underlying-module`. MAIN_ONLY frameworks (Memory, AiLiteRtLm) need
+  # Core's conversion glue public.
   set_target_properties(
     CortexKernelCore
     PROPERTIES OUTPUT_NAME CortexKernelCore
@@ -135,8 +135,7 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_MEMORY
-      "com.cortexswarm.cortexkernel.memory.inmemory")
+  set(_CK_BUNDLE_MEMORY "com.cortexswarm.cortexkernel.memory.inmemory")
   set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
@@ -162,7 +161,8 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_LITERTLM}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
+               "${_CK_BUNDLE_LITERTLM}"
                MACOSX_FRAMEWORK_INFO_PLIST
                "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtLmFrameworkInfo.plist")
 endif()
@@ -232,4 +232,5 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
 endif()
 
 # Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT
-# included in the same test binary. Configure with `cmake -S test -B build/test`.
+# included in the same test binary. Configure with `cmake -S test -B
+# build/test`.

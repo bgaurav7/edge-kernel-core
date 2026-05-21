@@ -1,16 +1,11 @@
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPartBuilder.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
 #include <doctest/doctest.h>
-#include "testutil/ModelGuard.h"
-
-#include "LiteRtLmEngineConfig.h"
-#include "LiteRtLmChatCompletion.h"
-
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamingListener.h>
 
 #include <atomic>
 #include <chrono>
@@ -22,11 +17,17 @@
 #include <string>
 #include <vector>
 
-namespace ck_core = cortexkernel::core;
-namespace ck_lm = cortexkernel::litertlm;
-namespace lm_idl = cortexkernel::ai::litertlm;
+#include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmEngineConfig.h"
+#include "testutil/MediaContentParts.h"
+#include "testutil/ModelGuard.h"
+
+namespace litertlm = ::cortexkernel::litertlm;
+namespace lm_idl = ::cortexkernel::core::ai;
 
 namespace {
+
+namespace ai = ::cortexkernel::core::ai;
 
 static std::string envOrEmpty(const char* name) {
   const char* p = std::getenv(name);
@@ -37,90 +38,74 @@ static std::string modelPath() { return envOrEmpty("LITERT_MODEL_PATH"); }
 static std::string imagePath() { return envOrEmpty("LITERT_IMAGE_PATH"); }
 static std::string audioPath() { return envOrEmpty("LITERT_AUDIO_PATH"); }
 
-static std::vector<int8_t> readFileBytes(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) return {};
-  return std::vector<int8_t>(std::istreambuf_iterator<char>(f),
-                              std::istreambuf_iterator<char>());
-}
-
-static std::shared_ptr<ck_lm::LiteRtLmChatCompletion> makeConnector(
+static std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeConnector(
     bool vision, bool audio) {
-  ck_lm::EngineConfig cfg;
+  litertlm::EngineConfig cfg;
   cfg.modelPath = modelPath();
-  cfg.accelerator = lm_idl::LiteRtLmAccelerator::CPU;
+  cfg.accelerator = lm_idl::AiAccelerator::CPU;
   cfg.enableVision = vision;
   cfg.enableAudio = audio;
-  cfg.visionAccelerator = lm_idl::LiteRtLmAccelerator::GPU;
-  cfg.audioAccelerator = lm_idl::LiteRtLmAccelerator::CPU;
+  cfg.visionAccelerator = lm_idl::AiAccelerator::GPU;
+  cfg.audioAccelerator = lm_idl::AiAccelerator::CPU;
   cfg.allowFallback = true;
-  ck_lm::LiteRtLmChatCompletion::Config connCfg;
+  litertlm::LiteRtLmChatCompletion::Config connCfg;
   connCfg.modelId = cfg.modelPath;
   connCfg.engineConfig = cfg;
-  return std::make_shared<ck_lm::LiteRtLmChatCompletion>(connCfg);
+  return std::make_shared<litertlm::LiteRtLmChatCompletion>(connCfg);
 }
 
-static ck_core::ChatMessage makeUserMsgWithImagePath(
-    const std::string& prompt, const std::string& path) {
-  ck_core::ChatMessage msg;
-  msg.role = ck_core::ChatRole::USER;
-  ck_core::ContentPart text;
-  text.type = ck_core::ContentPartType::TEXT;
-  text.text = prompt;
-  ck_core::ContentPart img;
-  img.type = ck_core::ContentPartType::IMAGE;
-  img.image_url = path;
-  msg.parts = {text, img};
+static ai::ChatMessage makeUserMsgWithImagePath(const std::string& prompt,
+                                                const std::string& path) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  msg.parts = {
+      ai::ContentPartBuilder::from_text(prompt),
+      TestUtil::imagePartFromFile(path),
+  };
   return msg;
 }
 
-static ck_core::ChatMessage makeUserMsgWithImageBlob(
+static ai::ChatMessage makeUserMsgWithImageBlob(
     const std::string& prompt, const std::vector<int8_t>& bytes) {
-  ck_core::ChatMessage msg;
-  msg.role = ck_core::ChatRole::USER;
-  ck_core::ContentPart text;
-  text.type = ck_core::ContentPartType::TEXT;
-  text.text = prompt;
-  ck_core::ContentPart img;
-  img.type = ck_core::ContentPartType::IMAGE;
-  img.image_bytes = bytes;
-  msg.parts = {text, img};
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  msg.parts = {
+      ai::ContentPartBuilder::from_text(prompt),
+      ai::ContentPartBuilder::from_image_bytes(bytes, "image/jpeg"),
+  };
   return msg;
 }
 
-static ck_core::ChatMessage makeUserMsgWithAudioPath(
-    const std::string& prompt, const std::string& path) {
-  ck_core::ChatMessage msg;
-  msg.role = ck_core::ChatRole::USER;
-  ck_core::ContentPart text;
-  text.type = ck_core::ContentPartType::TEXT;
-  text.text = prompt;
-  ck_core::ContentPart aud;
-  aud.type = ck_core::ContentPartType::AUDIO;
-  aud.audio_url = path;
-  msg.parts = {text, aud};
+static ai::ChatMessage makeUserMsgWithAudioPath(const std::string& prompt,
+                                                const std::string& path) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  msg.parts = {
+      ai::ContentPartBuilder::from_text(prompt),
+      TestUtil::audioPartFromFile(path),
+  };
   return msg;
 }
 
-static ck_core::ExecutionSettings defaultSettings(int maxTokens = 256) {
-  ck_core::ExecutionSettings s;
+static ai::ExecutionSettings defaultSettings(int maxTokens = 256) {
+  ai::ExecutionSettings s;
   s.max_tokens = maxTokens;
   return s;
 }
 
-class LambdaListener final : public ck_core::StreamingListener {
+class LambdaListener final : public ai::StreamingCallback {
  public:
   explicit LambdaListener(std::function<void(const std::string&)> onChunk,
-                           std::function<void()> onComplete,
-                           std::function<void(const std::string&)> onError)
+                          std::function<void()> onComplete,
+                          std::function<void(const std::string&)> onError)
       : onChunk_(std::move(onChunk)),
         onComplete_(std::move(onComplete)),
         onError_(std::move(onError)) {}
 
-  void on_chunk(const ck_core::StreamChunk& chunk) override {
+  void on_chunk(const ai::StreamingChunk& chunk) override {
     onChunk_(chunk.text);
   }
-  void on_complete(const std::optional<ck_core::TokenUsage>&) override {
+  void on_complete(const std::optional<ai::TokenUsage>&) override {
     onComplete_();
   }
   void on_error(const std::string& msg) override { onError_(msg); }
@@ -134,18 +119,18 @@ class LambdaListener final : public ck_core::StreamingListener {
 }  // namespace
 
 TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
-
   // ─── Image from path ───────────────────────────────────────────────────────
 
   TEST_CASE("image from path — non-empty response") {
     SKIP_IF_NO_MODEL();
     SKIP_IF_NO_IMAGE();
     auto c = makeConnector(true, false);
-    auto r = c->run_completion(
-        {makeUserMsgWithImagePath("What do you see in this image?", imagePath())},
-        defaultSettings());
+    auto r =
+        c->run_completion({makeUserMsgWithImagePath(
+                              "What do you see in this image?", imagePath())},
+                          defaultSettings());
     CHECK(!r.text.empty());
-    CHECK(r.finish_reason == ck_core::FinishReason::STOP);
+    CHECK(r.finish_reason == ai::FinishReason::STOP);
   }
 
   // ─── Image from blob ───────────────────────────────────────────────────────
@@ -153,14 +138,14 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   TEST_CASE("image from blob — non-empty response") {
     SKIP_IF_NO_MODEL();
     SKIP_IF_NO_IMAGE();
-    auto bytes = readFileBytes(imagePath());
+    auto bytes = TestUtil::readFileBytes(imagePath());
     REQUIRE(!bytes.empty());
     auto c = makeConnector(true, false);
     auto r = c->run_completion(
         {makeUserMsgWithImageBlob("Describe this image:", bytes)},
         defaultSettings());
     CHECK(!r.text.empty());
-    CHECK(r.finish_reason == ck_core::FinishReason::STOP);
+    CHECK(r.finish_reason == ai::FinishReason::STOP);
   }
 
   // ─── Multiple images in one message ────────────────────────────────────────
@@ -168,15 +153,16 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
   TEST_CASE("multiple images in one message — no crash") {
     SKIP_IF_NO_MODEL();
     SKIP_IF_NO_IMAGE();
-    ck_core::ChatMessage msg;
-    msg.role = ck_core::ChatRole::USER;
-    ck_core::ContentPart text;
-    text.type = ck_core::ContentPartType::TEXT;
+    ai::ChatMessage msg;
+    msg.role = ai::ChatRole::USER;
+    ai::ContentPart text;
+    text.type = ai::ContentPartType::TEXT;
     text.text = "Compare these two images:";
-    ck_core::ContentPart img1;
-    img1.type = ck_core::ContentPartType::IMAGE;
-    img1.image_url = imagePath();
-    ck_core::ContentPart img2 = img1;
+    ai::ContentPart img1;
+    img1.type = ai::ContentPartType::IMAGE;
+    img1.data = imagePath();
+    img1.mime_type = "image/jpeg";
+    ai::ContentPart img2 = img1;
     msg.parts = {text, img1, img2};
     auto c = makeConnector(true, false);
     auto r = c->run_completion({msg}, defaultSettings());
@@ -226,31 +212,35 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
     SKIP_IF_NO_MODEL();
     SKIP_IF_NO_IMAGE();
     auto c = makeConnector(false, false);
-    auto r = c->run_completion(
-        {makeUserMsgWithImagePath("Describe:", imagePath())},
-        defaultSettings());
-    CHECK(r.finish_reason == ck_core::FinishReason::OTHER);
-    REQUIRE(r.metadata.count("error") > 0);
-    CHECK(r.metadata.at("error").find("enableVision") != std::string::npos);
+    auto r =
+        c->run_completion({makeUserMsgWithImagePath("Describe:", imagePath())},
+                          defaultSettings());
+    CHECK(r.finish_reason == ai::FinishReason::OTHER);
+    REQUIRE(r.metadata.count(ai::MetadataKeys::ERROR) > 0);
+    CHECK(r.metadata.at(ai::MetadataKeys::ERROR).find("enableVision") !=
+          std::string::npos);
   }
 
   // ─── Validation: audio without enableAudio ─────────────────────────────────
 
-  TEST_CASE("AUDIO in history, enableAudio=false → audio stripped, inference proceeds") {
+  TEST_CASE(
+      "AUDIO in history, enableAudio=false → audio stripped, inference "
+      "proceeds") {
     SKIP_IF_NO_MODEL();
     auto c = makeConnector(false, false);
-    ck_core::ChatMessage msg;
-    msg.role = ck_core::ChatRole::USER;
-    ck_core::ContentPart aud;
-    aud.type = ck_core::ContentPartType::AUDIO;
-    aud.audio_url = "/dummy/audio.wav";
+    ai::ChatMessage msg;
+    msg.role = ai::ChatRole::USER;
+    ai::ContentPart aud;
+    aud.type = ai::ContentPartType::AUDIO;
+    aud.data = "/dummy/audio.wav";
+    aud.mime_type = "audio/wav";
     msg.parts = {aud};
     auto r = c->run_completion({msg}, defaultSettings());
     // Audio part stripped before inference — metadata records removal.
-    REQUIRE(r.metadata.count("strippedAudioTurns") > 0);
-    CHECK(r.metadata.at("strippedAudioTurns") == "1");
+    REQUIRE(r.metadata.count(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) > 0);
+    CHECK(r.metadata.at(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) == "1");
     // No "enableAudio" hard-error: strip-and-continue, not hard-fail.
-    CHECK(r.metadata.count("error") == 0);
+    CHECK(r.metadata.count(ai::MetadataKeys::ERROR) == 0);
   }
 
   // ─── Audio from path ───────────────────────────────────────────────────────
@@ -263,7 +253,7 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
         {makeUserMsgWithAudioPath("Transcribe this audio:", audioPath())},
         defaultSettings());
     CHECK(!r.text.empty());
-    CHECK(r.finish_reason == ck_core::FinishReason::STOP);
+    CHECK(r.finish_reason == ai::FinishReason::STOP);
   }
 
   // ─── fetchModelInfo reflects flags ─────────────────────────────────────────
@@ -272,17 +262,23 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
     SKIP_IF_NO_MODEL();
     auto c = makeConnector(true, false);
     auto info = c->fetch_model_info();
-    CHECK(info.attributes.at("supports_vision") == "true");
-    CHECK(info.attributes.at("multimodal") == "true");
-    CHECK(info.attributes.at("supports_audio") == "false");
+    CHECK(info.attributes.at("supports_vision") ==
+          ai::MetadataValues::VALUE_TRUE.c_str());
+    CHECK(info.attributes.at("multimodal") ==
+          ai::MetadataValues::VALUE_TRUE.c_str());
+    CHECK(info.attributes.at("supports_audio") ==
+          ai::MetadataValues::VALUE_FALSE.c_str());
   }
 
   TEST_CASE("fetchModelInfo reflects enableVision=false enableAudio=false") {
     SKIP_IF_NO_MODEL();
     auto c = makeConnector(false, false);
     auto info = c->fetch_model_info();
-    CHECK(info.attributes.at("supports_vision") == "false");
-    CHECK(info.attributes.at("supports_audio") == "false");
-    CHECK(info.attributes.at("multimodal") == "false");
+    CHECK(info.attributes.at("supports_vision") ==
+          ai::MetadataValues::VALUE_FALSE.c_str());
+    CHECK(info.attributes.at("supports_audio") ==
+          ai::MetadataValues::VALUE_FALSE.c_str());
+    CHECK(info.attributes.at("multimodal") ==
+          ai::MetadataValues::VALUE_FALSE.c_str());
   }
 }

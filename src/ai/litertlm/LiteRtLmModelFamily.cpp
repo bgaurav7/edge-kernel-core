@@ -1,4 +1,4 @@
-#include "LiteRtLmModelFamily.h"
+#include <cortexkernel/core/ai/AiSettings.h>
 
 #ifdef CK_WITH_LITERTLM
 
@@ -8,6 +8,7 @@
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 namespace {
 
 // Returns the basename of a path (everything after the last / or \).
@@ -29,8 +30,8 @@ bool contains(const std::string& haystack, const std::string& needle) {
 
 }  // namespace
 
-LiteRtLmModelFamily detectModelFamily(const std::string& modelPath) {
-  using MF = LiteRtLmModelFamily;
+ai::AiModelFamily detectModelFamily(const std::string& modelPath) {
+  using MF = ai::AiModelFamily;
   const std::string name = toLower(basename(modelPath));
 
   // Match most-specific / most-recent variants first to avoid false positives
@@ -49,7 +50,7 @@ LiteRtLmModelFamily detectModelFamily(const std::string& modelPath) {
 
   // SmolLM family (most specific first)
   if (contains(name, "smollm3") || contains(name, "smol-lm-3") ||
-      contains(name, "smol_lm_3")) {
+      contains(name, "smol_lm_3") || contains(name, "smollm-3")) {
     return MF::SMOLLM3;
   }
   if (contains(name, "smollm2") || contains(name, "smol-lm-2") ||
@@ -127,10 +128,11 @@ LiteRtLmModelFamily detectModelFamily(const std::string& modelPath) {
   return MF::GENERIC;
 }
 
-bool familySupportsThinking(LiteRtLmModelFamily family) {
-  using MF = LiteRtLmModelFamily;
+bool familySupportsThinking(ai::AiModelFamily family) {
+  using MF = ai::AiModelFamily;
   switch (family) {
     case MF::QWEN3:
+    case MF::GEMMA4:
     case MF::SMOLLM3:
     case MF::DEEPSEEK_R1:
       return true;
@@ -139,20 +141,24 @@ bool familySupportsThinking(LiteRtLmModelFamily family) {
   }
 }
 
-void thinkingTokens(LiteRtLmModelFamily family,
-                    std::string& startToken,
+void thinkingTokens(ai::AiModelFamily family, std::string& startToken,
                     std::string& endToken) {
-  using MF = LiteRtLmModelFamily;
+  using MF = ai::AiModelFamily;
   switch (family) {
     case MF::QWEN3:
       // Qwen3 chat template inserts "<think>\n" before reasoning begins.
       startToken = "<think>\n";
-      endToken   = "</think>";
+      endToken = "</think>";
+      return;
+    case MF::GEMMA4:
+      // Gemma 4 uses <|channel>thought\n ... <channel|>
+      startToken = "<|channel>thought\n";
+      endToken = "<channel|>";
       return;
     case MF::SMOLLM3:
     case MF::DEEPSEEK_R1:
       startToken = "<think>";
-      endToken   = "</think>";
+      endToken = "</think>";
       return;
     default:
       startToken.clear();
@@ -160,12 +166,12 @@ void thinkingTokens(LiteRtLmModelFamily family,
   }
 }
 
-bool familyUsesThinkingTemplateVar(LiteRtLmModelFamily family) {
+bool familyUsesThinkingTemplateVar(ai::AiModelFamily family) {
   // Qwen3's Jinja template is gated on an `enable_thinking` context variable.
   // Setting it to "true" activates the <think> prefix in the assistant turn.
   // Other families with thinking emit think tokens unconditionally (DeepSeek,
   // SmolLM3) or don't use a Jinja template variable at all.
-  return family == LiteRtLmModelFamily::QWEN3;
+  return family == ai::AiModelFamily::QWEN3;
 }
 
 }  // namespace cortexkernel::litertlm

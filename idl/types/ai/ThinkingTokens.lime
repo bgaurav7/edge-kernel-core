@@ -1,0 +1,17 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+// Common thinking/reasoning token formats.
+enum ThinkingTokenFormat {
+    XML,
+    CHANNEL
+}
+
+// Special token delimiters used by different models for internal thinking.
+struct ThinkingTokens {
+    const START_XML: String = "<think>"
+    const END_XML: String = "</think>"
+    const START_CHANNEL: String = "<|channel>thought\n"
+    const END_CHANNEL: String = "<channel|>"
+}

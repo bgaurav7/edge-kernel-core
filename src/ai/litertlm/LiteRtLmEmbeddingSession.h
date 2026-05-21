@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
+#include <cortexkernel/core/ai/AiSettings.h>
 
 #include <memory>
 #include <string>
@@ -8,11 +8,11 @@
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 struct EmbeddingSessionConfig {
   std::string modelPath;
   int embeddingDimension = 0;
-  cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
-      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  ai::AiAccelerator accelerator = ai::AiAccelerator::CPU;
   bool allowFallback = true;
 };
 

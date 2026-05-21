@@ -1,18 +1,23 @@
 #pragma once
 
-#include "LiteRtLmEmbeddingSession.h"
+#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLmEmbedding.h>
 
-#include <cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
+#include "LiteRtLmEmbeddingSession.h"
 
 namespace cortexkernel::litertlm {
 
-class LiteRtLmEmbedding final : public cortexkernel::ai::litertlm::LiteRtLmEmbedding {
+namespace ai = ::cortexkernel::core::ai;
+class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
  public:
   struct Config {
     std::string modelId;
     EmbeddingSessionConfig sessionConfig;
     bool normalizeOutput = true;
   };
+
+  static std::shared_ptr<LiteRtLmEmbedding> make_internal(
+      const std::string& model_id, const ai::AiSettings& settings);
 
   explicit LiteRtLmEmbedding(const Config& config);
   ~LiteRtLmEmbedding() override = default;
@@ -22,8 +27,7 @@ class LiteRtLmEmbedding final : public cortexkernel::ai::litertlm::LiteRtLmEmbed
   std::vector<float> generate_embedding(const std::string& text) override;
   std::vector<std::vector<float>> generate_embeddings(
       const std::vector<std::string>& texts) override;
-  cortexkernel::core::ModelInfo fetch_model_info() override;
-  // Embeddings are synchronous; cancel() is a no-op.
+  ai::ModelInfo fetch_model_info() override;
   void cancel() override {}
 
  private:

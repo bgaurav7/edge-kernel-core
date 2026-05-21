@@ -44,7 +44,7 @@ actor BackendProber {
             // backend is unavailable, onError fires → runStreamingAsync throws.
             let probe = ChatMessage(
                 role: .user,
-                parts: [ContentPart(type: .text, text: "Hi", metadata: [:])],
+                parts: [ContentPart(type: .text, text: "Hi")],
                 toolResults: [], metadata: [:]
             )
             let exec = ExecutionSettings(

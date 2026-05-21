@@ -5,17 +5,17 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ConstrainedDecoding
-import com.cortexswarm.cortexkernel.core.ConstraintType
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ConstrainedDecoding
+import com.cortexswarm.cortexkernel.core.ai.ConstraintType
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -275,7 +275,7 @@ class StructuredOutputViewModel(application: Application) : AndroidViewModel(app
                 val exec = ExecutionSettings(0.2f, 256, 0.95f, emptyList(), 1, emptyList())
                 exec.constrainedDecoding = ConstrainedDecoding(ConstraintType.JSON_SCHEMA, preset.schema)
 
-                val part = ContentPart(ContentPartType.TEXT, emptyMap())
+                val part = ContentPart(ContentPartType.TEXT)
                 part.text = text
                 val userMsg = ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
 
@@ -314,7 +314,7 @@ class StructuredOutputViewModel(application: Application) : AndroidViewModel(app
                         val exec = ExecutionSettings(0.2f, 256, 0.95f, emptyList(), 1, emptyList())
                         exec.constrainedDecoding = ConstrainedDecoding(test.constraintType, test.schema)
 
-                        val part = ContentPart(ContentPartType.TEXT, emptyMap())
+                        val part = ContentPart(ContentPartType.TEXT)
                         part.text = test.prompt
                         val userMsg = ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
 
@@ -353,10 +353,10 @@ class StructuredOutputViewModel(application: Application) : AndroidViewModel(app
     private fun connectorForPath(modelPath: String): LiteRtLmChatCompletion {
         val cached = connectorRef.get()
         if (cached != null && modelPathRef.get() == modelPath) return cached
-        val settings = LiteRtLmSettings(modelPath)
-        settings.accelerator = LiteRtLmAccelerator.AUTO
+        val settings = AiSettings(modelPath)
+        settings.accelerator = AiAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
-        settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+        settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
         val created = LiteRtLmChatCompletion(modelPath, settings)
         modelPathRef.set(modelPath)
         connectorRef.set(created)

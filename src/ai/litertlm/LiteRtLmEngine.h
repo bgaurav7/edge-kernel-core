@@ -3,11 +3,12 @@
 #include "LiteRtLmEngineConfig.h"
 
 #ifdef CK_WITH_LITERTLM
+#include <memory>
+
+#include "LiteRtLmEngineLease.h"
 #include "LiteRtLmEnginePool.h"
 #include "LiteRtLmModelCapabilities.h"
-#include "LiteRtLmEngineLease.h"
 #include "absl/status/statusor.h"
-#include <memory>
 #endif
 
 namespace cortexkernel::litertlm {

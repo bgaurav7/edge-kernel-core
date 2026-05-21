@@ -57,7 +57,7 @@ final class ModelLifecycleViewModel: ObservableObject, @unchecked Sendable {
                 }
                 return
             }
-            let part    = ContentPart(type: .text, text: "Hi", metadata: [:])
+            let part    = ContentPart(type: .text, text: "Hi")
             let message = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
             let exec    = ExecutionSettings(
                 temperature:         0.1,

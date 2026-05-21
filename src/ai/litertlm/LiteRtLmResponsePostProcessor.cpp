@@ -2,11 +2,20 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include <cortexkernel/core/ai/ThinkingTokens.h>
+#include <cortexkernel/core/ai/ToolCallTokens.h>
+
 namespace cortexkernel::litertlm {
 
-// ── Utility ───────────────────────────────────────────────────────────────────
+namespace ai = ::cortexkernel::core::ai;
+using ai::ThinkingTokens;
+using ai::ToolCallTokens;
 
-std::string LiteRtLmResponsePostProcessor::trimLeadingNewline(const std::string& text) {
+// ── Utility
+// ───────────────────────────────────────────────────────────────────
+
+std::string LiteRtLmResponsePostProcessor::trimLeadingNewline(
+    const std::string& text) {
   if (!text.empty() && text[0] == '\n') return text.substr(1);
   return text;
 }
@@ -15,9 +24,10 @@ std::string LiteRtLmResponsePostProcessor::trimLeadingNewline(const std::string&
 
 ProcessedResponse LiteRtLmResponsePostProcessor::extractThinkBlock_Gemma4(
     const std::string& text) {
-  // Gemma 4 routes reasoning via the "thought" channel using these token boundaries.
-  static constexpr const char kOpen[]  = "<|channel>thought\n";
-  static constexpr const char kClose[] = "<channel|>";
+  // Gemma 4 routes reasoning via the "thought" channel using these token
+  // boundaries.
+  const std::string& kOpen = ThinkingTokens::START_CHANNEL;
+  const std::string& kClose = ThinkingTokens::END_CHANNEL;
 
   ProcessedResponse out;
   const auto startPos = text.find(kOpen);
@@ -28,7 +38,7 @@ ProcessedResponse LiteRtLmResponsePostProcessor::extractThinkBlock_Gemma4(
 
   out.answer = text.substr(0, startPos);
 
-  const auto contentStart = startPos + (sizeof(kOpen) - 1);
+  const auto contentStart = startPos + kOpen.size();
   const auto endPos = text.find(kClose, contentStart);
   if (endPos == std::string::npos) {
     out.thinking_content = text.substr(contentStart);
@@ -36,14 +46,12 @@ ProcessedResponse LiteRtLmResponsePostProcessor::extractThinkBlock_Gemma4(
   }
 
   out.thinking_content = text.substr(contentStart, endPos - contentStart);
-  out.answer += trimLeadingNewline(text.substr(endPos + (sizeof(kClose) - 1)));
+  out.answer += trimLeadingNewline(text.substr(endPos + kClose.size()));
   return out;
 }
 
 ProcessedResponse LiteRtLmResponsePostProcessor::extractThinkBlock_Standard(
-    const std::string& text,
-    const std::string& start,
-    const std::string& end) {
+    const std::string& text, const std::string& start, const std::string& end) {
   ProcessedResponse out;
 
   const auto startPos = text.find(start);
@@ -112,13 +120,13 @@ std::string LiteRtLmResponsePostProcessor::stripTurnDelimiters_QwenStyle(
 
 std::string LiteRtLmResponsePostProcessor::extractToolCall_Gemma4(
     const std::string& text) {
-  static constexpr const char kOpen[]  = "<|tool_call|>";
-  static constexpr const char kClose[] = "<tool_call|>";
+  const std::string& kOpen = ToolCallTokens::START_PIPE;
+  const std::string& kClose = ToolCallTokens::START_PIPE_ALT;
 
   const auto startPos = text.find(kOpen);
   if (startPos == std::string::npos) return {};
 
-  const auto contentStart = startPos + (sizeof(kOpen) - 1);
+  const auto contentStart = startPos + kOpen.size();
   const auto endPos = text.find(kClose, contentStart);
   if (endPos == std::string::npos) return text.substr(contentStart);
   return text.substr(contentStart, endPos - contentStart);
@@ -126,13 +134,13 @@ std::string LiteRtLmResponsePostProcessor::extractToolCall_Gemma4(
 
 std::string LiteRtLmResponsePostProcessor::extractToolCall_FunctionGemma(
     const std::string& text) {
-  static constexpr const char kOpen[]  = "[TOOL_CALL]";
-  static constexpr const char kClose[] = "[/TOOL_CALL]";
+  const std::string& kOpen = ToolCallTokens::START_BRACKET;
+  const std::string& kClose = ToolCallTokens::END_BRACKET;
 
   const auto startPos = text.find(kOpen);
   if (startPos == std::string::npos) return {};
 
-  const auto contentStart = startPos + (sizeof(kOpen) - 1);
+  const auto contentStart = startPos + kOpen.size();
   const auto endPos = text.find(kClose, contentStart);
   if (endPos == std::string::npos) return text.substr(contentStart);
   return text.substr(contentStart, endPos - contentStart);
@@ -140,36 +148,39 @@ std::string LiteRtLmResponsePostProcessor::extractToolCall_FunctionGemma(
 
 std::string LiteRtLmResponsePostProcessor::extractToolCall_HermesXml(
     const std::string& text) {
-  static constexpr const char kOpen[]  = "<tool_call>";
-  static constexpr const char kClose[] = "</tool_call>";
+  const std::string& kOpen = ToolCallTokens::START_XML;
+  const std::string& kClose = ToolCallTokens::END_XML;
 
   const auto startPos = text.find(kOpen);
   if (startPos == std::string::npos) return {};
 
-  const auto contentStart = startPos + (sizeof(kOpen) - 1);
+  const auto contentStart = startPos + kOpen.size();
   const auto endPos = text.find(kClose, contentStart);
   if (endPos == std::string::npos) return text.substr(contentStart);
   return text.substr(contentStart, endPos - contentStart);
 }
 
-// ── Primary entry points ──────────────────────────────────────────────────────
+// ── Primary entry points
+// ──────────────────────────────────────────────────────
 
 ProcessedResponse LiteRtLmResponsePostProcessor::process(
-    const std::string& raw_text,
-    LiteRtLmModelFamily family) {
-  using MF = LiteRtLmModelFamily;
+    const std::string& raw_text, ai::AiModelFamily family) {
+  using MF = ai::AiModelFamily;
   switch (family) {
     case MF::GEMMA4:
       return extractThinkBlock_Gemma4(raw_text);
 
     case MF::DEEPSEEK_R1:
-      return extractThinkBlock_Standard(raw_text, "<think>", "</think>");
+      return extractThinkBlock_Standard(raw_text, ThinkingTokens::START_XML,
+                                        ThinkingTokens::END_XML);
 
     case MF::QWEN3:
-      return extractThinkBlock_Standard(raw_text, "<think>\n", "</think>");
+      return extractThinkBlock_Standard(raw_text, ThinkingTokens::START_XML,
+                                        ThinkingTokens::END_XML);
 
     case MF::SMOLLM3:
-      return extractThinkBlock_Standard(raw_text, "<think>", "</think>");
+      return extractThinkBlock_Standard(raw_text, ThinkingTokens::START_XML,
+                                        ThinkingTokens::END_XML);
 
     default: {
       ProcessedResponse out;
@@ -180,9 +191,8 @@ ProcessedResponse LiteRtLmResponsePostProcessor::process(
 }
 
 ProcessedResponse LiteRtLmResponsePostProcessor::processRaw(
-    const std::string& raw_text,
-    LiteRtLmModelFamily family) {
-  using MF = LiteRtLmModelFamily;
+    const std::string& raw_text, ai::AiModelFamily family) {
+  using MF = ai::AiModelFamily;
 
   // Step 1: Strip turn delimiters
   std::string text = raw_text;

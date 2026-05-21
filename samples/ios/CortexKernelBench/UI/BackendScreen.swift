@@ -75,12 +75,12 @@ final class BackendViewModel: ObservableObject, @unchecked Sendable {
             // Build parts: image → audio → text (order matters for some models)
             var parts: [ContentPart] = []
             if hasImage, let url = ModelPathResolver.fixtureURL("sample_image", withExtension: "jpg") {
-                parts.append(ContentPart(type: .image, imageUrl: url.path, metadata: [:]))
+                parts.append(MediaContentParts.fromImageFile(url.path))
             }
             if hasAudio, let url = ModelPathResolver.fixtureURL("sample_audio", withExtension: "wav") {
-                parts.append(ContentPart(type: .audio, audioUrl: url.path, metadata: [:]))
+                parts.append(MediaContentParts.fromAudioFile(url.path))
             }
-            parts.append(ContentPart(type: .text, text: prompt, metadata: [:]))
+            parts.append(ContentPart(type: .text, text: prompt))
 
             let messages = [ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])]
             let exec = ExecutionSettings(
@@ -155,12 +155,12 @@ final class BackendViewModel: ObservableObject, @unchecked Sendable {
 
                 var parts: [ContentPart] = []
                 if hasImage, let url = ModelPathResolver.fixtureURL("sample_image", withExtension: "jpg") {
-                    parts.append(ContentPart(type: .image, imageUrl: url.path, metadata: [:]))
+                    parts.append(MediaContentParts.fromImageFile(url.path))
                 }
                 if hasAudio, let url = ModelPathResolver.fixtureURL("sample_audio", withExtension: "wav") {
-                    parts.append(ContentPart(type: .audio, audioUrl: url.path, metadata: [:]))
+                    parts.append(MediaContentParts.fromAudioFile(url.path))
                 }
-                parts.append(ContentPart(type: .text, text: prompt, metadata: [:]))
+                parts.append(ContentPart(type: .text, text: prompt))
 
                 let msgs = [ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])]
                 let exec = ExecutionSettings(

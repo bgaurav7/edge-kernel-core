@@ -1,5 +1,3 @@
-#include <memory/version.h>
-
 #include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 #include <cortexkernel/core/ChatRole.h>
 #include <cortexkernel/core/ConstrainedDecoding.h>
@@ -16,17 +14,18 @@
 #include <cortexkernel/core/ToolParameter.h>
 #include <cortexkernel/core/ToolParameterType.h>
 #include <cortexkernel/core/ToolResult.h>
+#include <memory/version.h>
 
+#include <condition_variable>
 #include <cxxopts.hpp>
-#include <nlohmann/json.hpp>
 #include <iostream>
+#include <mutex>
+#include <nlohmann/json.hpp>
+#include <optional>
 #include <regex>
 #include <string>
 #include <thread>
 #include <vector>
-#include <condition_variable>
-#include <mutex>
-#include <optional>
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEmbedding.h"
@@ -62,7 +61,8 @@ int main(int argc, char* argv[]) {
 
   std::string modelBPath = "";
   std::string constraintType = "json-schema";
-  std::string schema = R"({"type":"object","properties":{"answer":{"type":"integer"}},"required":["answer"]})";
+  std::string schema =
+      R"({"type":"object","properties":{"answer":{"type":"integer"}},"required":["answer"]})";
 
   // clang-format off
   options.add_options()
@@ -98,7 +98,8 @@ int main(int argc, char* argv[]) {
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+    auto connector =
+        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     namespace core = cortexkernel::core;
 
@@ -138,7 +139,8 @@ int main(int argc, char* argv[]) {
     const std::string turn2 = "What is my name?";
     std::cout << "[chat] Turn 2: \"" << turn2 << "\"\n";
     auto r2 = connector->run_completion(
-        {makeUserMsg(turn1), makeAssistantMsg(r1.text), makeUserMsg(turn2)}, settings);
+        {makeUserMsg(turn1), makeAssistantMsg(r1.text), makeUserMsg(turn2)},
+        settings);
     if (r2.text.empty()) {
       std::cerr << "FAIL: empty response on turn 2\n";
       return 1;
@@ -175,7 +177,8 @@ int main(int argc, char* argv[]) {
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
+    auto connector =
+        std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
     cortexkernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation(prompt, settings);
     if (result.text.empty()) {
@@ -192,7 +195,8 @@ int main(int argc, char* argv[]) {
     cfg.sessionConfig.modelPath = modelPath;
     cfg.sessionConfig.accelerator = acc;
     cfg.sessionConfig.embeddingDimension = 256;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmEmbedding>(cfg);
+    auto connector =
+        std::make_shared<cortexkernel::litertlm::LiteRtLmEmbedding>(cfg);
     const auto vector = connector->generate_embedding(prompt);
     if (vector.empty()) {
       std::cerr << "FAIL: empty embedding\n";
@@ -247,26 +251,34 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    std::cout << "[pool] Both loaded. refCount: model-a=" << pool->engineRefCount(keyA)
+    std::cout << "[pool] Both loaded. refCount: model-a="
+              << pool->engineRefCount(keyA)
               << ", model-b=" << pool->engineRefCount(keyB) << "\n";
 
     std::cout << "[pool] Releasing model-a lease...\n";
     leaseA = absl::UnknownError("released");  // destroy lease via assignment
     std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::IDLE ? "IDLE" : "OTHER")
+              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::IDLE
+                      ? "IDLE"
+                      : "OTHER")
               << "\n";
     std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED ? "LOADED" : "OTHER")
+              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED
+                      ? "LOADED"
+                      : "OTHER")
               << "\n";
 
     std::cout << "[pool] Triggering idle eviction...\n";
     pool->evictAllIdle();
     std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED ? "UNLOADED"
-                                                                              : "OTHER")
+              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED
+                      ? "UNLOADED"
+                      : "OTHER")
               << "\n";
     std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED ? "LOADED" : "OTHER")
+              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED
+                      ? "LOADED"
+                      : "OTHER")
               << "\n";
 
     bool pass = pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED &&
@@ -291,7 +303,8 @@ int main(int argc, char* argv[]) {
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+    auto connector =
+        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     core::ChatMessage userMsg;
     userMsg.role = core::ChatRole::USER;
@@ -399,7 +412,8 @@ int main(int argc, char* argv[]) {
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+    auto connector =
+        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     // Register a weather tool
     core::ToolParameter locParam;
@@ -429,7 +443,8 @@ int main(int argc, char* argv[]) {
 
     // Turn 1: expect a tool call
     std::cout << "[tools] Turn 1: asking about weather in London\n";
-    auto history = std::vector<core::ChatMessage>{makeUserMsg("What is the weather in London?")};
+    auto history = std::vector<core::ChatMessage>{
+        makeUserMsg("What is the weather in London?")};
     auto r1 = connector->run_completion(history, settings);
 
     if (r1.finish_reason != core::FinishReason::TOOL_CALL) {
@@ -449,7 +464,8 @@ int main(int argc, char* argv[]) {
     }
 
     // Simulate tool execution
-    std::string toolResultJson = R"({"temperature":"15","unit":"C","condition":"cloudy"})";
+    std::string toolResultJson =
+        R"({"temperature":"15","unit":"C","condition":"cloudy"})";
     std::cout << "[tools] Executing tool, result: " << toolResultJson << "\n";
 
     // Build assistant + tool result turns
@@ -459,8 +475,8 @@ int main(int argc, char* argv[]) {
     ap.type = core::ContentPartType::TEXT;
     ap.text = "";
     assistantMsg.parts = {ap};
-    if (r1.metadata.count("_tool_calls_json")) {
-      assistantMsg.metadata["_tool_calls_json"] = r1.metadata.at("_tool_calls_json");
+    if (r1.metadata.count("__tool_calls")) {
+      assistantMsg.metadata["__tool_calls"] = r1.metadata.at("__tool_calls");
     }
 
     core::ToolResult tr;
@@ -478,8 +494,9 @@ int main(int argc, char* argv[]) {
     // Turn 2: expect natural language response using tool result
     std::cout << "[tools] Turn 2: sending tool result\n";
     auto r2 = connector->run_completion(history, settings);
-    std::cout << "[tools] Turn 2 finish_reason=" << static_cast<int>(r2.finish_reason)
-              << " text='" << r2.text << "'\n";
+    std::cout << "[tools] Turn 2 finish_reason="
+              << static_cast<int>(r2.finish_reason) << " text='" << r2.text
+              << "'\n";
     for (const auto& tc2 : r2.tool_calls) {
       std::cout << "[tools] Turn 2 tool_call: " << tc2.name << "(";
       for (const auto& [k, v] : tc2.arguments) {
@@ -522,7 +539,8 @@ int main(int argc, char* argv[]) {
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
-    auto connector = std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+    auto connector =
+        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     core::ChatMessage userMsg;
     userMsg.role = core::ChatRole::USER;
@@ -578,17 +596,19 @@ int main(int argc, char* argv[]) {
     return 1;
 #else
     namespace core = cortexkernel::core;
-    namespace ck   = cortexkernel::litertlm;
+    namespace ck = cortexkernel::litertlm;
 
-    std::cout << "[audio-verify] Creating engine with enableAudio=true, audioAccelerator=CPU...\n";
+    std::cout << "[audio-verify] Creating engine with enableAudio=true, "
+                 "audioAccelerator=CPU...\n";
 
     ck::LiteRtLmChatCompletion::Config cfg;
-    cfg.modelId                         = "audio-verify";
-    cfg.engineConfig.modelPath          = modelPath;
-    cfg.engineConfig.accelerator        = acc;
-    cfg.engineConfig.enableAudio        = true;
-    cfg.engineConfig.enableVision       = false;
-    cfg.engineConfig.probeMultimodalOnInit = false; // audio does not need probe
+    cfg.modelId = "audio-verify";
+    cfg.engineConfig.modelPath = modelPath;
+    cfg.engineConfig.accelerator = acc;
+    cfg.engineConfig.enableAudio = true;
+    cfg.engineConfig.enableVision = false;
+    cfg.engineConfig.probeMultimodalOnInit =
+        false;  // audio does not need probe
 
     auto connector = std::make_shared<ck::LiteRtLmChatCompletion>(cfg);
 
@@ -606,30 +626,34 @@ int main(int argc, char* argv[]) {
     }
 
     // Verify text inference still works with audio backend active.
-    auto text_result = connector->run_completion(
-        {[&] {
-          core::ChatMessage msg;
-          msg.role = core::ChatRole::USER;
-          core::ContentPart p;
-          p.type = core::ContentPartType::TEXT;
-          p.text = "Say: ok";
-          msg.parts = {p};
-          return msg;
-        }()},
-        [&] {
-          core::ExecutionSettings s;
-          s.max_tokens = 16;
-          return s;
-        }());
+    auto text_result =
+        connector->run_completion({[&] {
+                                    core::ChatMessage msg;
+                                    msg.role = core::ChatRole::USER;
+                                    core::ContentPart p;
+                                    p.type = core::ContentPartType::TEXT;
+                                    p.text = "Say: ok";
+                                    msg.parts = {p};
+                                    return msg;
+                                  }()},
+                                  [&] {
+                                    core::ExecutionSettings s;
+                                    s.max_tokens = 16;
+                                    return s;
+                                  }());
 
     if (text_result.text.empty()) {
-      std::cerr << "[audio-verify] FAIL — text inference broken with audio backend active\n";
+      std::cerr << "[audio-verify] FAIL — text inference broken with audio "
+                   "backend active\n";
       return 1;
     }
-    std::cout << "[audio-verify] Text inference OK: " << text_result.text << "\n";
+    std::cout << "[audio-verify] Text inference OK: " << text_result.text
+              << "\n";
     std::cout << "[audio-verify] PASS — audio backend initialised correctly\n";
-    std::cout << "[audio-verify] NOTE: WAV audio inference requires a real audio file. "
-              << "Supply --audio <path> to test full transcription (not yet implemented).\n";
+    std::cout << "[audio-verify] NOTE: WAV audio inference requires a real "
+                 "audio file. "
+              << "Supply --audio <path> to test full transcription (not yet "
+                 "implemented).\n";
     return 0;
 #endif
   }

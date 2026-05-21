@@ -1,0 +1,28 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+// Partial tool-call fragment from streaming generation.
+struct ToolCallChunk {
+    // Zero-based tool-call index within the assembled tool_calls array
+    index: Int
+    // Model-generated id; often only present in first chunk
+    id: String?
+    // Matches ToolDefinition.name; often only present in first chunk
+    name: String?
+    // Raw JSON fragment for this chunk (concatenate per index, then parse)
+    argumentsDelta: String
+}
+
+// One streaming unit for StreamingCallback.onChunk. text is the DELTA for this chunk only.
+struct StreamingChunk {
+    // New tokens in this chunk only — callers concatenate for full response
+    text: String
+    // Zero-based sequence number for this stream
+    index: Int
+    // Present only on the final chunk; absence means more chunks follow
+    finishReason: FinishReason?
+    // Partial tool-call fragment; text often empty when set
+    toolCallChunk: ToolCallChunk?
+    metadata: Map<String, String>
+}

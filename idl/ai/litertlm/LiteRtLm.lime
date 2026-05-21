@@ -1,19 +1,28 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.ai.litertlm
+package cortexkernel.core.ai.litertlm
 
-import cortexkernel.core.ChatCompletionConnector
-import cortexkernel.core.TextGenerationConnector
-import cortexkernel.core.EmbeddingConnector
+import cortexkernel.core.ai.ChatCompletionConnector
+import cortexkernel.core.ai.TextGenerationConnector
+import cortexkernel.core.ai.EmbeddingGenerationConnector
+import cortexkernel.core.ai.AiSettings
 
+// Factory entry points for LiteRT-LM specific connectors.
+class LiteRtLm {
+    static fun makeChatCompletion(modelId: String, settings: AiSettings): ChatCompletionConnector
+    static fun makeTextGeneration(modelId: String, settings: AiSettings): TextGenerationConnector
+    static fun makeEmbedding(modelId: String, settings: AiSettings): EmbeddingGenerationConnector
+}
+
+// Concrete classes for LiteRT-LM connectors (proxies for native implementations).
 class LiteRtLmChatCompletion: ChatCompletionConnector {
-    constructor make(modelId: String, settings: LiteRtLmSettings)
+    constructor make(modelId: String, settings: AiSettings)
 }
 
 class LiteRtLmTextGeneration: TextGenerationConnector {
-    constructor make(modelId: String, settings: LiteRtLmSettings)
+    constructor make(modelId: String, settings: AiSettings)
 }
 
-class LiteRtLmEmbedding: EmbeddingConnector {
-    constructor make(modelId: String, settings: LiteRtLmSettings)
+class LiteRtLmEmbedding: EmbeddingGenerationConnector {
+    constructor make(modelId: String, settings: AiSettings)
 }

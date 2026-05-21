@@ -1,17 +1,18 @@
 #include <doctest/doctest.h>
-#include "testutil/ModelGuard.h"
-
-#include "LiteRtLmEnginePool.h"
-#include "LiteRtLmEngineLease.h"
 
 #include <chrono>
 #include <optional>
 #include <thread>
 
+#include "LiteRtLmEngineLease.h"
+#include "LiteRtLmEnginePool.h"
+#include "testutil/ModelGuard.h"
+
 namespace {
 
-namespace ck = cortexkernel::litertlm;
-using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+using Accel = ai::AiAccelerator;
 
 static std::string primaryModelPath() {
   const char* p = std::getenv("LITERT_MODEL_PATH");
@@ -23,12 +24,12 @@ static std::string secondaryModelPath() {
   return p ? std::string(p) : "";
 }
 
-ck::LiteRtLmEngineKey cpuKey(const std::string& path) {
+litertlm::LiteRtLmEngineKey cpuKey(const std::string& path) {
   return {path, Accel::CPU, false, false};
 }
 
-ck::EngineConfig cpuConfig(const std::string& path) {
-  ck::EngineConfig cfg;
+litertlm::EngineConfig cpuConfig(const std::string& path) {
+  litertlm::EngineConfig cfg;
   cfg.modelPath = path;
   cfg.accelerator = Accel::CPU;
   return cfg;
@@ -37,24 +38,23 @@ ck::EngineConfig cpuConfig(const std::string& path) {
 }  // namespace
 
 TEST_SUITE("LiteRtLmEnginePool [integration]") {
-
   TEST_CASE("load real model — engine is functional and state is LOADED") {
     SKIP_IF_NO_MODEL();
 
-    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
+    litertlm::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
     auto key = cpuKey(primaryModelPath());
 
     auto lease = pool.acquireEngine(key, cpuConfig(primaryModelPath()));
     REQUIRE(lease.ok());
     REQUIRE(lease->engine() != nullptr);
-    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+    CHECK(pool.engineState(key) == litertlm::LiteRtLmEngineState::LOADED);
     CHECK(pool.engineRefCount(key) == 1);
   }
 
   TEST_CASE("release → IDLE, re-acquire → LOADED without reload") {
     SKIP_IF_NO_MODEL();
 
-    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
+    litertlm::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
     auto key = cpuKey(primaryModelPath());
 
     ::litert::lm::Engine* enginePtr = nullptr;
@@ -63,24 +63,25 @@ TEST_SUITE("LiteRtLmEnginePool [integration]") {
       REQUIRE(lease.ok());
       enginePtr = lease->engine();
     }
-    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::IDLE);
+    CHECK(pool.engineState(key) == litertlm::LiteRtLmEngineState::IDLE);
 
     auto lease2 = pool.acquireEngine(key, cpuConfig(primaryModelPath()));
     REQUIRE(lease2.ok());
     // Same engine instance reused — no reload.
     CHECK(lease2->engine() == enginePtr);
-    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::LOADED);
+    CHECK(pool.engineState(key) == litertlm::LiteRtLmEngineState::LOADED);
   }
 
   TEST_CASE("two models concurrent load and eviction") {
     SKIP_IF_NO_MODEL();
     SKIP_IF_NO_MODEL_B();
 
-    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2, .idleEvictionSeconds = 1});
+    litertlm::LiteRtLmEnginePool pool(
+        {.maxLoadedModels = 2, .idleEvictionSeconds = 1});
     auto keyA = cpuKey(primaryModelPath());
     auto keyB = cpuKey(secondaryModelPath());
 
-    std::optional<ck::LiteRtLmEngineLease> leaseA, leaseB;
+    std::optional<litertlm::LiteRtLmEngineLease> leaseA, leaseB;
     std::thread tA([&]() {
       auto r = pool.acquireEngine(keyA, cpuConfig(primaryModelPath()));
       if (r.ok()) leaseA = std::move(*r);
@@ -94,34 +95,35 @@ TEST_SUITE("LiteRtLmEnginePool [integration]") {
 
     REQUIRE(leaseA.has_value());
     REQUIRE(leaseB.has_value());
-    CHECK(pool.engineState(keyA) == ck::LiteRtLmEngineState::LOADED);
-    CHECK(pool.engineState(keyB) == ck::LiteRtLmEngineState::LOADED);
+    CHECK(pool.engineState(keyA) == litertlm::LiteRtLmEngineState::LOADED);
+    CHECK(pool.engineState(keyB) == litertlm::LiteRtLmEngineState::LOADED);
 
     // Release A — should go IDLE.
     leaseA.reset();
-    CHECK(pool.engineState(keyA) == ck::LiteRtLmEngineState::IDLE);
-    CHECK(pool.engineState(keyB) == ck::LiteRtLmEngineState::LOADED);
+    CHECK(pool.engineState(keyA) == litertlm::LiteRtLmEngineState::IDLE);
+    CHECK(pool.engineState(keyB) == litertlm::LiteRtLmEngineState::LOADED);
 
     // Explicit idle eviction.
     pool.evictAllIdle();
-    CHECK(pool.engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED);
-    CHECK(pool.engineState(keyB) == ck::LiteRtLmEngineState::LOADED);
+    CHECK(pool.engineState(keyA) == litertlm::LiteRtLmEngineState::UNLOADED);
+    CHECK(pool.engineState(keyB) == litertlm::LiteRtLmEngineState::LOADED);
 
     // Release B.
     leaseB.reset();
-    CHECK(pool.engineState(keyB) == ck::LiteRtLmEngineState::IDLE);
+    CHECK(pool.engineState(keyB) == litertlm::LiteRtLmEngineState::IDLE);
   }
 
   TEST_CASE("corrupt model path — error returned, pool clean") {
-    ck::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
-    ck::LiteRtLmEngineKey key{"/no/such/file.litertlm", Accel::CPU, false, false};
-    ck::EngineConfig cfg;
-    cfg.modelPath = "/no/such/file.litertlm";
+    litertlm::LiteRtLmEnginePool pool({.maxLoadedModels = 2});
+    litertlm::LiteRtLmEngineKey key{"/no/such/file.task", Accel::CPU, false,
+                                    false};
+    litertlm::EngineConfig cfg;
+    cfg.modelPath = "/no/such/file.task";
     cfg.accelerator = Accel::CPU;
 
     auto lease = pool.acquireEngine(key, cfg);
     CHECK(!lease.ok());
-    CHECK(pool.engineState(key) == ck::LiteRtLmEngineState::UNLOADED);
+    CHECK(pool.engineState(key) == litertlm::LiteRtLmEngineState::UNLOADED);
     CHECK(pool.loadedEngineKeys().empty());
   }
 

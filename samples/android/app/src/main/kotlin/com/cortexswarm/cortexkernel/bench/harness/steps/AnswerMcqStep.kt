@@ -1,10 +1,10 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -36,7 +36,7 @@ class AnswerMcqStep : FlowStep {
 
         for (entry in dataset) {
             val prompt   = McqPromptBuilder.build(entry)
-            val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+            val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
             val history  = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
 
             val completionResult = withTimeoutOrNull(30_000L) {

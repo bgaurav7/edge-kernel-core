@@ -239,7 +239,7 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
         let path = modelPath
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
-            let lmSettings = LiteRtLmSettings(
+            let lmSettings = AiSettings(
                 modelPath: path,
                 accelerator: .auto,
                 numThreads: 4,
@@ -267,7 +267,7 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
                 constrainedDecoding: constraint
             )
 
-            let part = ContentPart(type: .text, text: prompt, metadata: [:])
+            let part = ContentPart(type: .text, text: prompt)
             let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
             let result = connector.runCompletion(history: [userMsg], settings: exec)
 
@@ -292,7 +292,7 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
 
-            let lmSettings = LiteRtLmSettings(
+            let lmSettings = AiSettings(
                 modelPath: path,
                 accelerator: .auto,
                 numThreads: 4,
@@ -327,7 +327,7 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
                     constrainedDecoding: constraint
                 )
 
-                let part = ContentPart(type: .text, text: test.prompt, metadata: [:])
+                let part = ContentPart(type: .text, text: test.prompt)
                 let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
                 let result = connector.runCompletion(history: [userMsg], settings: exec)
 

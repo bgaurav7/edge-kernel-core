@@ -1,11 +1,11 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -38,11 +38,11 @@ class SendWithToolsStep : FlowStep {
 
         // Prepend system message if provided and history is empty
         if (systemPrompt != null && history.isEmpty()) {
-            val sysPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = systemPrompt }
+            val sysPart = ContentPart(ContentPartType.TEXT).also { it.text = systemPrompt }
             history.add(ChatMessage(ChatRole.SYSTEM, listOf(sysPart), emptyList(), emptyMap()))
         }
 
-        val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
         history.add(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
 
         val maxTokens   = (ctx.data[ContextKeys.CONV_MAX_TOKENS]  as? Int)   ?: 512
@@ -56,7 +56,7 @@ class SendWithToolsStep : FlowStep {
             if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                 // Model responded with text — no tool call
                 val responseText = result.text.trim()
-                val assistPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = responseText }
+                val assistPart = ContentPart(ContentPartType.TEXT).also { it.text = responseText }
                 history.add(ChatMessage(ChatRole.ASSISTANT, listOf(assistPart), emptyList(), emptyMap()))
 
                 ctx.data[ContextKeys.LAST_RESPONSE]  = responseText
@@ -74,7 +74,7 @@ class SendWithToolsStep : FlowStep {
                 )
             } else {
                 // Model called a tool
-                val emptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
+                val emptyPart = ContentPart(ContentPartType.TEXT)
                 history.add(
                     ChatMessage(ChatRole.ASSISTANT, listOf(emptyPart), emptyList(), result.metadata)
                 )

@@ -83,7 +83,8 @@ endef
 # Python deps go into .venv/ (PEP 668 safe on Homebrew/Linux). Interpreter used to create it: PYTHON=...
 VENV_DIR := .venv
 VENV_PY := $(CURDIR)/$(VENV_DIR)/bin/python
-PYTHON ?= python3
+# Homebrew python3.14 venvs can lack a working pip (pyexpat); prefer 3.13 when installed.
+PYTHON ?= $(shell command -v python3.13 >/dev/null 2>&1 && echo python3.13 || echo python3)
 
 .PHONY: help
 help:
@@ -121,6 +122,11 @@ install-deps install-format-tools install-docs-deps install-dev-deps:
 	@if [ ! -x "$(VENV_PY)" ]; then \
 	  echo "Creating $(VENV_DIR) with $(PYTHON)..."; \
 	  $(PYTHON) -m venv "$(VENV_DIR)"; \
+	fi
+	@if ! "$(VENV_PY)" -m pip --version >/dev/null 2>&1; then \
+	  echo "No working pip in $(VENV_DIR) (common with python3.14 venv on Homebrew)."; \
+	  echo "Fix: rm -rf $(VENV_DIR) && make install-deps PYTHON=python3.13"; \
+	  exit 1; \
 	fi
 	"$(VENV_PY)" -m pip install -U pip
 	"$(VENV_PY)" -m pip install -r $(REQS)

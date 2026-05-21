@@ -1,0 +1,15 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+// Builds ContentPart values for chat connectors. Raw bytes are base64-encoded into
+// `data` with a required `mimeType` for IMAGE and AUDIO (no URL download in-kernel).
+interface ContentPartBuilder {
+    static fun fromText(text: String): ContentPart
+
+    // JPEG/PNG/etc. bytes → base64 `data` + mimeType (e.g. "image/jpeg").
+    static fun fromImageBytes(bytes: List<Byte>, mimeType: String): ContentPart
+
+    // Complete WAV file bytes (RIFF header + PCM) → base64 `data` + mimeType "audio/wav".
+    static fun fromAudioBytes(bytes: List<Byte>, mimeType: String): ContentPart
+}

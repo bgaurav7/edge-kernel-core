@@ -13,14 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.bench.media.MediaContentParts
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
@@ -207,13 +208,13 @@ fun ConnectorScreen(config: ResolvedConfig) {
                 val parts = mutableListOf<ContentPart>()
                 if (hasImage) {
                     val bytes = app.assets.open("datasets/fixtures/images/sample_image.jpg").readBytes()
-                    parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
+                    parts.add(MediaContentParts.fromImageBytes(bytes))
                 }
                 if (hasAudio) {
                     val bytes = app.assets.open("datasets/fixtures/audio/sample_audio.wav").readBytes()
-                    parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+                    parts.add(MediaContentParts.fromAudioBytes(bytes))
                 }
-                parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt })
+                parts.add(ContentPart(ContentPartType.TEXT).also { it.text = prompt })
 
                 val userMsg = ChatMessage(ChatRole.USER, parts, emptyList(), emptyMap())
                 chatHistory.add(userMsg)
@@ -230,8 +231,8 @@ fun ConnectorScreen(config: ResolvedConfig) {
                         if (streaming) {
                             val latch = CountDownLatch(1)
                             var err: String? = null
-                            engine.runCompletionStreaming(snapshot, exec, object : StreamingListener {
-                                override fun onChunk(chunk: StreamChunk) {
+                            engine.runCompletionStreaming(snapshot, exec, object : StreamingCallback {
+                                override fun onChunk(chunk: StreamingChunk) {
                                     val nowNs = SystemClock.elapsedRealtimeNanos()
                                     if (firstChunkNs < 0) firstChunkNs = nowNs - t0
                                     val text = chunk.text
@@ -266,7 +267,7 @@ fun ConnectorScreen(config: ResolvedConfig) {
                             }
                         }
 
-                        val assistPart = ContentPart(ContentPartType.TEXT, emptyMap())
+                        val assistPart = ContentPart(ContentPartType.TEXT)
                             .also { it.text = response.trim() }
                         chatHistory.add(ChatMessage(ChatRole.ASSISTANT, listOf(assistPart), emptyList(), emptyMap()))
 

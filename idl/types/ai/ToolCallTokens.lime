@@ -1,0 +1,21 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+// Common tool-call serialization formats.
+enum ToolCallFormat {
+    XML,
+    JSON,
+    BRACKET,
+    PIPE
+}
+
+// Special token delimiters used by different models for tool calling.
+struct ToolCallTokens {
+    const START_XML: String = "<tool_call>"
+    const END_XML: String = "</tool_call>"
+    const START_BRACKET: String = "[TOOL_CALL]"
+    const END_BRACKET: String = "[/TOOL_CALL]"
+    const START_PIPE: String = "<|tool_call|>"
+    const START_PIPE_ALT: String = "<tool_call|>"
+}

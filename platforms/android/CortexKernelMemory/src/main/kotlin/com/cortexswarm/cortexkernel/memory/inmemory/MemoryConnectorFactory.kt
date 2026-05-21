@@ -1,5 +1,6 @@
 package com.cortexswarm.cortexkernel.memory.inmemory
 
+import com.cortexswarm.cortexkernel.core.memory.Memory
 import com.cortexswarm.cortexkernel.memory.inmemory.internal.MemoryNativeLibraryLoader
 
 /**

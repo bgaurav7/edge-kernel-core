@@ -5,7 +5,8 @@
 
 namespace cortexkernel::litertlm {
 
-LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineEntry* entry, LiteRtLmEnginePool* pool)
+LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineEntry* entry,
+                                         LiteRtLmEnginePool* pool)
     : entry_(entry), pool_(pool) {}
 
 LiteRtLmEngineLease::~LiteRtLmEngineLease() {
@@ -20,7 +21,8 @@ LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineLease&& other) noexcept
   other.pool_ = nullptr;
 }
 
-LiteRtLmEngineLease& LiteRtLmEngineLease::operator=(LiteRtLmEngineLease&& other) noexcept {
+LiteRtLmEngineLease& LiteRtLmEngineLease::operator=(
+    LiteRtLmEngineLease&& other) noexcept {
   if (this != &other) {
     if (entry_ && pool_) {
       pool_->releaseLease(entry_);
@@ -37,7 +39,9 @@ LiteRtLmEngineLease& LiteRtLmEngineLease::operator=(LiteRtLmEngineLease&& other)
   return entry_ ? entry_->engine.get() : nullptr;
 }
 
-bool LiteRtLmEngineLease::valid() const { return entry_ != nullptr && entry_->engine != nullptr; }
+bool LiteRtLmEngineLease::valid() const {
+  return entry_ != nullptr && entry_->engine != nullptr;
+}
 
 }  // namespace cortexkernel::litertlm
 

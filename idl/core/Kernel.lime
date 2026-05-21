@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core.kernel
+package cortexkernel.core
 
 // Kernel hello-world surface. C++ implementation lives in `src/core/kernel/CortexKernelImpl.cpp`.
 class Kernel {

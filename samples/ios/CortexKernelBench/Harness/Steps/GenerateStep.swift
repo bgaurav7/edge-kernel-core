@@ -21,7 +21,7 @@ struct GenerateStep: FlowStep {
         let maxTokens   = ctx.data[ContextKeys.convMaxTokens]   as? Int    ?? 1024
         let temperature = ctx.data[ContextKeys.convTemperature] as? Double ?? 1.0
 
-        let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+        let userPart = ContentPart(type: .text, text: prompt)
         var snapshot = history
         snapshot.append(ChatMessage(role: .user, parts: [userPart], toolResults: [], metadata: [:]))
 

@@ -14,9 +14,8 @@ endif()
 # Match CK_GLUECODIUM_VERSION / CPM; Gradle resolves
 # `com.here.gluecodium:gluecodium` from mavenLocal (see README).
 set_target_properties(
-  CortexKernelMemory
-  PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD}
-             GLUECODIUM_VERSION "${CK_GLUECODIUM_VERSION}")
+  CortexKernelMemory PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD}
+                                GLUECODIUM_VERSION "${CK_GLUECODIUM_VERSION}")
 
 if(ANDROID)
   set_target_properties(CortexKernelMemory PROPERTIES GLUECODIUM_KOTLIN_PACKAGE
@@ -27,10 +26,8 @@ gluecodium_generate(CortexKernelMemory GENERATORS ${_gluecodium_generators}
                     MAIN_ONLY)
 
 gluecodium_target_lime_sources(
-  CortexKernelMemory
-  PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/memory/inmemory/Memory.lime"
-)
+  CortexKernelMemory PUBLIC
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/memory/Memory.lime")
 
 # being a cross-platform target, we enforce standards conformance on MSVC
 target_compile_options(

@@ -26,7 +26,7 @@ struct InjectToolFailureStep: FlowStep {
 
         let resultJson = #"{"error":"\#(errorMessage)"}"#
         let toolResult = ToolResult(callId: callData.id, name: callData.name, result: resultJson, isError: true)
-        let resultPart = ContentPart(type: .text, text: "", metadata: [:])
+        let resultPart = ContentPart(type: .text, text: "")
         let toolMsg    = ChatMessage(role: .tool, parts: [resultPart], toolResults: [toolResult], metadata: [:])
         snapshot.append(toolMsg)
 
@@ -50,7 +50,7 @@ struct InjectToolFailureStep: FlowStep {
 
         if result.finishReason == .toolCall, !result.toolCalls.isEmpty {
             let nextCall = result.toolCalls[0]
-            let assistMetaPart = ContentPart(type: .text, text: "", metadata: [:])
+            let assistMetaPart = ContentPart(type: .text, text: "")
             snapshot.append(ChatMessage(role: .assistant, parts: [assistMetaPart], toolResults: [], metadata: result.metadata))
             ctx.data[ContextKeys.history]       = snapshot
             ctx.data[ContextKeys.toolCallData]  = ToolCallData(id: nextCall.id, name: nextCall.name, arguments: nextCall.arguments)
@@ -66,7 +66,7 @@ struct InjectToolFailureStep: FlowStep {
         }
 
         let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let assistPart = ContentPart(type: .text, text: text, metadata: [:])
+        let assistPart = ContentPart(type: .text, text: text)
         snapshot.append(ChatMessage(role: .assistant, parts: [assistPart], toolResults: [], metadata: [:]))
         ctx.data[ContextKeys.history]     = snapshot
         ctx.data[ContextKeys.lastResponse] = text

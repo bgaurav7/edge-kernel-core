@@ -18,7 +18,7 @@ struct RunInferenceStep: FlowStep {
         let maxTokens = (params["max_tokens"] as? Int) ?? ctx.config.maxTokens
         let temp      = (params["temperature"] as? Double).map { Float($0) } ?? ctx.config.temperature
 
-        let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+        let userPart = ContentPart(type: .text, text: prompt)
         let messages = [ChatMessage(role: .user, parts: [userPart], toolResults: [], metadata: [:])]
         let exec = ExecutionSettings(
             temperature:         temp,

@@ -1,9 +1,10 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.ai
+
 
 // Text embedding backend; dimension from fetchAttributes()["embedding_dimensions"].
-interface EmbeddingConnector: AiConnector {
+interface EmbeddingGenerationConnector: AiConnector {
     fun generateEmbedding(text: String): List<Float>
 
     // Outer list length matches texts; inner lists are embeddings of uniform dimension

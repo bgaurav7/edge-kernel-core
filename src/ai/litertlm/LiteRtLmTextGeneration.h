@@ -1,24 +1,26 @@
 #pragma once
 
-#include "LiteRtLmEngine.h"
+#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
 
-#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "LiteRtLmEngine.h"
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
-#include "runtime/conversation/conversation.h"
-#include <memory>
-#include <mutex>
+#include "runtime/engine/engine.h"
 #endif
-
-namespace litert::lm {
-class Conversation;
-}
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 class LiteRtLmTextGeneration final
-    : public cortexkernel::ai::litertlm::LiteRtLmTextGeneration,
+    : public ai::litertlm::LiteRtLmTextGeneration,
       public std::enable_shared_from_this<LiteRtLmTextGeneration> {
  public:
   struct Config {
@@ -26,32 +28,36 @@ class LiteRtLmTextGeneration final
     EngineConfig engineConfig;
   };
 
+  static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
+      const std::string& model_id, const ai::AiSettings& settings);
+
   explicit LiteRtLmTextGeneration(const Config& config);
+#ifdef CK_WITH_LITERTLM
+  LiteRtLmTextGeneration(const Config& config,
+                         std::shared_ptr<LiteRtLmEngine> engine);
+#endif
   ~LiteRtLmTextGeneration() override = default;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
-  cortexkernel::core::InferenceResult run_generation(
+  ai::InferenceResult run_generation(
       const std::string& prompt,
-      const cortexkernel::core::ExecutionSettings& settings) override;
+      const ai::ExecutionSettings& settings) override;
   void run_generation_streaming(
-      const std::string& prompt,
-      const cortexkernel::core::ExecutionSettings& settings,
-      const std::shared_ptr<cortexkernel::core::StreamingListener>& listener)
-      override;
-  cortexkernel::core::ModelInfo fetch_model_info() override;
-
-  // Best-effort cancel of the in-flight streaming call, if any.
+      const std::string& prompt, const ai::ExecutionSettings& settings,
+      const std::shared_ptr<ai::StreamingCallback>& listener) override;
+  ai::ModelInfo fetch_model_info() override;
   void cancel() override;
 
  private:
-  static cortexkernel::core::InferenceResult errorResult(
-      const std::string& message);
+  static ai::InferenceResult errorResult(const std::string& message);
+
   Config config_;
+
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
-  std::shared_ptr<::litert::lm::Conversation> active_conv_;
+  std::shared_ptr<::litert::lm::Engine::Session> active_session_;
   std::mutex active_context_mutex_;
 #endif
 };

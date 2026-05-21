@@ -140,8 +140,7 @@ gluecodium_generate(CortexKernelAiLiteRtLm GENERATORS ${_gluecodium_generators}
 
 gluecodium_target_lime_sources(
   CortexKernelAiLiteRtLm PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtLm.lime"
-  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtLmSettings.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../../idl/ai/litertlm/LiteRtLm.lime")
 
 target_include_directories(CortexKernelAiLiteRtLm PRIVATE
                            "${CMAKE_CURRENT_LIST_DIR}")

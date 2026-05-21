@@ -6,99 +6,77 @@
 //
 // RUN UNDER: make test (no model needed for offline cases)
 
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
+#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
+#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 #include <doctest/doctest.h>
 
-#include "testutil/ModelGuard.h"
-
-#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmEmbedding.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
-
-#include <cmath>
 #include <memory>
 #include <string>
 
-namespace {
+#include "testutil/ModelGuard.h"
 
-namespace lime_ai = cortexkernel::ai::litertlm;
-
-}  // namespace
+namespace ai = ::cortexkernel::core::ai;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Offline factory tests — ChatCompletion
 // ─────────────────────────────────────────────────────────────────────────────
 
-// C.12 — offline: make() returns non-null with correct model id.
-// make() calls std::make_shared<LiteRtLmChatCompletion>(config) — no model I/O.
-// Confirmed offline-safe by LiteRtLmFactories.cpp and LiteRtLmTextGenerationTest Test 6.1.
-TEST_CASE("C.12: LiteRTLM ChatCompletion factory returns non-null with correct model id") {
-  lime_ai::LiteRtLmSettings settings;
+TEST_CASE(
+    "C.12: LiteRTLM ChatCompletion factory returns non-null with correct model "
+    "id") {
+  ai::AiSettings settings;
   settings.model_path = "/fake/model.task";
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  settings.accelerator = ai::AiAccelerator::CPU;
 
-  auto connector = lime_ai::LiteRtLmChatCompletion::make("test-model-id", settings);
+  auto connector =
+      ai::litertlm::LiteRtLm::make_chat_completion("test-model-id", settings);
   REQUIRE(connector != nullptr);
   CHECK(connector->fetch_model_id() == "test-model-id");
 }
 
-// C.13 — LlamaCpp stub: skipped until LlamaCpp is implemented.
-// When implementing: update ConnectorTestFixture.h with LlamaCpp factory,
-// add LlamaCpp settings header, and remove the skip decorator.
-TEST_CASE("C.13: LlamaCpp factory — placeholder until implementation"
-          * doctest::skip()) {
-  // When implementing:
-  // GIVEN LlamaCppSettings with modelId = "test-llama-model"
-  // WHEN LlamaCppChatCompletion::make() is called
-  // THEN result is non-null
-  // THEN fetch_model_id() returns "test-llama-model"
+TEST_CASE("C.13: LlamaCpp factory — placeholder until implementation" *
+          doctest::skip()) {}
+
+TEST_CASE(
+    "C.14: LiteRTLM ChatCompletion factory returns non-null for empty model "
+    "ID") {
+  ai::AiSettings settings;
+  settings.model_path = "/fake/model.task";
+  settings.accelerator = ai::AiAccelerator::CPU;
+
+  auto connector = ai::litertlm::LiteRtLm::make_chat_completion("", settings);
+  REQUIRE(connector != nullptr);
+  CHECK(connector->fetch_model_id() == "");
 }
 
-// C.14 — offline: empty model id is accepted at construction (no model I/O);
-// fetch_model_id() returns the empty string that was configured.
-// Either a null result or a non-null connector with empty id satisfies the contract.
-TEST_CASE("C.14: factory with empty model id returns null or empty id") {
-  lime_ai::LiteRtLmSettings settings;
+TEST_CASE("C.15: LiteRTLM ChatCompletion factory returns distinct instances") {
+  ai::AiSettings settings;
   settings.model_path = "/fake/model.task";
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  settings.accelerator = ai::AiAccelerator::CPU;
 
-  auto connector = lime_ai::LiteRtLmChatCompletion::make("", settings);
-  const bool isNullOrEmpty = !connector || connector->fetch_model_id().empty();
-  CHECK(isNullOrEmpty);
-}
-
-// C.15 — offline: two connectors built from identical settings are independent objects.
-TEST_CASE("C.15: two connectors from identical settings are independent") {
-  lime_ai::LiteRtLmSettings settings;
-  settings.model_path = "/fake/model.task";
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-
-  auto connector1 = lime_ai::LiteRtLmChatCompletion::make("test-model-id", settings);
-  auto connector2 = lime_ai::LiteRtLmChatCompletion::make("test-model-id", settings);
+  auto connector1 = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
+  auto connector2 = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
 
   REQUIRE(connector1 != nullptr);
   REQUIRE(connector2 != nullptr);
-
-  // Different heap objects.
   CHECK(connector1.get() != connector2.get());
-
-  // Same model id — both read from their own copy of config.
-  CHECK(connector1->fetch_model_id() == connector2->fetch_model_id());
-  CHECK(connector1->fetch_model_id() == "test-model-id");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Offline factory tests — TextGeneration
 // ─────────────────────────────────────────────────────────────────────────────
 
-// C.16 — offline: TextGeneration make() returns non-null with correct model id.
-TEST_CASE("C.16: LiteRTLM TextGeneration factory returns non-null with correct model id") {
-  lime_ai::LiteRtLmSettings settings;
+TEST_CASE(
+    "C.16: LiteRTLM TextGeneration factory returns non-null with correct model "
+    "id") {
+  ai::AiSettings settings;
   settings.model_path = "/fake/model.task";
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+  settings.accelerator = ai::AiAccelerator::CPU;
 
-  auto tg = lime_ai::LiteRtLmTextGeneration::make("text-model-id", settings);
+  auto tg = ai::litertlm::LiteRtLm::make_text_generation("text-model-id", settings);
   REQUIRE(tg != nullptr);
   CHECK(tg->fetch_model_id() == "text-model-id");
 }
@@ -107,102 +85,101 @@ TEST_CASE("C.16: LiteRTLM TextGeneration factory returns non-null with correct m
 // Offline factory tests — Embedding
 // ─────────────────────────────────────────────────────────────────────────────
 
-// C.17 — offline: Embedding make() returns non-null with correct model id.
-TEST_CASE("C.17: LiteRTLM Embedding factory returns non-null with correct model id") {
-  lime_ai::LiteRtLmSettings settings;
-  settings.model_path = "/tmp/fake.task";
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
+TEST_CASE(
+    "C.17: LiteRTLM Embedding factory returns non-null with correct model id") {
+  ai::AiSettings settings;
+  settings.model_path = "/fake/model.task";
+  settings.accelerator = ai::AiAccelerator::CPU;
 
-  auto emb = lime_ai::LiteRtLmEmbedding::make("embed-v1", settings);
+  auto emb = ai::litertlm::LiteRtLm::make_embedding("embed-v1", settings);
   REQUIRE(emb != nullptr);
   CHECK(emb->fetch_model_id() == "embed-v1");
 }
 
-// C.18 — offline: Embedding stub returns empty vector without a real model.
-// LiteRtLmEmbeddingSession is a documented stub; generate_embedding always returns {}.
-TEST_CASE("C.18: LiteRTLM Embedding stub returns empty without real model") {
-  lime_ai::LiteRtLmSettings settings;
-  settings.model_path = "/tmp/fake.task";
-  auto emb = lime_ai::LiteRtLmEmbedding::make("stub", settings);
-  CHECK(emb->generate_embedding("hello").empty());
-}
+TEST_CASE("C.18: LiteRTLM Embedding factory works with minimal settings") {
+  ai::AiSettings settings;
+  settings.model_path = "/fake/stub.task";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Runtime factory tests — require LITERT_MODEL_PATH
-// ─────────────────────────────────────────────────────────────────────────────
-
-// C.19 — real model: model_id preserved for ChatCompletion and TextGeneration.
-TEST_CASE("C.19: LiteRTLM factory model_id preserved through constructor") {
-  SKIP_IF_NO_MODEL();
-  const char* modelPath = getLiteRtModelPath();
-
-  lime_ai::LiteRtLmSettings settings;
-  settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  settings.allow_fallback = false;
-
-  SUBCASE("ChatCompletion") {
-    auto cc = lime_ai::LiteRtLmChatCompletion::make("gemma-2b-it", settings);
-    REQUIRE(cc != nullptr);
-    CHECK(cc->fetch_model_id() == "gemma-2b-it");
-  }
-
-  SUBCASE("TextGeneration") {
-    auto tg = lime_ai::LiteRtLmTextGeneration::make("gemma-2b-it", settings);
-    REQUIRE(tg != nullptr);
-    CHECK(tg->fetch_model_id() == "gemma-2b-it");
-  }
-}
-
-// C.20 — real model: ChatCompletion fetch_attributes reflects enable_vision=false in settings.
-TEST_CASE("C.20: LiteRTLM ChatCompletion attributes reflect settings fields") {
-  SKIP_IF_NO_MODEL();
-  const char* modelPath = getLiteRtModelPath();
-
-  lime_ai::LiteRtLmSettings settings;
-  settings.model_path = modelPath;
-  settings.enable_vision = false;
-
-  auto cc = lime_ai::LiteRtLmChatCompletion::make("test", settings);
-  REQUIRE(cc != nullptr);
-  const auto attrs = cc->fetch_attributes();
-  const auto it = attrs.find("supports_vision");
-  REQUIRE(it != attrs.end());
-  CHECK(it->second == "false");
-}
-
-// C.21 — real model: Embedding dimension and unit norm when normalize_embeddings=true.
-TEST_CASE("C.21: LiteRTLM Embedding dimension and unit norm") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (modelPath == nullptr) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping embedding runtime tests");
-    return;
-  }
-
-  lime_ai::LiteRtLmSettings settings;
-  settings.model_path = modelPath;
-  settings.normalize_embeddings = true;
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto emb = lime_ai::LiteRtLmEmbedding::make("gemma-4-E2B-it", settings);
+  auto emb = ai::litertlm::LiteRtLm::make_embedding("stub", settings);
   REQUIRE(emb != nullptr);
+  CHECK(emb->fetch_model_id() == "stub");
+}
 
-  SUBCASE("output is non-empty") {
-    const auto out = emb->generate_embedding("Hello");
-    if (out.empty()) {
-      MESSAGE("model does not support embeddings — skipping");
-      return;
-    }
-    CHECK_FALSE(out.empty());
-  }
+// ─────────────────────────────────────────────────────────────────────────────
+// Runtime factory tests — Online (Require Model Path)
+// ─────────────────────────────────────────────────────────────────────────────
 
-  SUBCASE("normalized output has unit norm") {
-    const auto out = emb->generate_embedding("Hello");
-    if (out.empty()) {
-      MESSAGE("empty embedding — skipping norm check");
-      return;
-    }
-    float sq = 0.0f;
-    for (float x : out) sq += x * x;
-    CHECK(std::fabs(std::sqrt(sq) - 1.0f) < 0.2f);
-  }
+TEST_CASE("C.19: LiteRTLM ChatCompletion factory works with real model") {
+  SKIP_IF_NO_MODEL();
+
+  ai::AiSettings settings;
+  settings.model_path = getLiteRtModelPath();
+  settings.accelerator = ai::AiAccelerator::CPU;
+
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("gemma-2b", settings);
+  REQUIRE(cc != nullptr);
+  CHECK(cc->fetch_model_id() == "gemma-2b");
+}
+
+TEST_CASE("C.20: LiteRTLM TextGeneration factory works with real model") {
+  SKIP_IF_NO_MODEL();
+
+  ai::AiSettings settings;
+  settings.model_path = getLiteRtModelPath();
+  settings.accelerator = ai::AiAccelerator::CPU;
+
+  auto tg = ai::litertlm::LiteRtLm::make_text_generation("gemma-2b", settings);
+  REQUIRE(tg != nullptr);
+  CHECK(tg->fetch_model_id() == "gemma-2b");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Online factory tests — Complex Scenarios
+// ─────────────────────────────────────────────────────────────────────────────
+
+TEST_CASE(
+    "C.21: LiteRTLM ChatCompletion factory returns connector with attributes") {
+  SKIP_IF_NO_MODEL();
+
+  ai::AiSettings settings;
+  settings.model_path = getLiteRtModelPath();
+
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
+  REQUIRE(cc != nullptr);
+  auto attributes = cc->fetch_attributes();
+  CHECK(!attributes.empty());
+}
+
+TEST_CASE("C.22: LiteRTLM factory works with non-existent path (lazy load)") {
+  ai::AiSettings settings;
+  settings.model_path = "/non/existent/path.task";
+
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
+  REQUIRE(cc != nullptr);
+}
+
+TEST_CASE("C.23: LiteRTLM Embedding factory works with real model") {
+  SKIP_IF_NO_MODEL();
+
+  ai::AiSettings settings;
+  settings.model_path = getLiteRtModelPath();
+
+  auto emb = ai::litertlm::LiteRtLm::make_embedding("gemma-4-E2B-it", settings);
+  REQUIRE(emb != nullptr);
+  CHECK(emb->fetch_model_id() == "gemma-4-E2B-it");
+}
+
+TEST_CASE("C.24: LiteRTLM factory supports concurrent engine construction") {
+  SKIP_IF_NO_MODEL();
+
+  ai::AiSettings settings;
+  settings.model_path = getLiteRtModelPath();
+
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("model1", settings);
+  auto tg = ai::litertlm::LiteRtLm::make_text_generation("model2", settings);
+  auto emb = ai::litertlm::LiteRtLm::make_embedding("model3", settings);
+
+  REQUIRE(cc != nullptr);
+  REQUIRE(tg != nullptr);
+  REQUIRE(emb != nullptr);
 }

@@ -1,9 +1,9 @@
-#include <cortexkernel/core/kernel/Kernel.h>
-#include <cortexkernel/memory/inmemory/Memory.h>
+#include <cortexkernel/core/Kernel.h>
+#include <cortexkernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 
-namespace kernel_ns = cortexkernel::core::kernel;
-namespace memory_ns = cortexkernel::memory::inmemory;
+namespace kernel_ns = cortexkernel::core;
+namespace memory_ns = cortexkernel::core::memory;
 
 TEST_CASE("Kernel and Memory coexist in the same scope") {
   const auto kernel = kernel_ns::Kernel::make();

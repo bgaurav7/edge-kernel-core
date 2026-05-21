@@ -2,18 +2,13 @@
 // Tests 6.5–6.6: require real model at LITERT_MODEL_PATH.
 // Skipped on CI where no model is present.
 
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/TokenUsage.h>
 #include <doctest/doctest.h>
-#include "testutil/ModelGuard.h"
-#include "testutil/ConnectorTestFixture.h"
-
-#include "LiteRtLmTextGeneration.h"
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/StreamingListener.h>
-#include <cortexkernel/core/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -23,11 +18,14 @@
 #include <optional>
 #include <string>
 
+#include "LiteRtLmTextGeneration.h"
+#include "testutil/ConnectorTestFixture.h"
+#include "testutil/ModelGuard.h"
+
 namespace {
 
-namespace ck_ai = cortexkernel::ai::litertlm;
-namespace ck_core = cortexkernel::core;
-namespace ck_lm = cortexkernel::litertlm;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
 
 // ── Streaming helpers (mirrors StreamingIntegrationTest.cpp pattern) ───────
 
@@ -42,15 +40,15 @@ struct StreamResult {
   bool done = false;
 };
 
-class LatchListener final : public ck_core::StreamingListener {
+class LatchListener final : public ai::StreamingCallback {
  public:
   explicit LatchListener(StreamResult& r) : r_(r) {}
 
-  void on_chunk(const ck_core::StreamChunk& chunk) override {
+  void on_chunk(const ai::StreamingChunk& chunk) override {
     r_.accumulated += chunk.text;
     r_.chunk_count.fetch_add(1);
   }
-  void on_complete(const std::optional<ck_core::TokenUsage>&) override {
+  void on_complete(const std::optional<ai::TokenUsage>&) override {
     r_.complete_count.fetch_add(1);
     std::lock_guard<std::mutex> lock(r_.mtx);
     r_.done = true;
@@ -70,18 +68,17 @@ class LatchListener final : public ck_core::StreamingListener {
 
 // ── Factory helper ─────────────────────────────────────────────────────────
 
-static std::shared_ptr<ck_lm::LiteRtLmTextGeneration> makeTextGen() {
-  ck_lm::LiteRtLmTextGeneration::Config cfg;
+static std::shared_ptr<litertlm::LiteRtLmTextGeneration> makeTextGen() {
+  litertlm::LiteRtLmTextGeneration::Config cfg;
   cfg.modelId = TestUtil::testModelId();
   cfg.engineConfig.modelPath = getLiteRtModelPath();
-  cfg.engineConfig.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
-  return std::make_shared<ck_lm::LiteRtLmTextGeneration>(cfg);
+  cfg.engineConfig.accelerator = ai::AiAccelerator::CPU;
+  return std::make_shared<litertlm::LiteRtLmTextGeneration>(cfg);
 }
 
 }  // namespace
 
 TEST_SUITE("LiteRtLmTextGeneration [integration]") {
-
   // ─────────────────────────────────────────────────────────────────────────
   // Test 6.5 — real model produces non-empty output for valid prompt
   // ─────────────────────────────────────────────────────────────────────────
@@ -89,9 +86,9 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
   TEST_CASE("6.5 real model produces non-empty output for valid prompt") {
     SKIP_IF_NO_MODEL();
     auto tg = makeTextGen();
-    auto result = tg->run_generation("Hello", ck_core::ExecutionSettings{});
+    auto result = tg->run_generation("Hello", ai::ExecutionSettings{});
     INFO("actual LLM output: '", result.text, "'");
-    CHECK(result.finish_reason == ck_core::FinishReason::STOP);
+    CHECK(result.finish_reason == ai::FinishReason::STOP);
     CHECK(!result.text.empty());
   }
 
@@ -99,11 +96,12 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
   // Test 6.6 — streaming output matches blocking output with greedy settings
   // ─────────────────────────────────────────────────────────────────────────
 
-  TEST_CASE("6.6 streaming output matches blocking output with greedy settings") {
+  TEST_CASE(
+      "6.6 streaming output matches blocking output with greedy settings") {
     SKIP_IF_NO_MODEL();
 
     // temperature=0 forces greedy/deterministic output so both calls agree.
-    ck_core::ExecutionSettings exec;
+    ai::ExecutionSettings exec;
     exec.max_tokens = 64;
     exec.temperature = 0.0f;
 
@@ -113,15 +111,17 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
     auto tg1 = makeTextGen();
     const auto blocking = tg1->run_generation(prompt, exec);
     REQUIRE(!blocking.text.empty());
-    CHECK(blocking.finish_reason == ck_core::FinishReason::STOP);
+    CHECK(blocking.finish_reason == ai::FinishReason::STOP);
 
     // Streaming result — second instance (fresh engine, same determinism).
     auto tg2 = makeTextGen();
     StreamResult r;
-    tg2->run_generation_streaming(prompt, exec, std::make_shared<LatchListener>(r));
+    tg2->run_generation_streaming(prompt, exec,
+                                  std::make_shared<LatchListener>(r));
 
     std::unique_lock<std::mutex> lock(r.mtx);
-    bool signalled = r.cv.wait_for(lock, std::chrono::seconds(120), [&r] { return r.done; });
+    bool signalled =
+        r.cv.wait_for(lock, std::chrono::seconds(120), [&r] { return r.done; });
     REQUIRE(signalled);
 
     REQUIRE(r.complete_count.load() == 1);

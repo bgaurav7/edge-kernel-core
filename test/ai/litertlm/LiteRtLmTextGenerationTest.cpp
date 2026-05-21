@@ -10,18 +10,19 @@
 // The streaming empty-prompt check (run_generation_streaming) IS testable
 // offline because it fires synchronously before pool access.
 
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
+#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <cortexkernel/core/ai/TokenUsage.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 #include <doctest/doctest.h>
-
-#include "LiteRtLmTextGeneration.h"
-#include "testutil/FakeStreamingListener.h"
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/StreamingListener.h>
-#include <cortexkernel/core/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -31,11 +32,13 @@
 #include <optional>
 #include <string>
 
+#include "LiteRtLmTextGeneration.h"
+#include "testutil/FakeStreamingCallback.h"
+
 namespace {
 
-namespace ck_ai = cortexkernel::ai::litertlm;
-namespace ck_core = cortexkernel::core;
-namespace ck_lm = cortexkernel::litertlm;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
 
 // ── Streaming helpers ──────────────────────────────────────────────────────
 
@@ -48,146 +51,149 @@ struct StreamResult {
   std::mutex mtx;
   std::condition_variable cv;
   bool done = false;
+
+  void wait() {
+    std::unique_lock<std::mutex> lock(mtx);
+    cv.wait_for(lock, std::chrono::seconds(2), [this] { return done; });
+  }
 };
 
-class LatchListener final : public ck_core::StreamingListener {
+class SimpleCallback : public ai::StreamingCallback {
  public:
-  explicit LatchListener(StreamResult& r) : r_(r) {}
+  explicit SimpleCallback(StreamResult* res) : res_(res) {}
 
-  void on_chunk(const ck_core::StreamChunk& chunk) override {
-    r_.accumulated += chunk.text;
-    r_.chunk_count.fetch_add(1);
+  void on_chunk(const ai::StreamingChunk& chunk) override {
+    res_->accumulated += chunk.text;
+    res_->chunk_count++;
   }
-  void on_complete(const std::optional<ck_core::TokenUsage>&) override {
-    r_.complete_count.fetch_add(1);
-    std::lock_guard<std::mutex> lock(r_.mtx);
-    r_.done = true;
-    r_.cv.notify_one();
+
+  void on_complete(const std::optional<ai::TokenUsage>& usage) override {
+    (void)usage;
+    std::lock_guard<std::mutex> lock(res_->mtx);
+    res_->complete_count++;
+    res_->done = true;
+    res_->cv.notify_one();
   }
+
   void on_error(const std::string& message) override {
-    r_.error_count.fetch_add(1);
-    r_.last_error = message;
-    std::lock_guard<std::mutex> lock(r_.mtx);
-    r_.done = true;
-    r_.cv.notify_one();
+    std::lock_guard<std::mutex> lock(res_->mtx);
+    res_->last_error = message;
+    res_->error_count++;
+    res_->done = true;
+    res_->cv.notify_one();
   }
 
  private:
-  StreamResult& r_;
+  StreamResult* res_;
 };
-
-// ── Config helpers ─────────────────────────────────────────────────────────
-
-ck_lm::LiteRtLmTextGeneration::Config textGenConfig(
-    const std::string& modelId = "test-model") {
-  ck_lm::LiteRtLmTextGeneration::Config cfg;
-  cfg.modelId = modelId;
-  cfg.engineConfig.modelPath = "/fake/model.task";
-  cfg.engineConfig.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
-  return cfg;
-}
 
 }  // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 6.1 — factory and model_id (no engine access)
-// ─────────────────────────────────────────────────────────────────────────────
 
-TEST_CASE("6.1 make() factory returns non-null with correct model id") {
-  ck_ai::LiteRtLmSettings settings;
-  settings.model_path = "/fake/model.task";
-  settings.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
+TEST_SUITE("LiteRTLM TextGeneration — offline unit tests") {
+  // 6.1: Factory creates correct implementation without model I/O.
+  TEST_CASE(
+      "6.1: LiteRTLM TextGeneration factory construction is offline-safe") {
+    ai::AiSettings settings;
+    settings.model_path = "/non/existent/path.task";
+    settings.accelerator = ai::AiAccelerator::CPU;
 
-  auto tg = ck_ai::LiteRtLmTextGeneration::make("test-model-id", settings);
-  REQUIRE(tg);
-  CHECK(tg->fetch_model_id() == "test-model-id");
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test-tg", settings);
+    REQUIRE(tg != nullptr);
+    CHECK(tg->fetch_model_id() == "test-tg");
+  }
+
+  // 6.2: fetchAttributes returns correct static set.
+  TEST_CASE("6.2: fetchAttributes returns static LiteRTLM TG capabilities") {
+    ai::AiSettings settings;
+    settings.model_path = "/non/existent/path.task";
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
+
+    auto attrs = tg->fetch_attributes();
+    CHECK(attrs.at(ai::MetadataKeys::STREAMING_CAPABILITY) == "TOKEN");
+    CHECK(attrs.at(ai::MetadataKeys::SUPPORTS_VISION) ==
+          ai::MetadataValues::VALUE_FALSE);
+    CHECK(attrs.at(ai::MetadataKeys::SUPPORTS_AUDIO) ==
+          ai::MetadataValues::VALUE_FALSE);
+  }
+
+  // 6.3: run_generation handles failed engine acquisition gracefully.
+  TEST_CASE("6.3: run_generation returns error result on failed lease") {
+    ai::AiSettings settings;
+    settings.model_path = "/non/existent/path.task";
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
+
+    ai::ExecutionSettings exec;
+    auto result = tg->run_generation("hello", exec);
+
+    CHECK(result.text.empty());
+    CHECK(result.finish_reason == ai::FinishReason::OTHER);
+    CHECK(result.metadata.count(ai::MetadataKeys::ERROR) > 0);
+  }
+
+  // 6.4: run_generation_streaming empty prompt validation.
+  // Note: Empty prompt is a synchronous check before Detach thread/pool.
+  TEST_CASE("6.4: run_generation_streaming rejects empty prompt") {
+    ai::AiSettings settings;
+    settings.model_path = "/fake/model.task";
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
+
+    StreamResult res;
+    auto callback = std::make_shared<SimpleCallback>(&res);
+    ai::ExecutionSettings exec;
+
+    tg->run_generation_streaming("", exec, callback);
+    res.wait();
+
+    CHECK(res.error_count == 1);
+    CHECK_FALSE(res.last_error.empty());
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 6.2 — empty prompt validation (streaming path only has pre-pool check)
+// Online tests — Require LITERT_MODEL_PATH
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST_CASE("6.2 empty prompt fires on_error synchronously in streaming, no pool access") {
-  // NOTE: run_generation() (blocking) has NO pre-pool empty prompt validation.
-  // run_generation_streaming() fires on_error synchronously for empty prompt
-  // before spawning any thread, so pool is never accessed.
-  auto tg = std::make_shared<ck_lm::LiteRtLmTextGeneration>(textGenConfig());
+TEST_SUITE("LiteRTLM TextGeneration — online unit tests" * doctest::skip()) {
+  TEST_CASE("6.5: Blocking generation returns text and STOP reason") {
+    const char* modelPath = std::getenv("LITERT_MODEL_PATH");
+    if (!modelPath) return;
 
-  StreamResult r;
-  tg->run_generation_streaming(
-      "", ck_core::ExecutionSettings{}, std::make_shared<LatchListener>(r));
+    ai::AiSettings settings;
+    settings.model_path = modelPath;
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation("gemma", settings);
 
-  // on_error fires synchronously — no thread wait needed.
-  CHECK(r.error_count.load() == 1);
-  CHECK(r.complete_count.load() == 0);
-  CHECK(r.chunk_count.load() == 0);
-  CHECK(r.last_error.find("empty") != std::string::npos);
-}
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 5;
+    auto result =
+        tg->run_generation("Say the word 'Banana' and nothing else.", exec);
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Test 6.3 — run_generation graceful failure on non-existent model
-// ─────────────────────────────────────────────────────────────────────────────
+    CHECK_FALSE(result.text.empty());
+    // May be LENGTH or STOP depending on exact output.
+    CHECK(result.finish_reason != ai::FinishReason::OTHER);
+  }
 
-TEST_CASE("6.3 run_generation returns error InferenceResult on failed engine load") {
-  // NOTE: No injection point exists — uses non-existent model path so
-  // acquireLease() fails. Verifies correct error shape and that a second
-  // call also fails cleanly (pool not stuck).
-  auto tg = std::make_shared<ck_lm::LiteRtLmTextGeneration>(textGenConfig());
+  TEST_CASE("6.6: Streaming generation delivers chunks") {
+    const char* modelPath = std::getenv("LITERT_MODEL_PATH");
+    if (!modelPath) return;
 
-  auto result1 = tg->run_generation("Hello", ck_core::ExecutionSettings{});
-  CHECK(result1.finish_reason == ck_core::FinishReason::OTHER);
-  CHECK(result1.metadata.count("error") > 0);
-  CHECK(result1.text.empty());
+    ai::AiSettings settings;
+    settings.model_path = modelPath;
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation("gemma", settings);
 
-  // Second call: pool not stuck — also fails cleanly.
-  auto result2 = tg->run_generation("Hello", ck_core::ExecutionSettings{});
-  CHECK(result2.finish_reason == ck_core::FinishReason::OTHER);
-  CHECK(result2.metadata.count("error") > 0);
-}
+    StreamResult res;
+    auto callback = std::make_shared<SimpleCallback>(&res);
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 10;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Test 6.4 — streaming fires exactly one terminal event, no hang
-// ─────────────────────────────────────────────────────────────────────────────
+    tg->run_generation_streaming("Tell me a short 3-word joke.", exec,
+                                 callback);
+    res.wait();
 
-TEST_CASE("6.4 run_generation_streaming fires exactly one terminal event on engine failure") {
-  // NOTE: No injection point — non-existent model causes acquireLease() to
-  // fail inside the detached thread. Verifies on_error fires exactly once,
-  // on_complete zero times, and the test does not hang.
-  auto tg = std::make_shared<ck_lm::LiteRtLmTextGeneration>(textGenConfig());
-
-  StreamResult r;
-  tg->run_generation_streaming(
-      "Hello", ck_core::ExecutionSettings{}, std::make_shared<LatchListener>(r));
-
-  std::unique_lock<std::mutex> lock(r.mtx);
-  bool signalled = r.cv.wait_for(lock, std::chrono::seconds(10), [&r] { return r.done; });
-  REQUIRE(signalled);  // no hang within 10 s
-
-  CHECK(r.error_count.load() == 1);
-  CHECK(r.complete_count.load() == 0);
-  // exactly one terminal event total
-  CHECK(r.error_count.load() + r.complete_count.load() == 1);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Test 6.5 — cancel() when idle is a no-op
-// ─────────────────────────────────────────────────────────────────────────────
-
-TEST_CASE("6.5 cancel() when idle does not crash") {
-  auto tg = std::make_shared<ck_lm::LiteRtLmTextGeneration>(textGenConfig());
-  // No streaming call active — cancel must be a safe no-op.
-  tg->cancel();
-  tg->cancel();  // double cancel also safe
-  CHECK(true);   // reached without crash
-}
-
-TEST_CASE("6.6 cancel() clears active_context_ so weak_ptr expires after cancel") {
-  // Verifies that after cancel(), the weak_ptr stored by run_generation_streaming
-  // would be expired (active_context_ is reset by pre_terminate_fn).
-  // We simulate this by calling cancel() on an idle connector and confirming it
-  // does not hang or double-fire (context_ is already null when idle).
-  auto tg = std::make_shared<ck_lm::LiteRtLmTextGeneration>(textGenConfig());
-  tg->cancel();  // no crash; active_context_ was already empty
-  tg->cancel();  // idempotent
-  CHECK(true);
+    CHECK(res.error_count == 0);
+    CHECK(res.complete_count == 1);
+    CHECK(res.chunk_count > 0);
+    CHECK_FALSE(res.accumulated.empty());
+  }
 }

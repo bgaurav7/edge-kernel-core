@@ -4,12 +4,11 @@
 
 #include "LiteRtLmGpuHealthState.h"
 
-namespace ck = cortexkernel::litertlm;
+namespace litertlm = ::cortexkernel::litertlm;
 
 TEST_SUITE("LiteRtLmGpuHealthState") {
-
   TEST_CASE("isGpuPoisoned includes androidGpuPoisoned") {
-    ck::GpuHealthState health;
+    litertlm::GpuHealthState health;
     health.resetForTest();
     CHECK_FALSE(health.isGpuPoisoned());
     health.androidGpuPoisoned.store(true, std::memory_order_release);
@@ -17,9 +16,10 @@ TEST_SUITE("LiteRtLmGpuHealthState") {
   }
 
   TEST_CASE("recordInferenceGpuFailure poisons on sampler tensor errors") {
-    ck::GpuHealthState health;
+    litertlm::GpuHealthState health;
     health.resetForTest();
-    health.recordInferenceGpuFailure("ERROR: [runtime/components/top_p_cpu_sampler.cc:128]");
+    health.recordInferenceGpuFailure(
+        "ERROR: [runtime/components/top_p_cpu_sampler.cc:128]");
 #if defined(__ANDROID__)
     CHECK(health.androidGpuPoisoned.load(std::memory_order_acquire));
 #else
@@ -28,19 +28,18 @@ TEST_SUITE("LiteRtLmGpuHealthState") {
   }
 
   TEST_CASE("recordInferenceGpuFailure ignores unrelated errors") {
-    ck::GpuHealthState health;
+    litertlm::GpuHealthState health;
     health.resetForTest();
     health.recordInferenceGpuFailure("model file not found");
     CHECK_FALSE(health.androidGpuPoisoned.load(std::memory_order_acquire));
   }
 
   TEST_CASE("resetForTest clears androidGpuPoisoned") {
-    ck::GpuHealthState health;
+    litertlm::GpuHealthState health;
     health.androidGpuPoisoned.store(true, std::memory_order_release);
     health.resetForTest();
     CHECK_FALSE(health.isGpuPoisoned());
   }
-
 }
 
 #endif  // CK_WITH_LITERTLM

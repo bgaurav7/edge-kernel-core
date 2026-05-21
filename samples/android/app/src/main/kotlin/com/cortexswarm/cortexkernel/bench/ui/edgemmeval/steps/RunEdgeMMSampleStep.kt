@@ -1,16 +1,17 @@
 package com.cortexswarm.cortexkernel.bench.ui.edgemmeval.steps
 
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.bench.media.MediaContentParts
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.core.ToolDefinition
-import com.cortexswarm.cortexkernel.core.ToolParameter
-import com.cortexswarm.cortexkernel.core.ToolParameterType
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.ToolDefinition
+import com.cortexswarm.cortexkernel.core.ai.ToolParameter
+import com.cortexswarm.cortexkernel.core.ai.ToolParameterType
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -141,7 +142,7 @@ class RunEdgeMMSampleStep : FlowStep {
         exec: ExecutionSettings,
     ): InferOut {
         val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return InferOut("")
-        val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
         val history  = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         val result   = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
         return result?.let {
@@ -171,7 +172,7 @@ class RunEdgeMMSampleStep : FlowStep {
         }
 
         val fullPrompt = if (systemHint.isNotBlank()) "$systemHint\n\n$prompt" else prompt
-        val userPart   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = fullPrompt }
+        val userPart   = ContentPart(ContentPartType.TEXT).also { it.text = fullPrompt }
         val history    = listOf(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         val result     = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
         return result?.let {
@@ -201,7 +202,7 @@ class RunEdgeMMSampleStep : FlowStep {
         for (turn in turns.sortedBy { it.turn }) {
             when (turn.role) {
                 "system" -> {
-                    val part = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
+                    val part = ContentPart(ContentPartType.TEXT).also { it.text = turn.content ?: "" }
                     history.add(ChatMessage(ChatRole.SYSTEM, listOf(part), emptyList(), emptyMap()))
                 }
                 "user" -> {
@@ -221,11 +222,11 @@ class RunEdgeMMSampleStep : FlowStep {
                     } else {
                         turn.content ?: ""
                     }
-                    val part = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = response }
+                    val part = ContentPart(ContentPartType.TEXT).also { it.text = response }
                     history.add(ChatMessage(ChatRole.ASSISTANT, listOf(part), emptyList(), emptyMap()))
                 }
                 "tool" -> {
-                    val part = ContentPart(ContentPartType.TEXT, emptyMap()).also {
+                    val part = ContentPart(ContentPartType.TEXT).also {
                         it.text = "[Tool result]: ${turn.content ?: ""}"
                     }
                     history.add(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap()))
@@ -243,13 +244,13 @@ class RunEdgeMMSampleStep : FlowStep {
 
     private fun buildTurnParts(turn: EdgeMMTurn): List<ContentPart> {
         val parts = mutableListOf<ContentPart>()
-        parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" })
+        parts.add(ContentPart(ContentPartType.TEXT).also { it.text = turn.content ?: "" })
         val media = turn.media?.takeIf { it.isNotBlank() } ?: return parts
         return try {
             val bytes = AppContextHolder.app.assets.open("datasets/edgemmeval/$media").use { it.readBytes() }
             when (turn.media_type) {
-                "image" -> parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
-                "audio" -> parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+                "image" -> parts.add(MediaContentParts.fromImageBytes(bytes))
+                "audio" -> parts.add(MediaContentParts.fromAudioBytes(bytes))
             }
             parts
         } catch (e: Exception) {
@@ -271,8 +272,8 @@ class RunEdgeMMSampleStep : FlowStep {
         if (info.attributes["visionAvailable"] != "true") return InferOut("__SKIP_vision_not_available")
 
         val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
-        val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text        = prompt }
-        val imagePart = ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes  = bytes.toList() }
+        val textPart  = ContentPart(ContentPartType.TEXT).also { it.text        = prompt }
+        val imagePart = MediaContentParts.fromImageBytes(bytes)
         val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap()))
         val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
@@ -295,8 +296,8 @@ class RunEdgeMMSampleStep : FlowStep {
         if (info.attributes["audioAvailable"] != "true") return InferOut("__SKIP_audio_not_available")
         val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
         val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
-        val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
-        val audioPart = ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() }
+        val textPart  = ContentPart(ContentPartType.TEXT).also { it.text       = prompt }
+        val audioPart = MediaContentParts.fromAudioBytes(bytes)
         val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, audioPart), emptyList(), emptyMap()))
         val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
             ?: return InferOut("__TIMEOUT__")
@@ -323,12 +324,12 @@ class RunEdgeMMSampleStep : FlowStep {
                         "assistant" -> ChatRole.ASSISTANT
                         else        -> ChatRole.USER
                     }
-                    val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = content }
+                    val p = ContentPart(ContentPartType.TEXT).also { it.text = content }
                     ChatMessage(role, listOf(p), emptyList(), emptyMap())
                 }
         } else {
             val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return InferOut("")
-            val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+            val p = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
             listOf(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
         }
 
@@ -360,13 +361,10 @@ class RunEdgeMMSampleStep : FlowStep {
             val props    = fn.parameters?.properties ?: emptyMap()
             val required = fn.parameters?.required?.toSet() ?: emptySet()
             val params   = props.map { (pname, prop) ->
-                ToolParameter(
-                    pname,
-                    prop.description ?: "",
-                    ToolParameterType.STRING,
-                    pname in required,
-                    prop.enumValues ?: emptyList(),
-                )
+                ToolParameter(pname, ToolParameterType.STRING, prop.description ?: "").also {
+                    it.required = pname in required
+                    it.enumValues = prop.enumValues ?: emptyList()
+                }
             }
             ToolDefinition(fn.name ?: "", fn.description ?: "", params)
         }

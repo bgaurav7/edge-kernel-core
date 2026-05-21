@@ -1,10 +1,11 @@
 #include "LiteRtLmHistoryTracker.h"
-#include "LiteRtLmUtils.h"
 
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
 
 #include <functional>
+
+#include "LiteRtLmUtils.h"
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatMapping.h"
@@ -12,30 +13,20 @@
 
 namespace cortexkernel::litertlm {
 
-std::size_t LiteRtLmHistoryTracker::fingerprint(
-    const cortexkernel::core::ChatMessage& msg) {
+namespace ai = ::cortexkernel::core::ai;
+
+std::size_t LiteRtLmHistoryTracker::fingerprint(const ai::ChatMessage& msg) {
   std::size_t h = std::hash<int>{}(static_cast<int>(msg.role));
   for (const auto& part : msg.parts) {
     mixHash(h, std::hash<int>{}(static_cast<int>(part.type)));
     // Treat absent text the same as empty string: mobile SDKs may not preserve
     // the distinction, and both mean "no text content" semantically.
     mixHash(h, std::hash<std::string>{}(part.text.value_or(std::string{})));
-    if (part.image_url) {
-      mixHash(h, std::hash<std::string>{}(*part.image_url));
+    if (part.data) {
+      mixHash(h, std::hash<std::string>{}(*part.data));
     }
-    if (part.image_bytes) {
-      std::size_t bh = part.image_bytes->size();
-      for (int8_t b : *part.image_bytes) {
-        mixHash(bh, static_cast<std::size_t>(static_cast<uint8_t>(b)));
-      }
-      mixHash(h, bh);
-    }
-    if (part.binary_bytes) {
-      std::size_t bh = part.binary_bytes->size();
-      for (int8_t b : *part.binary_bytes) {
-        mixHash(bh, static_cast<std::size_t>(static_cast<uint8_t>(b)));
-      }
-      mixHash(h, bh);
+    if (part.mime_type) {
+      mixHash(h, std::hash<std::string>{}(*part.mime_type));
     }
   }
   if (msg.name) {
@@ -51,7 +42,7 @@ std::size_t LiteRtLmHistoryTracker::fingerprint(
 }
 
 PrefixDiffResult LiteRtLmHistoryTracker::diff(
-    const std::vector<cortexkernel::core::ChatMessage>& incoming) const {
+    const std::vector<ai::ChatMessage>& incoming) const {
   if (fingerprints_.empty()) {
     return {PrefixDiffKind::FIRST_CALL, {}};
   }
@@ -74,7 +65,7 @@ PrefixDiffResult LiteRtLmHistoryTracker::diff(
 }
 
 void LiteRtLmHistoryTracker::update(
-    const std::vector<cortexkernel::core::ChatMessage>& history) {
+    const std::vector<ai::ChatMessage>& history) {
   fingerprints_.clear();
   fingerprints_.reserve(history.size());
   for (const auto& msg : history) {
@@ -108,7 +99,7 @@ void LiteRtLmHistoryTracker::syncFromLiteRtHistory(
 }
 
 PrefixDiffResult LiteRtLmHistoryTracker::diffWithLiteRtConversion(
-    const std::vector<cortexkernel::core::ChatMessage>& incoming) const {
+    const std::vector<ai::ChatMessage>& incoming) const {
   // No cached state at all → FIRST_CALL.
   if (litert_history_size_ == 0 && fingerprints_.empty()) {
     return {PrefixDiffKind::FIRST_CALL, {}};
@@ -128,8 +119,9 @@ PrefixDiffResult LiteRtLmHistoryTracker::diffWithLiteRtConversion(
     }
   }
 
-  // Prefix matches — the new messages are everything beyond the cached boundary.
-  std::vector<cortexkernel::core::ChatMessage> newMsgs(
+  // Prefix matches — the new messages are everything beyond the cached
+  // boundary.
+  std::vector<ai::ChatMessage> newMsgs(
       incoming.begin() + static_cast<std::ptrdiff_t>(litert_history_size_),
       incoming.end());
   return {PrefixDiffKind::EXTENSION, std::move(newMsgs)};

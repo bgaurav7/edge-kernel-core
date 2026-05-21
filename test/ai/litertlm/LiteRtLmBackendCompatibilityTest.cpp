@@ -2,73 +2,74 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "testutil/ModelGuard.h"
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+
+#include <string>
 
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineConfig.h"
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-
-#include <string>
+#include "testutil/ModelGuard.h"
 
 namespace {
 
-namespace ck = cortexkernel::litertlm;
-namespace ck_core = cortexkernel::core;
-using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+using Accel = ai::AiAccelerator;
 
-static ck_core::ChatMessage makeTextMsg(const std::string& text) {
-  ck_core::ChatMessage msg;
-  msg.role = ck_core::ChatRole::USER;
-  ck_core::ContentPart part;
-  part.type = ck_core::ContentPartType::TEXT;
+static ai::ChatMessage makeTextMsg(const std::string& text) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
   part.text = text;
   msg.parts = {part};
   return msg;
 }
 
-static ck_core::ChatMessage makeImageMsg(const std::string& text,
-                                          const std::string& imagePath) {
-  ck_core::ChatMessage msg;
-  msg.role = ck_core::ChatRole::USER;
-  ck_core::ContentPart textPart;
-  textPart.type = ck_core::ContentPartType::TEXT;
+static ai::ChatMessage makeImageMsg(const std::string& text,
+                                    const std::string& imagePath) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart textPart;
+  textPart.type = ai::ContentPartType::TEXT;
   textPart.text = text;
-  ck_core::ContentPart imgPart;
-  imgPart.type = ck_core::ContentPartType::IMAGE;
-  imgPart.image_url = imagePath;
+  ai::ContentPart imgPart;
+  imgPart.type = ai::ContentPartType::IMAGE;
+  imgPart.data = imagePath;
+  imgPart.mime_type = "image/jpeg";
   msg.parts = {textPart, imgPart};
   return msg;
 }
 
-static ck_core::ChatMessage makeAudioMsg(const std::string& text,
-                                          const std::string& audioPath) {
-  ck_core::ChatMessage msg;
-  msg.role = ck_core::ChatRole::USER;
-  ck_core::ContentPart textPart;
-  textPart.type = ck_core::ContentPartType::TEXT;
+static ai::ChatMessage makeAudioMsg(const std::string& text,
+                                    const std::string& audioPath) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart textPart;
+  textPart.type = ai::ContentPartType::TEXT;
   textPart.text = text;
-  ck_core::ContentPart audioPart;
-  audioPart.type = ck_core::ContentPartType::AUDIO;
-  audioPart.image_url = audioPath;
+  ai::ContentPart audioPart;
+  audioPart.type = ai::ContentPartType::AUDIO;
+  audioPart.data = audioPath;
+  audioPart.mime_type = "audio/wav";
   msg.parts = {textPart, audioPart};
   return msg;
 }
 
-// Returns true if GPU engine can be initialised; logs reason and returns false otherwise.
+// Returns true if GPU engine can be initialised; logs reason and returns false
+// otherwise.
 static bool gpuEngineAvailable(const std::string& modelPath) {
-  ck::EngineConfig cfg;
+  litertlm::EngineConfig cfg;
   cfg.modelPath = modelPath;
   cfg.accelerator = Accel::GPU;
   cfg.allowFallback = false;
-  ck::LiteRtLmEngine engine(cfg);
+  litertlm::LiteRtLmEngine engine(cfg);
   auto lease = engine.acquireLease();
   if (!lease.ok()) {
     MESSAGE("GPU engine unavailable: " << lease.status().message());
@@ -77,45 +78,40 @@ static bool gpuEngineAvailable(const std::string& modelPath) {
   return true;
 }
 
-static ck::LiteRtLmChatCompletion::Config makeConfig(
-    const std::string& modelPath,
-    Accel accel,
-    bool vision = false,
-    bool audio  = false,
-    Accel vAccel = Accel::GPU,
-    bool mtp    = false) {
-  ck::EngineConfig eng;
-  eng.modelPath           = modelPath;
-  eng.accelerator         = accel;
-  eng.allowFallback       = false;
-  eng.enableVision        = vision;
-  eng.enableAudio         = audio;
-  eng.visionAccelerator   = vAccel;
-  eng.audioAccelerator    = Accel::CPU;
+static litertlm::LiteRtLmChatCompletion::Config makeConfig(
+    const std::string& modelPath, Accel accel, bool vision = false,
+    bool audio = false, Accel vAccel = Accel::GPU, bool mtp = false) {
+  litertlm::EngineConfig eng;
+  eng.modelPath = modelPath;
+  eng.accelerator = accel;
+  eng.allowFallback = false;
+  eng.enableVision = vision;
+  eng.enableAudio = audio;
+  eng.visionAccelerator = vAccel;
+  eng.audioAccelerator = Accel::CPU;
   eng.probeMultimodalOnInit = false;
   eng.enableSpeculativeDecoding = mtp;
-  ck::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId     = modelPath;
+  litertlm::LiteRtLmChatCompletion::Config cfg;
+  cfg.modelId = modelPath;
   cfg.engineConfig = eng;
   return cfg;
 }
 
-static ck_core::ExecutionSettings shortExecSettings() {
-  ck_core::ExecutionSettings s;
+static ai::ExecutionSettings shortExecSettings() {
+  ai::ExecutionSettings s;
   return s;
 }
 
 }  // namespace
 
 TEST_SUITE("LiteRtLmBackendCompatibility") {
-
   TEST_CASE("text CPU: engine init and inference") {
     SKIP_IF_NO_MODEL();
     const std::string model = getLiteRtModelPath();
 
-    ck::LiteRtLmChatCompletion cc(makeConfig(model, Accel::CPU));
-    const auto result = cc.run_completion({makeTextMsg("Say one word.")},
-                                          shortExecSettings());
+    litertlm::LiteRtLmChatCompletion cc(makeConfig(model, Accel::CPU));
+    const auto result =
+        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text CPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -126,9 +122,9 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
 
     if (!gpuEngineAvailable(model)) return;
 
-    ck::LiteRtLmChatCompletion cc(makeConfig(model, Accel::GPU));
-    const auto result = cc.run_completion({makeTextMsg("Say one word.")},
-                                          shortExecSettings());
+    litertlm::LiteRtLmChatCompletion cc(makeConfig(model, Accel::GPU));
+    const auto result =
+        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -137,16 +133,16 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     SKIP_IF_NO_MODEL();
     const std::string model = getLiteRtModelPath();
 
-    const auto caps = ck::detectModelCapabilities(model);
+    const auto caps = litertlm::detectModelCapabilities(model);
     if (!caps.hasMtpDrafter) {
       MESSAGE("Model has no kTfLiteMtpDrafter — skipping MTP test");
       return;
     }
 
-    ck::LiteRtLmChatCompletion cc(
+    litertlm::LiteRtLmChatCompletion cc(
         makeConfig(model, Accel::CPU, false, false, Accel::GPU, /*mtp=*/true));
-    const auto result = cc.run_completion({makeTextMsg("Say one word.")},
-                                          shortExecSettings());
+    const auto result =
+        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text CPU+MTP output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -155,17 +151,17 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     SKIP_IF_NO_MODEL();
     const std::string model = getLiteRtModelPath();
 
-    const auto caps = ck::detectModelCapabilities(model);
+    const auto caps = litertlm::detectModelCapabilities(model);
     if (!caps.hasMtpDrafter) {
       MESSAGE("Model has no kTfLiteMtpDrafter — skipping MTP test");
       return;
     }
     if (!gpuEngineAvailable(model)) return;
 
-    ck::LiteRtLmChatCompletion cc(
+    litertlm::LiteRtLmChatCompletion cc(
         makeConfig(model, Accel::GPU, false, false, Accel::GPU, /*mtp=*/true));
-    const auto result = cc.run_completion({makeTextMsg("Say one word.")},
-                                          shortExecSettings());
+    const auto result =
+        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text GPU+MTP output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -176,14 +172,14 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     const std::string model = getLiteRtModelPath();
     const std::string imagePath = getLiteRtImagePath();
 
-    const auto caps = ck::detectModelCapabilities(model);
+    const auto caps = litertlm::detectModelCapabilities(model);
     if (!caps.hasVision) {
       MESSAGE("Model has no vision section — skipping vision test");
       return;
     }
     if (!gpuEngineAvailable(model)) return;
 
-    ck::LiteRtLmChatCompletion cc(
+    litertlm::LiteRtLmChatCompletion cc(
         makeConfig(model, Accel::GPU, /*vision=*/true, false, Accel::GPU));
     const auto result = cc.run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
@@ -197,7 +193,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     const std::string model = getLiteRtModelPath();
     const std::string imagePath = getLiteRtImagePath();
 
-    const auto caps = ck::detectModelCapabilities(model);
+    const auto caps = litertlm::detectModelCapabilities(model);
     if (!caps.hasVision) {
       MESSAGE("Model has no vision section — skipping vision test");
       return;
@@ -206,7 +202,7 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
       MESSAGE("GPU dylib absent — falling through to CPU vision");
     }
 
-    ck::LiteRtLmChatCompletion cc(
+    litertlm::LiteRtLmChatCompletion cc(
         makeConfig(model, Accel::CPU, /*vision=*/true, false, Accel::GPU));
     const auto result = cc.run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
@@ -220,13 +216,13 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     const std::string model = getLiteRtModelPath();
     const std::string imagePath = getLiteRtImagePath();
 
-    const auto caps = ck::detectModelCapabilities(model);
+    const auto caps = litertlm::detectModelCapabilities(model);
     if (!caps.hasVision) {
       MESSAGE("Model has no vision section — skipping vision test");
       return;
     }
 
-    ck::LiteRtLmChatCompletion cc(
+    litertlm::LiteRtLmChatCompletion cc(
         makeConfig(model, Accel::CPU, /*vision=*/true, false, Accel::CPU));
     const auto result = cc.run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
@@ -240,13 +236,13 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     const std::string model = getLiteRtModelPath();
     const std::string audioPath = getLiteRtAudioPath();
 
-    const auto caps = ck::detectModelCapabilities(model);
+    const auto caps = litertlm::detectModelCapabilities(model);
     if (!caps.hasAudio) {
       MESSAGE("Model has no audio section — skipping audio test");
       return;
     }
 
-    ck::LiteRtLmChatCompletion cc(
+    litertlm::LiteRtLmChatCompletion cc(
         makeConfig(model, Accel::CPU, false, /*audio=*/true));
     const auto result = cc.run_completion(
         {makeAudioMsg("Transcribe briefly.", audioPath)}, shortExecSettings());
@@ -258,11 +254,11 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     SKIP_IF_NO_MODEL();
     const std::string model = getLiteRtModelPath();
 
-    const auto caps1 = ck::detectModelCapabilities(model);
-    const auto caps2 = ck::detectModelCapabilities(model);
+    const auto caps1 = litertlm::detectModelCapabilities(model);
+    const auto caps2 = litertlm::detectModelCapabilities(model);
 
-    CHECK(caps1.hasVision  == caps2.hasVision);
-    CHECK(caps1.hasAudio   == caps2.hasAudio);
+    CHECK(caps1.hasVision == caps2.hasVision);
+    CHECK(caps1.hasAudio == caps2.hasAudio);
     CHECK(caps1.hasMtpDrafter == caps2.hasMtpDrafter);
     CHECK(caps1.hasNpuSections == caps2.hasNpuSections);
     CHECK(caps1.contextWindowTokens == caps2.contextWindowTokens);

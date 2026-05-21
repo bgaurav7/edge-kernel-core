@@ -15,25 +15,26 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.core.InferenceResult
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
-import com.cortexswarm.cortexkernel.core.ToolCall
-import com.cortexswarm.cortexkernel.core.ToolDefinition
-import com.cortexswarm.cortexkernel.core.ToolParameter
-import com.cortexswarm.cortexkernel.core.ToolParameterType
-import com.cortexswarm.cortexkernel.core.ToolResult
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.bench.media.MediaContentParts
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.InferenceResult
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
+import com.cortexswarm.cortexkernel.core.ai.ToolCall
+import com.cortexswarm.cortexkernel.core.ai.ToolDefinition
+import com.cortexswarm.cortexkernel.core.ai.ToolParameter
+import com.cortexswarm.cortexkernel.core.ai.ToolParameterType
+import com.cortexswarm.cortexkernel.core.ai.ToolResult
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,10 +68,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         "get_weather",
         "Get current weather conditions for a city or location.",
         listOf(
-            ToolParameter("location", "City or place name, e.g. London",
-                ToolParameterType.STRING, true, emptyList()),
-            ToolParameter("unit", "Temperature unit: celsius or fahrenheit",
-                ToolParameterType.STRING, false, listOf("celsius", "fahrenheit"))
+            ToolParameter("location", ToolParameterType.STRING, "City or place name, e.g. London")
+                .also { it.required = true },
+            ToolParameter("unit", ToolParameterType.STRING, "Temperature unit: celsius or fahrenheit")
+                .also {
+                    it.required = false
+                    it.enumValues = listOf("celsius", "fahrenheit")
+                }
         )
     )
 
@@ -144,7 +148,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         val parts = mutableListOf<ContentPart>()
         if (text.isNotEmpty()) {
-            val textPart = ContentPart(ContentPartType.TEXT, emptyMap())
+            val textPart = ContentPart(ContentPartType.TEXT)
             textPart.text = text
             parts.add(textPart)
         }
@@ -153,9 +157,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val bytes = getApplication<Application>().contentResolver
                     .openInputStream(imageUri)?.use { it.readBytes() }
                 if (bytes != null) {
-                    val imgPart = ContentPart(ContentPartType.IMAGE, emptyMap())
-                    imgPart.imageBytes = bytes.toList()
-                    parts.add(imgPart)
+                    parts.add(MediaContentParts.fromImageBytes(bytes))
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to read image for chat", e)
@@ -185,7 +187,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val hasImage = userMsg.parts.any { it.type == ContentPartType.IMAGE }
         val historyMsg = if (hasImage) {
             val textPart = userMsg.parts.firstOrNull { it.type == ContentPartType.TEXT }
-                ?: ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = "[Image]" }
+                ?: ContentPart(ContentPartType.TEXT).also { it.text = "[Image]" }
             ChatMessage(ChatRole.USER, listOf(textPart), emptyList(), emptyMap())
         } else userMsg
 
@@ -247,12 +249,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             iterMetrics,
                         )
                         if (result.metadata["truncated"] == "true") {
-                            val dropped = result.metadata["droppedTurns"] ?: "?"
-                            _truncationNotice.postValue("Context trimmed: $dropped older turn(s) removed to fit model window.")
+                            _truncationNotice.postValue(
+                                "Context trimmed to fit the model window (older turns removed).",
+                            )
                         }
                         done = true
                     } else {
-                        val emptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
+                        val emptyPart = ContentPart(ContentPartType.TEXT)
                         chatHistory.add(
                             ChatMessage(ChatRole.ASSISTANT, listOf(emptyPart), emptyList(), result.metadata)
                         )
@@ -267,7 +270,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             displayLines.add(ChatLine("tool_result", resultJson))
                             postLines()
 
-                            val part = ContentPart(ContentPartType.TEXT, emptyMap())
+                            val part = ContentPart(ContentPartType.TEXT)
                             chatHistory.add(
                                 ChatMessage(ChatRole.TOOL, listOf(part),
                                     listOf(ToolResult(call.id, call.name, resultJson, false)), emptyMap())
@@ -324,8 +327,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         var tokenCount = 0
         var computedMetrics = ""
 
-        connector.runCompletionStreaming(history, exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {
+        connector.runCompletionStreaming(history, exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {
                 chunk.toolCallChunk?.let { tcc ->
                     val accum = toolCallMap.getOrPut(tcc.index) {
                         ToolCallAccum(tcc.id ?: "", tcc.name ?: "", StringBuilder())
@@ -392,7 +395,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 jsonArr.put(tcObj)
             }
             val metadata = lastMetadata.toMutableMap()
-            metadata["_tool_calls_json"] = jsonArr.toString()
+            metadata["__tool_calls"] = jsonArr.toString()
             return Pair(InferenceResult(textBuilder.toString(), FinishReason.TOOL_CALL, toolCalls, metadata), computedMetrics)
         }
 
@@ -418,13 +421,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun connectorForPath(modelPath: String): LiteRtLmChatCompletion {
         val cached = connectorRef.get()
         if (cached != null && modelPathRef.get() == modelPath) return cached
-        val settings = LiteRtLmSettings(modelPath)
-        settings.accelerator = LiteRtLmAccelerator.AUTO
+        val settings = AiSettings(modelPath)
+        settings.accelerator = AiAccelerator.AUTO
         settings.enableVision = true
-        settings.visionAccelerator = LiteRtLmAccelerator.GPU
+        settings.visionAccelerator = AiAccelerator.GPU
         settings.allowFallback = true
         settings.waitTimeoutSeconds = 120
-        settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+        settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
         val created = LiteRtLmChatCompletion(modelPath, settings)
         modelPathRef.set(modelPath)
         connectorRef.set(created)
@@ -492,7 +495,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 private fun makeTextMsg(role: ChatRole, text: String): ChatMessage {
-    val part = ContentPart(ContentPartType.TEXT, emptyMap())
+    val part = ContentPart(ContentPartType.TEXT)
     part.text = text
     return ChatMessage(role, listOf(part), emptyList(), emptyMap())
 }

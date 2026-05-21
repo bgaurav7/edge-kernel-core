@@ -7,24 +7,16 @@
 //     → LiteRtLmChatSession::cancel_active_stream()
 //     → LiteRtLmStreamingContext::cancel()  (emits CANCELLED chunk + on_error)
 
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/InferenceResult.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
 #include <doctest/doctest.h>
-#include "testutil/FakeStreamingListener.h"
-#include "testutil/ModelGuard.h"
-#include "testutil/ConnectorTestFixture.h"
-
-#include "LiteRtLmChatCompletion.h"
-#include "LiteRtLmTextGeneration.h"
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/InferenceResult.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/StreamingListener.h>
 
 #include <atomic>
 #include <chrono>
@@ -35,17 +27,22 @@
 #include <thread>
 #include <vector>
 
-namespace lime_ai = cortexkernel::ai::litertlm;
-namespace lime_core = cortexkernel::core;
-namespace ck_lm = cortexkernel::litertlm;
+#include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmTextGeneration.h"
+#include "testutil/ConnectorTestFixture.h"
+#include "testutil/FakeStreamingCallback.h"
+#include "testutil/ModelGuard.h"
 
 namespace {
 
-lime_core::ChatMessage makeUserMsg(const std::string& text) {
-  lime_core::ChatMessage msg;
-  msg.role = lime_core::ChatRole::USER;
-  lime_core::ContentPart part;
-  part.type = lime_core::ContentPartType::TEXT;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+
+ai::ChatMessage makeUserMsg(const std::string& text) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
   part.text = text;
   msg.parts = {part};
   return msg;
@@ -59,20 +56,20 @@ struct CancelResult {
   std::atomic<int> complete_count{0};
   std::atomic<int> error_count{0};
   std::string last_error;
-  std::optional<lime_core::FinishReason> last_finish_reason;
+  std::optional<ai::FinishReason> last_finish_reason;
   std::mutex mtx;
   std::condition_variable cv;
   bool done = false;
 };
 
-class CancelLatchListener : public lime_core::StreamingListener {
+class CancelLatchListener : public ai::StreamingCallback {
  public:
   explicit CancelLatchListener(CancelResult& r,
-                                lime_core::AiConnector* connector = nullptr,
-                                int cancel_after_chunks = -1)
+                               ai::AiConnector* connector = nullptr,
+                               int cancel_after_chunks = -1)
       : r_(r), connector_(connector), cancel_after_(cancel_after_chunks) {}
 
-  void on_chunk(const lime_core::StreamChunk& chunk) override {
+  void on_chunk(const ai::StreamingChunk& chunk) override {
     int n = r_.chunk_count.fetch_add(1) + 1;
     if (!chunk.text.empty()) r_.accumulated += chunk.text;
     if (chunk.finish_reason.has_value()) {
@@ -83,7 +80,7 @@ class CancelLatchListener : public lime_core::StreamingListener {
     }
   }
 
-  void on_complete(const std::optional<lime_core::TokenUsage>&) override {
+  void on_complete(const std::optional<ai::TokenUsage>&) override {
     r_.complete_count.fetch_add(1);
     signal();
   }
@@ -102,7 +99,7 @@ class CancelLatchListener : public lime_core::StreamingListener {
   }
 
   CancelResult& r_;
-  lime_core::AiConnector* connector_;
+  ai::AiConnector* connector_;
   int cancel_after_;
 };
 
@@ -120,7 +117,6 @@ bool waitForDone(CancelResult& r) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_SUITE("CancelIntegration — chat completion") {
-
   TEST_CASE("cancel() on idle connector — no crash, next call succeeds") {
     SKIP_IF_NO_MODEL();
 
@@ -129,23 +125,24 @@ TEST_SUITE("CancelIntegration — chat completion") {
     connector->cancel();  // double cancel safe
 
     // Verify connector is still usable.
-    auto result = connector->run_completion(
-        {makeUserMsg("Say hi.")},
-        lime_core::ExecutionSettings{});
-    CHECK(result.finish_reason != lime_core::FinishReason::OTHER);
+    auto result = connector->run_completion({makeUserMsg("Say hi.")},
+                                            ai::ExecutionSettings{});
+    CHECK(result.finish_reason != ai::FinishReason::OTHER);
   }
 
-  TEST_CASE("cancel() mid-stream — CANCELLED chunk emitted, on_error fires, session reusable") {
+  TEST_CASE(
+      "cancel() mid-stream — CANCELLED chunk emitted, on_error fires, session "
+      "reusable") {
     SKIP_IF_NO_MODEL();
 
     auto connector = TestUtil::makeChatConnector();
     CancelResult r;
 
     // Cancel after the first real token arrives.
-    auto listener = std::make_shared<CancelLatchListener>(r, connector.get(), /*cancel_after_chunks=*/1);
+    auto listener = std::make_shared<CancelLatchListener>(
+        r, connector.get(), /*cancel_after_chunks=*/1);
     connector->run_completion_streaming(
-        {makeUserMsg("Count from 1 to 100 slowly.")},
-        lime_core::ExecutionSettings{},
+        {makeUserMsg("Count from 1 to 100 slowly.")}, ai::ExecutionSettings{},
         listener);
 
     REQUIRE(waitForDone(r));
@@ -155,16 +152,14 @@ TEST_SUITE("CancelIntegration — chat completion") {
     CHECK(r.complete_count.load() == 0);
     // CANCELLED finish_reason chunk must have been emitted.
     REQUIRE(r.last_finish_reason.has_value());
-    CHECK(r.last_finish_reason.value() == lime_core::FinishReason::CANCELLED);
+    CHECK(r.last_finish_reason.value() == ai::FinishReason::CANCELLED);
 
     // Session must be immediately reusable — new request must not get
     // "streaming already in progress".
     CancelResult r2;
     auto listener2 = std::make_shared<CancelLatchListener>(r2);
-    connector->run_completion_streaming(
-        {makeUserMsg("Say hi.")},
-        lime_core::ExecutionSettings{},
-        listener2);
+    connector->run_completion_streaming({makeUserMsg("Say hi.")},
+                                        ai::ExecutionSettings{}, listener2);
     REQUIRE(waitForDone(r2));
     CHECK(r2.complete_count.load() == 1);
     CHECK(r2.error_count.load() == 0);
@@ -179,8 +174,7 @@ TEST_SUITE("CancelIntegration — chat completion") {
     // Cancel immediately after streaming starts, before any chunk fires.
     auto listener = std::make_shared<CancelLatchListener>(r);
     connector->run_completion_streaming(
-        {makeUserMsg("Write a 10000 word essay.")},
-        lime_core::ExecutionSettings{},
+        {makeUserMsg("Write a 10000 word essay.")}, ai::ExecutionSettings{},
         listener);
     // Cancel from this thread concurrently with the streaming thread.
     connector->cancel();
@@ -190,10 +184,9 @@ TEST_SUITE("CancelIntegration — chat completion") {
     CHECK(r.error_count.load() + r.complete_count.load() == 1);
 
     // Session must be reusable regardless of who won.
-    auto result = connector->run_completion(
-        {makeUserMsg("Say hi.")},
-        lime_core::ExecutionSettings{});
-    CHECK(result.finish_reason != lime_core::FinishReason::OTHER);
+    auto result = connector->run_completion({makeUserMsg("Say hi.")},
+                                            ai::ExecutionSettings{});
+    CHECK(result.finish_reason != ai::FinishReason::OTHER);
   }
 
   TEST_CASE("blocking run_completion after streaming cancel succeeds") {
@@ -203,18 +196,16 @@ TEST_SUITE("CancelIntegration — chat completion") {
     CancelResult r;
 
     // Start streaming and cancel after 2 chunks.
-    auto listener = std::make_shared<CancelLatchListener>(r, connector.get(), 2);
-    connector->run_completion_streaming(
-        {makeUserMsg("Count to 100.")},
-        lime_core::ExecutionSettings{},
-        listener);
+    auto listener =
+        std::make_shared<CancelLatchListener>(r, connector.get(), 2);
+    connector->run_completion_streaming({makeUserMsg("Count to 100.")},
+                                        ai::ExecutionSettings{}, listener);
     REQUIRE(waitForDone(r));
     CHECK(r.error_count.load() == 1);
 
     // Blocking call must succeed after cancel.
-    auto result = connector->run_completion(
-        {makeUserMsg("One word: hello.")},
-        lime_core::ExecutionSettings{});
+    auto result = connector->run_completion({makeUserMsg("One word: hello.")},
+                                            ai::ExecutionSettings{});
     CHECK(!result.text.empty());
   }
 }
@@ -224,7 +215,6 @@ TEST_SUITE("CancelIntegration — chat completion") {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_SUITE("CancelIntegration — text generation") {
-
   TEST_CASE("LiteRtLmTextGeneration cancel() on idle — no crash") {
     SKIP_IF_NO_MODEL();
     auto connector = TestUtil::makeTextConnector();
@@ -233,28 +223,30 @@ TEST_SUITE("CancelIntegration — text generation") {
     CHECK(true);
   }
 
-  TEST_CASE("LiteRtLmTextGeneration cancel() mid-stream — on_error fires, CANCELLED chunk emitted") {
+  TEST_CASE(
+      "LiteRtLmTextGeneration cancel() mid-stream — on_error fires, CANCELLED "
+      "chunk emitted") {
     SKIP_IF_NO_MODEL();
 
     auto connector = TestUtil::makeTextConnector();
     CancelResult r;
 
-    auto listener = std::make_shared<CancelLatchListener>(r, connector.get(), 1);
-    connector->run_generation_streaming(
-        "Count from 1 to 1000.",
-        lime_core::ExecutionSettings{},
-        listener);
+    auto listener =
+        std::make_shared<CancelLatchListener>(r, connector.get(), 1);
+    connector->run_generation_streaming("Count from 1 to 1000.",
+                                        ai::ExecutionSettings{}, listener);
 
     REQUIRE(waitForDone(r));
     CHECK(r.error_count.load() == 1);
     REQUIRE(r.last_finish_reason.has_value());
-    CHECK(r.last_finish_reason.value() == lime_core::FinishReason::CANCELLED);
+    CHECK(r.last_finish_reason.value() == ai::FinishReason::CANCELLED);
 
-    // Text generation creates a new Conversation per call — next call must work.
+    // Text generation creates a new Conversation per call — next call must
+    // work.
     CancelResult r2;
     auto listener2 = std::make_shared<CancelLatchListener>(r2);
-    connector->run_generation_streaming(
-        "Say hi.", lime_core::ExecutionSettings{}, listener2);
+    connector->run_generation_streaming("Say hi.", ai::ExecutionSettings{},
+                                        listener2);
     REQUIRE(waitForDone(r2));
     CHECK(r2.complete_count.load() == 1);
     CHECK(r2.error_count.load() == 0);

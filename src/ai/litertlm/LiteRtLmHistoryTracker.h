@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cortexkernel/core/ChatMessage.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
 
 #include <cstddef>
 #include <vector>
@@ -11,13 +11,14 @@
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 enum class PrefixDiffKind { FIRST_CALL, EXTENSION, RECREATION };
 
 struct PrefixDiffResult {
   PrefixDiffKind kind;
   // For EXTENSION, contains the new messages beyond the cached prefix.
   // Empty for FIRST_CALL and RECREATION.
-  std::vector<cortexkernel::core::ChatMessage> newMessages;
+  std::vector<ai::ChatMessage> newMessages;
 };
 
 // Tracks fingerprints of the conversation history loaded in a Conversation's
@@ -32,13 +33,11 @@ class LiteRtLmHistoryTracker {
   //   EXTENSION   — incoming has exactly one new message beyond the cached
   //                 prefix and that prefix matches fingerprint-by-fingerprint.
   //   RECREATION  — prefix diverges or incoming is shorter / same length.
-  PrefixDiffResult diff(
-      const std::vector<cortexkernel::core::ChatMessage>& incoming) const;
+  PrefixDiffResult diff(const std::vector<ai::ChatMessage>& incoming) const;
 
   // Store fingerprints for history. Call after a successful SendMessage so the
   // next diff() knows what is in the KV-cache.
-  void update(
-      const std::vector<cortexkernel::core::ChatMessage>& history);
+  void update(const std::vector<ai::ChatMessage>& history);
 
   void reset();
 
@@ -57,12 +56,11 @@ class LiteRtLmHistoryTracker {
   // stored fingerprints by converting ChatMessages via ToLiteRtLmMessage.
   // For EXTENSION, newMessages contains incoming[litert_history_size_..].
   PrefixDiffResult diffWithLiteRtConversion(
-      const std::vector<cortexkernel::core::ChatMessage>& incoming) const;
+      const std::vector<ai::ChatMessage>& incoming) const;
 #endif
 
  private:
-  static std::size_t fingerprint(
-      const cortexkernel::core::ChatMessage& msg);
+  static std::size_t fingerprint(const ai::ChatMessage& msg);
 
 #ifdef CK_WITH_LITERTLM
   static std::size_t fingerprintLiteRtMessage(const ::litert::lm::Message& msg);

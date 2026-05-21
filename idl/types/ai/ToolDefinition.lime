@@ -1,13 +1,30 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.ai
 
-// Tool (function) available to the model; passed via ExecutionSettings.tools.
-struct ToolDefinition {
-    // Unique function name within one inference call (prefer snake_case)
+// Supported data types for tool parameters.
+enum ToolParameterType {
+    STRING,
+    INTEGER,
+    FLOAT,
+    BOOLEAN,
+    OBJECT,
+    ARRAY
+}
+
+// Metadata for a single tool parameter.
+struct ToolParameter {
     name: String
-    // When and how to use this tool — critical for model selection
+    type: ToolParameterType
+    description: String
+    required: Boolean = true
+    // Possible values for enum-like parameters.
+    enum_values: List<String> = []
+}
+
+// Definition of a function that the model can invoke.
+struct ToolDefinition {
+    name: String
     description: String
     parameters: List<ToolParameter>
-    returnDescription: String?
 }

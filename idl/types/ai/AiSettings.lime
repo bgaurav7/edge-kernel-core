@@ -1,8 +1,17 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.ai.litertlm
+package cortexkernel.core.ai
 
-enum LiteRtLmHistoryOverflowPolicy {
+// Hardware accelerator targets for on-device inference.
+enum AiAccelerator {
+    CPU,
+    GPU,
+    NPU,
+    AUTO
+}
+
+// Strategy for handling history when KV cache budget is exceeded.
+enum AiHistoryOverflowPolicy {
     // Return structured error when KV cache budget is exceeded; caller manages history.
     STOP,
     // Drop oldest non-system turns until history fits budget; metadata["truncated"]="true" set.
@@ -11,24 +20,10 @@ enum LiteRtLmHistoryOverflowPolicy {
     ROLLING_WINDOW
 }
 
-enum LiteRtLmAccelerator {
-    CPU,
-    GPU,
-    NPU,
-    AUTO
-}
-
-enum LiteRtLmToolResultFormat {
-    AUTO,
-    GEMMA,
-    GEMMA3,
-    QWEN
-}
-
 // Identifies the model family for behavior-specific defaults (sampler params,
 // thinking mode, constrained-decoding format). AUTO triggers runtime detection
 // from the model filename. Set explicitly to skip detection or to override it.
-enum LiteRtLmModelFamily {
+enum AiModelFamily {
     // Detect from model filename. Recommended for most callers.
     AUTO,
     // Gemma 2 (GenericDataProcessor)
@@ -65,29 +60,27 @@ enum LiteRtLmModelFamily {
     GENERIC
 }
 
-struct LiteRtLmSettings {
+// Global configuration for AI connector instances.
+struct AiSettings {
     modelPath: String
-    accelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.AUTO
+    accelerator: AiAccelerator = AiAccelerator.AUTO
     // Note: numThreads is not forwarded to EngineSettings for chat/text-generation
     // connectors (LiteRtLmChatCompletion, LiteRtLmTextGeneration). The field is
     // reserved for future use; the runtime uses its own default thread count.
     numThreads: Int = 4
     enableVision: Boolean = false
     enableAudio: Boolean = false
-    visionAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.GPU
+    visionAccelerator: AiAccelerator = AiAccelerator.GPU
     // Audio executor always runs on CPU in LiteRT-LM — there is no GPU audio path.
     // Setting this to GPU has no effect and may trigger incorrect engine initialisation
     // on Android devices without proper OpenCL support. Do not change this default.
-    audioAccelerator: LiteRtLmAccelerator = LiteRtLmAccelerator.CPU
+    audioAccelerator: AiAccelerator = AiAccelerator.CPU
     allowFallback: Boolean = true
     waitTimeoutSeconds: Int = 30
     // Note: maxBatchSize is not forwarded to EngineSettings for chat/text-generation
     // connectors. The field is reserved for future use; LiteRT-LM uses batch size 1.
     maxBatchSize: Int = 1
     normalizeEmbeddings: Boolean = true
-    // Note: toolResultFormat is not forwarded to EngineSettings; tool result
-    // serialisation format is determined automatically from the loaded model.
-    toolResultFormat: LiteRtLmToolResultFormat?
     // Controls whether Tier 2 (CPU modalities) and Tier 3 (text-only) are
     // attempted when the requested vision/audio backend fails.
     allowModalityFallback: Boolean = true
@@ -100,7 +93,7 @@ struct LiteRtLmSettings {
     // KV cache overflow policy — applied before every runCompletion call.
     // Prevents SIGSEGV from exceeding the compiled KV cache window.
     // Default STOP: return structured error; caller manages history length.
-    historyOverflowPolicy: LiteRtLmHistoryOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+    historyOverflowPolicy: AiHistoryOverflowPolicy = AiHistoryOverflowPolicy.STOP
     // Maximum safe prefill tokens. 0 = auto (compiledKvWindow - decodeReserve = 432).
     // Override when using a re-exported model with a larger cache_length.
     maxHistoryTokens: Int = 0
@@ -113,5 +106,5 @@ struct LiteRtLmSettings {
     // model filename. Set explicitly when the filename is non-standard or when you
     // need guaranteed behaviour (e.g. QWEN3 to ensure thinking-mode channels are
     // configured correctly regardless of filename).
-    modelFamily: LiteRtLmModelFamily = LiteRtLmModelFamily.AUTO
+    modelFamily: AiModelFamily = AiModelFamily.AUTO
 }

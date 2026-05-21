@@ -7,10 +7,16 @@ let package = Package(
     products: [
         .library(name: "CortexKernelAiLiteRtLmKit", targets: ["CortexKernelAiLiteRtLmKit"]),
     ],
+    dependencies: [
+        .package(path: "../CortexKernelCore"),
+    ],
     targets: [
         .target(
             name: "CortexKernelAiLiteRtLmKit",
-            dependencies: ["CortexKernelAiLiteRtLmXC"],
+            dependencies: [
+                "CortexKernelAiLiteRtLmXC",
+                .product(name: "CortexKernelCoreKit", package: "CortexKernelCore"),
+            ],
             path: "Sources/CortexKernelAiLiteRtLmKit"
         ),
         .binaryTarget(

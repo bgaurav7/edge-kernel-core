@@ -53,7 +53,7 @@ struct AnswerMcqStep: FlowStep {
             // history is built inside the task so it's not in the calling region (Swift 6 SE-0414).
             let resultText: String? = await withTaskGroup(of: String?.self) { group in
                 group.addTask {
-                    let part = ContentPart(type: .text, text: prompt, metadata: [:])
+                    let part = ContentPart(type: .text, text: prompt)
                     let hist: [ChatMessage] = [
                         ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
                     ]

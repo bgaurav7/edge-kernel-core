@@ -2,51 +2,47 @@
 // No engine, no pool, no model required.
 // RUN UNDER: make test (UBSan, CK_WITH_LITERTLM=ON)
 
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/ToolChoice.h>
+#include <cortexkernel/core/ai/ToolDefinition.h>
+#include <cortexkernel/core/ai/ToolParameterType.h>
+#include <cortexkernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
-
-#include "LiteRtLmChatMapping.h"
-
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/ToolChoice.h>
-#include <cortexkernel/core/ToolChoiceMode.h>
-#include <cortexkernel/core/ToolDefinition.h>
-#include <cortexkernel/core/ToolParameter.h>
-#include <cortexkernel/core/ToolParameterType.h>
-#include <cortexkernel/core/ToolResult.h>
 
 #include <nlohmann/json.hpp>
 
-namespace ck_core = cortexkernel::core;
-namespace ck_lm = cortexkernel::litertlm;
+#include "LiteRtLmChatMapping.h"
+
+namespace litertlm = ::cortexkernel::litertlm;
 
 namespace {
 
-ck_core::ChatMessage makeTextMsg(ck_core::ChatRole role, const std::string& text) {
-  ck_core::ChatMessage msg;
+namespace ai = ::cortexkernel::core::ai;
+
+ai::ChatMessage makeTextMsg(ai::ChatRole role, const std::string& text) {
+  ai::ChatMessage msg;
   msg.role = role;
-  ck_core::ContentPart part;
-  part.type = ck_core::ContentPartType::TEXT;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
   part.text = text;
   msg.parts = {part};
   return msg;
 }
 
-ck_core::ToolDefinition makeToolDef(const std::string& name,
-                                    const std::string& desc,
-                                    const std::string& param_name,
-                                    ck_core::ToolParameterType param_type) {
-  ck_core::ToolParameter p;
+ai::ToolDefinition makeToolDef(const std::string& name, const std::string& desc,
+                               const std::string& param_name,
+                               ai::ToolParameterType param_type) {
+  ai::ToolParameter p;
   p.name = param_name;
   p.description = param_name + " value";
   p.type = param_type;
   p.required = true;
 
-  ck_core::ToolDefinition td;
+  ai::ToolDefinition td;
   td.name = name;
   td.description = desc;
   td.parameters = {p};
@@ -56,22 +52,25 @@ ck_core::ToolDefinition makeToolDef(const std::string& name,
 }  // namespace
 
 TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
-
   // ── Test 7.1 ─────────────────────────────────────────────────────────────
   // Deeper than existing single-field test: verifies nested JSON response
   // structure (nested object + array) survives the mapping round-trip.
 
-  TEST_CASE("7.1 TOOL role with nested JSON result preserves full response structure") {
-    ck_core::ChatMessage msg;
-    msg.role = ck_core::ChatRole::TOOL;
+  TEST_CASE(
+      "7.1 TOOL role with nested JSON result preserves full response "
+      "structure") {
+    ai::ChatMessage msg;
+    msg.role = ai::ChatRole::TOOL;
 
-    ck_core::ToolResult tr;
+    ai::ToolResult tr;
     tr.name = "get_forecast";
-    // Complex nested JSON: nested object + array — not covered by existing tests
-    tr.result = R"({"data": {"temp": 72, "forecast": ["sunny", "cloudy"]}, "status": "ok"})";
+    // Complex nested JSON: nested object + array — not covered by existing
+    // tests
+    tr.result =
+        R"({"data": {"temp": 72, "forecast": ["sunny", "cloudy"]}, "status": "ok"})";
     msg.tool_results = {tr};
 
-    auto json = ck_lm::ToLiteRtLmMessage(msg);
+    auto json = litertlm::ToLiteRtLmMessage(msg);
 
     CHECK(json["role"] == "tool");
     REQUIRE(json["content"].is_array());
@@ -95,18 +94,21 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
   // Deeper than existing one-tool test: verifies suppression holds with TWO
   // tools in the list — count must not affect the NONE suppression logic.
 
-  TEST_CASE("7.2 ToolChoice NONE suppresses two tools — jp.tools empty regardless of count") {
-    ck_core::ExecutionSettings settings;
-    settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::NONE);
+  TEST_CASE(
+      "7.2 ToolChoice NONE suppresses two tools — jp.tools empty regardless of "
+      "count") {
+    ai::ExecutionSettings settings;
+    settings.tool_choice = ai::ToolChoice(ai::ToolChoiceMode::NONE);
     settings.tools = {
         makeToolDef("get_weather", "Returns weather.", "location",
-                    ck_core::ToolParameterType::STRING),
+                    ai::ToolParameterType::STRING),
         makeToolDef("get_time", "Returns current time.", "timezone",
-                    ck_core::ToolParameterType::STRING),
+                    ai::ToolParameterType::STRING),
     };
 
-    std::vector<ck_core::ChatMessage> history = {makeTextMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
+    std::vector<ai::ChatMessage> history = {
+        makeTextMsg(ai::ChatRole::USER, "hi")};
+    auto preface = litertlm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
 
     // Both tools must be suppressed (NONE → empty tools array)
@@ -120,18 +122,20 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
   // Genuinely new: two tools with AUTO — verifies BOTH schemas are present,
   // each with the correct property, after the mapping round-trip.
 
-  TEST_CASE("7.3 ToolChoice AUTO with two tools — both schemas preserved by name") {
-    ck_core::ExecutionSettings settings;
-    settings.tool_choice = ck_core::ToolChoice(ck_core::ToolChoiceMode::AUTO);
+  TEST_CASE(
+      "7.3 ToolChoice AUTO with two tools — both schemas preserved by name") {
+    ai::ExecutionSettings settings;
+    settings.tool_choice = ai::ToolChoice(ai::ToolChoiceMode::AUTO);
     settings.tools = {
         makeToolDef("get_weather", "Returns weather.", "location",
-                    ck_core::ToolParameterType::STRING),
+                    ai::ToolParameterType::STRING),
         makeToolDef("get_time", "Returns current time.", "timezone",
-                    ck_core::ToolParameterType::STRING),
+                    ai::ToolParameterType::STRING),
     };
 
-    std::vector<ck_core::ChatMessage> history = {makeTextMsg(ck_core::ChatRole::USER, "hi")};
-    auto preface = ck_lm::BuildLiteRtLmPreface(history, settings, 0);
+    std::vector<ai::ChatMessage> history = {
+        makeTextMsg(ai::ChatRole::USER, "hi")};
+    auto preface = litertlm::BuildLiteRtLmPreface(history, settings, 0);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
 
     // AUTO mode sets tool_choice key
@@ -145,14 +149,84 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
     // Tool 1 — get_weather — has "location" property in schema
     CHECK(jp.tools[0]["type"] == "function");
     CHECK(jp.tools[0]["function"]["name"] == "get_weather");
-    REQUIRE(jp.tools[0]["function"]["parameters"]["properties"].contains("location"));
-    CHECK(jp.tools[0]["function"]["parameters"]["properties"]["location"]["type"] == "string");
+    REQUIRE(jp.tools[0]["function"]["parameters"]["properties"].contains(
+        "location"));
+    CHECK(jp.tools[0]["function"]["parameters"]["properties"]["location"]
+                  ["type"] == "string");
 
     // Tool 2 — get_time — has "timezone" property in schema
     CHECK(jp.tools[1]["type"] == "function");
     CHECK(jp.tools[1]["function"]["name"] == "get_time");
-    REQUIRE(jp.tools[1]["function"]["parameters"]["properties"].contains("timezone"));
-    CHECK(jp.tools[1]["function"]["parameters"]["properties"]["timezone"]["type"] == "string");
+    REQUIRE(jp.tools[1]["function"]["parameters"]["properties"].contains(
+        "timezone"));
+    CHECK(jp.tools[1]["function"]["parameters"]["properties"]["timezone"]
+                  ["type"] == "string");
+  }
+
+  // ── Test 7.5 ─────────────────────────────────────────────────────────────
+  // Non-string ToolParameterType values map to JSON Schema types (not all
+  // coerced to "string").
+
+  TEST_CASE("7.5 BuildLiteRtLmPreface — non-string parameter types in schema") {
+    ai::ToolParameter countParam;
+    countParam.name = "count";
+    countParam.description = "Item count";
+    countParam.type = ai::ToolParameterType::INTEGER;
+    countParam.required = true;
+
+    ai::ToolParameter ratioParam;
+    ratioParam.name = "ratio";
+    ratioParam.description = "Weight ratio";
+    ratioParam.type = ai::ToolParameterType::FLOAT;
+    ratioParam.required = false;
+
+    ai::ToolParameter flagParam;
+    flagParam.name = "dry_run";
+    flagParam.description = "Skip side effects";
+    flagParam.type = ai::ToolParameterType::BOOLEAN;
+    flagParam.required = false;
+
+    ai::ToolParameter metaParam;
+    metaParam.name = "meta";
+    metaParam.description = "Extra fields";
+    metaParam.type = ai::ToolParameterType::OBJECT;
+    metaParam.required = false;
+
+    ai::ToolParameter tagsParam;
+    tagsParam.name = "tags";
+    tagsParam.description = "Labels";
+    tagsParam.type = ai::ToolParameterType::ARRAY;
+    tagsParam.enum_values = {"a", "b"};
+    tagsParam.required = false;
+
+    ai::ToolDefinition tool;
+    tool.name = "configure";
+    tool.description = "Configure runtime.";
+    tool.parameters = {countParam, ratioParam, flagParam, metaParam, tagsParam};
+
+    ai::ExecutionSettings settings;
+    settings.tools = {tool};
+
+    std::vector<ai::ChatMessage> history = {
+        makeTextMsg(ai::ChatRole::USER, "hi")};
+    auto preface = litertlm::BuildLiteRtLmPreface(history, settings, 0);
+    const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
+
+    REQUIRE(jp.tools.size() == 1);
+    const auto& props = jp.tools[0]["function"]["parameters"]["properties"];
+    CHECK(props["count"]["type"] == "integer");
+    CHECK(props["ratio"]["type"] == "number");
+    CHECK(props["dry_run"]["type"] == "boolean");
+    CHECK(props["meta"]["type"] == "object");
+    CHECK(props["tags"]["type"] == "array");
+    REQUIRE(props["tags"]["enum"].is_array());
+    CHECK(props["tags"]["enum"].size() == 2);
+    CHECK(props["tags"]["enum"][0] == "a");
+
+    const auto& required = jp.tools[0]["function"]["parameters"]["required"];
+    REQUIRE(required.is_array());
+    REQUIRE(required.size() == 1);
+    CHECK(required[0] == "count");
   }
 
   // ── Test 7.4 ─────────────────────────────────────────────────────────────
@@ -161,8 +235,9 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
   // a separate code branch not exercised by the existing object-form test.
 
   TEST_CASE("7.4 Gemma quote tokens stripped from string-form arguments") {
-    // arguments value is a JSON *string* (not an object) containing <|"|> tokens.
-    // ExtractToolCalls calls StripSpecialTokens on the string then parses it.
+    // arguments value is a JSON *string* (not an object) containing <|"|>
+    // tokens. ExtractToolCalls calls StripSpecialTokens on the string then
+    // parses it.
     ::litert::lm::Message response = nlohmann::ordered_json{
         {"role", "model"},
         {"content", ""},
@@ -171,11 +246,12 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
              {"type", "function"},
              {"function",
               {{"name", "get_weather"},
-               // String-form arguments with <|"|> tokens wrapping the city value
+               // String-form arguments with <|"|> tokens wrapping the city
+               // value
                {"arguments",
                 R"({"city": "<|"|>London<|"|>", "units": "<|"|>celsius<|"|>"})"}}}}})}};
 
-    auto result = ck_lm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResult(response);
 
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];

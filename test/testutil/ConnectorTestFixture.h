@@ -2,14 +2,14 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include <cortexkernel/ai/litertlm/LiteRtLmAccelerator.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/core/ai/AiSettings.h>
 
 #include <cstdlib>
 #include <memory>
 #include <string>
+
+#include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmTextGeneration.h"
 
 namespace TestUtil {
 
@@ -28,26 +28,27 @@ inline std::string testModelId() {
 }
 }  // namespace detail
 
-namespace ck_ai = cortexkernel::ai::litertlm;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
 
 inline std::string testModelId() { return detail::testModelId(); }
 
-inline std::shared_ptr<ck_ai::LiteRtLmChatCompletion> makeChatConnector(
+inline std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeChatConnector(
     const std::string& modelId = "test-model",
     const std::string& modelPath = detail::liteRtModelPath()) {
-  ck_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
-  return ck_ai::LiteRtLmChatCompletion::make(modelId, settings);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  return litertlm::LiteRtLmChatCompletion::make_internal(modelId, settings);
 }
 
-inline std::shared_ptr<ck_ai::LiteRtLmTextGeneration> makeTextConnector(
+inline std::shared_ptr<litertlm::LiteRtLmTextGeneration> makeTextConnector(
     const std::string& modelId = "test-model",
     const std::string& modelPath = detail::liteRtModelPath()) {
-  ck_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = ck_ai::LiteRtLmAccelerator::CPU;
-  return ck_ai::LiteRtLmTextGeneration::make(modelId, settings);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  return litertlm::LiteRtLmTextGeneration::make_internal(modelId, settings);
 }
 
 }  // namespace TestUtil

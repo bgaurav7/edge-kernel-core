@@ -1,4 +1,4 @@
-#include <cortexkernel/memory/inmemory/Memory.h>
+#include <cortexkernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 #include <memory/version.h>
 
@@ -10,8 +10,8 @@
 #endif
 
 TEST_CASE("CortexKernelMemory greet") {
-  using cortexkernel::memory::inmemory::LanguageCode;
-  using cortexkernel::memory::inmemory::Memory;
+  using cortexkernel::core::memory::LanguageCode;
+  using cortexkernel::core::memory::Memory;
 
   const auto memory = Memory::make("Tests");
 

@@ -1,14 +1,14 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
 import android.os.SystemClock
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -35,7 +35,7 @@ class SendStreamingStep : FlowStep {
         val maxTokens   = (ctx.data[ContextKeys.CONV_MAX_TOKENS]  as? Int)   ?: 1024
         val temperature = (ctx.data[ContextKeys.CONV_TEMPERATURE] as? Float) ?: 1.0f
 
-        val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
         history.add(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
 
         val exec = ExecutionSettings(temperature, maxTokens, 1.0f, emptyList(), 1, emptyList())
@@ -48,8 +48,8 @@ class SendStreamingStep : FlowStep {
         val latch           = CountDownLatch(1)
 
         val t0 = SystemClock.elapsedRealtimeNanos()
-        engine.runCompletionStreaming(history, exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {
+        engine.runCompletionStreaming(history, exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {
                 val nowNs = SystemClock.elapsedRealtimeNanos()
                 if (firstChunkNs < 0) {
                     firstChunkNs = nowNs - t0
@@ -77,7 +77,7 @@ class SendStreamingStep : FlowStep {
             tokenTimestamps.zipWithNext { a, b -> (b - a) / 1_000_000.0 }.maxOrNull() ?: 0.0
         else 0.0
 
-        val assistPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = responseText }
+        val assistPart = ContentPart(ContentPartType.TEXT).also { it.text = responseText }
         history.add(ChatMessage(ChatRole.ASSISTANT, listOf(assistPart), emptyList(), emptyMap()))
 
         ctx.data[ContextKeys.LAST_TTFT_MS]     = firstChunkMs

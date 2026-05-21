@@ -52,9 +52,8 @@ final class VisionViewModel: ObservableObject {
                 ChatMessage(
                     role: .user,
                     parts: [
-                        ContentPart(type: .text, text: prompt, metadata: [:]),
-                        ContentPart(type: .image, imageBytes: jpegData.map { Int8(bitPattern: $0) },
-                                    metadata: [:])
+                        MediaContentParts.fromText(prompt),
+                        MediaContentParts.fromImageBytes(jpegData)
                     ],
                     toolResults: [],
                     metadata: [:]
@@ -75,8 +74,8 @@ final class VisionViewModel: ObservableObject {
                 ChatMessage(
                     role: .user,
                     parts: [
-                        ContentPart(type: .text, text: prompt, metadata: [:]),
-                        ContentPart(type: .image, imageUrl: path, metadata: [:])
+                        MediaContentParts.fromText(prompt),
+                        MediaContentParts.fromImageFile(path)
                     ],
                     toolResults: [],
                     metadata: [:]
@@ -89,7 +88,7 @@ final class VisionViewModel: ObservableObject {
 
     private func runInference(history: [ChatMessage], modelPath: String) async -> State {
         if cachedConnector == nil {
-            let settings = LiteRtLmSettings(
+            let settings = AiSettings(
                 modelPath: modelPath,
                 accelerator: .auto,
                 numThreads: 4,

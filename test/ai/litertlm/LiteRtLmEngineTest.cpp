@@ -1,22 +1,21 @@
 #include <doctest/doctest.h>
 
-#include "LiteRtLmEngine.h"
-#include "LiteRtLmEnginePool.h"
-
-#include "runtime/engine/engine.h"
-#include "runtime/engine/engine_settings.h"
-#include "runtime/components/tokenizer.h"
-
-#include "absl/status/status.h"
-#include "absl/status/statusor.h"
-
 #include <atomic>
 #include <memory>
 
+#include "LiteRtLmEngine.h"
+#include "LiteRtLmEnginePool.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "runtime/components/tokenizer.h"
+#include "runtime/engine/engine.h"
+#include "runtime/engine/engine_settings.h"
+
 namespace {
 
-namespace ck = cortexkernel::litertlm;
-using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+using Accel = ai::AiAccelerator;
 
 class MinimalFakeEngine final : public ::litert::lm::Engine {
  public:
@@ -30,12 +29,12 @@ class MinimalFakeEngine final : public ::litert::lm::Engine {
   const ::litert::lm::Tokenizer& GetTokenizer() const override {
     std::terminate();
   }
-  absl::StatusOr<::litert::lm::AudioExecutorProperties> GetAudioExecutorProperties()
-      const override {
+  absl::StatusOr<::litert::lm::AudioExecutorProperties>
+  GetAudioExecutorProperties() const override {
     return absl::UnimplementedError("fake");
   }
-  absl::StatusOr<::litert::lm::VisionExecutorProperties> GetVisionExecutorProperties()
-      const override {
+  absl::StatusOr<::litert::lm::VisionExecutorProperties>
+  GetVisionExecutorProperties() const override {
     return absl::UnimplementedError("fake");
   }
 };
@@ -43,8 +42,8 @@ class MinimalFakeEngine final : public ::litert::lm::Engine {
 struct CountingCreator {
   std::atomic<int> callCount{0};
 
-  ck::LiteRtLmEnginePool::EngineCreator make() {
-    return [this](const ck::EngineConfig&)
+  litertlm::LiteRtLmEnginePool::EngineCreator make() {
+    return [this](const litertlm::EngineConfig&)
                -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
       ++callCount;
       return std::make_unique<MinimalFakeEngine>();
@@ -52,15 +51,15 @@ struct CountingCreator {
   }
 };
 
-ck::LiteRtLmEnginePool::EngineCreator makeFakeCreator() {
-  return [](const ck::EngineConfig&)
+litertlm::LiteRtLmEnginePool::EngineCreator makeFakeCreator() {
+  return [](const litertlm::EngineConfig&)
              -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
     return std::make_unique<MinimalFakeEngine>();
   };
 }
 
-ck::EngineConfig minimalConfig() {
-  ck::EngineConfig cfg;
+litertlm::EngineConfig minimalConfig() {
+  litertlm::EngineConfig cfg;
   cfg.modelPath = "/fake/model.tflite";
   return cfg;
 }
@@ -68,17 +67,17 @@ ck::EngineConfig minimalConfig() {
 }  // namespace
 
 TEST_CASE("Default constructor creates private pool") {
-  ck::LiteRtLmEngine engine(minimalConfig());
-  ck::LiteRtLmEnginePool& p = engine.pool();
+  litertlm::LiteRtLmEngine engine(minimalConfig());
+  litertlm::LiteRtLmEnginePool& p = engine.pool();
   CHECK(p.loadedEngineKeys().empty());
 }
 
 TEST_CASE("Injected shared pool is used for lease acquisition") {
   CountingCreator cc;
-  auto pool = std::make_shared<ck::LiteRtLmEnginePool>(
-      ck::LiteRtLmEnginePoolConfig{}, cc.make());
+  auto pool = std::make_shared<litertlm::LiteRtLmEnginePool>(
+      litertlm::LiteRtLmEnginePoolConfig{}, cc.make());
 
-  ck::LiteRtLmEngine engine(minimalConfig(), pool);
+  litertlm::LiteRtLmEngine engine(minimalConfig(), pool);
 
   auto leaseResult = engine.acquireLease();
   REQUIRE(leaseResult.ok());
@@ -86,18 +85,18 @@ TEST_CASE("Injected shared pool is used for lease acquisition") {
 }
 
 TEST_CASE("Different accelerator configs produce distinct engine keys") {
-  ck::EngineConfig config_cpu = minimalConfig();
+  litertlm::EngineConfig config_cpu = minimalConfig();
   config_cpu.accelerator = Accel::CPU;
 
-  ck::EngineConfig config_gpu = minimalConfig();
+  litertlm::EngineConfig config_gpu = minimalConfig();
   config_gpu.accelerator = Accel::GPU;
 
-  ck::EngineConfig config_auto = minimalConfig();
+  litertlm::EngineConfig config_auto = minimalConfig();
   config_auto.accelerator = Accel::AUTO;
 
-  auto key_cpu  = ck::LiteRtLmEngineKey::fromConfig(config_cpu);
-  auto key_gpu  = ck::LiteRtLmEngineKey::fromConfig(config_gpu);
-  auto key_auto = ck::LiteRtLmEngineKey::fromConfig(config_auto);
+  auto key_cpu = litertlm::LiteRtLmEngineKey::fromConfig(config_cpu);
+  auto key_gpu = litertlm::LiteRtLmEngineKey::fromConfig(config_gpu);
+  auto key_auto = litertlm::LiteRtLmEngineKey::fromConfig(config_auto);
 
   // CPU is always distinct from GPU/AUTO.
   CHECK(!(key_cpu == key_gpu));
@@ -110,28 +109,28 @@ TEST_CASE("Different accelerator configs produce distinct engine keys") {
   //   iOS     : AUTO → CPU  (same as CPU key; differs from GPU key)
   //   macOS / Windows / Linux : AUTO → GPU  (same as GPU key)
 #if defined(__ANDROID__)
-  CHECK(!(key_gpu == key_auto));   // AUTO=NPU ≠ GPU
+  CHECK(!(key_gpu == key_auto));  // AUTO=NPU ≠ GPU
 #else
-  CHECK(key_gpu == key_auto);      // AUTO=GPU on iOS/macOS/Windows/Linux
+  CHECK(key_gpu == key_auto);  // AUTO=GPU on iOS/macOS/Windows/Linux
 #endif
 }
 
 TEST_CASE("Identical configs produce equal engine keys") {
-  ck::EngineConfig cfg_a = minimalConfig();
+  litertlm::EngineConfig cfg_a = minimalConfig();
   cfg_a.accelerator = Accel::CPU;
-  ck::EngineConfig cfg_b = cfg_a;
+  litertlm::EngineConfig cfg_b = cfg_a;
 
-  auto key_a = ck::LiteRtLmEngineKey::fromConfig(cfg_a);
-  auto key_b = ck::LiteRtLmEngineKey::fromConfig(cfg_b);
+  auto key_a = litertlm::LiteRtLmEngineKey::fromConfig(cfg_a);
+  auto key_b = litertlm::LiteRtLmEngineKey::fromConfig(cfg_b);
 
   CHECK(key_a == key_b);
 }
 
 TEST_CASE("preload() calls pool preloadEngine exactly once per key") {
   CountingCreator cc;
-  auto pool = std::make_shared<ck::LiteRtLmEnginePool>(
-      ck::LiteRtLmEnginePoolConfig{}, cc.make());
-  ck::LiteRtLmEngine engine(minimalConfig(), pool);
+  auto pool = std::make_shared<litertlm::LiteRtLmEnginePool>(
+      litertlm::LiteRtLmEnginePoolConfig{}, cc.make());
+  litertlm::LiteRtLmEngine engine(minimalConfig(), pool);
 
   engine.preload();
   // acquireLease() blocks until the async load completes and holds LOADED state
@@ -145,17 +144,18 @@ TEST_CASE("preload() calls pool preloadEngine exactly once per key") {
 }
 
 TEST_CASE("acquireLease on exhausted pool returns ResourceExhausted") {
-  ck::LiteRtLmEnginePoolConfig poolConfig;
+  litertlm::LiteRtLmEnginePoolConfig poolConfig;
   poolConfig.maxLoadedModels = 1;
-  auto pool = std::make_shared<ck::LiteRtLmEnginePool>(poolConfig, makeFakeCreator());
+  auto pool = std::make_shared<litertlm::LiteRtLmEnginePool>(poolConfig,
+                                                             makeFakeCreator());
 
-  ck::EngineConfig cfg_a = minimalConfig();
+  litertlm::EngineConfig cfg_a = minimalConfig();
   cfg_a.modelPath = "/fake/model_a.tflite";
-  ck::LiteRtLmEngine engine_a(cfg_a, pool);
+  litertlm::LiteRtLmEngine engine_a(cfg_a, pool);
 
-  ck::EngineConfig cfg_b = minimalConfig();
+  litertlm::EngineConfig cfg_b = minimalConfig();
   cfg_b.modelPath = "/fake/model_b.tflite";
-  ck::LiteRtLmEngine engine_b(cfg_b, pool);
+  litertlm::LiteRtLmEngine engine_b(cfg_b, pool);
 
   // Acquire and hold the single available pool slot
   auto lease1 = engine_a.acquireLease();

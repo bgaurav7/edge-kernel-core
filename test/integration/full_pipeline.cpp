@@ -1,7 +1,10 @@
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
+#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 #include <doctest/doctest.h>
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ExecutionSettings.h>
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatCompletion.h"
@@ -12,50 +15,49 @@
 #include <optional>
 #include <string>
 
-namespace lime_ai = cortexkernel::ai::litertlm;
-namespace lime_core = cortexkernel::core;
+namespace ai = ::cortexkernel::core::ai;
 
-TEST_CASE("LiteRtLmSettings defaults match IDL contract") {
-  lime_ai::LiteRtLmSettings s;
+TEST_CASE("AiSettings defaults match IDL contract") {
+  ai::AiSettings s;
   CHECK(s.model_path.empty());
-  CHECK(s.accelerator == lime_ai::LiteRtLmAccelerator::AUTO);
+  CHECK(s.accelerator == ai::AiAccelerator::AUTO);
   CHECK(s.allow_fallback == true);
   CHECK(s.enable_vision == false);
   CHECK(s.enable_audio == false);
   CHECK(s.normalize_embeddings == true);
   CHECK(s.wait_timeout_seconds == 30);
-  CHECK_FALSE(s.tool_result_format.has_value());
-  CHECK(s.model_family == lime_ai::LiteRtLmModelFamily::AUTO);
+  CHECK(s.model_family == ai::AiModelFamily::AUTO);
   CHECK(s.enable_speculative_decoding == true);
 }
 
 TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
-  lime_core::ExecutionSettings s;
+  ai::ExecutionSettings s;
   CHECK_FALSE(s.tool_choice.has_value());
   CHECK(s.enable_thinking == false);
 }
 
 #ifdef CK_WITH_LITERTLM
-TEST_CASE("Full pipeline: LiteRtLmSettings → factory → completion") {
+TEST_CASE("Full pipeline: AiSettings → factory → completion") {
   const char* modelPath = std::getenv("LITERT_MODEL_PATH");
   if (modelPath == nullptr) {
     MESSAGE("LITERT_MODEL_PATH unset — skipping full pipeline test");
     return;
   }
 
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
+      TestUtil::testModelId(), settings);
 
-  lime_core::ChatMessage userMsg;
-  userMsg.role = lime_core::ChatRole::USER;
-  lime_core::ContentPart part;
-  part.type = lime_core::ContentPartType::TEXT;
+  ai::ChatMessage userMsg;
+  userMsg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
   part.text = "Respond with one word only: OK";
   userMsg.parts = {part};
 
-  lime_core::ExecutionSettings execSettings;
+  ai::ExecutionSettings execSettings;
   execSettings.max_tokens = 128;
 
   const auto result = cc->run_completion({userMsg}, execSettings);

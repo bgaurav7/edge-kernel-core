@@ -23,7 +23,7 @@ struct SendStreamingStep: FlowStep {
         let maxTokens   = ctx.data[ContextKeys.convMaxTokens]   as? Int    ?? 1024
         let temperature = ctx.data[ContextKeys.convTemperature] as? Double ?? 1.0
 
-        let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+        let userPart = ContentPart(type: .text, text: prompt)
         history.append(ChatMessage(role: .user, parts: [userPart], toolResults: [], metadata: [:]))
 
         let exec = ExecutionSettings(
@@ -66,7 +66,7 @@ struct SendStreamingStep: FlowStep {
             .map { $1 - $0 }.max() ?? 0.0
 
         let trimmed = responseText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let assistPart = ContentPart(type: .text, text: trimmed, metadata: [:])
+        let assistPart = ContentPart(type: .text, text: trimmed)
         history.append(ChatMessage(role: .assistant, parts: [assistPart], toolResults: [], metadata: [:]))
         ctx.data[ContextKeys.history] = history
 

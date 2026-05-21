@@ -50,7 +50,16 @@ Every `*.cpp` must include **its generated API header first**, then a blank line
 2. Third-party headers (`<fmt/format.h>`, …)
 3. Other project headers if any
 
-Never `using namespace std` or any other namespace at **file scope** in headers. Avoid `using namespace` at file scope in `*.cpp`; prefer qualified names or a function-local alias where readability demands it.
+Never `using namespace std` or any other namespace at **file scope** in headers. Avoid `using namespace` at file scope in `*.cpp`.
+
+**Namespace aliases (LiteRT-LM / AI tests):** In `src/ai/litertlm/**` and LiteRT-related tests, declare once per namespace block:
+
+```cpp
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;  // when using internal connector impl headers
+```
+
+Prefer `ai::ChatMessage` over `cortexkernel::core::ai::ChatMessage`. Gluecodium factory types under the nested `ai::litertlm` namespace (e.g. `ai::litertlm::LiteRtLm::make_chat_completion`) stay as-is — that is not the implementation namespace `::cortexkernel::litertlm`. Use a function-local alias only when a translation unit has no shared outer namespace block.
 
 ### Classes and Memory
 

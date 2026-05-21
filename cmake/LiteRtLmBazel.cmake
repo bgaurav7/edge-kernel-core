@@ -559,23 +559,21 @@ if __name__ == "__main__":
   set(_litert_lm_generated_include_flags
       "-isystem${_litert_lm_bazel_bin_include}"
       "-isystem${_litert_lm_bazel_bin_include}/external/litert")
-  if(DEFINED CK_BAZEL_EXEC_ROOT AND IS_DIRECTORY "${CK_BAZEL_EXEC_ROOT}/external")
-    foreach(_litert_lm_ext_tail IN ITEMS com_google_absl
-                                       com_google_protobuf/src
-                                       com_googlesource_code_re2
-                                       minizip
-                                       nlohmann_json/include
-                                       sentencepiece
-                                       tokenizers_cpp
-                                       zlib
-                                       org_tensorflow
-                                       litert)
-      set(_litert_lm_ext_inc "${CK_BAZEL_EXEC_ROOT}/external/${_litert_lm_ext_tail}")
-      if(IS_DIRECTORY "${_litert_lm_ext_inc}")
-        list(APPEND _litert_lm_generated_include_flags "-isystem${_litert_lm_ext_inc}")
-      endif()
-    endforeach()
-  endif()
+  foreach(_litert_lm_ext_tail IN ITEMS com_google_absl
+                                     com_google_protobuf/src
+                                     com_googlesource_code_re2
+                                     minizip
+                                     nlohmann_json/include
+                                     sentencepiece
+                                     tokenizers_cpp
+                                     zlib
+                                     org_tensorflow
+                                     litert)
+    # Paths are not validated here (INTERFACE_COMPILE_OPTIONS). Gradle configures
+    # CMake before the first Bazel build; do not gate on IS_DIRECTORY.
+    list(APPEND _litert_lm_generated_include_flags
+         "-isystem${_litert_lm_bazel_workspace}/external/${_litert_lm_ext_tail}")
+  endforeach()
   list(REMOVE_DUPLICATES _litert_lm_generated_include_flags)
 
   add_library(litert_lm STATIC IMPORTED GLOBAL)

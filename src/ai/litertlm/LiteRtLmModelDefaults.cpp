@@ -4,8 +4,10 @@
 
 namespace cortexkernel::litertlm {
 
-ModelDefaults defaultsForFamily(LiteRtLmModelFamily family, bool thinkingEnabled) {
-  using MF = LiteRtLmModelFamily;
+namespace ai = ::cortexkernel::core::ai;
+ModelDefaults defaultsForFamily(ai::AiModelFamily family,
+                                bool thinkingEnabled) {
+  using MF = ai::AiModelFamily;
   switch (family) {
     case MF::QWEN3:
       // Qwen3 technical report: temperature=0.6, topP=0.95 for thinking;

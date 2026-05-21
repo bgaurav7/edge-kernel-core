@@ -24,7 +24,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
             status = "Model not found at \(path)"
             return
         }
-        let settings = LiteRtLmSettings(
+        let settings = AiSettings(
             modelPath:              path,
             accelerator:            .auto,
             numThreads:             4,
@@ -54,7 +54,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
         status = "Running on-device inference…"
         lines.append(ToolLine(tag: "user", text: userText))
 
-        let userPart = ContentPart(type: .text, text: userText, metadata: [:])
+        let userPart = ContentPart(type: .text, text: userText)
         chatHistory.append(ChatMessage(role: .user, parts: [userPart], toolResults: [], metadata: [:]))
 
         let tools = selectedTools
@@ -83,7 +83,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
                 guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
                     let text = result.text.isEmpty ? "(empty response)" : result.text
                     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let assistPart = ContentPart(type: .text, text: trimmed, metadata: [:])
+                    let assistPart = ContentPart(type: .text, text: trimmed)
                     let assistMsg  = ChatMessage(role: .assistant, parts: [assistPart], toolResults: [], metadata: [:])
                     await MainActor.run {
                         self.lines.append(ToolLine(tag: "assistant", text: trimmed))
@@ -95,7 +95,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
                 }
 
                 // Append assistant tool-call turn
-                let assistMetaPart = ContentPart(type: .text, text: "", metadata: [:])
+                let assistMetaPart = ContentPart(type: .text, text: "")
                 let assistToolMsg  = ChatMessage(role: .assistant, parts: [assistMetaPart], toolResults: [], metadata: result.metadata)
                 history.append(assistToolMsg)
                 await MainActor.run { self.chatHistory.append(assistToolMsg) }
@@ -109,7 +109,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
                     await MainActor.run { self.lines.append(ToolLine(tag: "tool_result", text: resultJson)) }
 
                     let toolResult = ToolResult(callId: call.id, name: call.name, result: resultJson, isError: false)
-                    let resultPart = ContentPart(type: .text, text: "", metadata: [:])
+                    let resultPart = ContentPart(type: .text, text: "")
                     let toolMsg    = ChatMessage(role: .tool, parts: [resultPart], toolResults: [toolResult], metadata: [:])
                     history.append(toolMsg)
                     await MainActor.run { self.chatHistory.append(toolMsg) }
@@ -132,7 +132,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
     }
 
     private func setupSystem() {
-        let part = ContentPart(type: .text, text: "You are a helpful assistant. Use tools when appropriate.", metadata: [:])
+        let part = ContentPart(type: .text, text: "You are a helpful assistant. Use tools when appropriate.")
         chatHistory = [ChatMessage(role: .system, parts: [part], toolResults: [], metadata: [:])]
     }
 }

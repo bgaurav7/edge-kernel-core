@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.memory
 
 // Single memory entry: flattened record + metadata (no separate metadata type).
 struct MemoryRecord {

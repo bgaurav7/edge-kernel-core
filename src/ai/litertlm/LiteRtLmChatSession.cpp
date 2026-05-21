@@ -1,37 +1,37 @@
 #include "LiteRtLmChatSession.h"
 
+#include "LiteRtLmModelFamily.h"
+
 #ifdef CK_WITH_LITERTLM
+
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/ToolChoice.h>
+#include <cortexkernel/core/ai/ToolChoiceMode.h>
+#include <cortexkernel/core/ai/ToolDefinition.h>
+
+#include <functional>
+#include <iostream>
+#include <thread>
 
 #include "LiteRtLmConstraintMapping.h"
 #include "LiteRtLmGpuHealthState.h"
 #include "LiteRtLmModelDefaults.h"
-#include "LiteRtLmModelFamily.h"
 #include "LiteRtLmResponsePostProcessor.h"
 #include "LiteRtLmStreamingContext.h"
 #include "LiteRtLmUtils.h"
-
 #include "absl/log/log.h"
-
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/ToolChoice.h>
-#include <cortexkernel/core/ToolChoiceMode.h>
-#include <cortexkernel/core/ToolDefinition.h>
-#include <cortexkernel/core/ToolParameter.h>
-#include <cortexkernel/core/ToolParameterType.h>
-
 #include "absl/time/time.h"
-
-#include <functional>
-
-#include <iostream>
-#include <thread>
 
 namespace cortexkernel::litertlm {
 
 namespace {
+using ai::MetadataKeys;
+using ai::MetadataValues;
 
 int resolveTopK(const ::litert::lm::Engine& engine) {
   const auto& meta = engine.GetEngineSettings().GetLlmMetadata();
@@ -45,19 +45,19 @@ int resolveTopK(const ::litert::lm::Engine& engine) {
 }  // namespace
 
 int LiteRtLmChatSession::SettingsSnapshot::toolChoiceMode(
-    const std::optional<cortexkernel::core::ToolChoice>& tc) {
+    const std::optional<ai::ToolChoice>& tc) {
   if (!tc.has_value()) return -1;
   return static_cast<int>(tc->mode);
 }
 
 std::string LiteRtLmChatSession::SettingsSnapshot::forcedToolName(
-    const std::optional<cortexkernel::core::ToolChoice>& tc) {
+    const std::optional<ai::ToolChoice>& tc) {
   if (!tc.has_value() || !tc->forced_tool_name.has_value()) return {};
   return *tc->forced_tool_name;
 }
 
 std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
-    const std::vector<cortexkernel::core::ToolDefinition>& tools) {
+    const std::vector<ai::ToolDefinition>& tools) {
   std::size_t h = 0;
   for (const auto& t : tools) {
     mixHash(h, std::hash<std::string>{}(t.name));
@@ -88,8 +88,7 @@ absl::Status LiteRtLmChatSession::ensureLease() {
 }
 
 ::litert::lm::SessionConfig LiteRtLmChatSession::buildSessionConfig(
-    const cortexkernel::core::ExecutionSettings& settings,
-    LiteRtLmModelFamily family) const {
+    const ai::ExecutionSettings& settings, ai::AiModelFamily family) const {
   auto sc = ::litert::lm::SessionConfig::CreateDefault();
   if (settings.max_tokens > 0) sc.SetMaxOutputTokens(settings.max_tokens);
 
@@ -122,26 +121,29 @@ absl::Status LiteRtLmChatSession::ensureLease() {
 }
 
 absl::Status LiteRtLmChatSession::recreateConversation(
-    const std::vector<cortexkernel::core::ChatMessage>& preface,
-    const cortexkernel::core::ExecutionSettings& settings) {
+    const std::vector<ai::ChatMessage>& preface,
+    const ai::ExecutionSettings& settings) {
   conv_.reset();
   tracker_.reset();
 
   // Resolve effective model family once; cache for use in post-processing.
   const auto& cfg_engine = engine_->config();
-  if (!cached_family_.has_value() || cached_family_ == LiteRtLmModelFamily::AUTO) {
-    LiteRtLmModelFamily family = cfg_engine.modelFamily;
-    if (family == LiteRtLmModelFamily::AUTO) {
-      family = detectModelFamily(cfg_engine.modelPath);
+  if (!cached_family_.has_value() ||
+      cached_family_ == ai::AiModelFamily::AUTO) {
+    ai::AiModelFamily family = cfg_engine.modelFamily;
+    if (family == ai::AiModelFamily::AUTO) {
+      family =
+          ::cortexkernel::litertlm::detectModelFamily(cfg_engine.modelPath);
     }
     cached_family_ = family;
   }
-  const LiteRtLmModelFamily family = *cached_family_;
+  const ai::AiModelFamily family = *cached_family_;
 
   auto sc = buildSessionConfig(settings, family);
   auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
 
-  const bool supportsThinking = familySupportsThinking(family);
+  const bool supportsThinking =
+      ::cortexkernel::litertlm::familySupportsThinking(family);
   if (settings.enable_thinking && !supportsThinking) {
     ABSL_LOG(WARNING) << "enable_thinking=true requested but model family "
                       << static_cast<int>(family)
@@ -154,27 +156,29 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   // Injecting "false" causes the template to emit an empty <think>\n\n</think>
   // block that suppresses reasoning output; omitting the key entirely leaves
   // the variable undefined and thinking stays on regardless of the setting.
-  if (familyUsesThinkingTemplateVar(family)) {
+  if (::cortexkernel::litertlm::familyUsesThinkingTemplateVar(family)) {
     auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
     if (!jp) {
       return absl::InternalError(
           "Unexpected Preface variant type: cannot inject enable_thinking");
     }
-    jp->extra_context["enable_thinking"] = thinkingEnabled ? "true" : "false";
+    jp->extra_context["enable_thinking"] = thinkingEnabled
+                                               ? MetadataValues::VALUE_TRUE
+                                               : MetadataValues::VALUE_FALSE;
   }
 
   // Pre-fill only when there are actual preface messages (e.g. multiturn with
   // media). With an empty preface, setting true causes the GPU template engine
-  // to lose the tools/extra_context by the time SendMessage is called, producing
-  // "Failed to apply template: undefined value" on GPU backends.
+  // to lose the tools/extra_context by the time SendMessage is called,
+  // producing "Failed to apply template: undefined value" on GPU backends.
   const bool prefillPreface = !preface.empty();
   auto builder = ::litert::lm::ConversationConfig::Builder()
                      .SetSessionConfig(sc)
                      .SetPreface(preface_obj)
                      .SetPrefillPrefaceOnInit(prefillPreface);
   if (settings.constrained_decoding.has_value()) {
-    builder.SetEnableConstrainedDecoding(true)
-           .SetConstraintProviderConfig(::litert::lm::LlGuidanceConfig{});
+    builder.SetEnableConstrainedDecoding(true).SetConstraintProviderConfig(
+        ::litert::lm::LlGuidanceConfig{});
   }
   // Always configure the "thought" channel for thinking-capable families,
   // regardless of enable_thinking. This routes <think>…</think> tokens
@@ -183,14 +187,14 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   // <think>\n\n</think> prefix; the channel absorbs it silently.
   // When enable_thinking=true, reasoning is routed to the channel and
   // exposed via result.metadata["thinking"].
-  if (familySupportsThinking(family)) {
+  if (::cortexkernel::litertlm::familySupportsThinking(family)) {
     std::string startToken, endToken;
-    thinkingTokens(family, startToken, endToken);
+    ::cortexkernel::litertlm::thinkingTokens(family, startToken, endToken);
     if (!startToken.empty()) {
       builder.SetChannels({::litert::lm::Channel{
           .channel_name = "thought",
-          .start        = startToken,
-          .end          = endToken,
+          .start = startToken,
+          .end = endToken,
       }});
       // Prevent thinking tokens from accumulating in the KV cache across turns.
       builder.SetFilterChannelContentFromKvCache(true);
@@ -204,7 +208,9 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   if (!conv.ok()) return conv.status();
 
   conv_ = std::move(*conv);
-  last_settings_ = {settings.temperature, settings.top_p, settings.max_tokens,
+  last_settings_ = {settings.temperature,
+                    settings.top_p,
+                    settings.max_tokens,
                     SettingsSnapshot::fingerprintTools(settings.tools),
                     SettingsSnapshot::toolChoiceMode(settings.tool_choice),
                     SettingsSnapshot::forcedToolName(settings.tool_choice),
@@ -213,30 +219,28 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   return absl::OkStatus();
 }
 
-cortexkernel::core::ChatMessage
-LiteRtLmChatSession::responseToAssistantMessage(
+ai::ChatMessage LiteRtLmChatSession::responseToAssistantMessage(
     const ::litert::lm::Message& response) const {
-  namespace core = cortexkernel::core;
   // Mirror MessageToInferenceResult metadata so the tracker stores the same
-  // assistant message that the caller puts in history (preserving _tool_calls_json).
+  // assistant message that the caller puts in history (preserving __tool_calls).
   auto inferResult = MessageToInferenceResult(response);
-  core::ContentPart cp;
-  cp.type = core::ContentPartType::TEXT;
+  ai::ContentPart cp;
+  cp.type = ai::ContentPartType::TEXT;
   cp.text = inferResult.text;
-  core::ChatMessage msg;
-  msg.role = core::ChatRole::ASSISTANT;
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::ASSISTANT;
   msg.parts = {std::move(cp)};
   msg.metadata = std::move(inferResult.metadata);
   return msg;
 }
 
-cortexkernel::core::InferenceResult LiteRtLmChatSession::errorResult(
+ai::InferenceResult LiteRtLmChatSession::errorResult(
     const std::string& message) {
   processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLmSession] " << message << "\n";
-  cortexkernel::core::InferenceResult result;
-  result.finish_reason = cortexkernel::core::FinishReason::OTHER;
-  result.metadata["error"] = message;
+  ai::InferenceResult result;
+  result.finish_reason = ai::FinishReason::OTHER;
+  result.metadata[MetadataKeys::ERROR] = message;
   return result;
 }
 
@@ -259,9 +263,9 @@ bool LiteRtLmChatSession::reset() {
   return true;
 }
 
-cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
-    const std::vector<cortexkernel::core::ChatMessage>& history,
-    const cortexkernel::core::ExecutionSettings& settings) {
+ai::InferenceResult LiteRtLmChatSession::run_completion(
+    const std::vector<ai::ChatMessage>& history,
+    const ai::ExecutionSettings& settings) {
   std::lock_guard<std::mutex> lock(mutex_);
 
   if (streaming_active_.load(std::memory_order_acquire)) {
@@ -291,9 +295,10 @@ cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
         if (is_template_err && pre_tool_snapshot_) {
           // Restore the snapshot taken before the tool call and retry.
           conv_ = std::move(pre_tool_snapshot_);
-          conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
-            tracker_.syncFromLiteRtHistory(msgs);
-          });
+          conv_->AccessHistory(
+              [this](const std::vector<::litert::lm::Message>& msgs) {
+                tracker_.syncFromLiteRtHistory(msgs);
+              });
           r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
         }
         if (!r.ok()) {
@@ -301,14 +306,15 @@ cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
           break;
         }
       }
-      conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
-        tracker_.syncFromLiteRtHistory(msgs);
-      });
+      conv_->AccessHistory(
+          [this](const std::vector<::litert::lm::Message>& msgs) {
+            tracker_.syncFromLiteRtHistory(msgs);
+          });
     }
   }
 
   if (needRecreate) {
-    std::vector<cortexkernel::core::ChatMessage> preface;
+    std::vector<ai::ChatMessage> preface;
     if (history.size() > 1) {
       preface.assign(history.begin(), history.end() - 1);
     }
@@ -320,8 +326,10 @@ cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
 
   // Send the final message and generate a response.
   ::litert::lm::OptionalArgs sendArgs;
-  sendArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
-  auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()), std::move(sendArgs));
+  sendArgs.decoding_constraint =
+      ToLiteRtLmConstraintArg(settings.constrained_decoding);
+  auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()),
+                                     std::move(sendArgs));
 
   if (!response.ok()) {
     const std::string err(response.status().message());
@@ -330,12 +338,15 @@ cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
         err.find("template string") != std::string::npos;
     if (is_template_err && pre_tool_snapshot_) {
       conv_ = std::move(pre_tool_snapshot_);
-      conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
-        tracker_.syncFromLiteRtHistory(msgs);
-      });
+      conv_->AccessHistory(
+          [this](const std::vector<::litert::lm::Message>& msgs) {
+            tracker_.syncFromLiteRtHistory(msgs);
+          });
       ::litert::lm::OptionalArgs retryArgs;
-      retryArgs.decoding_constraint = ToLiteRtLmConstraintArg(settings.constrained_decoding);
-      response = conv_->SendMessage(ToLiteRtLmMessage(history.back()), std::move(retryArgs));
+      retryArgs.decoding_constraint =
+          ToLiteRtLmConstraintArg(settings.constrained_decoding);
+      response = conv_->SendMessage(ToLiteRtLmMessage(history.back()),
+                                    std::move(retryArgs));
     }
     if (!response.ok()) {
       conv_.reset();
@@ -364,36 +375,39 @@ cortexkernel::core::InferenceResult LiteRtLmChatSession::run_completion(
   // Fallback: parse think blocks from raw text when the channel path didn't
   // fire (e.g. some GPU backends). Guard checks whether the channel already
   // populated thinking via MessageToInferenceResult.
-  if (cached_family_.has_value() && familySupportsThinking(*cached_family_) &&
-      result.metadata.find("thinking") == result.metadata.end()) {
-    auto processed = LiteRtLmResponsePostProcessor::process(result.text, *cached_family_);
+  if (cached_family_.has_value() &&
+      ::cortexkernel::litertlm::familySupportsThinking(*cached_family_) &&
+      result.metadata.find(MetadataKeys::THINKING) == result.metadata.end()) {
+    auto processed =
+        LiteRtLmResponsePostProcessor::process(result.text, *cached_family_);
     result.text = std::move(processed.answer);
     if (!processed.thinking_content.empty()) {
-      result.metadata["thinking"] = std::move(processed.thinking_content);
+      result.metadata[MetadataKeys::THINKING] =
+          std::move(processed.thinking_content);
     }
   }
 
-  // Don't expose thinking content when the caller did not request thinking mode.
+  // Don't expose thinking content when the caller did not request thinking
+  // mode.
   if (!settings.enable_thinking) {
-    result.metadata.erase("thinking");
+    result.metadata.erase(MetadataKeys::THINKING);
   }
 
   return result;
 }
 
 void LiteRtLmChatSession::run_completion_streaming(
-    const std::vector<cortexkernel::core::ChatMessage>& history,
-    const cortexkernel::core::ExecutionSettings& settings,
-    std::shared_ptr<cortexkernel::core::StreamingListener> listener) {
+    const std::vector<ai::ChatMessage>& history,
+    const ai::ExecutionSettings& settings,
+    std::shared_ptr<ai::StreamingCallback> listener) {
   auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
   auto session = shared_from_this();
 
   std::thread([session, context, history, settings]() mutable {
-    namespace core = cortexkernel::core;
-
-    // Phase 1: Setup — hold mutex to access/modify session state and start async.
-    // Terminal callbacks (on_wait_complete → pre_terminate_fn) MUST run only after
-    // releasing mutex_ — pre_terminate_fn re-acquires mutex_ and would deadlock.
+    // Phase 1: Setup — hold mutex to access/modify session state and start
+    // async. Terminal callbacks (on_wait_complete → pre_terminate_fn) MUST run
+    // only after releasing mutex_ — pre_terminate_fn re-acquires mutex_ and
+    // would deadlock.
     uint64_t my_gen = 0;
     bool send_started = false;
     absl::Status setup_status = absl::OkStatus();
@@ -405,17 +419,20 @@ void LiteRtLmChatSession::run_completion_streaming(
       } else {
         // Claim the streaming slot immediately so cancel_active_stream() works
         // during conversation setup / prefill (before the first token).
-        my_gen = session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
+        my_gen =
+            session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
         session->streaming_active_.store(true, std::memory_order_release);
         {
-          std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
+          std::lock_guard<std::mutex> active_lock(
+              session->active_context_mutex_);
           session->active_context_ = context;
         }
         context->set_pre_terminate_fn([session, my_gen]() {
           std::lock_guard<std::mutex> lock(session->mutex_);
           if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
             session->streaming_active_.store(false, std::memory_order_release);
-            std::lock_guard<std::mutex> active_lock(session->active_context_mutex_);
+            std::lock_guard<std::mutex> active_lock(
+                session->active_context_mutex_);
             session->active_context_.reset();
           }
         });
@@ -426,19 +443,21 @@ void LiteRtLmChatSession::run_completion_streaming(
 
         if (setup_status.ok()) {
           auto diff = session->tracker_.diffWithLiteRtConversion(history);
-          // Streaming only handles the simple +1 case; if there are multiple new
-          // messages (e.g. tool result + user follow-up in one shot) we recreate.
+          // Streaming only handles the simple +1 case; if there are multiple
+          // new messages (e.g. tool result + user follow-up in one shot) we
+          // recreate.
           bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
                               !session->conv_ ||
                               !session->last_settings_.matches(settings) ||
                               diff.newMessages.size() > 1;
 
           if (needRecreate) {
-            std::vector<core::ChatMessage> preface;
+            std::vector<ai::ChatMessage> preface;
             if (history.size() > 1) {
               preface.assign(history.begin(), history.end() - 1);
             }
-            if (auto s = session->recreateConversation(preface, settings); !s.ok()) {
+            if (auto s = session->recreateConversation(preface, settings);
+                !s.ok()) {
               setup_status = s;
             } else {
               session->pre_tool_snapshot_.reset();

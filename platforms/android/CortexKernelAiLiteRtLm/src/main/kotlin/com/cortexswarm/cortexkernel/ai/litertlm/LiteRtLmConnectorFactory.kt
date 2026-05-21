@@ -1,10 +1,10 @@
 package com.cortexswarm.cortexkernel.ai.litertlm
 
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmEmbedding
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmEmbedding
 import com.cortexswarm.cortexkernel.ai.litertlm.internal.LiteRtLmNativeLibraryLoader
 
 /**
@@ -29,7 +29,7 @@ object LiteRtLmConnectorFactory {
      */
     fun chatCompletion(
         modelPath: String,
-        settings: LiteRtLmSettings = defaultSettings(modelPath),
+        settings: AiSettings = defaultSettings(modelPath),
     ): LiteRtLmChatCompletion {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
         chatEngine?.let { return it }
@@ -44,7 +44,7 @@ object LiteRtLmConnectorFactory {
      */
     fun embedding(
         modelPath: String,
-        settings: LiteRtLmSettings = defaultSettings(modelPath),
+        settings: AiSettings = defaultSettings(modelPath),
     ): LiteRtLmEmbedding {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
         embeddingEngine?.let { return it }
@@ -54,11 +54,11 @@ object LiteRtLmConnectorFactory {
         }
     }
 
-    private fun defaultSettings(modelPath: String): LiteRtLmSettings {
-        val settings = LiteRtLmSettings(modelPath)
-        settings.accelerator = LiteRtLmAccelerator.AUTO
+    private fun defaultSettings(modelPath: String): AiSettings {
+        val settings = AiSettings(modelPath)
+        settings.accelerator = AiAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
-        settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+        settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
         return settings
     }
 }

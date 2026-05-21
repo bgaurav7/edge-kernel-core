@@ -12,7 +12,7 @@ struct CreateConversationStep: FlowStep {
 
         var history = [ChatMessage]()
         if let sp = systemPrompt {
-            let part = ContentPart(type: .text, text: sp, metadata: [:])
+            let part = ContentPart(type: .text, text: sp)
             history.append(ChatMessage(role: .system, parts: [part], toolResults: [], metadata: [:]))
         }
 

@@ -131,6 +131,21 @@ let url = Bundle.main.url(forResource: "connector_single_turn",
 assert(url != nil, "flows/connector_single_turn.json not found in bundle")
 ```
 
+## Multimodal `ContentPart` contract
+
+Image and audio parts use **`data` (base64, no line wraps) + `mimeType`**. The kernel does not download URLs or read files from paths in `data`.
+
+| Layer | Helper |
+|---|---|
+| C++ core | `ContentPartBuilder::from_image_bytes` / `from_audio_bytes` |
+| C++ tests | `test/testutil/MediaContentParts.h` (`imagePartFromFile`, `audioPartFromFile`) |
+| Android bench | `bench/media/MediaContentParts.kt` |
+| iOS bench | `MediaContentParts.swift` |
+
+Typical MIME types: `image/jpeg`, `audio/wav` (16 kHz mono WAV with RIFF header for audio models).
+
+Do not put filesystem paths in `data`; read bytes in the app and base64-encode before calling the connector.
+
 ## Validation
 
 Validate all flow files before any release:

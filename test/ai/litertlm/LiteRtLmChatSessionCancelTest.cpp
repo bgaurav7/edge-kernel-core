@@ -5,7 +5,8 @@
 //    - cancel(), CANCELLED chunk, idempotence, chunk suppression
 // 2. LiteRtLmChatSession::cancel_active_stream (this file, second TEST_SUITE)
 //    - idle session: no crash
-//    - [optional] active stream: see harness in LiteRtLmChatCompletionComponentTest.cpp
+//    - [optional] active stream: see harness in
+//    LiteRtLmChatCompletionComponentTest.cpp
 // 3. LiteRtLmChatCompletion::cancel (component)
 //    - delegates to session_->cancel_active_stream()
 // 4. CancelIntegrationTest.cpp (integration, requires LITERT_MODEL_PATH)
@@ -17,23 +18,23 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+
+#include <memory>
+
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEnginePool.h"
 #include "LiteRtLmStreamingContext.h"
-#include "testutil/FakeStreamingListener.h"
-
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamChunk.h>
-
 #include "runtime/engine/engine.h"
-
-#include <memory>
-
-namespace ck_lm = cortexkernel::litertlm;
-namespace core = cortexkernel::core;
+#include "testutil/FakeStreamingCallback.h"
 
 namespace {
+
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+
 // Minimal Engine stub for session tests
 class MinimalFakeEngine final : public ::litert::lm::Engine {
  public:
@@ -47,49 +48,48 @@ class MinimalFakeEngine final : public ::litert::lm::Engine {
   const ::litert::lm::Tokenizer& GetTokenizer() const override {
     std::terminate();
   }
-  absl::StatusOr<::litert::lm::AudioExecutorProperties> GetAudioExecutorProperties()
-      const override {
+  absl::StatusOr<::litert::lm::AudioExecutorProperties>
+  GetAudioExecutorProperties() const override {
     return absl::UnimplementedError("fake");
   }
-  absl::StatusOr<::litert::lm::VisionExecutorProperties> GetVisionExecutorProperties()
-      const override {
+  absl::StatusOr<::litert::lm::VisionExecutorProperties>
+  GetVisionExecutorProperties() const override {
     return absl::UnimplementedError("fake");
   }
 };
 
-std::shared_ptr<ck_lm::LiteRtLmEngine> makeStubEngine() {
-  ck_lm::EngineConfig cfg;
+std::shared_ptr<litertlm::LiteRtLmEngine> makeStubEngine() {
+  litertlm::EngineConfig cfg;
   cfg.modelPath = "/fake/model.task";
-  auto pool = std::make_shared<ck_lm::LiteRtLmEnginePool>(
-      ck_lm::LiteRtLmEnginePoolConfig{},
-      [](const ck_lm::EngineConfig&)
+  auto pool = std::make_shared<litertlm::LiteRtLmEnginePool>(
+      litertlm::LiteRtLmEnginePoolConfig{},
+      [](const litertlm::EngineConfig&)
           -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
         return std::make_unique<MinimalFakeEngine>();
       });
-  return std::make_shared<ck_lm::LiteRtLmEngine>(cfg, pool);
+  return std::make_shared<litertlm::LiteRtLmEngine>(cfg, pool);
 }
 }  // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Helper: create a context with a fresh CountingStreamingListener.
+// Helper: create a context with a fresh CountingStreamingCallback.
 // ─────────────────────────────────────────────────────────────────────────────
-static std::pair<std::shared_ptr<ck_lm::LiteRtLmStreamingContext>,
-                 std::shared_ptr<TestUtil::CountingStreamingListener>>
+static std::pair<std::shared_ptr<litertlm::LiteRtLmStreamingContext>,
+                 std::shared_ptr<TestUtil::CountingStreamingCallback>>
 makeContext() {
-  auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
-  auto ctx = std::make_shared<ck_lm::LiteRtLmStreamingContext>(listener);
+  auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
+  auto ctx = std::make_shared<litertlm::LiteRtLmStreamingContext>(listener);
   return {ctx, listener};
 }
 
 TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
-
   TEST_CASE("cancel() produces CANCELLED finish_reason chunk then on_error") {
     auto [ctx, listener] = makeContext();
     ctx->cancel();
 
     CHECK(listener->chunk_count == 1);
     REQUIRE(listener->last_finish_reason.has_value());
-    CHECK(listener->last_finish_reason.value() == core::FinishReason::CANCELLED);
+    CHECK(listener->last_finish_reason.value() == ai::FinishReason::CANCELLED);
     CHECK(listener->error_count == 1);
     CHECK(listener->complete_count == 0);
   }
@@ -115,7 +115,8 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
 
     CHECK(listener->complete_count == 1);
     CHECK(listener->error_count == 0);
-    CHECK(listener->chunk_count == 0);  // no CANCELLED chunk; already terminated
+    CHECK(listener->chunk_count ==
+          0);  // no CANCELLED chunk; already terminated
   }
 
   TEST_CASE("is_cancelled() returns true after cancel()") {
@@ -133,12 +134,13 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
   }
 
   TEST_CASE("weak_ptr expired after context shared_ptr is released") {
-    // Simulates session's active_context_ lifecycle: context created, shared_ptr
-    // released after terminal fires, weak_ptr.lock() returns nullptr.
-    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
-    std::weak_ptr<ck_lm::LiteRtLmStreamingContext> weak;
+    // Simulates session's active_context_ lifecycle: context created,
+    // shared_ptr released after terminal fires, weak_ptr.lock() returns
+    // nullptr.
+    auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
+    std::weak_ptr<litertlm::LiteRtLmStreamingContext> weak;
     {
-      auto ctx = std::make_shared<ck_lm::LiteRtLmStreamingContext>(listener);
+      auto ctx = std::make_shared<litertlm::LiteRtLmStreamingContext>(listener);
       weak = ctx;
       CHECK(weak.lock() != nullptr);
       ctx->on_litert_chunk(::litert::lm::Message{});  // EOS — fires on_complete
@@ -149,21 +151,21 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
 
   TEST_CASE("cancel via weak_ptr — simulates cancel_active_stream()") {
     // Directly exercises the pattern used by cancel_active_stream().
-    auto listener = std::make_shared<TestUtil::CountingStreamingListener>();
-    auto ctx = std::make_shared<ck_lm::LiteRtLmStreamingContext>(listener);
-    std::weak_ptr<ck_lm::LiteRtLmStreamingContext> weak = ctx;
+    auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
+    auto ctx = std::make_shared<litertlm::LiteRtLmStreamingContext>(listener);
+    std::weak_ptr<litertlm::LiteRtLmStreamingContext> weak = ctx;
 
     // cancel_active_stream() pattern:
     if (auto locked = weak.lock()) locked->cancel();
 
     CHECK(listener->error_count == 1);
     CHECK(listener->chunk_count == 1);
-    CHECK(listener->last_finish_reason.value() == core::FinishReason::CANCELLED);
+    CHECK(listener->last_finish_reason.value() == ai::FinishReason::CANCELLED);
   }
 
   TEST_CASE("cancel via expired weak_ptr — no crash (idle connector)") {
     // Simulates cancel_active_stream() when no stream is active.
-    std::weak_ptr<ck_lm::LiteRtLmStreamingContext> weak;  // empty
+    std::weak_ptr<litertlm::LiteRtLmStreamingContext> weak;  // empty
     // Must not crash:
     if (auto locked = weak.lock()) locked->cancel();
     CHECK(true);  // reached without crash
@@ -173,24 +175,25 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
     auto [ctx, listener] = makeContext();
     // Simulate session claiming the slot and calling cancel immediately
     ctx->cancel();
-    
+
     // Context is now cancelled. Incoming chunks should be ignored.
     ctx->on_litert_chunk(::litert::lm::Message{{"content", "Hello"}});
-    
-    CHECK(listener->chunk_count == 1); // Only the CANCELLED finish reason chunk
+
+    CHECK(listener->chunk_count ==
+          1);  // Only the CANCELLED finish reason chunk
     CHECK(listener->error_count == 1);
     CHECK(listener->complete_count == 0);
   }
 
   TEST_CASE("mid-generation cancel — stops further chunks") {
     auto [ctx, listener] = makeContext();
-    
+
     ctx->on_litert_chunk(::litert::lm::Message{{"content", "Word 1"}});
     CHECK(listener->chunk_count == 1);
-    
+
     ctx->cancel();
-    CHECK(listener->chunk_count == 2); // 1 + CANCELLED chunk
-    
+    CHECK(listener->chunk_count == 2);  // 1 + CANCELLED chunk
+
     // Subsequent chunk should be ignored
     ctx->on_litert_chunk(::litert::lm::Message{{"content", "Word 2"}});
     CHECK(listener->chunk_count == 2);
@@ -198,16 +201,15 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
 }
 
 TEST_SUITE("LiteRtLmChatSession — cancel_active_stream") {
-
   TEST_CASE("cancel_active_stream on idle session — no crash") {
     // Requires LITERT_MODEL_PATH for full E2E; see CancelIntegrationTest.cpp.
     auto engine = makeStubEngine();
-    auto session = std::make_shared<ck_lm::LiteRtLmChatSession>(engine);
-    
+    auto session = std::make_shared<litertlm::LiteRtLmChatSession>(engine);
+
     // No stream active, active_context_ is empty.
     // Must not crash or call any (non-existent) listeners.
     session->cancel_active_stream();
-    CHECK(true); 
+    CHECK(true);
   }
 }
 

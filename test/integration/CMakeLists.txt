@@ -17,34 +17,40 @@ add_executable(
   litertlm/SessionReuseTest.cpp
   litertlm/TextGenerationIntegrationTest.cpp
   litertlm/EngineCreationFallbackTest.cpp
-  litertlm/BudgetGuardIntegrationTest.cpp
-  ../core/ai/ChatCompletionContractTest.cpp
-  ../core/ai/TextGenerationContractTest.cpp)
+  litertlm/BudgetGuardIntegrationTest.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 
 target_include_directories(
-  ${PROJECT_NAME}
-  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
-          "${CMAKE_CURRENT_LIST_DIR}/..")
+  ${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
+                          "${CMAKE_CURRENT_LIST_DIR}/..")
 
 target_compile_definitions(
   ${PROJECT_NAME}
   PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
 
 if(NOT TEST_INSTALLED_VERSION)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    target_compile_options(${PROJECT_NAME} PRIVATE
-      -Wall -Wpedantic -Wextra -Werror
-      -Wno-unused-parameter   # Gluecodium JNI: _jinstance unused by JNI convention
-      -Wno-sign-compare       # Gluecodium common: JniCallbackErrorChecking int/size_t loop
-      -Wno-c++20-designator   # LiteRtLmEnginePoolConfig{.x=y} used as C++17 Clang extension
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
+                                              "GNU")
+    target_compile_options(
+      ${PROJECT_NAME}
+      PRIVATE -Wall
+              -Wpedantic
+              -Wextra
+              -Werror
+              -Wno-unused-parameter # Gluecodium JNI: _jinstance unused by JNI
+                                    # convention
+              -Wno-sign-compare # Gluecodium common: JniCallbackErrorChecking
+                                # int/size_t loop
+              -Wno-c++20-designator # LiteRtLmEnginePoolConfig{.x=y} used as
+                                    # C++17 Clang extension
     )
   elseif(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
-    target_compile_definitions(${PROJECT_NAME} PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
+    target_compile_definitions(${PROJECT_NAME}
+                               PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
   endif()
 endif()
 

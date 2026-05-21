@@ -1,8 +1,11 @@
-#include <cortexkernel/memory/inmemory/Memory.h>
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
+#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
+#include <cortexkernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ExecutionSettings.h>
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmEmbedding.h"
@@ -10,15 +13,14 @@
 
 #include <vector>
 
-namespace memory_ns = cortexkernel::memory::inmemory;
-namespace lime_ai = cortexkernel::ai::litertlm;
-namespace lime_core = cortexkernel::core;
+namespace ai = ::cortexkernel::core::ai;
+namespace memory_ns = cortexkernel::core::memory;
 
-TEST_CASE("Memory and LiteRtLmSettings types coexist") {
+TEST_CASE("Memory and AiSettings types coexist") {
   // MAIN_ONLY bindings from two different modules must be simultaneously
   // usable by client code that links a single Core library.
   const auto mem = memory_ns::Memory::make("cross-module");
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = "/tmp/model.task";
 
   CHECK(mem->greet(memory_ns::LanguageCode::EN) == "Hello, cross-module!");
@@ -27,7 +29,7 @@ TEST_CASE("Memory and LiteRtLmSettings types coexist") {
 
 TEST_CASE("ExecutionSettings and Memory types coexist") {
   const auto mem = memory_ns::Memory::make("ai-test");
-  lime_core::ExecutionSettings execSettings;
+  ai::ExecutionSettings execSettings;
   execSettings.temperature = 0.7f;
   execSettings.max_tokens = 128;
 
@@ -36,9 +38,12 @@ TEST_CASE("ExecutionSettings and Memory types coexist") {
   CHECK(execSettings.max_tokens == 128);
 }
 
-TEST_CASE("Embedding placeholder as std::vector<float> round-trips through MemoryRecord-style struct") {
-  // MemoryRecord.embedding is List<Float> → std::vector<float>. Until MemoryRecord
-  // is wired into the build, verify the embedding field shape offline with a plain vector.
+TEST_CASE(
+    "Embedding placeholder as std::vector<float> round-trips through "
+    "MemoryRecord-style struct") {
+  // MemoryRecord.embedding is List<Float> → std::vector<float>. Until
+  // MemoryRecord is wired into the build, verify the embedding field shape
+  // offline with a plain vector.
   std::vector<float> embedding(256, 0.0f);
   embedding[0] = 1.0f;
   const std::string key = "record-1";
@@ -53,9 +58,9 @@ TEST_CASE("Embedding placeholder as std::vector<float> round-trips through Memor
 #ifdef CK_WITH_LITERTLM
 TEST_CASE("LiteRtLmEmbedding stub is safe alongside Memory") {
   const auto mem = memory_ns::Memory::make("embed-test");
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = "/tmp/fake.task";
-  auto emb = lime_ai::LiteRtLmEmbedding::make("stub", settings);
+  auto emb = ai::litertlm::LiteRtLm::make_embedding("stub", settings);
 
   CHECK(mem->greet(memory_ns::LanguageCode::EN) == "Hello, embed-test!");
   // Stub EmbeddingSession always returns empty; verify no crash.

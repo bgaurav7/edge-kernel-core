@@ -107,25 +107,25 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
             return
         }
         lines.append(AudioLine(tag: "user", text: "[Audio input]"))
-        dispatch(audioUrl: url.path)
+        dispatch(audioPath: url.path)
     }
 
     // MARK: - File import
 
     func sendAudioFile(at url: URL) {
         lines.append(AudioLine(tag: "user", text: "[Audio file: \(url.lastPathComponent)]"))
-        dispatch(audioUrl: url.path)
+        dispatch(audioPath: url.path)
     }
 
     // MARK: - Inference
 
-    private func dispatch(audioUrl: String) {
+    private func dispatch(audioPath: String) {
         guard !busy else { return }
         guard FileManager.default.fileExists(atPath: modelPath) else { refreshStatus(); return }
 
         let modelPath = self.modelPath
         if cachedConnector == nil {
-            let settings = LiteRtLmSettings(
+            let settings = AiSettings(
                 modelPath: modelPath,
                 accelerator: .auto,
                 numThreads: 4,
@@ -162,8 +162,24 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
                 return
             }
 
-            let part = ContentPart(type: .audio, audioUrl: audioUrl, metadata: [:])
-            let userMsg = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
+            let wavURL = URL(fileURLWithPath: audioPath)
+            guard let wavData = try? Data(contentsOf: wavURL) else {
+                await MainActor.run {
+                    self.lines.append(AudioLine(tag: "error", text: "Failed to read audio file"))
+                    self.busy = false
+                    self.status = "Audio read failed"
+                }
+                return
+            }
+            let userMsg = ChatMessage(
+                role: .user,
+                parts: [
+                    MediaContentParts.fromText("Transcribe the following audio:"),
+                    MediaContentParts.fromAudioBytes(wavData),
+                ],
+                toolResults: [],
+                metadata: [:]
+            )
             let exec = ExecutionSettings(
                 temperature: 0.2,
                 maxTokens: 512,

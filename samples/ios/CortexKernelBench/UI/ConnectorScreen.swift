@@ -71,12 +71,12 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
         // Build parts: image → audio → text
         var parts: [ContentPart] = []
         if hasImage, let url = ModelPathResolver.fixtureURL("sample_image", withExtension: "jpg") {
-            parts.append(ContentPart(type: .image, imageUrl: url.path, metadata: [:]))
+            parts.append(MediaContentParts.fromImageFile(url.path))
         }
         if hasAudio, let url = ModelPathResolver.fixtureURL("sample_audio", withExtension: "wav") {
-            parts.append(ContentPart(type: .audio, audioUrl: url.path, metadata: [:]))
+            parts.append(MediaContentParts.fromAudioFile(url.path))
         }
-        parts.append(ContentPart(type: .text, text: prompt, metadata: [:]))
+        parts.append(ContentPart(type: .text, text: prompt))
 
         let userMsg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
         chatHistory.append(userMsg)
@@ -140,8 +140,7 @@ final class ConnectorViewModel: ObservableObject, @unchecked Sendable {
                 }
 
                 let assistPart = ContentPart(type: .text,
-                                             text: finalText.trimmingCharacters(in: .whitespacesAndNewlines),
-                                             metadata: [:])
+                                             text: finalText.trimmingCharacters(in: .whitespacesAndNewlines))
                 let assistMsg  = ChatMessage(role: .assistant, parts: [assistPart],
                                              toolResults: [], metadata: [:])
                 await MainActor.run { [weak self] in self?.chatHistory.append(assistMsg) }

@@ -35,16 +35,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.core.ToolDefinition
-import com.cortexswarm.cortexkernel.core.ToolParameter
-import com.cortexswarm.cortexkernel.core.ToolParameterType
+import com.cortexswarm.cortexkernel.bench.media.MediaContentParts
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.ToolDefinition
+import com.cortexswarm.cortexkernel.core.ai.ToolParameter
+import com.cortexswarm.cortexkernel.core.ai.ToolParameterType
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.AppSettings
 import com.cortexswarm.cortexkernel.bench.harness.DeviceInfo
@@ -609,8 +610,8 @@ private suspend fun inferImage(
     if (info.attributes["visionAvailable"] != "true") return ScreenInferOut("__SKIP_vision_not_available")
     val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Describe this image."
     val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
-    val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
-    val imagePart = ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() }
+    val textPart  = ContentPart(ContentPartType.TEXT).also { it.text       = prompt }
+    val imagePart = MediaContentParts.fromImageBytes(bytes)
     val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap()))
     val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
         ?: return ScreenInferOut("__TIMEOUT__")
@@ -634,8 +635,8 @@ private suspend fun inferAudio(
     if (info.attributes["audioAvailable"] != "true") return ScreenInferOut("__SKIP_audio_not_available")
     val prompt    = sample.prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the following audio:"
     val exec      = ExecutionSettings(0.0f, 512, 1.0f, emptyList(), 1, emptyList())
-    val textPart  = ContentPart(ContentPartType.TEXT,  emptyMap()).also { it.text       = prompt }
-    val audioPart = ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() }
+    val textPart  = ContentPart(ContentPartType.TEXT).also { it.text       = prompt }
+    val audioPart = MediaContentParts.fromAudioBytes(bytes)
     val history   = listOf(ChatMessage(ChatRole.USER, listOf(textPart, audioPart), emptyList(), emptyMap()))
     val result    = withTimeoutOrNull(30_000L) { engine.runCompletion(history, exec) }
         ?: return ScreenInferOut("__TIMEOUT__")
@@ -648,7 +649,7 @@ private suspend fun inferText(
     exec: ExecutionSettings,
 ): ScreenInferOut {
     val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ScreenInferOut("")
-    val part   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+    val part   = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
     val result = withTimeoutOrNull(30_000L) {
         engine.runCompletion(listOf(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())), exec)
     }
@@ -671,7 +672,7 @@ private suspend fun inferStructured(
         else          -> ""
     }
     val fullPrompt = if (hint.isNotBlank()) "$hint\n\n$prompt" else prompt
-    val part   = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = fullPrompt }
+    val part   = ContentPart(ContentPartType.TEXT).also { it.text = fullPrompt }
     val result = withTimeoutOrNull(30_000L) {
         engine.runCompletion(listOf(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())), exec)
     }
@@ -700,7 +701,7 @@ private suspend fun inferMultiTurn(
     for (turn in turns.sortedBy { it.turn }) {
         when (turn.role) {
             "system" -> {
-                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" }
+                val p = ContentPart(ContentPartType.TEXT).also { it.text = turn.content ?: "" }
                 history.add(ChatMessage(ChatRole.SYSTEM, listOf(p), emptyList(), emptyMap()))
             }
             "user" -> {
@@ -718,11 +719,11 @@ private suspend fun inferMultiTurn(
                 } else {
                     turn.content ?: ""
                 }
-                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = response }
+                val p = ContentPart(ContentPartType.TEXT).also { it.text = response }
                 history.add(ChatMessage(ChatRole.ASSISTANT, listOf(p), emptyList(), emptyMap()))
             }
             "tool" -> {
-                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also {
+                val p = ContentPart(ContentPartType.TEXT).also {
                     it.text = "[Tool result]: ${turn.content ?: ""}"
                 }
                 history.add(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
@@ -736,13 +737,13 @@ private suspend fun inferMultiTurn(
 
 private fun buildScreenTurnParts(turn: EdgeMMTurn): List<ContentPart> {
     val parts = mutableListOf<ContentPart>()
-    parts.add(ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = turn.content ?: "" })
+    parts.add(ContentPart(ContentPartType.TEXT).also { it.text = turn.content ?: "" })
     val media = turn.media?.takeIf { it.isNotBlank() } ?: return parts
     return try {
         val bytes = AppContextHolder.app.assets.open("datasets/edgemmeval/$media").use { it.readBytes() }
         when (turn.media_type) {
-            "image" -> parts.add(ContentPart(ContentPartType.IMAGE, emptyMap()).also { it.imageBytes = bytes.toList() })
-            "audio" -> parts.add(ContentPart(ContentPartType.AUDIO, emptyMap()).also { it.audioBytes = bytes.toList() })
+                "image" -> parts.add(MediaContentParts.fromImageBytes(bytes))
+                "audio" -> parts.add(MediaContentParts.fromAudioBytes(bytes))
         }
         parts
     } catch (e: Exception) {
@@ -768,12 +769,12 @@ private suspend fun inferToolCall(
                     "assistant" -> ChatRole.ASSISTANT
                     else        -> ChatRole.USER
                 }
-                val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = content }
+                val p = ContentPart(ContentPartType.TEXT).also { it.text = content }
                 ChatMessage(role, listOf(p), emptyList(), emptyMap())
             }
     } else {
         val prompt = sample.prompt?.takeIf { it.isNotBlank() } ?: return ScreenInferOut("")
-        val p = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        val p = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
         listOf(ChatMessage(ChatRole.USER, listOf(p), emptyList(), emptyMap()))
     }
 
@@ -879,13 +880,10 @@ private fun toScreenToolDefs(defs: List<EdgeMMToolDef>): List<ToolDefinition> =
         val props    = fn.parameters?.properties ?: emptyMap()
         val required = fn.parameters?.required?.toSet() ?: emptySet()
         val params   = props.map { (pname, prop) ->
-            ToolParameter(
-                pname,
-                prop.description ?: "",
-                ToolParameterType.STRING,
-                pname in required,
-                prop.enumValues ?: emptyList(),
-            )
+            ToolParameter(pname, ToolParameterType.STRING, prop.description ?: "").also {
+                it.required = pname in required
+                it.enumValues = prop.enumValues ?: emptyList()
+            }
         }
         ToolDefinition(fn.name ?: "", fn.description ?: "", params)
     }

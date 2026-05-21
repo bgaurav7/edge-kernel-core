@@ -1,15 +1,15 @@
 package com.cortexswarm.cortexkernel.bench.harness.bench
 
 import android.os.SystemClock
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
 import com.cortexswarm.cortexkernel.bench.harness.MemoryMeter
 import java.util.concurrent.CountDownLatch
 
@@ -22,14 +22,14 @@ internal suspend fun runBenchLoop(
     exec: ExecutionSettings
 ): BenchAccumulator {
     val acc     = BenchAccumulator(iterations, warmup)
-    val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+    val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
     val userMsg  = ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap())
 
     repeat(warmup) {
         val snapshot = baseHistory.toMutableList().also { it.add(userMsg) }
         val latch    = CountDownLatch(1)
-        engine.runCompletionStreaming(snapshot, exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {}
+        engine.runCompletionStreaming(snapshot, exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {}
             override fun onComplete(usage: TokenUsage?) { latch.countDown() }
             override fun onError(message: String)      { latch.countDown() }
         })
@@ -44,8 +44,8 @@ internal suspend fun runBenchLoop(
         val latch         = CountDownLatch(1)
 
         val t0 = SystemClock.elapsedRealtimeNanos()
-        engine.runCompletionStreaming(snapshot, exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {
+        engine.runCompletionStreaming(snapshot, exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {
                 if (firstChunkNs < 0) firstChunkNs = SystemClock.elapsedRealtimeNanos() - t0
                 count++
             }

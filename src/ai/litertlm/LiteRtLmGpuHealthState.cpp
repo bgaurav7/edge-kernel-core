@@ -45,7 +45,8 @@ GpuHealthState& processGpuHealthState() noexcept {
   return instance;
 }
 
-void GpuHealthState::recordInferenceGpuFailure(const std::string& message) noexcept {
+void GpuHealthState::recordInferenceGpuFailure(
+    const std::string& message) noexcept {
 #ifdef CK_WITH_LITERTLM
 #if defined(__ANDROID__)
   if (androidGpuPoisoned.load(std::memory_order_acquire)) return;

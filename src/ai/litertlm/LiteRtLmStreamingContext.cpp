@@ -2,103 +2,131 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/ToolCallChunk.h>
+
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmGpuHealthState.h"
 
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/ToolCallChunk.h>
+#include <nlohmann/json.hpp>
+
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
+
+namespace {
+
+using ai::JsonKeys;
+
+std::string toolCallArgumentsJson(const nlohmann::ordered_json& fn) {
+  if (!fn.contains(JsonKeys::ARGUMENTS)) {
+    return "{}";
+  }
+  const auto& args = fn[JsonKeys::ARGUMENTS];
+  if (args.is_string()) {
+    return args.get<std::string>();
+  }
+  return args.dump();
+}
+
+}  // namespace
+
 LiteRtLmStreamingContext::LiteRtLmStreamingContext(
-    std::shared_ptr<cortexkernel::core::StreamingListener> listener)
+    std::shared_ptr<ai::StreamingCallback> listener)
     : listener_(std::move(listener)) {}
+
+void LiteRtLmStreamingContext::emit_chunk(ai::StreamingChunk chunk) {
+  std::lock_guard<std::mutex> lock(listener_mutex_);
+  if (terminated_) {
+    return;
+  }
+  if (listener_) {
+    listener_->on_chunk(std::move(chunk));
+  }
+}
 
 void LiteRtLmStreamingContext::on_litert_chunk(
     absl::StatusOr<::litert::lm::Message> chunk) {
-  if (terminated_.load() || cancelled_.load()) return;
+  if (terminated_.load() || cancelled_.load()) {
+    return;
+  }
 
   if (!chunk.ok()) {
     fire_error(std::string(chunk.status().message()));
     return;
   }
 
-  // Empty message = completion signal from LiteRT-LM
   if (chunk->empty()) {
     fire_complete();
     return;
   }
 
-  // Assembled message with tool_calls → emit one ToolCallChunk per call then complete
-  if (chunk->contains("tool_calls") && !(*chunk)["tool_calls"].empty()) {
-    namespace core = cortexkernel::core;
-    int tcIdx = 0;
-    for (const auto& Tc : (*chunk)["tool_calls"]) {
-      const auto& Fn = Tc.contains("function") ? Tc["function"] : Tc;
-      std::string name = Fn.value("name", "");
-      std::string id = Tc.value("id", "call_" + name + "_" + std::to_string(tcIdx));
-      std::string args = Fn.contains("arguments") ? Fn["arguments"].dump() : "{}";
+  if (chunk->contains(JsonKeys::TOOL_CALLS) &&
+      (*chunk)[JsonKeys::TOOL_CALLS].is_array() &&
+      !(*chunk)[JsonKeys::TOOL_CALLS].empty()) {
+    int tc_idx = 0;
+    for (const auto& tc_json : (*chunk)[JsonKeys::TOOL_CALLS]) {
+      const auto& fn = tc_json.contains(JsonKeys::FUNCTION)
+                           ? tc_json[JsonKeys::FUNCTION]
+                           : tc_json;
+      const std::string name = fn.value(JsonKeys::NAME, "");
+      const std::string id =
+          tc_json.contains(JsonKeys::ID) && tc_json[JsonKeys::ID].is_string()
+              ? tc_json[JsonKeys::ID].get<std::string>()
+              : "call_" + name + "_" + std::to_string(tc_idx);
 
-      core::ToolCallChunk tcc{tcIdx, id, name, std::move(args)};
-      core::StreamChunk sc;
-      sc.text = "";
-      sc.index = chunk_index_.fetch_add(1);
-      sc.tool_call_chunk = std::move(tcc);
-      listener_->on_chunk(sc);
-      ++tcIdx;
+      ai::StreamingChunk tool_chunk;
+      tool_chunk.text = "";
+      tool_chunk.index = chunk_index_++;
+      tool_chunk.tool_call_chunk =
+          ai::ToolCallChunk{tc_idx, id, name, toolCallArgumentsJson(fn)};
+      emit_chunk(std::move(tool_chunk));
+      ++tc_idx;
     }
-    // Final terminating chunk signals TOOL_CALL finish reason
-    core::StreamChunk terminal;
+
+    ai::StreamingChunk terminal;
     terminal.text = "";
-    terminal.index = chunk_index_.fetch_add(1);
-    terminal.finish_reason = core::FinishReason::TOOL_CALL;
-    listener_->on_chunk(terminal);
+    terminal.index = chunk_index_++;
+    terminal.finish_reason = ai::FinishReason::TOOL_CALL;
+    emit_chunk(std::move(terminal));
     fire_complete();
     return;
   }
 
-  // Extract delta text — delegates to shared extractTextContent
-  std::string delta;
-  if (chunk->contains("content")) {
-    delta = extractTextContent((*chunk)["content"]);
-  }
-
-  namespace core = cortexkernel::core;
-  core::StreamChunk sc{std::move(delta), chunk_index_.fetch_add(1), {}};
-  listener_->on_chunk(sc);
+  ai::StreamingChunk out;
+  out.text = extractTextContent(*chunk);
+  out.index = chunk_index_++;
+  emit_chunk(std::move(out));
 }
 
 void LiteRtLmStreamingContext::on_wait_complete(absl::Status wait_status) {
-  if (terminated_.load()) return;
-
-  if (!wait_status.ok()) {
-    fire_error("streaming wait: " + std::string(wait_status.message()));
+  if (terminated_.load()) {
     return;
   }
 
-  // Safety-net: WaitUntilDone ok but completion signal was not yet received
+  if (!wait_status.ok()) {
+    if (absl::IsCancelled(wait_status)) {
+      cancel();
+    } else {
+      fire_error(std::string(wait_status.message()));
+    }
+    return;
+  }
+
   fire_complete();
 }
 
 void LiteRtLmStreamingContext::cancel() {
-  cancelled_.store(true);
+  if (terminated_.exchange(true)) {
+    return;
+  }
+  cancelled_ = true;
   fire_cancelled();
-}
-
-void LiteRtLmStreamingContext::fire_cancelled() {
-  bool expected = false;
-  if (!terminated_.compare_exchange_strong(expected, true)) return;
-  // Emit a terminal CANCELLED chunk so SDK can observe FinishReason without
-  // string-matching the subsequent on_error message.
-  namespace core = cortexkernel::core;
-  core::StreamChunk terminal;
-  terminal.text = "";
-  terminal.index = chunk_index_.fetch_add(1);
-  terminal.finish_reason = core::FinishReason::CANCELLED;
-  listener_->on_chunk(terminal);
-  if (pre_terminate_fn_) pre_terminate_fn_();
-  listener_->on_error("streaming cancelled");
 }
 
 bool LiteRtLmStreamingContext::is_cancelled() const noexcept {
@@ -114,18 +142,50 @@ void LiteRtLmStreamingContext::set_pre_terminate_fn(std::function<void()> fn) {
 }
 
 void LiteRtLmStreamingContext::fire_complete() {
-  bool expected = false;
-  if (!terminated_.compare_exchange_strong(expected, true)) return;
-  if (pre_terminate_fn_) pre_terminate_fn_();
-  listener_->on_complete(std::nullopt);
+  if (terminated_.exchange(true)) {
+    return;
+  }
+
+  if (pre_terminate_fn_) {
+    pre_terminate_fn_();
+  }
+
+  std::lock_guard<std::mutex> lock(listener_mutex_);
+  if (listener_) {
+    listener_->on_complete(std::nullopt);
+  }
+}
+
+void LiteRtLmStreamingContext::fire_cancelled() {
+  if (pre_terminate_fn_) {
+    pre_terminate_fn_();
+  }
+
+  std::lock_guard<std::mutex> lock(listener_mutex_);
+  if (listener_) {
+    ai::StreamingChunk terminal;
+    terminal.index = chunk_index_++;
+    terminal.finish_reason = ai::FinishReason::CANCELLED;
+    listener_->on_chunk(terminal);
+    listener_->on_error("streaming cancelled");
+  }
 }
 
 void LiteRtLmStreamingContext::fire_error(const std::string& message) {
-  bool expected = false;
-  if (!terminated_.compare_exchange_strong(expected, true)) return;
+  if (terminated_.exchange(true)) {
+    return;
+  }
+
   processGpuHealthState().recordInferenceGpuFailure(message);
-  if (pre_terminate_fn_) pre_terminate_fn_();
-  listener_->on_error(message);
+
+  if (pre_terminate_fn_) {
+    pre_terminate_fn_();
+  }
+
+  std::lock_guard<std::mutex> lock(listener_mutex_);
+  if (listener_) {
+    listener_->on_error(message);
+  }
 }
 
 }  // namespace cortexkernel::litertlm

@@ -1,14 +1,14 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
 import android.os.SystemClock
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -33,7 +33,7 @@ class GenerateStep : FlowStep {
         val maxTokens   = (ctx.data[ContextKeys.CONV_MAX_TOKENS]  as? Int)   ?: 1024
         val temperature = (ctx.data[ContextKeys.CONV_TEMPERATURE] as? Float) ?: 1.0f
 
-        val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+        val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
         val snapshot = history.toMutableList().also {
             it.add(ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap()))
         }
@@ -45,8 +45,8 @@ class GenerateStep : FlowStep {
         val latch        = CountDownLatch(1)
 
         val t0 = SystemClock.elapsedRealtimeNanos()
-        engine.runCompletionStreaming(snapshot, exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {
+        engine.runCompletionStreaming(snapshot, exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {
                 if (firstChunkNs < 0) firstChunkNs = SystemClock.elapsedRealtimeNanos() - t0
                 tokenCount++
             }

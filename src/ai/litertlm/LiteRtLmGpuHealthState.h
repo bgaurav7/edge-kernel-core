@@ -27,9 +27,9 @@ struct GpuHealthState {
   std::atomic<bool> macosArchPoisoned{false};
 
   // Android: AVD / QEMU or WebGPU-without-OpenCL environments where GPU engine
-  // creation succeeds (SwiftShader) but CPU top-p sampling cannot read GPU logits
-  // (top_p_cpu_sampler / litert_tensor_buffer). Set at pool init from system
-  // properties, or reactively on the first matching inference error.
+  // creation succeeds (SwiftShader) but CPU top-p sampling cannot read GPU
+  // logits (top_p_cpu_sampler / litert_tensor_buffer). Set at pool init from
+  // system properties, or reactively on the first matching inference error.
   std::atomic<bool> androidGpuPoisoned{false};
 
   // Returns true if any GPU path is known-bad for this process.

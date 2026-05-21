@@ -1,0 +1,35 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+struct MetadataValues {
+    const VALUE_TRUE: String = "true"
+    const VALUE_FALSE: String = "false"
+    const ENABLED: String = "enabled"
+    const DISABLED: String = "disabled"
+    const UNKNOWN: String = "unknown"
+
+    // Accelerator values
+    const CPU: String = "CPU"
+    const GPU: String = "GPU"
+    const NPU: String = "NPU"
+    const AUTO: String = "AUTO"
+
+    // Backend tier values
+    const TIER_REQUESTED: String = "requested"
+    const TIER_CPU_FALLBACK: String = "cpu_fallback"
+    const TIER_TEXT_ONLY: String = "text_only"
+    const TIER_STUB: String = "stub"
+
+    // Probe results
+    const PROBE_PASSED: String = "passed"
+    const PROBE_FAILED: String = "failed"
+    const PROBE_NOT_RUN: String = "not_run"
+
+    // Thinking formats
+    const THINKING_STANDARD: String = "standard_think"
+    const THINKING_NONE: String = "none"
+
+    // Streaming capabilities
+    const CAPABILITY_TOKEN: String = "TOKEN"
+}

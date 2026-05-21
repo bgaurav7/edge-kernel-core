@@ -1,21 +1,31 @@
 #include "LiteRtLmTextGeneration.h"
 
-#include "LiteRtLmGpuHealthState.h"
-
-#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
 
 #include <iostream>
 
+#include "LiteRtLmGpuHealthState.h"
+
 #ifdef CK_WITH_LITERTLM
-#include "LiteRtLmChatMapping.h"
-#include "LiteRtLmStreamingContext.h"
-
-#include "runtime/conversation/conversation.h"
-#include "runtime/proto/sampler_params.pb.h"
-
 #include <thread>
 
+#include "LiteRtLmStreamingContext.h"
+#include "absl/time/time.h"
+#include "runtime/engine/engine.h"
+#include "runtime/proto/sampler_params.pb.h"
+#endif
+
+namespace cortexkernel::litertlm {
+
+namespace ai = ::cortexkernel::core::ai;
 namespace {
+using MetadataKeys = ai::MetadataKeys;
+using MetadataValues = ai::MetadataValues;
+
+#ifdef CK_WITH_LITERTLM
 int resolveTopK(const ::litert::lm::Engine& engine) {
   const auto& meta = engine.GetEngineSettings().GetLlmMetadata();
   if (meta.has_value() && meta->has_sampler_params() &&
@@ -24,78 +34,111 @@ int resolveTopK(const ::litert::lm::Engine& engine) {
   }
   return 40;
 }
-}  // namespace
+
+void applyExecutionSettings(
+    const ai::ExecutionSettings& settings,
+    ::litert::lm::SessionConfig& session_config,
+    const ::litert::lm::Engine& engine) {
+  if (settings.max_tokens > 0) {
+    session_config.SetMaxOutputTokens(settings.max_tokens);
+  }
+  if (settings.temperature > 0.0f) {
+    session_config.GetMutableSamplerParams().set_temperature(
+        settings.temperature);
+  }
+  if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
+    session_config.GetMutableSamplerParams().set_p(settings.top_p);
+    session_config.GetMutableSamplerParams().set_k(resolveTopK(engine));
+    session_config.GetMutableSamplerParams().set_type(
+        ::litert::lm::proto::SamplerParameters::TOP_P);
+  }
+}
+
+void forwardResponsesChunk(
+    const std::shared_ptr<LiteRtLmStreamingContext>& ctx,
+    const absl::StatusOr<::litert::lm::Responses>& responses) {
+  if (!responses.ok()) {
+    ctx->on_litert_chunk(
+        absl::StatusOr<::litert::lm::Message>(responses.status()));
+    return;
+  }
+  for (const auto& text : responses->GetTexts()) {
+    if (text.empty()) {
+      continue;
+    }
+    ::litert::lm::Message message;
+    message["content"] = text;
+    ctx->on_litert_chunk(message);
+  }
+}
 #endif
+}  // namespace
 
-namespace cortexkernel::litertlm {
-
-LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config) : config_(config) {
+LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
+    : config_(config) {
 #ifdef CK_WITH_LITERTLM
   engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
 #endif
 }
 
+#ifdef CK_WITH_LITERTLM
+LiteRtLmTextGeneration::LiteRtLmTextGeneration(
+    const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
+    : config_(config), engine_(std::move(engine)) {}
+#endif
+
 std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 
-std::unordered_map<std::string, std::string> LiteRtLmTextGeneration::fetch_attributes() {
-  return {{"streaming_capability", "TOKEN"},
-          {"supports_vision", "false"},
-          {"supports_audio", "false"}};
+std::unordered_map<std::string, std::string>
+LiteRtLmTextGeneration::fetch_attributes() {
+  return {
+      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::CAPABILITY_TOKEN},
+      {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
+      {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE}};
 }
 
-cortexkernel::core::InferenceResult LiteRtLmTextGeneration::run_generation(
-    const std::string& prompt,
-    const cortexkernel::core::ExecutionSettings& settings) {
+ai::InferenceResult LiteRtLmTextGeneration::run_generation(
+    const std::string& prompt, const ai::ExecutionSettings& settings) {
 #ifndef CK_WITH_LITERTLM
   (void)prompt;
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  auto leaseResult = engine_->acquireLease();
-  if (!leaseResult.ok()) {
-    return errorResult(std::string(leaseResult.status().message()));
-  }
-  auto lease = std::move(*leaseResult);
-
-  auto session_config = ::litert::lm::SessionConfig::CreateDefault();
-  if (settings.max_tokens > 0) {
-    session_config.SetMaxOutputTokens(settings.max_tokens);
-  }
-  if (settings.temperature > 0.0f) {
-    session_config.GetMutableSamplerParams().set_temperature(settings.temperature);
-  }
-  if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
-    session_config.GetMutableSamplerParams().set_p(settings.top_p);
-    session_config.GetMutableSamplerParams().set_k(resolveTopK(*lease.engine()));
-    session_config.GetMutableSamplerParams().set_type(
-        ::litert::lm::proto::SamplerParameters::TOP_P);
+  auto lease = engine_->acquireLease();
+  if (!lease.ok()) {
+    return errorResult(std::string(lease.status().message()));
   }
 
-  auto cfg = ::litert::lm::ConversationConfig::Builder()
-                 .SetSessionConfig(session_config)
-                 .Build(*lease.engine());
-  if (!cfg.ok()) {
-    return errorResult(std::string(cfg.status().message()));
+  ::litert::lm::SessionConfig session_config =
+      ::litert::lm::SessionConfig::CreateDefault();
+  applyExecutionSettings(settings, session_config, *lease->engine());
+
+  auto session = lease->engine()->CreateSession(session_config);
+  if (!session.ok()) {
+    return errorResult(std::string(session.status().message()));
   }
-  auto conv = ::litert::lm::Conversation::Create(*lease.engine(), *cfg);
-  if (!conv.ok()) {
-    return errorResult(std::string(conv.status().message()));
-  }
-  ::litert::lm::Message user_msg;
-  user_msg["role"] = "user";
-  user_msg["content"] = prompt;
-  auto response = (*conv)->SendMessage(user_msg);
+
+  std::vector<::litert::lm::InputData> contents;
+  contents.push_back(::litert::lm::InputText(prompt));
+
+  auto response = (*session)->GenerateContent(contents);
   if (!response.ok()) {
     return errorResult(std::string(response.status().message()));
   }
-  return MessageToInferenceResult(*response);
+
+  ai::InferenceResult result;
+  for (const auto& text : response->GetTexts()) {
+    result.text += text;
+  }
+  result.finish_reason =
+      result.text.empty() ? ai::FinishReason::OTHER : ai::FinishReason::STOP;
+  return result;
 #endif
 }
 
 void LiteRtLmTextGeneration::run_generation_streaming(
-    const std::string& prompt,
-    const cortexkernel::core::ExecutionSettings& settings,
-    const std::shared_ptr<cortexkernel::core::StreamingListener>& listener) {
+    const std::string& prompt, const ai::ExecutionSettings& settings,
+    const std::shared_ptr<ai::StreamingCallback>& listener) {
 #ifndef CK_WITH_LITERTLM
   (void)prompt;
   (void)settings;
@@ -106,128 +149,127 @@ void LiteRtLmTextGeneration::run_generation_streaming(
     return;
   }
 
-  auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
+  auto ctx = std::make_shared<LiteRtLmStreamingContext>(listener);
   auto engine = engine_;
   auto cfg_copy = config_;
 
   {
-    std::lock_guard<std::mutex> lk(active_context_mutex_);
-    active_context_ = context;
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    active_context_ = ctx;
   }
-  auto self = std::static_pointer_cast<LiteRtLmTextGeneration>(shared_from_this());
-  context->set_pre_terminate_fn([self]() {
-    std::lock_guard<std::mutex> lk(self->active_context_mutex_);
+
+  auto self =
+      std::static_pointer_cast<LiteRtLmTextGeneration>(shared_from_this());
+  ctx->set_pre_terminate_fn([self]() {
+    std::lock_guard<std::mutex> lock(self->active_context_mutex_);
     self->active_context_.reset();
+    self->active_session_.reset();
   });
 
-  std::thread([self, context, engine, prompt, settings, cfg_copy]() mutable {
-    auto leaseResult = engine->acquireLease();
-    if (!leaseResult.ok()) {
-      context->on_wait_complete(leaseResult.status());
+  std::thread([self, ctx, engine, prompt, settings, cfg_copy]() mutable {
+    auto lease = engine->acquireLease();
+    if (!lease.ok()) {
+      ctx->on_wait_complete(lease.status());
       return;
-    }
-    auto lease = std::move(*leaseResult);
-
-    auto session_config = ::litert::lm::SessionConfig::CreateDefault();
-    if (settings.max_tokens > 0)
-      session_config.SetMaxOutputTokens(settings.max_tokens);
-    if (settings.temperature > 0.0f)
-      session_config.GetMutableSamplerParams().set_temperature(settings.temperature);
-    if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
-      session_config.GetMutableSamplerParams().set_p(settings.top_p);
-      session_config.GetMutableSamplerParams().set_k(resolveTopK(*lease.engine()));
-      session_config.GetMutableSamplerParams().set_type(
-          ::litert::lm::proto::SamplerParameters::TOP_P);
     }
 
-    auto cfg = ::litert::lm::ConversationConfig::Builder()
-                   .SetSessionConfig(session_config)
-                   .Build(*lease.engine());
-    if (!cfg.ok()) {
-      context->on_wait_complete(cfg.status());
+    ::litert::lm::SessionConfig session_config =
+        ::litert::lm::SessionConfig::CreateDefault();
+    applyExecutionSettings(settings, session_config, *lease->engine());
+
+    auto session_result = lease->engine()->CreateSession(session_config);
+    if (!session_result.ok()) {
+      ctx->on_wait_complete(session_result.status());
       return;
     }
-    auto conv_result = ::litert::lm::Conversation::Create(*lease.engine(), *cfg);
-    if (!conv_result.ok()) {
-      context->on_wait_complete(conv_result.status());
-      return;
-    }
-    // Hold conversation in shared_ptr so the SendMessageAsync callback keeps
-    // it alive even if WaitUntilDone times out and this thread exits.
-    auto conv = std::shared_ptr<::litert::lm::Conversation>(std::move(*conv_result));
+
+    auto session = std::shared_ptr<::litert::lm::Engine::Session>(
+        std::move(*session_result));
     {
-      std::lock_guard<std::mutex> lk(self->active_context_mutex_);
-      self->active_conv_ = conv;
+      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+      self->active_session_ = session;
     }
 
-    if (context->is_cancelled()) {
-      std::lock_guard<std::mutex> lk(self->active_context_mutex_);
-      self->active_conv_.reset();
+    if (ctx->is_cancelled()) {
+      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+      self->active_session_.reset();
       return;
     }
 
-    ::litert::lm::Message user_msg;
-    user_msg["role"] = "user";
-    user_msg["content"] = prompt;
+    std::vector<::litert::lm::InputData> contents;
+    contents.push_back(::litert::lm::InputText(prompt));
 
-    auto status = conv->SendMessageAsync(
-        user_msg,
-        [context, conv](absl::StatusOr<::litert::lm::Message> chunk) mutable {
-          context->on_litert_chunk(std::move(chunk));
+    auto stream_status = session->GenerateContentStream(
+        contents,
+        [ctx](absl::StatusOr<::litert::lm::Responses> chunk) {
+          forwardResponsesChunk(ctx, chunk);
         });
 
-    if (!status.ok()) {
-      {
-        std::lock_guard<std::mutex> lk(self->active_context_mutex_);
-        self->active_conv_.reset();
-      }
-      context->on_wait_complete(status);
+    if (!stream_status.ok()) {
+      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+      self->active_session_.reset();
+      ctx->on_wait_complete(stream_status);
       return;
     }
 
-    auto wait_status = lease.engine()->WaitUntilDone(
+    auto wait_status = lease->engine()->WaitUntilDone(
         absl::Seconds(cfg_copy.engineConfig.waitTimeoutSeconds));
     {
-      std::lock_guard<std::mutex> lk(self->active_context_mutex_);
-      self->active_conv_.reset();
+      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+      self->active_session_.reset();
     }
-    context->on_wait_complete(wait_status);
+    ctx->on_wait_complete(wait_status);
   }).detach();
 #endif
 }
 
-cortexkernel::core::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
-  cortexkernel::core::ModelInfo info;
+ai::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
+  ai::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
+#ifdef CK_WITH_LITERTLM
+  std::string tier;
+  switch (engine_->creationTier()) {
+    case EngineCreationTier::REQUESTED:
+      tier = MetadataValues::TIER_REQUESTED;
+      break;
+    case EngineCreationTier::CPU_MODALITIES:
+      tier = MetadataValues::TIER_CPU_FALLBACK;
+      break;
+    case EngineCreationTier::TEXT_ONLY:
+      tier = MetadataValues::TIER_TEXT_ONLY;
+      break;
+  }
+  info.attributes[MetadataKeys::BACKEND_TIER] = tier;
+#endif
   return info;
 }
 
 void LiteRtLmTextGeneration::cancel() {
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmStreamingContext> ctx;
-  std::shared_ptr<::litert::lm::Conversation> conv;
+  std::shared_ptr<::litert::lm::Engine::Session> session;
   {
-    std::lock_guard<std::mutex> lk(active_context_mutex_);
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
     ctx = active_context_.lock();
-    conv = active_conv_;
+    session = active_session_;
   }
   if (ctx) {
     ctx->cancel();
   }
-  if (conv) {
-    conv->CancelProcess();
+  if (session) {
+    session->CancelProcess();
   }
 #endif
 }
 
-cortexkernel::core::InferenceResult LiteRtLmTextGeneration::errorResult(
+ai::InferenceResult LiteRtLmTextGeneration::errorResult(
     const std::string& message) {
   processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLm] " << message << "\n";
-  cortexkernel::core::InferenceResult result;
-  result.finish_reason = cortexkernel::core::FinishReason::OTHER;
-  result.metadata["error"] = message;
+  ai::InferenceResult result;
+  result.finish_reason = ai::FinishReason::OTHER;
+  result.metadata[MetadataKeys::ERROR] = message;
   return result;
 }
 

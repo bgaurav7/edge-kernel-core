@@ -1,15 +1,15 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
 import android.os.SystemClock
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -55,7 +55,7 @@ class CancelStreamingStep : FlowStep {
 
         // Build a single-turn history for every call.
         fun makeHistory(): MutableList<ChatMessage> {
-            val part = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+            val part = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
             return mutableListOf(ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap()))
         }
 
@@ -71,8 +71,8 @@ class CancelStreamingStep : FlowStep {
         var chunkCount     = 0
         var canceledByStep = false
 
-        engine.runCompletionStreaming(makeHistory(), exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {
+        engine.runCompletionStreaming(makeHistory(), exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {
                 chunkCount++
                 if (chunk.finishReason == FinishReason.CANCELLED) {
                     lastChunkNs.set(SystemClock.elapsedRealtimeNanos())
@@ -120,8 +120,8 @@ class CancelStreamingStep : FlowStep {
         val firstChunkOfNext = AtomicLong(-1L)
         val restartStartNs   = SystemClock.elapsedRealtimeNanos()
 
-        engine.runCompletionStreaming(makeHistory(), exec, object : StreamingListener {
-            override fun onChunk(chunk: StreamChunk) {
+        engine.runCompletionStreaming(makeHistory(), exec, object : StreamingCallback {
+            override fun onChunk(chunk: StreamingChunk) {
                 if (firstChunkOfNext.get() < 0 && chunk.finishReason == null) {
                     firstChunkOfNext.set(SystemClock.elapsedRealtimeNanos())
                 }
@@ -144,8 +144,8 @@ class CancelStreamingStep : FlowStep {
             repeat(leakCycles) {
                 val cycleLatch = CountDownLatch(1)
                 var cycleChunks = 0
-                engine.runCompletionStreaming(makeHistory(), exec, object : StreamingListener {
-                    override fun onChunk(chunk: StreamChunk) {
+                engine.runCompletionStreaming(makeHistory(), exec, object : StreamingCallback {
+                    override fun onChunk(chunk: StreamingChunk) {
                         cycleChunks++
                         if (chunk.finishReason != FinishReason.CANCELLED && cycleChunks >= cancelAfter) {
                             engine.cancel()

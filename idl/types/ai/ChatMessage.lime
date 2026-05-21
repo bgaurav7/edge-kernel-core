@@ -1,6 +1,14 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.ai
+
+// Supported message roles in a conversation.
+enum ChatRole {
+    SYSTEM,
+    USER,
+    ASSISTANT,
+    TOOL
+}
 
 // One message in conversation history (multi-part content; no top-level content string).
 struct ChatMessage {

@@ -1,12 +1,14 @@
 #pragma once
 
-// LiteRtLmTokenEstimator — pure static token budget arithmetic for gemma-4-E2B-it.
+// LiteRtLmTokenEstimator — pure static token budget arithmetic for
+// gemma-4-E2B-it.
 //
 // ARCHITECTURE: The .litertlm graph has a fixed KV cache window baked into its
 // compiled TensorBuffer dimensions. LiteRT-LM has no runtime bounds check on
 // (current_step + new_tokens) vs kv_cache_capacity. Overflow causes:
 //   Silent corruption — adjacent GPU allocation absorbs the write
-//   SIGSEGV — write hits guard page (non-deterministic, depends on Metal slab layout)
+//   SIGSEGV — write hits guard page (non-deterministic, depends on Metal slab
+//   layout)
 //
 // kImageTokens = 256 — CONFIRMED EXACT from image_preprocessor_utils.cc:
 //   GetAspectRatioPreservingSize(224,224,{16,16,2520,3})
@@ -15,20 +17,23 @@
 //   → 2304 / (3×3) = 256 tokens. Constant for all 224×224 inputs.
 //
 // kCompiledKvWindow = 512 — INFERRED (empirical bracket):
-//   ~432 tokens works, ~700 tokens crashes. 512 is the only 256-multiple in range.
-//   The actual value is embedded in the flatbuffer tensor dimensions and not
-//   accessible via any public engine API at runtime. Override via maxHistoryTokens.
+//   ~432 tokens works, ~700 tokens crashes. 512 is the only 256-multiple in
+//   range. The actual value is embedded in the flatbuffer tensor dimensions and
+//   not accessible via any public engine API at runtime. Override via
+//   maxHistoryTokens.
 //
-// Reference: CMB-007 (60-rep text + image SIGSEGV), fixed by reducing to 20 reps.
+// Reference: CMB-007 (60-rep text + image SIGSEGV), fixed by reducing to 20
+// reps.
 
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
 
 #include <string>
 #include <vector>
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 class LiteRtLmTokenEstimator {
  public:
   // Image token cost — CONFIRMED EXACT (see file header).
@@ -50,27 +55,27 @@ class LiteRtLmTokenEstimator {
   static constexpr int kDecodeReserve = 80;
 
   // Safe prefill budget = compiled window − decode reserve.
-  static constexpr int kSafePrefillBudget = kCompiledKvWindow - kDecodeReserve;  // 432
+  static constexpr int kSafePrefillBudget =
+      kCompiledKvWindow - kDecodeReserve;  // 432
 
   // Estimate total prefill tokens for a full history.
-  static int estimatePrefill(
-      const std::vector<cortexkernel::core::ChatMessage>& history);
+  static int estimatePrefill(const std::vector<ai::ChatMessage>& history);
 
   // Estimate tokens for one message.
-  static int estimateMessage(const cortexkernel::core::ChatMessage& msg);
+  static int estimateMessage(const ai::ChatMessage& msg);
 
   // Estimate tokens for a text string (ceiling division).
   static int estimateText(const std::string& text);
 
   // True when history exceeds budget. budget=0 uses kSafePrefillBudget.
-  static bool exceedsBudget(
-      const std::vector<cortexkernel::core::ChatMessage>& history,
-      int budget = 0);
+  static bool exceedsBudget(const std::vector<ai::ChatMessage>& history,
+                            int budget = 0);
 
   // Returns override_budget when > 0, else kSafePrefillBudget.
   static int effectiveBudget(int override_budget);
 
-  // Priority: explicit override > (contextWindowTokens − kDecodeReserve) > kSafePrefillBudget.
+  // Priority: explicit override > (contextWindowTokens − kDecodeReserve) >
+  // kSafePrefillBudget.
   static int effectiveBudget(int override_budget, int context_window_tokens);
 };
 

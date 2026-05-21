@@ -13,7 +13,8 @@ LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config)
       }())),
       key_(LiteRtLmEngineKey::fromConfig(config, pool_->healthState())) {}
 
-LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config, std::shared_ptr<LiteRtLmEnginePool> pool)
+LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config,
+                               std::shared_ptr<LiteRtLmEnginePool> pool)
     : config_(config),
       pool_(std::move(pool)),
       key_(LiteRtLmEngineKey::fromConfig(config, pool_->healthState())) {}

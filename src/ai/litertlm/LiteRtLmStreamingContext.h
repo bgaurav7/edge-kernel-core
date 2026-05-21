@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cortexkernel/core/StreamingListener.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
 
 #ifdef CK_WITH_LITERTLM
-
-#include "runtime/conversation/io_types.h"
 
 #include <absl/status/status.h>
 #include <absl/status/statusor.h>
@@ -13,10 +11,14 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+
+#include "runtime/conversation/io_types.h"
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 // Manages the lifecycle of one streaming inference call.
 // Created per run_completion_streaming call; destroyed after on_complete or
 // on_error fires. Thread-safe: on_litert_chunk and cancel may be called
@@ -28,7 +30,7 @@ namespace cortexkernel::litertlm {
 class LiteRtLmStreamingContext {
  public:
   explicit LiteRtLmStreamingContext(
-      std::shared_ptr<cortexkernel::core::StreamingListener> listener);
+      std::shared_ptr<ai::StreamingCallback> listener);
 
   // Called by the SendMessageAsync callback (LiteRT-LM internal thread).
   void on_litert_chunk(absl::StatusOr<::litert::lm::Message> chunk);
@@ -54,15 +56,17 @@ class LiteRtLmStreamingContext {
   void set_pre_terminate_fn(std::function<void()> fn);
 
  private:
+  void emit_chunk(ai::StreamingChunk chunk);
   void fire_complete();
   void fire_cancelled();
   void fire_error(const std::string& message);
 
-  std::shared_ptr<cortexkernel::core::StreamingListener> listener_;
+  std::shared_ptr<ai::StreamingCallback> listener_;
   std::atomic<bool> terminated_{false};
   std::atomic<bool> cancelled_{false};
   std::atomic<int32_t> chunk_index_{0};
   std::function<void()> pre_terminate_fn_;
+  std::mutex listener_mutex_;
 };
 
 }  // namespace cortexkernel::litertlm

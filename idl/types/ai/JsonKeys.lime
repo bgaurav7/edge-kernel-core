@@ -1,0 +1,22 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+struct JsonKeys {
+    const ID: String = "id"
+    const NAME: String = "name"
+    const ARGUMENTS: String = "arguments"
+    const TOOL_CALLS: String = "tool_calls"
+    const CHANNELS: String = "channels"
+    const THOUGHT: String = "thought"
+    const ROLE: String = "role"
+    const CONTENT: String = "content"
+    const TYPE: String = "type"
+    const FUNCTION: String = "function"
+    const PARAMETERS: String = "parameters"
+    const PROPERTIES: String = "properties"
+    const REQUIRED: String = "required"
+    const TEXT: String = "text"
+    const RESULT: String = "result"
+    const RESPONSE: String = "response"
+}

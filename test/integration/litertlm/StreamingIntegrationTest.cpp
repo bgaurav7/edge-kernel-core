@@ -1,19 +1,16 @@
+#include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
+#include <cortexkernel/core/ai/ExecutionSettings.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <cortexkernel/core/ai/TokenUsage.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 #include <doctest/doctest.h>
-#include "testutil/FakeStreamingListener.h"
-#include "testutil/ModelGuard.h"
-#include "testutil/ConnectorTestFixture.h"
-
-#include "LiteRtLmChatCompletion.h"
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/ExecutionSettings.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/StreamingListener.h>
-#include <cortexkernel/core/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -24,16 +21,21 @@
 #include <string>
 #include <vector>
 
-namespace lime_ai = cortexkernel::ai::litertlm;
-namespace lime_core = cortexkernel::core;
+#include "LiteRtLmChatCompletion.h"
+#include "testutil/ConnectorTestFixture.h"
+#include "testutil/FakeStreamingCallback.h"
+#include "testutil/ModelGuard.h"
 
 namespace {
 
-lime_core::ChatMessage makeUserMsg(const std::string& text) {
-  lime_core::ChatMessage msg;
-  msg.role = lime_core::ChatRole::USER;
-  lime_core::ContentPart part;
-  part.type = lime_core::ContentPartType::TEXT;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+
+ai::ChatMessage makeUserMsg(const std::string& text) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
   part.text = text;
   msg.parts = {part};
   return msg;
@@ -51,15 +53,15 @@ struct StreamResult {
   bool done = false;
 };
 
-class LatchListener : public lime_core::StreamingListener {
+class LatchListener : public ai::StreamingCallback {
  public:
   explicit LatchListener(StreamResult& r) : r_(r) {}
 
-  void on_chunk(const lime_core::StreamChunk& chunk) override {
+  void on_chunk(const ai::StreamingChunk& chunk) override {
     r_.accumulated += chunk.text;
     r_.chunk_count.fetch_add(1);
   }
-  void on_complete(const std::optional<lime_core::TokenUsage>&) override {
+  void on_complete(const std::optional<ai::TokenUsage>&) override {
     r_.complete_count.fetch_add(1);
     std::lock_guard<std::mutex> lock(r_.mtx);
     r_.done = true;
@@ -83,16 +85,16 @@ TEST_CASE("Streaming — on_chunk fires at least once") {
   SKIP_IF_NO_MODEL();
   const char* modelPath = getLiteRtModelPath();
 
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
+      TestUtil::testModelId(), settings);
 
   StreamResult r;
-  cc->run_completion_streaming(
-      {makeUserMsg("What is 2 + 2?")},
-      lime_core::ExecutionSettings{},
-      std::make_shared<LatchListener>(r));
+  cc->run_completion_streaming({makeUserMsg("What is 2 + 2?")},
+                               ai::ExecutionSettings{},
+                               std::make_shared<LatchListener>(r));
 
   std::unique_lock<std::mutex> lock(r.mtx);
   r.cv.wait_for(lock, std::chrono::seconds(120), [&r] { return r.done; });
@@ -107,16 +109,16 @@ TEST_CASE("Streaming — on_complete fires exactly once, on_error zero times") {
   SKIP_IF_NO_MODEL();
   const char* modelPath = getLiteRtModelPath();
 
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
+      TestUtil::testModelId(), settings);
 
   StreamResult r;
-  cc->run_completion_streaming(
-      {makeUserMsg("Say 'hello'.")},
-      lime_core::ExecutionSettings{},
-      std::make_shared<LatchListener>(r));
+  cc->run_completion_streaming({makeUserMsg("Say 'hello'.")},
+                               ai::ExecutionSettings{},
+                               std::make_shared<LatchListener>(r));
 
   std::unique_lock<std::mutex> lock(r.mtx);
   r.cv.wait_for(lock, std::chrono::seconds(120), [&r] { return r.done; });
@@ -129,16 +131,17 @@ TEST_CASE("Streaming — accumulated text matches blocking result") {
   SKIP_IF_NO_MODEL();
   const char* modelPath = getLiteRtModelPath();
 
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  settings.accelerator = lime_ai::LiteRtLmAccelerator::CPU;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make(TestUtil::testModelId(), settings);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
+      TestUtil::testModelId(), settings);
 
-  lime_core::ExecutionSettings exec;
+  ai::ExecutionSettings exec;
   exec.max_tokens = 64;
   exec.temperature = 0.0f;
 
-  const auto history = std::vector<lime_core::ChatMessage>{
+  const auto history = std::vector<ai::ChatMessage>{
       makeUserMsg("What is 2 + 2? Answer in one word.")};
 
   // Blocking result
@@ -147,7 +150,8 @@ TEST_CASE("Streaming — accumulated text matches blocking result") {
 
   // Streaming result
   StreamResult r;
-  cc->run_completion_streaming(history, exec, std::make_shared<LatchListener>(r));
+  cc->run_completion_streaming(history, exec,
+                               std::make_shared<LatchListener>(r));
 
   std::unique_lock<std::mutex> lock(r.mtx);
   r.cv.wait_for(lock, std::chrono::seconds(120), [&r] { return r.done; });
@@ -162,15 +166,13 @@ TEST_CASE("Streaming — empty history fires on_error") {
   SKIP_IF_NO_MODEL();
   const char* modelPath = getLiteRtModelPath();
 
-  lime_ai::LiteRtLmSettings settings;
+  ai::AiSettings settings;
   settings.model_path = modelPath;
-  auto cc = lime_ai::LiteRtLmChatCompletion::make("test", settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
 
   StreamResult r;
-  cc->run_completion_streaming(
-      {},
-      lime_core::ExecutionSettings{},
-      std::make_shared<LatchListener>(r));
+  cc->run_completion_streaming({}, ai::ExecutionSettings{},
+                               std::make_shared<LatchListener>(r));
 
   // on_error fires synchronously for validation failures (no thread spawned)
   CHECK(r.error_count.load() == 1);

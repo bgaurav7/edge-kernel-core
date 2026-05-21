@@ -1,4 +1,5 @@
 @preconcurrency import CortexKernelAiLiteRtLm
+@preconcurrency import CortexKernelCore
 import Foundation
 
 final class EngineHolder: @unchecked Sendable {
@@ -15,7 +16,7 @@ final class EngineHolder: @unchecked Sendable {
         if let existing = engines[key] { lock.unlock(); return existing }
         lock.unlock()
 
-        let accelerator: LiteRtLmAccelerator
+        let accelerator: AiAccelerator
         switch backend.lowercased() {
         case "gpu":  accelerator = .gpu
         case "npu":  accelerator = .npu
@@ -23,7 +24,7 @@ final class EngineHolder: @unchecked Sendable {
         default:     accelerator = .cpu
         }
 
-        let settings = LiteRtLmSettings(
+        let settings = AiSettings(
             modelPath:             path,
             accelerator:           accelerator,
             numThreads:            4,
@@ -70,14 +71,14 @@ final class EngineHolder: @unchecked Sendable {
         if vision { key += ":vision" }
         if audio  { key += ":audio" }
         return cacheEngine(key: key) {
-            let accel: LiteRtLmAccelerator
+            let accel: AiAccelerator
             switch backend.lowercased() {
             case "gpu":  accel = .gpu
             case "npu":  accel = .npu
             case "auto": accel = .auto
             default:     accel = .cpu
             }
-            return LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+            return LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
                 modelPath: path, accelerator: accel, numThreads: 4,
                 enableVision: vision, enableAudio: audio,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
@@ -97,7 +98,7 @@ final class EngineHolder: @unchecked Sendable {
 
     func loadForVision(path: String) -> LiteRtLmChatCompletion {
         cacheEngine(key: "\(path):vision") {
-            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+            LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
                 modelPath: path, accelerator: .auto, numThreads: 4,
                 enableVision: true, enableAudio: false,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
@@ -109,7 +110,7 @@ final class EngineHolder: @unchecked Sendable {
 
     func loadForAudio(path: String) -> LiteRtLmChatCompletion {
         cacheEngine(key: "\(path):audio") {
-            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+            LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
                 modelPath: path, accelerator: .auto, numThreads: 4,
                 enableVision: false, enableAudio: true,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
@@ -121,7 +122,7 @@ final class EngineHolder: @unchecked Sendable {
 
     func loadForVisionAndAudio(path: String) -> LiteRtLmChatCompletion {
         cacheEngine(key: "\(path):vision+audio") {
-            LiteRtLmChatCompletion(modelId: path, settings: LiteRtLmSettings(
+            LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
                 modelPath: path, accelerator: .auto, numThreads: 4,
                 enableVision: true, enableAudio: true,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,

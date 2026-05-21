@@ -1,10 +1,10 @@
-#include <cortexkernel/core/kernel/Kernel.h>
+#include <cortexkernel/core/Kernel.h>
 
 #include <string>
 
 namespace {
 
-class KernelImpl final : public cortexkernel::core::kernel::Kernel {
+class KernelImpl final : public cortexkernel::core::Kernel {
  public:
   KernelImpl() = default;
 
@@ -13,10 +13,10 @@ class KernelImpl final : public cortexkernel::core::kernel::Kernel {
 
 }  // namespace
 
-namespace cortexkernel::core::kernel {
+namespace cortexkernel::core {
 
 std::shared_ptr<Kernel> Kernel::make() {
   return std::make_shared<KernelImpl>();
 }
 
-}  // namespace cortexkernel::core::kernel
+}  // namespace cortexkernel::core

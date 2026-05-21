@@ -1,37 +1,22 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.ai
 
-// Single content piece in a message. Discriminator type; populate exactly one payload group.
+// Supported media and content types for multi-part messages.
+enum ContentPartType {
+    TEXT,
+    IMAGE,
+    AUDIO,
+    BINARY
+}
+
+// Atomic unit of message content (text, image, or audio).
 struct ContentPart {
-    // Discriminator — determines which optional fields are populated.
     type: ContentPartType
-
-    // --- TEXT (type = TEXT) ---
+    // Present when type is TEXT
     text: String?
-
-    // --- IMAGE (type = IMAGE); exactly one of imageBytes or imageUrl ---
-    imageBytes: List<Byte>?
-    imageUrl: String?
-    // Required when imageBytes is set; ignored for imageUrl
-    imageMimeType: String?
-    imageDetail: ImageDetail?
-
-    // --- AUDIO (type = AUDIO); exactly one of audioBytes or audioUrl ---
-    // audioUrl: absolute path to a 16 kHz mono WAV (PCM) file. LiteRT-LM reads and
-    //           decodes it. Callers MUST ensure the file is 16 kHz mono PCM before
-    //           passing this field; LiteRT-LM returns an error if the format is wrong.
-    // audioBytes: bytes of a COMPLETE WAV file including the RIFF header — NOT raw
-    //             PCM samples. The mapping layer base64-encodes these bytes verbatim.
-    //             Use audioUrl when recording from a microphone to avoid constructing
-    //             the WAV header manually.
-    audioBytes: List<Byte>?
-    audioUrl: String?
-
-    // --- BINARY (type = BINARY) ---
-    binaryBytes: List<Byte>?
-    binaryMimeType: String?
-
-    // --- Shared ---
-    metadata: Map<String, String>
+    // Base64-encoded payload for IMAGE or AUDIO (caller supplies raw bytes via ContentPartBuilder)
+    data: String?
+    // MIME type (e.g. "image/jpeg", "audio/wav"); required with `data` for non-TEXT types
+    mimeType: String?
 }

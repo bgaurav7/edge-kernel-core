@@ -30,7 +30,7 @@ struct BenchGenerateStep: FlowStep {
             constrainedDecoding: nil
         )
 
-        let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+        let userPart = ContentPart(type: .text, text: prompt)
         let acc = await runBenchLoop(engine: engine, userPart: userPart,
                                      iterations: iterations, warmup: warmup, exec: exec)
 

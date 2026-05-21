@@ -1,11 +1,11 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
 import android.app.Application
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -33,7 +33,7 @@ class WarmUpStep(private val app: Application) : FlowStep {
         }
 
         val prompt = (params["prompt"] as? String) ?: "Hi"
-        val part   = ContentPart(ContentPartType.TEXT, emptyMap())
+        val part   = ContentPart(ContentPartType.TEXT)
         part.text  = prompt
         val message = ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
         val exec    = ExecutionSettings(0.1f, 4, 1.0f, emptyList(), 1, emptyList())

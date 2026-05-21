@@ -6,10 +6,6 @@
 #include "LiteRtLmModelCapabilities.h"
 
 #ifdef CK_WITH_LITERTLM
-#include "absl/status/status.h"
-#include "absl/status/statusor.h"
-#include "runtime/engine/engine.h"
-
 #include <chrono>
 #include <functional>
 #include <future>
@@ -20,29 +16,31 @@
 #include <unordered_map>
 #include <vector>
 
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "runtime/engine/engine.h"
+
 namespace cortexkernel::litertlm {
 
-// Lookup key for a pool entry. Two configs with the same model path, accelerator,
-// and modality flags share one Engine instance.
+namespace ai = ::cortexkernel::core::ai;
+// Lookup key for a pool entry. Two configs with the same model path,
+// accelerator, and modality flags share one Engine instance.
 struct LiteRtLmEngineKey {
   std::string modelPath;
-  cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator =
-      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  ai::AiAccelerator accelerator = ai::AiAccelerator::CPU;
   bool enableVision = false;
   bool enableAudio = false;
   // Two engines using the same model/flags but different vision/audio backends
   // must be separate pool entries — include them in the key.
-  cortexkernel::ai::litertlm::LiteRtLmAccelerator visionAccelerator =
-      cortexkernel::ai::litertlm::LiteRtLmAccelerator::GPU;
-  cortexkernel::ai::litertlm::LiteRtLmAccelerator audioAccelerator =
-      cortexkernel::ai::litertlm::LiteRtLmAccelerator::CPU;
+  ai::AiAccelerator visionAccelerator = ai::AiAccelerator::GPU;
+  ai::AiAccelerator audioAccelerator = ai::AiAccelerator::CPU;
 
   bool operator==(const LiteRtLmEngineKey&) const noexcept;
 
   // Derives a canonical pool key from a config.  Normalises AUTO accelerators
   // and substitutes CPU for GPU when a platform poison flag is set.  Reads from
-  // processGpuHealthState() by default; the two-arg overload accepts an injected
-  // GpuHealthState for test isolation.
+  // processGpuHealthState() by default; the two-arg overload accepts an
+  // injected GpuHealthState for test isolation.
   static LiteRtLmEngineKey fromConfig(const EngineConfig& config);
   static LiteRtLmEngineKey fromConfig(const EngineConfig& config,
                                       const GpuHealthState& health);
@@ -125,19 +123,21 @@ struct EngineCreationResult {
 class LiteRtLmEnginePool {
  public:
   // Public creator type — backward-compatible with existing tests.
-  using EngineCreator = std::function<
-      absl::StatusOr<std::unique_ptr<::litert::lm::Engine>>(const EngineConfig&)>;
+  using EngineCreator =
+      std::function<absl::StatusOr<std::unique_ptr<::litert::lm::Engine>>(
+          const EngineConfig&)>;
 
-  // Fix 4: healthState=nullptr uses processGpuHealthState() (process-wide singleton).
-  // Inject a local GpuHealthState in tests to prevent cross-test poison contamination.
+  // Fix 4: healthState=nullptr uses processGpuHealthState() (process-wide
+  // singleton). Inject a local GpuHealthState in tests to prevent cross-test
+  // poison contamination.
   explicit LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config = {},
-                               GpuHealthState* healthState = nullptr);
+                              GpuHealthState* healthState = nullptr);
   LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config, EngineCreator creator,
                      GpuHealthState* healthState = nullptr);
   ~LiteRtLmEnginePool();
 
-  absl::StatusOr<LiteRtLmEngineLease> acquireEngine(const LiteRtLmEngineKey& key,
-                                                     const EngineConfig& config);
+  absl::StatusOr<LiteRtLmEngineLease> acquireEngine(
+      const LiteRtLmEngineKey& key, const EngineConfig& config);
   void preloadEngine(const LiteRtLmEngineKey& key, const EngineConfig& config);
   void evictEngine(const LiteRtLmEngineKey& key);
   void evictAllIdle();
@@ -159,11 +159,12 @@ class LiteRtLmEnginePool {
   GpuHealthState& healthState() noexcept { return *healthState_; }
 
  private:
-  using EngineCreatorEx = std::function<
-      absl::StatusOr<EngineCreationResult>(const EngineConfig&)>;
+  using EngineCreatorEx =
+      std::function<absl::StatusOr<EngineCreationResult>(const EngineConfig&)>;
 
   void releaseLease(LiteRtLmEngineEntry* entry);
-  std::shared_future<absl::Status> startLoadingLocked(LiteRtLmEngineEntry* entry);
+  std::shared_future<absl::Status> startLoadingLocked(
+      LiteRtLmEngineEntry* entry);
   void evictEntryLocked(LiteRtLmEngineEntry* entry);
   void evictLruIfAtCapacityLocked();
   int activeEngineCountLocked() const;
@@ -176,11 +177,10 @@ class LiteRtLmEnginePool {
   LiteRtLmEnginePoolConfig config_;
   EngineCreatorEx creator_;
   mutable std::mutex mutex_;
-  std::unordered_map<LiteRtLmEngineKey,
-                     std::unique_ptr<LiteRtLmEngineEntry>,
+  std::unordered_map<LiteRtLmEngineKey, std::unique_ptr<LiteRtLmEngineEntry>,
                      LiteRtLmEngineKeyHash>
       entries_;
-  GpuHealthState* healthState_;          // Fix 4: never null after construction
+  GpuHealthState* healthState_;  // Fix 4: never null after construction
   std::vector<std::thread> loadingThreads_;  // Fix 1: joined in destructor
 
   friend class LiteRtLmEngineLease;

@@ -2,113 +2,78 @@
 
 #ifdef CK_WITH_LITERTLM
 
-#include "LiteRtLmUtils.h"
+#include <ai/Base64.h>
+#include <cortexkernel/core/ai/MetadataKeys.h>
 
 #include <algorithm>
-#include <fstream>
-#include <iostream>
+#include <cstring>
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 namespace {
 
-using cortexkernel::core::ContentPart;
-using cortexkernel::core::ContentPartType;
+using ai::ContentPart;
+using ai::ContentPartType;
 
-nlohmann::ordered_json bytesToBlobJson(
-    const std::vector<int8_t>& raw, const std::string& type) {
-  std::vector<uint8_t> bytes;
-  bytes.reserve(raw.size());
-  for (int8_t b : raw) bytes.push_back(static_cast<uint8_t>(b));
-  return nlohmann::ordered_json{{"type", type}, {"blob", base64Encode(bytes)}};
+bool hasEncodedPayload(const ContentPart& part) {
+  return part.data.has_value() && part.mime_type.has_value() &&
+         !part.data->empty() && !part.mime_type->empty();
+}
+
+bool isRiffWave(const std::vector<uint8_t>& bytes) {
+  if (bytes.size() < 12) {
+    return false;
+  }
+  return std::memcmp(bytes.data(), "RIFF", 4) == 0 &&
+         std::memcmp(bytes.data() + 8, "WAVE", 4) == 0;
 }
 
 }  // namespace
 
 std::optional<nlohmann::ordered_json> LiteRtLmMultimodalMapping::toImagePart(
-    const ContentPart& part) {
-  if (part.type != ContentPartType::IMAGE) return std::nullopt;
-
-  // Path takes priority over blob.
-  if (part.image_url.has_value() && !part.image_url->empty()) {
-    return nlohmann::ordered_json{{"type", "image"},
-                                  {"path", urlToPath(*part.image_url)}};
+    const ai::ContentPart& part) {
+  if (part.type != ContentPartType::IMAGE || !hasEncodedPayload(part)) {
+    return std::nullopt;
   }
-  if (part.image_bytes.has_value()) {
-    return bytesToBlobJson(*part.image_bytes, "image");
-  }
-
-  std::cerr << "LiteRtLmMultimodalMapping::toImagePart: IMAGE part has neither "
-               "imageUrl nor imageBytes\n";
-  return std::nullopt;
+  nlohmann::ordered_json j;
+  j["type"] = "image";
+  j["blob"] = *part.data;
+  return j;
 }
 
 std::optional<nlohmann::ordered_json> LiteRtLmMultimodalMapping::toAudioPart(
-    const ContentPart& part) {
-  if (part.type != ContentPartType::AUDIO) return std::nullopt;
-
-  // Path takes priority over blob.
-  if (part.audio_url.has_value() && !part.audio_url->empty()) {
-    return nlohmann::ordered_json{{"type", "audio"},
-                                  {"path", urlToPath(*part.audio_url)}};
+    const ai::ContentPart& part) {
+  if (part.type != ContentPartType::AUDIO || !hasEncodedPayload(part)) {
+    return std::nullopt;
   }
-  if (part.audio_bytes.has_value()) {
-    return bytesToBlobJson(*part.audio_bytes, "audio");
-  }
-
-  std::cerr << "LiteRtLmMultimodalMapping::toAudioPart: AUDIO part has neither "
-               "audioUrl nor audioBytes\n";
-  return std::nullopt;
+  nlohmann::ordered_json j;
+  j["type"] = "audio";
+  j["blob"] = *part.data;
+  return j;
 }
 
 std::optional<std::string> LiteRtLmMultimodalMapping::validateWavFormat(
-    const ContentPart& part) {
-  if (part.type != ContentPartType::AUDIO) return std::nullopt;
+    const ai::ContentPart& part) {
+  if (part.type != ContentPartType::AUDIO) {
+    return std::nullopt;
+  }
+  if (!part.data.has_value() || part.data->empty()) {
+    return std::string("AUDIO ContentPart requires non-empty base64 data");
+  }
 
-  // RIFF/WAVE magic: bytes 0-3 = "RIFF", bytes 8-11 = "WAVE".
-  // Bytes 4-7 are the file size and are not checked.
-  auto isWavMagic = [](const uint8_t* b) -> bool {
-    return b[0]=='R' && b[1]=='I' && b[2]=='F' && b[3]=='F'
-        && b[8]=='W' && b[9]=='A' && b[10]=='V' && b[11]=='E';
-  };
-
-  if (part.audio_bytes.has_value()) {
-    const auto& bytes = *part.audio_bytes;
-    if (bytes.size() < 12) {
-      return "AUDIO part audioBytes is too short to be a valid WAV file (< 12 bytes). "
-             "Only 16 kHz mono PCM WAV is supported.";
-    }
-    const uint8_t hdr[12] = {
-      static_cast<uint8_t>(bytes[0]),  static_cast<uint8_t>(bytes[1]),
-      static_cast<uint8_t>(bytes[2]),  static_cast<uint8_t>(bytes[3]),
-      0, 0, 0, 0,
-      static_cast<uint8_t>(bytes[8]),  static_cast<uint8_t>(bytes[9]),
-      static_cast<uint8_t>(bytes[10]), static_cast<uint8_t>(bytes[11])
-    };
-    if (!isWavMagic(hdr)) {
-      return "AUDIO part audioBytes does not have a RIFF/WAVE header. "
-             "Only 16 kHz mono PCM WAV is supported.";
-    }
-  } else if (part.audio_url.has_value() && !part.audio_url->empty()) {
-    const std::string path = urlToPath(*part.audio_url);
-    std::ifstream f(path, std::ios::binary);
-    if (!f.is_open()) {
-      return "AUDIO part audioUrl file not found or not readable: " + path;
-    }
-    uint8_t hdr[12] = {};
-    f.read(reinterpret_cast<char*>(hdr), 12);
-    if (f.gcount() < 12) {
-      return "AUDIO part audioUrl file is too short to be a valid WAV file: " + path;
-    }
-    if (!isWavMagic(hdr)) {
-      return "AUDIO part audioUrl file does not have a RIFF/WAVE header. "
-             "Only 16 kHz mono PCM WAV is supported. File: " + path;
-    }
+  const std::vector<uint8_t> bytes = ai::base64Decode(*part.data);
+  if (bytes.empty()) {
+    return std::string("AUDIO ContentPart data is not valid base64");
+  }
+  if (!isRiffWave(bytes)) {
+    return std::string(
+        "AUDIO ContentPart must be a complete WAV file (RIFF/WAVE header)");
   }
   return std::nullopt;
 }
 
-bool LiteRtLmMultimodalMapping::isMultimodal(const ContentPart& part) {
+bool LiteRtLmMultimodalMapping::isMultimodal(const ai::ContentPart& part) {
   return part.type == ContentPartType::IMAGE ||
          part.type == ContentPartType::AUDIO;
 }
@@ -133,17 +98,35 @@ bool LiteRtLmMultimodalMapping::isTextOnly(
 }
 
 bool LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
-    const std::vector<cortexkernel::core::ChatMessage>& history) {
-  if (history.empty()) return false;
+    const std::vector<ai::ChatMessage>& history) {
+  if (history.empty()) {
+    return false;
+  }
   const auto& msg = history.back();
+
+  if (msg.role == ai::ChatRole::TOOL && !msg.tool_results.empty()) {
+    return true;
+  }
+
+  if (msg.role == ai::ChatRole::ASSISTANT) {
+    if (msg.metadata.count(ai::MetadataKeys::TOOL_CALLS) > 0) {
+      return true;
+    }
+  }
+
   for (const auto& part : msg.parts) {
     switch (part.type) {
-      case cortexkernel::core::ContentPartType::TEXT:
-        if (part.text.has_value() && !part.text->empty()) return true;
+      case ai::ContentPartType::TEXT:
+        if (part.text.has_value() && !part.text->empty()) {
+          return true;
+        }
         break;
-      case cortexkernel::core::ContentPartType::IMAGE:
-      case cortexkernel::core::ContentPartType::AUDIO:
-        return true;
+      case ai::ContentPartType::IMAGE:
+      case ai::ContentPartType::AUDIO:
+        if (hasEncodedPayload(part)) {
+          return true;
+        }
+        break;
       default:
         break;
     }

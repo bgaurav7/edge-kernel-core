@@ -1,6 +1,7 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.ai
+
 
 // Raw prompt completion without chat formatting.
 interface TextGenerationConnector: AiConnector {
@@ -10,7 +11,7 @@ interface TextGenerationConnector: AiConnector {
     fun runGenerationStreaming(
         prompt: String,
         settings: ExecutionSettings,
-        listener: StreamingListener
+        listener: StreamingCallback
     )
 
 }

@@ -29,15 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
@@ -109,17 +109,17 @@ fun AccuracyScreen(config: ResolvedConfig) {
             }
 
             val modelPath = resolveModelPath()
-            val settings  = LiteRtLmSettings(modelPath)
-            settings.accelerator      = LiteRtLmAccelerator.CPU
+            val settings  = AiSettings(modelPath)
+            settings.accelerator      = AiAccelerator.CPU
             settings.waitTimeoutSeconds = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+            settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
             val engine = LiteRtLmChatCompletion(modelPath, settings)
 
             val exec = ExecutionSettings(0.0f, 32, 1.0f, emptyList(), 1, emptyList())
 
             for ((index, entry) in dataset.withIndex()) {
                 val prompt = McqPromptBuilder.build(entry)
-                val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+                val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
                 val history = listOf(
                     ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap())
                 )

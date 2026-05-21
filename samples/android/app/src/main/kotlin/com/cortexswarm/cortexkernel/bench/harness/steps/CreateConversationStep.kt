@@ -1,9 +1,9 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
 import com.cortexswarm.cortexkernel.bench.harness.FlowStep
@@ -20,7 +20,7 @@ class CreateConversationStep : FlowStep {
 
         val history = mutableListOf<ChatMessage>()
         if (systemPrompt != null) {
-            val part = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = systemPrompt }
+            val part = ContentPart(ContentPartType.TEXT).also { it.text = systemPrompt }
             history.add(ChatMessage(ChatRole.SYSTEM, listOf(part), emptyList(), emptyMap()))
         }
 

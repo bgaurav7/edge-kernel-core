@@ -1,60 +1,51 @@
 #pragma once
 
-#include <cortexkernel/core/ChatMessage.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
 
 #ifdef CK_WITH_LITERTLM
 #include <nlohmann/json.hpp>
 #endif
 
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 #ifdef CK_WITH_LITERTLM
 
-// Converts IMAGE and AUDIO ContentParts to LiteRT-LM JsonMessage content
-// array items. No engine or LiteRT-LM types used.
-// validateWavFormat performs minimal file I/O (reads 12 bytes) for URL parts.
+// IMAGE/AUDIO ContentPart → LiteRT-LM content array items (type + blob/path).
 class LiteRtLmMultimodalMapping {
  public:
-  // IMAGE ContentPart → {"type":"image","path":"..."} or {"type":"image","blob":"..."}
-  // Path takes priority over blob. Returns nullopt if part has neither.
+  // {"type":"image","blob":"<base64>"} per LiteRT-LM data_utils.h
+  // Returns nullopt unless type is IMAGE and both data and mime_type are set.
   static std::optional<nlohmann::ordered_json> toImagePart(
-      const cortexkernel::core::ContentPart& part);
+      const ai::ContentPart& part);
 
-  // AUDIO ContentPart → {"type":"audio","path":"..."} or {"type":"audio","blob":"..."}
-  // Path takes priority over blob. Returns nullopt if part has neither.
+  // {"type":"audio","blob":"<base64>"} per LiteRT-LM data_utils.h
+  // Returns nullopt unless type is AUDIO and both data and mime_type are set.
   static std::optional<nlohmann::ordered_json> toAudioPart(
-      const cortexkernel::core::ContentPart& part);
+      const ai::ContentPart& part);
 
-  // Validates that an AUDIO ContentPart contains a complete WAV file
-  // (RIFF/WAVE magic at bytes 0-3 and 8-11). Returns an error string if
-  // invalid, nullopt if valid or if the part is not AUDIO.
-  // For audioUrl parts, opens the file and reads the first 12 bytes.
+  // Validates base64 WAV payload (RIFF at 0–3, WAVE at 8–11). Returns an error
+  // string if invalid; nullopt if valid or if the part is not AUDIO.
   static std::optional<std::string> validateWavFormat(
-      const cortexkernel::core::ContentPart& part);
+      const ai::ContentPart& part);
 
-  static bool isMultimodal(
-      const cortexkernel::core::ContentPart& part);
+  static bool isMultimodal(const ai::ContentPart& part);
 
-  static bool containsImage(
-      const std::vector<cortexkernel::core::ContentPart>& parts);
+  static bool containsImage(const std::vector<ai::ContentPart>& parts);
 
-  static bool containsAudio(
-      const std::vector<cortexkernel::core::ContentPart>& parts);
+  static bool containsAudio(const std::vector<ai::ContentPart>& parts);
 
-  static bool isTextOnly(
-      const std::vector<cortexkernel::core::ContentPart>& parts);
+  static bool isTextOnly(const std::vector<ai::ContentPart>& parts);
 
-  // Returns true if the last message in history has any TEXT, IMAGE, or AUDIO
-  // parts remaining after validation/stripping.
+  // True when the last message can be sent to the model: non-empty TEXT or
+  // encodable IMAGE/AUDIO, TOOL results, or assistant tool-call metadata.
   static bool finalTurnHasProcessableContent(
-      const std::vector<cortexkernel::core::ChatMessage>& history);
+      const std::vector<ai::ChatMessage>& history);
 };
 
 #endif  // CK_WITH_LITERTLM

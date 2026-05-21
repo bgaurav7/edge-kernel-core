@@ -87,7 +87,7 @@ final class AccuracyViewModel: ObservableObject, @unchecked Sendable {
                 return
             }
 
-            let settings = LiteRtLmSettings(
+            let settings = AiSettings(
                 modelPath:             path,
                 accelerator:           .cpu,
                 numThreads:            4,
@@ -123,7 +123,7 @@ final class AccuracyViewModel: ObservableObject, @unchecked Sendable {
 
             for (index, entry) in entries.enumerated() {
                 let prompt = McqPromptBuilder.build(entry)
-                let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+                let userPart = ContentPart(type: .text, text: prompt)
                 let history: [ChatMessage] = [
                     ChatMessage(role: .user, parts: [userPart], toolResults: [], metadata: [:])
                 ]

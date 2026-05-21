@@ -4,8 +4,9 @@
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 namespace {
-using cortexkernel::core::ConstraintType;
+using ai::ConstraintType;
 }
 
 ::litert::lm::LlgConstraintType ToLiteRtLmConstraintType(ConstraintType type) {
@@ -21,7 +22,7 @@ using cortexkernel::core::ConstraintType;
 }
 
 std::optional<::litert::lm::ConstraintArg> ToLiteRtLmConstraintArg(
-    const std::optional<cortexkernel::core::ConstrainedDecoding>& decoding) {
+    const std::optional<ai::ConstrainedDecoding>& decoding) {
   if (!decoding.has_value()) return std::nullopt;
   ::litert::lm::LlGuidanceConstraintArg arg;
   arg.constraint_type = ToLiteRtLmConstraintType(decoding->type);

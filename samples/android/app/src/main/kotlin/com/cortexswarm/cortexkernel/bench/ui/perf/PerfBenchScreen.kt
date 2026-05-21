@@ -14,14 +14,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.StreamChunk
-import com.cortexswarm.cortexkernel.core.StreamingListener
-import com.cortexswarm.cortexkernel.core.TokenUsage
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
+import com.cortexswarm.cortexkernel.core.ai.StreamingCallback
+import com.cortexswarm.cortexkernel.core.ai.TokenUsage
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
@@ -78,7 +78,7 @@ fun PerfBenchScreen(config: ResolvedConfig) {
                 val prompt   = if (promptType == "long") BenchPrompts.LONG else BenchPrompts.SHORT
                 val exec     = ExecutionSettings(1.0f, 512, 1.0f, emptyList(), 1, emptyList())
                 val acc      = BenchAccumulator(iterations, warmupCount)
-                val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = prompt }
+                val userPart = ContentPart(ContentPartType.TEXT).also { it.text = prompt }
                 val userMsg  = ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap())
 
                 // Warmup
@@ -89,8 +89,8 @@ fun PerfBenchScreen(config: ResolvedConfig) {
                     var ttftNs = -1L
                     var cnt    = 0
                     val latch  = CountDownLatch(1)
-                    engine.runCompletionStreaming(snapshot, exec, object : StreamingListener {
-                        override fun onChunk(chunk: StreamChunk) {
+                    engine.runCompletionStreaming(snapshot, exec, object : StreamingCallback {
+                        override fun onChunk(chunk: StreamingChunk) {
                             if (ttftNs < 0) ttftNs = SystemClock.elapsedRealtimeNanos() - t0
                             cnt++
                         }
@@ -114,8 +114,8 @@ fun PerfBenchScreen(config: ResolvedConfig) {
                     val latch        = CountDownLatch(1)
 
                     val t0 = SystemClock.elapsedRealtimeNanos()
-                    engine.runCompletionStreaming(snapshot, exec, object : StreamingListener {
-                        override fun onChunk(chunk: StreamChunk) {
+                    engine.runCompletionStreaming(snapshot, exec, object : StreamingCallback {
+                        override fun onChunk(chunk: StreamingChunk) {
                             if (firstChunkNs < 0) firstChunkNs = SystemClock.elapsedRealtimeNanos() - t0
                             cnt++
                         }

@@ -1,19 +1,30 @@
 #include "LiteRtLmEmbedding.h"
 
+#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/MetadataValues.h>
+
 #include <cmath>
 #include <iostream>
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
+using ai::MetadataKeys;
+using ai::MetadataValues;
+
 LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config)
-    : config_(config), session_(std::make_shared<LiteRtLmEmbeddingSession>(config.sessionConfig)) {}
+    : config_(config),
+      session_(
+          std::make_shared<LiteRtLmEmbeddingSession>(config.sessionConfig)) {}
 
 std::string LiteRtLmEmbedding::fetch_model_id() { return config_.modelId; }
 
-std::unordered_map<std::string, std::string> LiteRtLmEmbedding::fetch_attributes() {
-  return {{"embedding_dimensions", std::to_string(config_.sessionConfig.embeddingDimension)},
-          {"max_batch_size", "1"},
-          {"supports_vision", "false"}};
+std::unordered_map<std::string, std::string>
+LiteRtLmEmbedding::fetch_attributes() {
+  return {{MetadataKeys::EMBEDDING_DIMENSIONS,
+           std::to_string(config_.sessionConfig.embeddingDimension)},
+          {MetadataKeys::MAX_BATCH_SIZE, "1"},
+          {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE}};
 }
 
 std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
@@ -32,7 +43,8 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   return output;
 }
 
-std::vector<float> LiteRtLmEmbedding::generate_embedding(const std::string& text) {
+std::vector<float> LiteRtLmEmbedding::generate_embedding(
+    const std::string& text) {
   try {
     return embedSingle(text);
   } catch (const std::exception& e) {
@@ -57,8 +69,8 @@ std::vector<std::vector<float>> LiteRtLmEmbedding::generate_embeddings(
   }
 }
 
-cortexkernel::core::ModelInfo LiteRtLmEmbedding::fetch_model_info() {
-  cortexkernel::core::ModelInfo info;
+ai::ModelInfo LiteRtLmEmbedding::fetch_model_info() {
+  ai::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
   return info;

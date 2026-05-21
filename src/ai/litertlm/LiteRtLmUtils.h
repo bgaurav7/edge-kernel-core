@@ -1,11 +1,11 @@
 #pragma once
 
+#include <cortexkernel/core/ai/AiSettings.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
-
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
 
 #ifdef CK_WITH_LITERTLM
 #include "runtime/engine/engine_settings.h"
@@ -13,12 +13,11 @@
 
 namespace cortexkernel::litertlm {
 
-std::string base64Encode(const std::vector<uint8_t>& bytes);
+namespace ai = ::cortexkernel::core::ai;
 std::string urlToPath(const std::string& url);
 
 #ifdef CK_WITH_LITERTLM
-::litert::lm::Backend toBackend(
-    cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator);
+::litert::lm::Backend toBackend(ai::AiAccelerator accelerator);
 
 // Boost-style hash combiner. Uses the 64-bit Knuth golden-ratio constant so
 // it distributes well on both 32-bit and 64-bit size_t targets.

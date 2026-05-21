@@ -57,7 +57,7 @@ final class PerfBenchViewModel: ObservableObject, @unchecked Sendable {
                 return
             }
 
-            let settings = LiteRtLmSettings(
+            let settings = AiSettings(
                 modelPath:             path,
                 accelerator:           .cpu,
                 numThreads:            4,
@@ -84,7 +84,7 @@ final class PerfBenchViewModel: ObservableObject, @unchecked Sendable {
                 constrainedDecoding: nil
             )
 
-            let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+            let userPart = ContentPart(type: .text, text: prompt)
 
             await MainActor.run { self.status = "Warming up (\(warmup) runs)…" }
 

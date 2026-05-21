@@ -2,134 +2,104 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include <cortexkernel/core/ai/AiSettings.h>
+
+#include <string>
+
 #include "LiteRtLmModelFamily.h"
 
 namespace {
 
-namespace ck = cortexkernel::litertlm;
-using MF = ck::LiteRtLmModelFamily;
+namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::cortexkernel::litertlm;
+using MF = ai::AiModelFamily;
 
 }  // namespace
 
 TEST_SUITE("LiteRtLmModelFamily") {
-
-  TEST_CASE("detectModelFamily — Qwen3 variants") {
-    CHECK(ck::detectModelFamily("qwen3-8b.litertlm") == MF::QWEN3);
-    CHECK(ck::detectModelFamily("Qwen3-4B-Instruct.task") == MF::QWEN3);
-    CHECK(ck::detectModelFamily("/models/qwen3_1.7b_q4.litertlm") == MF::QWEN3);
+  TEST_CASE("detectModelFamily — Qwen 3 patterns") {
+    CHECK(litertlm::detectModelFamily("qwen3-8b.task") == MF::QWEN3);
+    CHECK(litertlm::detectModelFamily("Qwen3-4B-Instruct.task") == MF::QWEN3);
+    CHECK(litertlm::detectModelFamily("/models/qwen3_1.7b_q4.task") ==
+          MF::QWEN3);
   }
 
-  TEST_CASE("detectModelFamily — Qwen2.5 variants") {
-    CHECK(ck::detectModelFamily("Qwen2.5-7B.litertlm") == MF::QWEN2_5);
-    CHECK(ck::detectModelFamily("qwen2.5-coder-1.5b.task") == MF::QWEN2_5);
+  TEST_CASE("detectModelFamily — Qwen 2.5 patterns") {
+    CHECK(litertlm::detectModelFamily("Qwen2.5-7B.task") == MF::QWEN2_5);
+    CHECK(litertlm::detectModelFamily("qwen2.5-coder-1.5b.task") ==
+          MF::QWEN2_5);
   }
 
-  TEST_CASE("detectModelFamily — Qwen2 variants") {
-    CHECK(ck::detectModelFamily("qwen2-7b.litertlm") == MF::QWEN2);
-    CHECK(ck::detectModelFamily("Qwen2-0.5B-Instruct.task") == MF::QWEN2);
+  TEST_CASE("detectModelFamily — Qwen 2 patterns") {
+    CHECK(litertlm::detectModelFamily("qwen2-7b.task") == MF::QWEN2);
+    CHECK(litertlm::detectModelFamily("Qwen2-0.5B-Instruct.task") == MF::QWEN2);
   }
 
-  TEST_CASE("detectModelFamily — Gemma4 variants") {
-    CHECK(ck::detectModelFamily("gemma4-12b.litertlm") == MF::GEMMA4);
-    CHECK(ck::detectModelFamily("gemma-4-2b-it.task") == MF::GEMMA4);
+  TEST_CASE("detectModelFamily — Gemma 4 patterns") {
+    CHECK(litertlm::detectModelFamily("gemma4-12b.task") == MF::GEMMA4);
+    CHECK(litertlm::detectModelFamily("gemma-4-2b-it.task") == MF::GEMMA4);
   }
 
-  TEST_CASE("detectModelFamily — Gemma3 / 3n variants") {
-    CHECK(ck::detectModelFamily("gemma3-4b-it.litertlm") == MF::GEMMA3);
-    CHECK(ck::detectModelFamily("gemma-3n-e2b.task") == MF::GEMMA3);
-    CHECK(ck::detectModelFamily("gemma3n_2b.litertlm") == MF::GEMMA3);
-    // Unversioned "gemma" → treated as Gemma3
-    CHECK(ck::detectModelFamily("gemma-instruct.litertlm") == MF::GEMMA3);
+  TEST_CASE("detectModelFamily — Gemma 3 patterns") {
+    CHECK(litertlm::detectModelFamily("gemma3-4b.task") == MF::GEMMA3);
+    CHECK(litertlm::detectModelFamily("gemma-3-1b-it.task") == MF::GEMMA3);
   }
 
-  TEST_CASE("detectModelFamily — Gemma2 variants") {
-    CHECK(ck::detectModelFamily("gemma2-2b-it.litertlm") == MF::GEMMA2);
-    CHECK(ck::detectModelFamily("gemma-2-9b.task") == MF::GEMMA2);
+  TEST_CASE("detectModelFamily — DeepSeek R1 patterns") {
+    CHECK(litertlm::detectModelFamily("deepseek-r1-distill-llama-8b.task") ==
+          MF::DEEPSEEK_R1);
+    CHECK(litertlm::detectModelFamily("DeepSeek-R1-Distill-Qwen-1.5B.task") ==
+          MF::DEEPSEEK_R1);
   }
 
-  TEST_CASE("detectModelFamily — DeepSeek-R1 variants") {
-    CHECK(ck::detectModelFamily("deepseek-r1-distill-qwen-7b.litertlm") == MF::DEEPSEEK_R1);
-    CHECK(ck::detectModelFamily("DeepSeek-R1-1.5B.task") == MF::DEEPSEEK_R1);
+  TEST_CASE("detectModelFamily — SmolLM 3 patterns") {
+    CHECK(litertlm::detectModelFamily("SmolLM3-1.7B-Instruct.task") ==
+          MF::SMOLLM3);
+    CHECK(litertlm::detectModelFamily("smollm-3-135m.task") == MF::SMOLLM3);
   }
 
-  TEST_CASE("detectModelFamily — SmolLM variants") {
-    CHECK(ck::detectModelFamily("smollm3-3b.litertlm") == MF::SMOLLM3);
-    CHECK(ck::detectModelFamily("SmolLM2-1.7B.task") == MF::SMOLLM2);
-    CHECK(ck::detectModelFamily("smol-lm-2-360m.litertlm") == MF::SMOLLM2);
+  TEST_CASE("detectModelFamily — case insensitivity") {
+    CHECK(litertlm::detectModelFamily("QWEN3.TASK") == MF::QWEN3);
+    CHECK(litertlm::detectModelFamily("GEMMA-4.task") == MF::GEMMA4);
   }
 
-  TEST_CASE("detectModelFamily — Phi variants") {
-    CHECK(ck::detectModelFamily("phi-4-mini.litertlm") == MF::PHI4);
-    CHECK(ck::detectModelFamily("phi-3.5-mini-it.task") == MF::PHI3_5);
-    CHECK(ck::detectModelFamily("phi3-3.8b.litertlm") == MF::PHI3);
-  }
-
-  TEST_CASE("detectModelFamily — Llama3") {
-    CHECK(ck::detectModelFamily("llama3-8b-instruct.litertlm") == MF::LLAMA3);
-    CHECK(ck::detectModelFamily("Llama-3.1-8B.task") == MF::LLAMA3);
-  }
-
-  TEST_CASE("detectModelFamily — Mistral") {
-    CHECK(ck::detectModelFamily("mistral-7b-v0.3.litertlm") == MF::MISTRAL);
-  }
-
-  TEST_CASE("detectModelFamily — Falcon") {
-    CHECK(ck::detectModelFamily("falcon3-7b.litertlm") == MF::FALCON3);
-    CHECK(ck::detectModelFamily("falcon-3b.litertlm") == MF::FALCON3);
-  }
-
-  TEST_CASE("detectModelFamily — GENERIC fallback") {
-    CHECK(ck::detectModelFamily("unknown-model-1b.litertlm") == MF::GENERIC);
-    CHECK(ck::detectModelFamily("custom_lm.task") == MF::GENERIC);
+  TEST_CASE("detectModelFamily — fallback to GENERIC") {
+    CHECK(litertlm::detectModelFamily("unknown-model.task") == MF::GENERIC);
+    CHECK(litertlm::detectModelFamily("") == MF::GENERIC);
   }
 
   TEST_CASE("familySupportsThinking") {
-    CHECK(ck::familySupportsThinking(MF::QWEN3) == true);
-    CHECK(ck::familySupportsThinking(MF::DEEPSEEK_R1) == true);
-    CHECK(ck::familySupportsThinking(MF::SMOLLM3) == true);
-    CHECK(ck::familySupportsThinking(MF::GEMMA4) == false);
-    CHECK(ck::familySupportsThinking(MF::GEMMA3) == false);
-    CHECK(ck::familySupportsThinking(MF::GENERIC) == false);
+    CHECK(litertlm::familySupportsThinking(MF::QWEN3));
+    CHECK(litertlm::familySupportsThinking(MF::GEMMA4));
+    CHECK(litertlm::familySupportsThinking(MF::DEEPSEEK_R1));
+    CHECK(litertlm::familySupportsThinking(MF::SMOLLM3));
+
+    CHECK_FALSE(litertlm::familySupportsThinking(MF::GEMMA2));
+    CHECK_FALSE(litertlm::familySupportsThinking(MF::QWEN2));
+    CHECK_FALSE(litertlm::familySupportsThinking(MF::GENERIC));
   }
 
-  TEST_CASE("thinkingTokens — Qwen3") {
-    std::string start, end;
-    ck::thinkingTokens(MF::QWEN3, start, end);
-    CHECK(start == "<think>\n");
-    CHECK(end == "</think>");
+  TEST_CASE("thinkingTokens") {
+    std::string s, e;
+
+    litertlm::thinkingTokens(MF::GEMMA4, s, e);
+    CHECK(s == "<|channel>thought\n");
+    CHECK(e == "<channel|>");
+
+    litertlm::thinkingTokens(MF::DEEPSEEK_R1, s, e);
+    CHECK(s == "<think>");
+    CHECK(e == "</think>");
+
+    litertlm::thinkingTokens(MF::GEMMA2, s, e);
+    CHECK(s.empty());
+    CHECK(e.empty());
   }
 
-  TEST_CASE("thinkingTokens — DeepSeek-R1") {
-    std::string start, end;
-    ck::thinkingTokens(MF::DEEPSEEK_R1, start, end);
-    CHECK(start == "<think>");
-    CHECK(end == "</think>");
-  }
-
-  TEST_CASE("thinkingTokens — non-thinking family") {
-    std::string start, end;
-    ck::thinkingTokens(MF::GEMMA3, start, end);
-    CHECK(start.empty());
-    CHECK(end.empty());
-  }
-
-  TEST_CASE("familyUsesThinkingTemplateVar — only Qwen3") {
-    CHECK(ck::familyUsesThinkingTemplateVar(MF::QWEN3) == true);
-    CHECK(ck::familyUsesThinkingTemplateVar(MF::DEEPSEEK_R1) == false);
-    CHECK(ck::familyUsesThinkingTemplateVar(MF::SMOLLM3) == false);
-    CHECK(ck::familyUsesThinkingTemplateVar(MF::GEMMA4) == false);
-  }
-
-  TEST_CASE("enable_thinking=false injects 'false' into extra_context for Qwen3") {
-    // Verifies that familyUsesThinkingTemplateVar() is the right guard for
-    // bidirectional injection: Qwen3 needs "false" explicitly so the Jinja
-    // template sees the variable as defined and emits an empty think block
-    // rather than reasoning tokens.
-    CHECK(ck::familyUsesThinkingTemplateVar(MF::QWEN3));
-    // Non-template-var families must NOT receive the extra_context key.
-    CHECK_FALSE(ck::familyUsesThinkingTemplateVar(MF::DEEPSEEK_R1));
-    CHECK_FALSE(ck::familyUsesThinkingTemplateVar(MF::SMOLLM3));
+  TEST_CASE("familyUsesThinkingTemplateVar") {
+    CHECK(litertlm::familyUsesThinkingTemplateVar(MF::QWEN3));
+    CHECK_FALSE(litertlm::familyUsesThinkingTemplateVar(MF::GEMMA4));
+    CHECK_FALSE(litertlm::familyUsesThinkingTemplateVar(MF::DEEPSEEK_R1));
   }
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif

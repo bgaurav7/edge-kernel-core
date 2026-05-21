@@ -5,16 +5,17 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.bench.media.MediaContentParts
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,14 +80,16 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
 
-            val textPart = ContentPart(ContentPartType.TEXT, emptyMap())
-            textPart.text = prompt
-
-            val imagePart = ContentPart(ContentPartType.IMAGE, emptyMap())
-            imagePart.imageBytes = bytes.toList()
-
             val history = listOf(
-                ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap())
+                ChatMessage(
+                    ChatRole.USER,
+                    listOf(
+                        MediaContentParts.fromText(prompt),
+                        MediaContentParts.fromImageBytes(bytes),
+                    ),
+                    emptyList(),
+                    emptyMap(),
+                )
             )
             runInference(history)
         }
@@ -96,14 +99,16 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = VisionUiState.Loading
 
-            val textPart = ContentPart(ContentPartType.TEXT, emptyMap())
-            textPart.text = prompt
-
-            val imagePart = ContentPart(ContentPartType.IMAGE, emptyMap())
-            imagePart.imageUrl = imagePath
-
             val history = listOf(
-                ChatMessage(ChatRole.USER, listOf(textPart, imagePart), emptyList(), emptyMap())
+                ChatMessage(
+                    ChatRole.USER,
+                    listOf(
+                        MediaContentParts.fromText(prompt),
+                        MediaContentParts.fromImageFile(imagePath),
+                    ),
+                    emptyList(),
+                    emptyMap(),
+                )
             )
             runInference(history)
         }
@@ -140,13 +145,13 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun connectorForPath(modelPath: String): LiteRtLmChatCompletion =
         connectorMutex.withLock {
             cachedConnector ?: run {
-                val settings = LiteRtLmSettings(modelPath)
-                settings.accelerator = LiteRtLmAccelerator.AUTO
+                val settings = AiSettings(modelPath)
+                settings.accelerator = AiAccelerator.AUTO
                 settings.enableVision = true
-                settings.visionAccelerator = LiteRtLmAccelerator.GPU
+                settings.visionAccelerator = AiAccelerator.GPU
                 settings.allowFallback = true
                 settings.waitTimeoutSeconds = 120
-                settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.STOP
+                settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
                 LiteRtLmChatCompletion(modelPath, settings).also { cachedConnector = it }
             }
         }

@@ -15,11 +15,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
@@ -84,7 +84,7 @@ class ModelLifecycleViewModel : ViewModel() {
         _state.update { it.copy(busy = true, status = "Running warm-up…") }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val part    = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = "Hi" }
+            val part    = ContentPart(ContentPartType.TEXT).also { it.text = "Hi" }
             val message = ChatMessage(ChatRole.USER, listOf(part), emptyList(), emptyMap())
             val exec    = ExecutionSettings(0.1f, 4, 1.0f, emptyList(), 1, emptyList())
             val t0      = System.currentTimeMillis()

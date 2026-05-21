@@ -1,0 +1,54 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+struct MetadataKeys {
+    const MODEL_TYPE: String = "modelType"
+    const RESOLVED_FAMILY: String = "resolvedFamily"
+    const VISION_AVAILABLE: String = "visionAvailable"
+    const AUDIO_AVAILABLE: String = "audioAvailable"
+    const STREAMING_CAPABILITY: String = "streaming_capability"
+    const BACKEND_TIER: String = "backendTier"
+    const THINKING_TOKEN_FORMAT: String = "thinkingTokenFormat"
+    const THINKING: String = "thinking"
+    const THINKING_DELTA: String = "thinking_delta"
+    const ERROR: String = "error"
+    const TRUNCATED: String = "truncated"
+    const BUDGET: String = "budget"
+    const ESTIMATED_TOKENS: String = "estimatedTokens"
+    const COMPILED_WINDOW: String = "compiledWindow"
+    const CONTEXT_WINDOW_TOKENS: String = "contextWindowTokens"
+    const HINT: String = "hint"
+    const USAGE_PROMPT: String = "usage_prompt"
+    const USAGE_COMPLETION: String = "usage_completion"
+    const USAGE_TOTAL: String = "usage_total"
+    const TOOL_CALLS: String = "__tool_calls"
+    const SUPPORTS_VISION: String = "supports_vision"
+    const SUPPORTS_AUDIO: String = "supports_audio"
+    
+    // Capability and Runtime Metadata
+    const MULTIMODAL: String = "multimodal"
+    const ACCELERATOR: String = "accelerator"
+    const GPU_INCOMPATIBLE: String = "gpu_incompatible_environment"
+    const CONNECTOR: String = "connector"
+    const PROBE_VISION: String = "probeRanVision"
+    const PROBE_AUDIO: String = "probeRanAudio"
+    const MODEL_HAS_VISION: String = "modelHasVision"
+    const MODEL_HAS_AUDIO: String = "modelHasAudio"
+    const MODEL_HAS_MTP_DRAFTER: String = "modelHasMtpDrafter"
+    const SPECULATIVE_DECODING: String = "speculativeDecodingEnabled"
+    
+    // Modalitiy Stripping
+    const STRIPPED_VISION_TURNS: String = "strippedVisionTurns"
+    const STRIPPED_AUDIO_TURNS: String = "strippedAudioTurns"
+    const MODALITIES_STRIPPED: String = "modalitiesStripped"
+    
+    // Truncation details
+    const DROPPED_TURNS: String = "droppedTurns"
+    const TOKENS_AFTER: String = "tokensAfter"
+    const TOKENS_BEFORE: String = "tokensBefore"
+    
+    // Embedding specifics
+    const EMBEDDING_DIMENSIONS: String = "embedding_dimensions"
+    const MAX_BATCH_SIZE: String = "max_batch_size"
+}

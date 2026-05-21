@@ -27,7 +27,7 @@ struct WarmUpStep: FlowStep {
         }
 
         let prompt  = (params["prompt"] as? String) ?? "Hi"
-        let part    = ContentPart(type: .text, text: prompt, metadata: [:])
+        let part    = ContentPart(type: .text, text: prompt)
         let message = ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])
         let exec    = ExecutionSettings(
             temperature:        0.1,

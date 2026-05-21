@@ -1,8 +1,8 @@
 package com.cortexswarm.cortexkernel.bench.harness.tooluse
 
-import com.cortexswarm.cortexkernel.core.ToolDefinition
-import com.cortexswarm.cortexkernel.core.ToolParameter
-import com.cortexswarm.cortexkernel.core.ToolParameterType
+import com.cortexswarm.cortexkernel.core.ai.ToolDefinition
+import com.cortexswarm.cortexkernel.core.ai.ToolParameter
+import com.cortexswarm.cortexkernel.core.ai.ToolParameterType
 
 object ToolCatalog {
 
@@ -10,20 +10,13 @@ object ToolCatalog {
         "get_weather",
         "Get current weather conditions for a city or location.",
         listOf(
-            ToolParameter(
-                "location",
-                "City or place name, e.g. London",
-                ToolParameterType.STRING,
-                true,
-                emptyList()
-            ),
-            ToolParameter(
-                "unit",
-                "Temperature unit: celsius or fahrenheit",
-                ToolParameterType.STRING,
-                false,
-                listOf("celsius", "fahrenheit")
-            )
+            ToolParameter("location", ToolParameterType.STRING, "City or place name, e.g. London")
+                .also { it.required = true },
+            ToolParameter("unit", ToolParameterType.STRING, "Temperature unit: celsius or fahrenheit")
+                .also {
+                    it.required = false
+                    it.enumValues = listOf("celsius", "fahrenheit")
+                }
         )
     )
 
@@ -31,13 +24,8 @@ object ToolCatalog {
         "get_time",
         "Get the current time for a specific timezone.",
         listOf(
-            ToolParameter(
-                "timezone",
-                "Timezone name, e.g. Europe/London or America/New_York",
-                ToolParameterType.STRING,
-                true,
-                emptyList()
-            )
+            ToolParameter("timezone", ToolParameterType.STRING, "Timezone name, e.g. Europe/London or America/New_York")
+                .also { it.required = true }
         )
     )
 

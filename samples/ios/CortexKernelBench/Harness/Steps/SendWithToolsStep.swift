@@ -30,11 +30,11 @@ struct SendWithToolsStep: FlowStep {
 
         // Optionally prepend system message if history is empty
         if snapshot.isEmpty, let system = params["system"] as? String {
-            let part = ContentPart(type: .text, text: system, metadata: [:])
+            let part = ContentPart(type: .text, text: system)
             snapshot.append(ChatMessage(role: .system, parts: [part], toolResults: [], metadata: [:]))
         }
 
-        let userPart = ContentPart(type: .text, text: prompt, metadata: [:])
+        let userPart = ContentPart(type: .text, text: prompt)
         snapshot.append(ChatMessage(role: .user, parts: [userPart], toolResults: [], metadata: [:]))
 
         let maxTokens   = ctx.data[ContextKeys.convMaxTokens]   as? Int    ?? 512
@@ -58,7 +58,7 @@ struct SendWithToolsStep: FlowStep {
         // No tool call — treat as normal text response
         guard result.finishReason == .toolCall, !result.toolCalls.isEmpty else {
             let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let assistPart = ContentPart(type: .text, text: text, metadata: [:])
+            let assistPart = ContentPart(type: .text, text: text)
             snapshot.append(ChatMessage(role: .assistant, parts: [assistPart], toolResults: [], metadata: [:]))
             ctx.data[ContextKeys.history]     = snapshot
             ctx.data[ContextKeys.lastResponse] = text
@@ -79,7 +79,7 @@ struct SendWithToolsStep: FlowStep {
         let firstCall = result.toolCalls[0]
 
         // Append assistant metadata (tool call) turn
-        let assistMetaPart = ContentPart(type: .text, text: "", metadata: [:])
+        let assistMetaPart = ContentPart(type: .text, text: "")
         snapshot.append(ChatMessage(role: .assistant, parts: [assistMetaPart], toolResults: [], metadata: result.metadata))
         ctx.data[ContextKeys.history]       = snapshot
         ctx.data[ContextKeys.toolCallData]  = ToolCallData(id: firstCall.id, name: firstCall.name, arguments: firstCall.arguments)

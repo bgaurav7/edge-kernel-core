@@ -140,8 +140,8 @@ struct RunEdgeMMSampleStep: FlowStep {
             group.addTask {
                 // Build history inside task — avoids SE-0414 region capture of non-Sendable [ChatMessage]
                 let parts: [ContentPart] = [
-                    ContentPart(type: .text,  text: prompt,       metadata: [:]),
-                    ContentPart(type: .image, imageUrl: filePath, metadata: [:])
+                    ContentPart(type: .text, text: prompt),
+                    MediaContentParts.fromImageFile(filePath)
                 ]
                 let msg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
                 let r = engine.runCompletion(history: [msg], settings: exec)
@@ -179,9 +179,9 @@ struct RunEdgeMMSampleStep: FlowStep {
                 let prompt = sample.prompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 var parts: [ContentPart] = []
                 if !prompt.isEmpty {
-                    parts.append(ContentPart(type: .text,  text: prompt,    metadata: [:]))
+                    parts.append(ContentPart(type: .text, text: prompt))
                 }
-                parts.append(ContentPart(type: .audio, audioUrl: filePath, metadata: [:]))
+                parts.append(MediaContentParts.fromAudioFile(filePath))
                 let msg = ChatMessage(role: .user, parts: parts, toolResults: [], metadata: [:])
                 let r = engine.runCompletion(history: [msg], settings: exec)
                 return InferOut(
@@ -235,13 +235,13 @@ struct RunEdgeMMSampleStep: FlowStep {
                         let role: ChatRole = turn.role == "system"    ? .system
                                            : turn.role == "assistant" ? .assistant
                                            : .user
-                        let part = ContentPart(type: .text, text: content, metadata: [:])
+                        let part = ContentPart(type: .text, text: content)
                         built.append(ChatMessage(role: role, parts: [part], toolResults: [], metadata: [:]))
                     }
                     msgs = built
                 } else {
                     let prompt = sample.prompt ?? ""
-                    let part = ContentPart(type: .text, text: prompt, metadata: [:])
+                    let part = ContentPart(type: .text, text: prompt)
                     msgs = [ChatMessage(role: .user, parts: [part], toolResults: [], metadata: [:])]
                 }
                 let result = engine.runCompletion(history: msgs, settings: exec)
@@ -283,8 +283,8 @@ struct RunEdgeMMSampleStep: FlowStep {
             let params: [ToolParameter] = props.map { (pname, prop) in
                 ToolParameter(
                     name:        pname,
-                    description: prop.description ?? "",
                     type:        .string,
+                    description: prop.description ?? "",
                     required:    required.contains(pname),
                     enumValues:  prop.enumValues ?? []
                 )
@@ -405,12 +405,12 @@ struct RunEdgeMMSampleStep: FlowStep {
             group.addTask {
                 let msgs = history.map { entry -> ChatMessage in
                     var parts: [ContentPart] = [
-                        ContentPart(type: .text, text: entry.content, metadata: [:])
+                        ContentPart(type: .text, text: entry.content)
                     ]
                     if let path = entry.mediaPath, let mt = entry.mediaType {
                         switch mt {
-                        case "image": parts.append(ContentPart(type: .image, imageUrl: path, metadata: [:]))
-                        case "audio": parts.append(ContentPart(type: .audio, audioUrl: path, metadata: [:]))
+                        case "image": parts.append(MediaContentParts.fromImageFile(path))
+                        case "audio": parts.append(MediaContentParts.fromAudioFile(path))
                         default: break
                         }
                     }
@@ -453,7 +453,7 @@ struct RunEdgeMMSampleStep: FlowStep {
         await withTaskGroup(of: InferOut?.self) { group in
             group.addTask {
                 let msgs = history.map { entry -> ChatMessage in
-                    let part = ContentPart(type: .text, text: entry.content, metadata: [:])
+                    let part = ContentPart(type: .text, text: entry.content)
                     let role: ChatRole = entry.role == "system"    ? .system
                                        : entry.role == "assistant" ? .assistant
                                        : .user

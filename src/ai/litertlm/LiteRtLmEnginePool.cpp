@@ -1,5 +1,7 @@
 #include "LiteRtLmEnginePool.h"
 
+#include <cortexkernel/core/ai/ErrorMessages.h>
+
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmProbeImage.h"
@@ -13,21 +15,20 @@
 #endif
 #endif
 
-#include "runtime/conversation/conversation.h"
-#include "runtime/engine/engine_factory.h"
-#include "runtime/engine/engine_settings.h"
-#include "runtime/executor/llm_executor_settings.h"
-
-#include "absl/log/log.h"
-#include <nlohmann/json.hpp>
-
 #include <cassert>
 #include <cerrno>
 #include <cstring>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <stdexcept>
 #include <thread>
+
+#include "absl/log/log.h"
+#include "runtime/conversation/conversation.h"
+#include "runtime/engine/engine_factory.h"
+#include "runtime/engine/engine_settings.h"
+#include "runtime/executor/llm_executor_settings.h"
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <sys/stat.h>
@@ -57,17 +58,17 @@
 
 namespace cortexkernel::litertlm {
 
-// ─── normalizeAccelerator ─────────────────────────────────────────────────────
-// Maps AUTO → platform-best backend; reads GpuHealthState poison flags to
-// substitute CPU for GPU/NPU where accelerators are known-bad (iOS SIGSEGV,
-// macOS dylib arch, Android emulator / WebGPU sampler incompatibility).
-// Fix 5: pure read — no side effects.  The macOS arch check is triggered once
-// by GpuHealthState::ensureMacosArchCheckRan(), called from the pool constructor.
-static cortexkernel::ai::litertlm::LiteRtLmAccelerator
-normalizeAccelerator(
-    cortexkernel::ai::litertlm::LiteRtLmAccelerator accel,
-    const GpuHealthState& health) {
-  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+namespace ai = ::cortexkernel::core::ai;
+// ─── normalizeAccelerator
+// ───────────────────────────────────────────────────── Maps AUTO →
+// platform-best backend; reads GpuHealthState poison flags to substitute CPU
+// for GPU/NPU where accelerators are known-bad (iOS SIGSEGV, macOS dylib arch,
+// Android emulator / WebGPU sampler incompatibility). Fix 5: pure read — no
+// side effects.  The macOS arch check is triggered once by
+// GpuHealthState::ensureMacosArchCheckRan(), called from the pool constructor.
+static ai::AiAccelerator normalizeAccelerator(ai::AiAccelerator accel,
+                                              const GpuHealthState& health) {
+  using Accel = ai::AiAccelerator;
   if (health.isGpuPoisoned()) {
     if (accel == Accel::GPU || accel == Accel::AUTO) return Accel::CPU;
 #if defined(__ANDROID__)
@@ -97,11 +98,11 @@ LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config) {
 }
 
 LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config,
-                                                  const GpuHealthState& health) {
-  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+                                                const GpuHealthState& health) {
+  using Accel = ai::AiAccelerator;
 
-  // Fix 10: audio always runs on CPU — normalize non-CPU audioAccelerator to CPU
-  // so pool key matches the engine that will actually be built.
+  // Fix 10: audio always runs on CPU — normalize non-CPU audioAccelerator to
+  // CPU so pool key matches the engine that will actually be built.
   Accel effectiveAudioAccel = config.audioAccelerator;
   if (config.enableAudio && effectiveAudioAccel != Accel::CPU) {
     effectiveAudioAccel = Accel::CPU;
@@ -113,15 +114,14 @@ LiteRtLmEngineKey LiteRtLmEngineKey::fromConfig(const EngineConfig& config,
     effectiveVisionAccel = Accel::CPU;
   }
 
-  return {config.modelPath,
-          normalizeAccelerator(config.accelerator, health),
-          config.enableVision,
-          config.enableAudio,
-          effectiveVisionAccel,
-          effectiveAudioAccel};
+  return {
+      config.modelPath,     normalizeAccelerator(config.accelerator, health),
+      config.enableVision,  config.enableAudio,
+      effectiveVisionAccel, effectiveAudioAccel};
 }
 
-std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const noexcept {
+std::size_t LiteRtLmEngineKeyHash::operator()(
+    const LiteRtLmEngineKey& k) const noexcept {
   std::size_t h = std::hash<std::string>{}(k.modelPath);
   mixHash(h, std::hash<int>{}(static_cast<int>(k.accelerator)));
   mixHash(h, std::hash<bool>{}(k.enableVision));
@@ -133,15 +133,15 @@ std::size_t LiteRtLmEngineKeyHash::operator()(const LiteRtLmEngineKey& k) const 
 
 // ─── macOS GPU dylib arch pre-check ──────────────────────────────────────────
 // Fix 9: Read the Mach-O header from disk without loading the dylib.
-// Previous approach used dlopen (even with RTLD_NOLOAD + fallback to RTLD_LAZY),
-// which could run dylib init constructors on the arch-mismatch fallback path.
-// Strategy: locate the dylib via dladdr (framework directory of this .so), then
-// open the file, read sizeof(mach_header_64) bytes, and check cputype.
+// Previous approach used dlopen (even with RTLD_NOLOAD + fallback to
+// RTLD_LAZY), which could run dylib init constructors on the arch-mismatch
+// fallback path. Strategy: locate the dylib via dladdr (framework directory of
+// this .so), then open the file, read sizeof(mach_header_64) bytes, and check
+// cputype.
 #if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
 static absl::Status preCheckGpuDylibArch() {
-  static const char* kCandidates[] = {
-      "libLiteRtMetalAccelerator.dylib",
-      "libLiteRtWebGpuAccelerator.dylib"};
+  static const char* kCandidates[] = {"libLiteRtMetalAccelerator.dylib",
+                                      "libLiteRtWebGpuAccelerator.dylib"};
 
   // Find the directory of this shared library / framework via dladdr.
   // The GPU dylib is expected to be in the same directory.
@@ -155,7 +155,8 @@ static absl::Status preCheckGpuDylibArch() {
   }
 
   for (const char* name : kCandidates) {
-    // Prefer the framework-relative path; fall back to bare name for dlopen search.
+    // Prefer the framework-relative path; fall back to bare name for dlopen
+    // search.
     std::string candidate = frameworkDir.empty() ? name : (frameworkDir + name);
 
     int fd = ::open(candidate.c_str(), O_RDONLY);
@@ -186,9 +187,8 @@ static absl::Status preCheckGpuDylibArch() {
     if (hdr.magic != MH_MAGIC_64 && hdr.magic != MH_CIGAM_64) continue;
     if (hdr.cputype != kExpected) {
       return absl::InternalError(
-          std::string("GPU dylib arch mismatch: '") + candidate +
-          "' cputype=" + std::to_string(hdr.cputype) +
-          " expected=" + kExpectedName +
+          std::string("GPU dylib arch mismatch: '") + candidate + "' cputype=" +
+          std::to_string(hdr.cputype) + " expected=" + kExpectedName +
           ". Download the correct prebuilt zip for this machine architecture.");
     }
     return absl::OkStatus();  // Found and verified.
@@ -237,11 +237,13 @@ struct CapsCacheKeyHash {
 };
 }  // namespace
 
-static ModelCapabilities detectModelCapabilitiesCached(const std::string& path) {
+static ModelCapabilities detectModelCapabilitiesCached(
+    const std::string& path) {
   static std::mutex sMutex;
-  static std::unordered_map<CapsCacheKey, ModelCapabilities, CapsCacheKeyHash> sCache;
+  static std::unordered_map<CapsCacheKey, ModelCapabilities, CapsCacheKeyHash>
+      sCache;
 
-  struct stat st {};
+  struct stat st{};
   time_t mtime = (::stat(path.c_str(), &st) == 0) ? st.st_mtime : 0;
   CapsCacheKey key{path, mtime};
 
@@ -263,20 +265,19 @@ static ModelCapabilities detectModelCapabilitiesCached(const std::string& path) 
 // ─── Engine creation helpers ─────────────────────────────────────────────────
 
 static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
-    const std::string& model_path,
-    ::litert::lm::Backend text_backend,
-    bool enable_vision,
-    ::litert::lm::Backend vision_backend,
-    bool enable_audio,
+    const std::string& model_path, ::litert::lm::Backend text_backend,
+    bool enable_vision, ::litert::lm::Backend vision_backend, bool enable_audio,
     ::litert::lm::Backend audio_backend,
     bool enable_speculative_decoding = false) {
   auto assets = ::litert::lm::ModelAssets::Create(model_path);
   if (!assets.ok()) return assets.status();
 
   std::optional<::litert::lm::Backend> vision_opt =
-      enable_vision ? std::optional<::litert::lm::Backend>{vision_backend} : std::nullopt;
+      enable_vision ? std::optional<::litert::lm::Backend>{vision_backend}
+                    : std::nullopt;
   std::optional<::litert::lm::Backend> audio_opt =
-      enable_audio ? std::optional<::litert::lm::Backend>{audio_backend} : std::nullopt;
+      enable_audio ? std::optional<::litert::lm::Backend>{audio_backend}
+                   : std::nullopt;
 
   auto settings = ::litert::lm::EngineSettings::CreateDefault(
       std::move(*assets), text_backend, vision_opt, audio_opt);
@@ -302,13 +303,13 @@ static absl::StatusOr<::litert::lm::EngineSettings> buildEngineSettings(
 // whether the vision executor returns a valid response.
 
 static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine,
-                                              const std::string& imageBase64) {
+                                             const std::string& imageBase64) {
   ::litert::lm::SessionConfig sc = ::litert::lm::SessionConfig::CreateDefault();
   sc.SetVisionModalityEnabled(true);
 
-  auto conv_config = ::litert::lm::ConversationConfig::Builder()
-                         .SetSessionConfig(sc)
-                         .Build(engine);
+  auto conv_config =
+      ::litert::lm::ConversationConfig::Builder().SetSessionConfig(sc).Build(
+          engine);
   if (!conv_config.ok()) {
     return absl::InternalError(
         std::string("vision probe: ConversationConfig build failed: ") +
@@ -330,9 +331,8 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine,
 
   auto result = (*conv)->SendMessage(probe_msg);
   if (!result.ok()) {
-    return absl::InternalError(
-        std::string("vision probe: inference failed: ") +
-        std::string(result.status().message()));
+    return absl::InternalError(std::string("vision probe: inference failed: ") +
+                               std::string(result.status().message()));
   }
 
   return absl::OkStatus();
@@ -341,9 +341,9 @@ static absl::Status probeVisionExecutorInner(::litert::lm::Engine& engine,
 static absl::Status probeAudioExecutor(::litert::lm::Engine& engine) {
   ::litert::lm::SessionConfig sc = ::litert::lm::SessionConfig::CreateDefault();
   sc.SetAudioModalityEnabled(true);
-  auto conv_config = ::litert::lm::ConversationConfig::Builder()
-                         .SetSessionConfig(sc)
-                         .Build(engine);
+  auto conv_config =
+      ::litert::lm::ConversationConfig::Builder().SetSessionConfig(sc).Build(
+          engine);
   if (!conv_config.ok()) {
     return absl::InternalError(
         std::string("audio probe: ConversationConfig build failed: ") +
@@ -358,8 +358,8 @@ static absl::Status probeAudioExecutor(::litert::lm::Engine& engine) {
 // sa_old_* restores and sigjmp_buf states.
 #if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
 static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine,
-                                            GpuHealthState& health,
-                                            const std::string& imageBase64) {
+                                           GpuHealthState& health,
+                                           const std::string& imageBase64) {
   if (health.iosPoisoned.load(std::memory_order_acquire)) {
     return absl::InternalError(
         "GPU permanently disabled: prior SIGSEGV/SIGBUS recovery left Metal "
@@ -379,7 +379,7 @@ static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine,
   sa_new.sa_flags = 0;
 
   ::sigaction(SIGSEGV, &sa_new, &sa_old_segv);
-  ::sigaction(SIGBUS,  &sa_new, &sa_old_bus);
+  ::sigaction(SIGBUS, &sa_new, &sa_old_bus);
 
   absl::Status result;
   if (sigsetjmp(jmpbuf, 1) == 0) {
@@ -389,19 +389,20 @@ static absl::Status probeVisionExecutorIOS(::litert::lm::Engine& engine,
     result = absl::InternalError(
         "vision probe: GPU driver crashed (SIGSEGV/SIGBUS on iOS). "
         "GPU permanently disabled for this process lifetime. "
-        "Verify Metal dylib arch: file libLiteRtMetalAccelerator.dylib must show arm64.");
+        "Verify Metal dylib arch: file libLiteRtMetalAccelerator.dylib must "
+        "show arm64.");
   }
 
   ::sigaction(SIGSEGV, &sa_old_segv, nullptr);
-  ::sigaction(SIGBUS,  &sa_old_bus,  nullptr);
+  ::sigaction(SIGBUS, &sa_old_bus, nullptr);
   return result;
 }
 #endif
 
 // Platform-isolated vision probe wrapper.
 static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
-                                         GpuHealthState& health,
-                                         const std::string& imageBase64) {
+                                        GpuHealthState& health,
+                                        const std::string& imageBase64) {
 #if defined(__APPLE__) && !(defined(TARGET_OS_OSX) && TARGET_OS_OSX)
   return probeVisionExecutorIOS(engine, health, imageBase64);
 #elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
@@ -410,12 +411,14 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
 #elif defined(__linux__)
   // Fix 2 note: the forked child reuses the parent's in-memory Engine.
   // GPU driver state is typically copy-on-write safe for a probe-only child,
-  // but for robustness a future improvement would create the Engine in the child.
+  // but for robustness a future improvement would create the Engine in the
+  // child.
   pid_t pid = ::fork();
   if (pid < 0) {
-    ABSL_LOG(WARNING)
-        << "[CortexKernel] vision probe: fork() failed (" << ::strerror(errno)
-        << "); running probe inline — GPU driver SIGSEGV here kills the process.";
+    ABSL_LOG(WARNING) << "[CortexKernel] vision probe: fork() failed ("
+                      << ::strerror(errno)
+                      << "); running probe inline — GPU driver SIGSEGV here "
+                         "kills the process.";
     return probeVisionExecutorInner(engine, imageBase64);
   }
   if (pid == 0) {
@@ -438,7 +441,8 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
       }
       return (WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0)
                  ? absl::OkStatus()
-                 : absl::InternalError("vision probe: inference failed in subprocess.");
+                 : absl::InternalError(
+                       "vision probe: inference failed in subprocess.");
     }
     if (w < 0 && errno != EINTR) {
       ::kill(pid, SIGKILL);
@@ -448,8 +452,9 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
     ::timespec ts{0, static_cast<long>(kPollIntervalMs) * 1'000'000L};
     ::nanosleep(&ts, nullptr);
   }
-  ABSL_LOG(WARNING) << "[CortexKernel] vision probe: subprocess timed out after "
-                    << kTimeoutMs << " ms — GPU driver may be deadlocked.";
+  ABSL_LOG(WARNING)
+      << "[CortexKernel] vision probe: subprocess timed out after "
+      << kTimeoutMs << " ms — GPU driver may be deadlocked.";
   ::kill(pid, SIGKILL);
   ::waitpid(pid, nullptr, 0);
   return absl::InternalError("vision probe: timed out.");
@@ -475,8 +480,7 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
 // *lastSuccessfulOut if non-null.  Fix 14: explicit out-param instead of
 // capturing by reference, preventing fragility if lambda ever becomes async.
 static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> tryCreateEngine(
-    const EngineConfig& cfg,
-    const ModelCapabilities& caps,
+    const EngineConfig& cfg, const ModelCapabilities& caps,
     const std::vector<::litert::lm::Backend>& textChain,
     std::optional<::litert::lm::Backend> vision_opt,
     std::optional<::litert::lm::Backend> audio_opt,
@@ -488,7 +492,10 @@ static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> tryCreateEngine(
   std::size_t startIdx = 0;
   if (startFrom.has_value()) {
     for (std::size_t i = 0; i < textChain.size(); ++i) {
-      if (textChain[i] == *startFrom) { startIdx = i; break; }
+      if (textChain[i] == *startFrom) {
+        startIdx = i;
+        break;
+      }
     }
   }
 
@@ -496,11 +503,14 @@ static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> tryCreateEngine(
   for (std::size_t i = startIdx; i < textChain.size(); ++i) {
     const Backend tb = textChain[i];
     auto settings = buildEngineSettings(
-        cfg.modelPath, tb,
-        vision_opt.has_value(), vision_opt.value_or(Backend::CPU),
-        audio_opt.has_value(), audio_opt.value_or(Backend::CPU),
+        cfg.modelPath, tb, vision_opt.has_value(),
+        vision_opt.value_or(Backend::CPU), audio_opt.has_value(),
+        audio_opt.value_or(Backend::CPU),
         cfg.enableSpeculativeDecoding && caps.hasMtpDrafter);
-    if (!settings.ok()) { last = settings.status(); continue; }
+    if (!settings.ok()) {
+      last = settings.status();
+      continue;
+    }
     auto eng = ::litert::lm::EngineFactory::CreateDefault(std::move(*settings));
     if (eng.ok()) {
       if (lastSuccessfulOut) *lastSuccessfulOut = tb;
@@ -514,19 +524,18 @@ static absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> tryCreateEngine(
 
 // Fix 12: Tier 1 attempt — requested modalities + requested backends.
 static std::optional<EngineCreationResult> attemptTier1(
-    const EngineConfig& cfg,
-    const ModelCapabilities& caps,
-    const ResolvedBackends& resolved,
-    GpuHealthState& health,
+    const EngineConfig& cfg, const ModelCapabilities& caps,
+    const ResolvedBackends& resolved, GpuHealthState& health,
     std::optional<::litert::lm::Backend>* lastSuccessfulOut) {
   using Backend = ::litert::lm::Backend;
 
-  auto eng = tryCreateEngine(cfg, caps, resolved.textChain,
-                              resolved.visionBackend, resolved.audioBackend,
-                              std::nullopt, lastSuccessfulOut);
+  auto eng =
+      tryCreateEngine(cfg, caps, resolved.textChain, resolved.visionBackend,
+                      resolved.audioBackend, std::nullopt, lastSuccessfulOut);
   if (!eng.ok()) {
-    ABSL_LOG(WARNING) << "[CortexKernel] Engine creation with requested modality backends "
-                      << "failed: " << eng.status().message();
+    ABSL_LOG(WARNING)
+        << "[CortexKernel] Engine creation with requested modality backends "
+        << "failed: " << eng.status().message();
     return std::nullopt;
   }
 
@@ -536,18 +545,20 @@ static std::optional<EngineCreationResult> attemptTier1(
                                     : cfg.probeImageBase64;  // Fix 18
 
   const bool visionUsesGpu = resolved.visionBackend.has_value() &&
-                              resolved.visionBackend.value() != Backend::CPU;
-  // On iOS device builds, probeMultimodalOnInit cannot suppress the vision probe.
-  // The signal-isolated probe (sigsetjmp+SIGSEGV handler) is the ONLY safety net
-  // for wrong-arch Metal dylibs on iOS device — the Mach-O disk read that runs at
-  // pool construction on macOS does NOT run on iOS (no separate dylib on disk;
-  // the accelerator is embedded in the app bundle and arch mismatches surface only
-  // at first GPU inference). Suppressing the probe leaves the first real inference
-  // as an unprotected probe: SIGSEGV has no handler → process killed →
-  // iosPoisoned never written → restart → repeat (persistent crash loop).
-  // iOS Simulator and Mac Catalyst run on macOS hardware; the macOS arch check
-  // at pool construction covers them, so they may respect the flag.
-#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST && !TARGET_OS_SIMULATOR
+                             resolved.visionBackend.value() != Backend::CPU;
+  // On iOS device builds, probeMultimodalOnInit cannot suppress the vision
+  // probe. The signal-isolated probe (sigsetjmp+SIGSEGV handler) is the ONLY
+  // safety net for wrong-arch Metal dylibs on iOS device — the Mach-O disk read
+  // that runs at pool construction on macOS does NOT run on iOS (no separate
+  // dylib on disk; the accelerator is embedded in the app bundle and arch
+  // mismatches surface only at first GPU inference). Suppressing the probe
+  // leaves the first real inference as an unprotected probe: SIGSEGV has no
+  // handler → process killed → iosPoisoned never written → restart → repeat
+  // (persistent crash loop). iOS Simulator and Mac Catalyst run on macOS
+  // hardware; the macOS arch check at pool construction covers them, so they
+  // may respect the flag.
+#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST && \
+    !TARGET_OS_SIMULATOR
   const bool shouldProbeVision = visionUsesGpu;
 #else
   const bool shouldProbeVision = visionUsesGpu && cfg.probeMultimodalOnInit;
@@ -557,20 +568,21 @@ static std::optional<EngineCreationResult> attemptTier1(
     auto probe = probeVisionExecutor(**eng, health, probeImg);
     if (!probe.ok()) {
       probed.vision = ProbeResult::kFailed;
-      ABSL_LOG(WARNING) << "[CortexKernel] Vision probe failed (" << probe.message()
-                        << "). Falling back to CPU vision.";
+      ABSL_LOG(WARNING) << "[CortexKernel] Vision probe failed ("
+                        << probe.message() << "). Falling back to CPU vision.";
       return std::nullopt;  // fall through to Tier 2
     }
   }
 
-  // Audio probe: stays at Tier 1 regardless of outcome (audio never triggers Tier 2/3).
-  // Asymmetry with vision probe:
-  //   Vision GPU fail → SIGSEGV / driver crash → engine may be in corrupt state →
+  // Audio probe: stays at Tier 1 regardless of outcome (audio never triggers
+  // Tier 2/3). Asymmetry with vision probe:
+  //   Vision GPU fail → SIGSEGV / driver crash → engine may be in corrupt state
+  //   →
   //     must recreate with CPU vision (Tier 2) to get a clean engine.
   //   Audio fail → clean absl::Status from ConversationConfig::Build (no GPU,
-  //     no driver crash, no corrupt state) → audio simply disabled in this engine,
-  //     no reason to recreate. Audio is always CPU-backed; Tier 2 uses the same
-  //     CPU audio path and would hit the identical config error.
+  //     no driver crash, no corrupt state) → audio simply disabled in this
+  //     engine, no reason to recreate. Audio is always CPU-backed; Tier 2 uses
+  //     the same CPU audio path and would hit the identical config error.
   auto mutableResolved = resolved;
   if (mutableResolved.audioBackend.has_value() && cfg.probeMultimodalOnInit) {
     probed.audio = ProbeResult::kPassed;
@@ -584,32 +596,28 @@ static std::optional<EngineCreationResult> attemptTier1(
     }
   }
 
-  ABSL_LOG(INFO) << "[CortexKernel] Engine created at Tier 1 (requested backends).";
+  ABSL_LOG(INFO)
+      << "[CortexKernel] Engine created at Tier 1 (requested backends).";
   return EngineCreationResult{
       std::move(*eng),
-      EngineRuntimeFacts{
-          EngineCreationTier::REQUESTED,
-          mutableResolved.visionBackend.has_value(),
-          mutableResolved.audioBackend.has_value(),
-          probed, caps,
-          mutableResolved.visionBackend.value_or(Backend::CPU),
-          /*visionDegraded=*/false}};
+      EngineRuntimeFacts{EngineCreationTier::REQUESTED,
+                         mutableResolved.visionBackend.has_value(),
+                         mutableResolved.audioBackend.has_value(), probed, caps,
+                         mutableResolved.visionBackend.value_or(Backend::CPU),
+                         /*visionDegraded=*/false}};
 }
 
 // Fix 12: Tier 2 attempt — CPU vision, reuse known-good text backend.
 static std::optional<EngineCreationResult> attemptTier2(
-    const EngineConfig& cfg,
-    const ModelCapabilities& caps,
-    const ResolvedBackends& resolved,
-    const ModalitiesProbed& tier1Probed,
+    const EngineConfig& cfg, const ModelCapabilities& caps,
+    const ResolvedBackends& resolved, const ModalitiesProbed& tier1Probed,
     std::optional<::litert::lm::Backend>* lastSuccessfulOut) {
   using Backend = ::litert::lm::Backend;
   if (!resolved.visionBackend.has_value()) return std::nullopt;
 
-  auto eng = tryCreateEngine(cfg, caps, resolved.textChain,
-                              std::optional<Backend>{Backend::CPU},
-                              resolved.audioBackend,
-                              *lastSuccessfulOut, lastSuccessfulOut);
+  auto eng = tryCreateEngine(
+      cfg, caps, resolved.textChain, std::optional<Backend>{Backend::CPU},
+      resolved.audioBackend, *lastSuccessfulOut, lastSuccessfulOut);
   if (!eng.ok()) {
     ABSL_LOG(WARNING) << "[CortexKernel] CPU vision also failed: "
                       << eng.status().message();
@@ -621,41 +629,35 @@ static std::optional<EngineCreationResult> attemptTier2(
       << "Vision inference may be significantly slower.";
   return EngineCreationResult{
       std::move(*eng),
-      EngineRuntimeFacts{
-          EngineCreationTier::CPU_MODALITIES,
-          true, resolved.audioBackend.has_value(),
-          tier1Probed, caps,
-          Backend::CPU, /*visionDegraded=*/true}};
+      EngineRuntimeFacts{EngineCreationTier::CPU_MODALITIES, true,
+                         resolved.audioBackend.has_value(), tier1Probed, caps,
+                         Backend::CPU, /*visionDegraded=*/true}};
 }
 
 // Fix 12: Tier 3 attempt — text only, reuse known-good text backend.
 static std::optional<EngineCreationResult> attemptTier3(
-    const EngineConfig& cfg,
-    const ModelCapabilities& caps,
-    const ResolvedBackends& resolved,
-    const ModalitiesProbed& tier1Probed,
+    const EngineConfig& cfg, const ModelCapabilities& caps,
+    const ResolvedBackends& resolved, const ModalitiesProbed& tier1Probed,
     std::optional<::litert::lm::Backend>* lastSuccessfulOut) {
   using Backend = ::litert::lm::Backend;
 
-  auto eng = tryCreateEngine(cfg, caps, resolved.textChain,
-                              std::nullopt, std::nullopt,
-                              *lastSuccessfulOut, lastSuccessfulOut);
+  auto eng =
+      tryCreateEngine(cfg, caps, resolved.textChain, std::nullopt, std::nullopt,
+                      *lastSuccessfulOut, lastSuccessfulOut);
   if (!eng.ok()) {
     ABSL_LOG(ERROR) << "[CortexKernel] Tier 3 (text-only) failed: "
-                    << eng.status().message()
-                    << " — model file may be corrupt or incompatible.";
+                    << eng.status().message() << " — "
+                    << ai::ErrorMessages::MODEL_FILE_CORRUPT_OR_INCOMPATIBLE;
     return std::nullopt;
   }
 
-  ABSL_LOG(WARNING)
-      << "[CortexKernel] All modality backends failed; running text-only (Tier 3).";
+  ABSL_LOG(WARNING) << "[CortexKernel] All modality backends failed; running "
+                       "text-only (Tier 3).";
   return EngineCreationResult{
       std::move(*eng),
-      EngineRuntimeFacts{
-          EngineCreationTier::TEXT_ONLY,
-          false, false,
-          tier1Probed, caps,
-          Backend::CPU, /*visionDegraded=*/false}};
+      EngineRuntimeFacts{EngineCreationTier::TEXT_ONLY, false, false,
+                         tier1Probed, caps, Backend::CPU,
+                         /*visionDegraded=*/false}};
 }
 
 // ─── defaultCreator ───────────────────────────────────────────────────────────
@@ -671,29 +673,35 @@ static std::optional<EngineCreationResult> attemptTier3(
 
 static absl::StatusOr<EngineCreationResult> defaultCreator(
     const EngineConfig& cfg, GpuHealthState& health) {
-  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = ai::AiAccelerator;
 
   // Step 1: Detect capabilities.
   // Model capabilities gate executor loading at resolve time (resolveBackends):
-  //   caps.hasVision=false OR enableVision=false → visionBackend=nullopt → no vision executor
+  //   caps.hasVision=false OR enableVision=false → visionBackend=nullopt → no
+  //   vision executor
   //     loaded, no probe run, no Tier 2 attempted — visionAvailable=false.
-  //   caps.hasNpuSections=false → NPU backend skipped in text chain immediately,
+  //   caps.hasNpuSections=false → NPU backend skipped in text chain
+  //   immediately,
   //     no EngineFactory call wasted on a known-absent compiled section.
-  //   caps.hasMtpDrafter=false → speculative decoding disabled even if enableSpeculativeDecoding=true.
-  // Capability detection is fast (settings construction only, no GPU plugin, no Engine load).
+  //   caps.hasMtpDrafter=false → speculative decoding disabled even if
+  //   enableSpeculativeDecoding=true.
+  // Capability detection is fast (settings construction only, no GPU plugin, no
+  // Engine load).
   const ModelCapabilities caps = detectModelCapabilitiesCached(cfg.modelPath);
 
   if (caps.contextWindowTokens == 0) {
-    ABSL_LOG(ERROR) << "[CortexKernel] Model metadata field max_num_tokens is absent or "
-                       "zero. Token budget uses conservative estimates — KV cache "
-                       "overflow is possible with long conversations.";
+    ABSL_LOG(ERROR)
+        << "[CortexKernel] Model metadata field max_num_tokens is absent or "
+           "zero. Token budget uses conservative estimates — KV cache "
+           "overflow is possible with long conversations.";
   }
   if (cfg.enableAudio && caps.hasAudio && cfg.audioAccelerator != Accel::CPU)
-    ABSL_LOG(WARNING)
-        << "[CortexKernel] audioAccelerator is not CPU, but the LiteRT-LM audio executor "
-        << "always runs on CPU. Overriding to CPU.";
+    ABSL_LOG(WARNING) << "[CortexKernel] audioAccelerator is not CPU, but the "
+                         "LiteRT-LM audio executor "
+                      << "always runs on CPU. Overriding to CPU.";
   if (cfg.enableSpeculativeDecoding && !caps.hasMtpDrafter)
-    ABSL_LOG(INFO) << "[CortexKernel] Speculative decoding disabled: model has no drafter.";
+    ABSL_LOG(INFO) << "[CortexKernel] Speculative decoding disabled: model has "
+                      "no drafter.";
 
   // Step 2: Apply platform poison downgrades, capability gating, and KV budget
   // derivation before resolveBackends.
@@ -710,15 +718,16 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
     effectiveCfg.enableAudio = false;
   }
   if (caps.contextWindowTokens > 0 && effectiveCfg.maxHistoryTokens == 0) {
-    effectiveCfg.maxHistoryTokens =
-        std::max(1, caps.contextWindowTokens - LiteRtLmTokenEstimator::kDecodeReserve);
+    effectiveCfg.maxHistoryTokens = std::max(
+        1, caps.contextWindowTokens - LiteRtLmTokenEstimator::kDecodeReserve);
     ABSL_LOG(INFO) << "[CortexKernel] Derived max_history_tokens="
                    << effectiveCfg.maxHistoryTokens
                    << " from model context window " << caps.contextWindowTokens;
   }
 
   if (health.isGpuPoisoned()) {
-    if (effectiveCfg.accelerator == Accel::GPU || effectiveCfg.accelerator == Accel::AUTO
+    if (effectiveCfg.accelerator == Accel::GPU ||
+        effectiveCfg.accelerator == Accel::AUTO
 #if defined(__ANDROID__)
         || effectiveCfg.accelerator == Accel::NPU
 #endif
@@ -741,41 +750,46 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
   ResolvedBackends resolved = resolveBackends(effectiveCfg, caps);
 
   // Step 3: Text-only fast path.
-  if (!resolved.visionBackend.has_value() && !resolved.audioBackend.has_value()) {
+  if (!resolved.visionBackend.has_value() &&
+      !resolved.audioBackend.has_value()) {
     std::optional<::litert::lm::Backend> lastSuccessful;
-    auto eng = tryCreateEngine(effectiveCfg, caps, resolved.textChain,
-                                std::nullopt, std::nullopt,
-                                std::nullopt, &lastSuccessful);
+    auto eng =
+        tryCreateEngine(effectiveCfg, caps, resolved.textChain, std::nullopt,
+                        std::nullopt, std::nullopt, &lastSuccessful);
     if (!eng.ok()) return eng.status();
     ABSL_LOG(INFO) << "[CortexKernel] Text-only engine created.";
     return EngineCreationResult{
         std::move(*eng),
         EngineRuntimeFacts{EngineCreationTier::REQUESTED, false, false,
-                           ModalitiesProbed{}, caps,
-                           ::litert::lm::Backend::CPU, false}};
+                           ModalitiesProbed{}, caps, ::litert::lm::Backend::CPU,
+                           false}};
   }
 
   // Step 4: Multimodal — attempt three tiers.
   std::optional<::litert::lm::Backend> lastSuccessful;
-  if (auto r = attemptTier1(effectiveCfg, caps, resolved, health, &lastSuccessful)) {
+  if (auto r =
+          attemptTier1(effectiveCfg, caps, resolved, health, &lastSuccessful)) {
     return std::move(*r);
   }
   if (!effectiveCfg.allowModalityFallback) {
-    return absl::InternalError("Engine creation failed and allowModalityFallback=false");
+    return absl::InternalError(
+        "Engine creation failed and allowModalityFallback=false");
   }
-  if (auto r = attemptTier2(effectiveCfg, caps, resolved, ModalitiesProbed{}, &lastSuccessful)) {
+  if (auto r = attemptTier2(effectiveCfg, caps, resolved, ModalitiesProbed{},
+                            &lastSuccessful)) {
     return std::move(*r);
   }
-  if (auto r = attemptTier3(effectiveCfg, caps, resolved, ModalitiesProbed{}, &lastSuccessful)) {
+  if (auto r = attemptTier3(effectiveCfg, caps, resolved, ModalitiesProbed{},
+                            &lastSuccessful)) {
     return std::move(*r);
   }
-  return absl::InternalError("All engine creation tiers failed.");
+  return absl::InternalError(ai::ErrorMessages::MODEL_FILE_CORRUPT_OR_INCOMPATIBLE);
 }
 
 // ─── LiteRtLmEnginePool ────────────────────────────────────────────────────────
 
 LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
-                                        GpuHealthState* healthState)
+                                       GpuHealthState* healthState)
     : config_(config),
       healthState_(healthState ? healthState : &processGpuHealthState()) {
 #ifdef CK_LITERTLM_SHARED
@@ -785,15 +799,16 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
   // normalizeAccelerator() and fromConfig() are pure reads thereafter.
   ensureMacosArchCheckRan(*healthState_);
   ensureAndroidGpuEnvironmentCheckRan(*healthState_);
-  creator_ = [this](const EngineConfig& cfg) -> absl::StatusOr<EngineCreationResult> {
+  creator_ =
+      [this](const EngineConfig& cfg) -> absl::StatusOr<EngineCreationResult> {
     return defaultCreator(cfg, *healthState_);
   };
 }
 
 // Backward-compatible constructor: wraps EngineCreator → EngineCreatorEx.
 LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
-                                        EngineCreator creator,
-                                        GpuHealthState* healthState)
+                                       EngineCreator creator,
+                                       GpuHealthState* healthState)
     : config_(config),
       healthState_(healthState ? healthState : &processGpuHealthState()) {
 #ifdef CK_LITERTLM_SHARED
@@ -803,18 +818,17 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
   ensureAndroidGpuEnvironmentCheckRan(*healthState_);
   // Fix 7: populate modelCapabilities in the adapter so test-injected engines
   // don't produce zeroed caps in fetch_model_info() diagnostics.
-  creator_ = [c = std::move(creator)](const EngineConfig& cfg)
-             -> absl::StatusOr<EngineCreationResult> {
+  creator_ =
+      [c = std::move(creator)](
+          const EngineConfig& cfg) -> absl::StatusOr<EngineCreationResult> {
     auto result = c(cfg);
     if (!result.ok()) return result.status();
     ModelCapabilities caps = detectModelCapabilitiesCached(cfg.modelPath);
     return EngineCreationResult{
         std::move(*result),
-        EngineRuntimeFacts{
-            EngineCreationTier::REQUESTED,
-            cfg.enableVision, cfg.enableAudio,
-            ModalitiesProbed{}, caps,
-            ::litert::lm::Backend::CPU, false}};
+        EngineRuntimeFacts{EngineCreationTier::REQUESTED, cfg.enableVision,
+                           cfg.enableAudio, ModalitiesProbed{}, caps,
+                           ::litert::lm::Backend::CPU, false}};
   };
 }
 
@@ -870,19 +884,29 @@ LiteRtLmEngineEntry* LiteRtLmEnginePool::findLruIdleEntryLocked() const {
   return lru;
 }
 
-void LiteRtLmEnginePool::evictStalePoisonedKeysLocked(LiteRtLmEngineEntry* skip) {
+void LiteRtLmEnginePool::evictStalePoisonedKeysLocked(
+    LiteRtLmEngineEntry* skip) {
   // Only meaningful on iOS device builds where iosPoisoned can be set.
-  // On macOS/Android/Windows this is always a no-op (iosPoisoned never becomes true).
-#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST && !TARGET_OS_SIMULATOR
-  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
-  for (auto it = entries_.begin(); it != entries_.end(); ) {
+  // On macOS/Android/Windows this is always a no-op (iosPoisoned never becomes
+  // true).
+#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST && \
+    !TARGET_OS_SIMULATOR
+  using Accel = ai::AiAccelerator;
+  for (auto it = entries_.begin(); it != entries_.end();) {
     LiteRtLmEngineEntry* e = it->second.get();
-    if (e == skip) { ++it; continue; }
-    // Stale: key was normalised with iosPoisoned=false → GPU. Now iosPoisoned=true,
-    // future fromConfig() returns CPU keys → this entry unreachable forever.
-    const bool stale = (e->key.accelerator      == Accel::GPU ||
+    if (e == skip) {
+      ++it;
+      continue;
+    }
+    // Stale: key was normalised with iosPoisoned=false → GPU. Now
+    // iosPoisoned=true, future fromConfig() returns CPU keys → this entry
+    // unreachable forever.
+    const bool stale = (e->key.accelerator == Accel::GPU ||
                         e->key.visionAccelerator == Accel::GPU);
-    if (!stale) { ++it; continue; }
+    if (!stale) {
+      ++it;
+      continue;
+    }
     if (e->refCount > 0 || e->state == LiteRtLmEngineState::LOADING) {
       // Active lease or in-flight load: mark for deferred eviction.
       e->pendingEviction = true;
@@ -918,15 +942,15 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
   entry->loadFuture = shared;
 
   // Fix 1: store thread (no detach) so it can be joined in the destructor.
-  loadingThreads_.emplace_back(
-      [this, entry, p = std::move(promise)]() mutable {
+  loadingThreads_.emplace_back([this, entry, p = std::move(promise)]() mutable {
     absl::StatusOr<EngineCreationResult> result;
     try {
       result = creator_(entry->config);
     } catch (const std::bad_optional_access&) {
       result = absl::InternalError("engine creation threw bad_optional_access");
     } catch (const std::exception& ex) {
-      result = absl::InternalError(std::string("engine creation threw: ") + ex.what());
+      result = absl::InternalError(std::string("engine creation threw: ") +
+                                   ex.what());
     }
 
     absl::Status finalStatus;
@@ -939,16 +963,18 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
         entry->lastUsed = std::chrono::steady_clock::now();
         // Fix 6: transition to LOAD_COMPLETING (not IDLE) before releasing the
         // lock.  LOAD_COMPLETING prevents LRU eviction in the window between
-        // lock release and set_value(), which would otherwise leave the acquirer
-        // waiting on a future that resolves OK but whose entry has been evicted.
-        // The acquirer transitions LOAD_COMPLETING → LOADED after future.get().
+        // lock release and set_value(), which would otherwise leave the
+        // acquirer waiting on a future that resolves OK but whose entry has
+        // been evicted. The acquirer transitions LOAD_COMPLETING → LOADED after
+        // future.get().
         entry->state = LiteRtLmEngineState::LOAD_COMPLETING;
         finalStatus = absl::OkStatus();
-        // iOS device: if iosPoisoned was set during this load (wrong-arch Metal dylib
-        // SIGSEGV caught by the probe), evict all other GPU-keyed pool entries now.
-        // Those entries were keyed with iosPoisoned=false; future fromConfig() calls
-        // return CPU keys, so they are permanently unreachable — a pool capacity leak.
-        // skip=entry: the in-flight entry must not be erased while being written.
+        // iOS device: if iosPoisoned was set during this load (wrong-arch Metal
+        // dylib SIGSEGV caught by the probe), evict all other GPU-keyed pool
+        // entries now. Those entries were keyed with iosPoisoned=false; future
+        // fromConfig() calls return CPU keys, so they are permanently
+        // unreachable — a pool capacity leak. skip=entry: the in-flight entry
+        // must not be erased while being written.
         if (healthState_->iosPoisoned.load(std::memory_order_acquire)) {
           evictStalePoisonedKeysLocked(entry);
         }
@@ -1006,7 +1032,8 @@ absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEnginePool::acquireEngine(
     if (!future.valid()) {
       evictLruIfAtCapacityLocked();
       if (activeEngineCountLocked() >= config_.maxLoadedModels) {
-        return absl::ResourceExhaustedError("engine pool at capacity, all engines in use");
+        return absl::ResourceExhaustedError(
+            "engine pool at capacity, all engines in use");
       }
       auto& entryPtr = entries_[key];
       entryPtr = std::make_unique<LiteRtLmEngineEntry>();
@@ -1045,7 +1072,7 @@ absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEnginePool::acquireEngine(
 }
 
 void LiteRtLmEnginePool::preloadEngine(const LiteRtLmEngineKey& key,
-                                        const EngineConfig& config) {
+                                       const EngineConfig& config) {
   std::lock_guard<std::mutex> lock(mutex_);
 
   auto it = entries_.find(key);
@@ -1053,8 +1080,7 @@ void LiteRtLmEnginePool::preloadEngine(const LiteRtLmEngineKey& key,
     auto s = it->second->state;
     if (s == LiteRtLmEngineState::LOADING ||
         s == LiteRtLmEngineState::LOAD_COMPLETING ||
-        s == LiteRtLmEngineState::LOADED ||
-        s == LiteRtLmEngineState::IDLE) {
+        s == LiteRtLmEngineState::LOADED || s == LiteRtLmEngineState::IDLE) {
       return;
     }
     if (s == LiteRtLmEngineState::UNLOADED) entries_.erase(it);
@@ -1141,7 +1167,8 @@ void LiteRtLmEnginePool::releaseLease(LiteRtLmEngineEntry* entry) {
 
 // ─── Accessors ────────────────────────────────────────────────────────────────
 
-LiteRtLmEngineState LiteRtLmEnginePool::engineState(const LiteRtLmEngineKey& key) const {
+LiteRtLmEngineState LiteRtLmEnginePool::engineState(
+    const LiteRtLmEngineKey& key) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return LiteRtLmEngineState::UNLOADED;
@@ -1172,15 +1199,16 @@ std::vector<LiteRtLmEngineKey> LiteRtLmEnginePool::loadedEngineKeys() const {
   return keys;
 }
 
-EngineCreationTier LiteRtLmEnginePool::creationTier(const LiteRtLmEngineKey& key) const {
+EngineCreationTier LiteRtLmEnginePool::creationTier(
+    const LiteRtLmEngineKey& key) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return EngineCreationTier::REQUESTED;
   return it->second->facts.tier;
 }
 
-bool LiteRtLmEnginePool::visionAvailable(
-    const LiteRtLmEngineKey& key, bool configDefault) const {
+bool LiteRtLmEnginePool::visionAvailable(const LiteRtLmEngineKey& key,
+                                         bool configDefault) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return configDefault;
@@ -1193,8 +1221,8 @@ bool LiteRtLmEnginePool::visionAvailable(
   return configDefault;
 }
 
-bool LiteRtLmEnginePool::audioAvailable(
-    const LiteRtLmEngineKey& key, bool configDefault) const {
+bool LiteRtLmEnginePool::audioAvailable(const LiteRtLmEngineKey& key,
+                                        bool configDefault) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return configDefault;
@@ -1207,14 +1235,16 @@ bool LiteRtLmEnginePool::audioAvailable(
   return configDefault;
 }
 
-ModalitiesProbed LiteRtLmEnginePool::modalitiesProbed(const LiteRtLmEngineKey& key) const {
+ModalitiesProbed LiteRtLmEnginePool::modalitiesProbed(
+    const LiteRtLmEngineKey& key) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return {};
   return it->second->facts.probed;
 }
 
-ModelCapabilities LiteRtLmEnginePool::modelCapabilities(const LiteRtLmEngineKey& key) const {
+ModelCapabilities LiteRtLmEnginePool::modelCapabilities(
+    const LiteRtLmEngineKey& key) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = entries_.find(key);
   if (it == entries_.end()) return {};

@@ -35,17 +35,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.core.ToolResult
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.ToolResult
 import com.cortexswarm.cortexkernel.bench.harness.AppContextHolder
 import com.cortexswarm.cortexkernel.bench.harness.ModelPathResolver
 import com.cortexswarm.cortexkernel.bench.harness.ResolvedConfig
@@ -83,10 +83,10 @@ fun ToolUseScreen(config: ResolvedConfig) {
     fun getOrCreateEngine(modelPath: String): LiteRtLmChatCompletion {
         val existing = engineRef
         if (existing != null) return existing
-        val settings = LiteRtLmSettings(modelPath)
-        settings.accelerator = LiteRtLmAccelerator.AUTO
+        val settings = AiSettings(modelPath)
+        settings.accelerator = AiAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
-        settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+        settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
         val engine = LiteRtLmChatCompletion(modelPath, settings)
         engineRef = engine
         return engine
@@ -115,13 +115,13 @@ fun ToolUseScreen(config: ResolvedConfig) {
 
                 // Ensure system message is prepended once
                 if (chatHistory.isEmpty()) {
-                    val sysPart = ContentPart(ContentPartType.TEXT, emptyMap()).also {
+                    val sysPart = ContentPart(ContentPartType.TEXT).also {
                         it.text = "You are a helpful assistant. Use the available tools when appropriate."
                     }
                     chatHistory.add(ChatMessage(ChatRole.SYSTEM, listOf(sysPart), emptyList(), emptyMap()))
                 }
 
-                val userPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = text }
+                val userPart = ContentPart(ContentPartType.TEXT).also { it.text = text }
                 val userMsg  = ChatMessage(ChatRole.USER, listOf(userPart), emptyList(), emptyMap())
                 chatHistory.add(userMsg)
 
@@ -143,7 +143,7 @@ fun ToolUseScreen(config: ResolvedConfig) {
 
                     if (result.finishReason != FinishReason.TOOL_CALL || result.toolCalls.isEmpty()) {
                         val answer = result.text.trim().ifEmpty { "(empty response)" }
-                        val assistPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = answer }
+                        val assistPart = ContentPart(ContentPartType.TEXT).also { it.text = answer }
                         chatHistory.add(ChatMessage(ChatRole.ASSISTANT, listOf(assistPart), emptyList(), emptyMap()))
 
                         withContext(Dispatchers.Main) {
@@ -151,7 +151,7 @@ fun ToolUseScreen(config: ResolvedConfig) {
                         }
                         done = true
                     } else {
-                        val emptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
+                        val emptyPart = ContentPart(ContentPartType.TEXT)
                         chatHistory.add(
                             ChatMessage(ChatRole.ASSISTANT, listOf(emptyPart), emptyList(), result.metadata)
                         )
@@ -168,7 +168,7 @@ fun ToolUseScreen(config: ResolvedConfig) {
                                 transcript.add(TranscriptEntry("tool_result", resultJson))
                             }
 
-                            val resPart   = ContentPart(ContentPartType.TEXT, emptyMap())
+                            val resPart   = ContentPart(ContentPartType.TEXT)
                             val toolResult = ToolResult(call.id, call.name, resultJson, false)
                             chatHistory.add(
                                 ChatMessage(ChatRole.TOOL, listOf(resPart), listOf(toolResult), emptyMap())

@@ -8,44 +8,7 @@
 
 namespace cortexkernel::litertlm {
 
-std::string base64Encode(const std::vector<uint8_t>& bytes) {
-  static const char kTable[] =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  std::string out;
-  out.reserve(((bytes.size() + 2) / 3) * 4);
-
-  size_t i = 0;
-  while (i + 2 < bytes.size()) {
-    const uint32_t v =
-        (static_cast<uint32_t>(bytes[i]) << 16) |
-        (static_cast<uint32_t>(bytes[i + 1]) << 8) |
-        static_cast<uint32_t>(bytes[i + 2]);
-    out.push_back(kTable[(v >> 18) & 0x3f]);
-    out.push_back(kTable[(v >> 12) & 0x3f]);
-    out.push_back(kTable[(v >> 6) & 0x3f]);
-    out.push_back(kTable[v & 0x3f]);
-    i += 3;
-  }
-
-  const size_t rem = bytes.size() - i;
-  if (rem == 1) {
-    const uint32_t v = static_cast<uint32_t>(bytes[i]) << 16;
-    out.push_back(kTable[(v >> 18) & 0x3f]);
-    out.push_back(kTable[(v >> 12) & 0x3f]);
-    out.push_back('=');
-    out.push_back('=');
-  } else if (rem == 2) {
-    const uint32_t v =
-        (static_cast<uint32_t>(bytes[i]) << 16) |
-        (static_cast<uint32_t>(bytes[i + 1]) << 8);
-    out.push_back(kTable[(v >> 18) & 0x3f]);
-    out.push_back(kTable[(v >> 12) & 0x3f]);
-    out.push_back(kTable[(v >> 6) & 0x3f]);
-    out.push_back('=');
-  }
-
-  return out;
-}
+namespace ai = ::cortexkernel::core::ai;
 
 std::string urlToPath(const std::string& url) {
   constexpr const char* kPrefix = "file://";
@@ -56,15 +19,14 @@ std::string urlToPath(const std::string& url) {
 }
 
 #ifdef CK_WITH_LITERTLM
-::litert::lm::Backend toBackend(
-    cortexkernel::ai::litertlm::LiteRtLmAccelerator accelerator) {
-  using cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+::litert::lm::Backend toBackend(ai::AiAccelerator accelerator) {
+  using ai::AiAccelerator;
   switch (accelerator) {
-    case LiteRtLmAccelerator::CPU:
+    case AiAccelerator::CPU:
       return ::litert::lm::Backend::CPU;
-    case LiteRtLmAccelerator::NPU:
+    case AiAccelerator::NPU:
       return ::litert::lm::Backend::NPU;
-    case LiteRtLmAccelerator::GPU:
+    case AiAccelerator::GPU:
       // Always pass GPU through to the runtime — EnginePool falls back to CPU
       // via allowFallback when the GPU accelerator is unavailable (broken
       // prebuilt, missing .dylib/.so/.dll, or no OpenCL driver).
@@ -72,11 +34,12 @@ std::string urlToPath(const std::string& url) {
       //   macOS  — Metal (libLiteRtMetalAccelerator.dylib, reliable)
       //   Android — OpenCL via ML Drift (Adreno native)
       //   Windows — OpenCL (driver-dependent; CPU sampler workaround internal)
-      //   iOS     — Metal code path exists; prebuilt .dylib broken for third-party
+      //   iOS     — Metal code path exists; prebuilt .dylib broken for
+      //   third-party
       //             (allowFallback recovers to CPU automatically)
       //   Linux   — OpenCL if driver present (allowFallback recovers to CPU)
       return ::litert::lm::Backend::GPU;
-    case LiteRtLmAccelerator::AUTO:
+    case AiAccelerator::AUTO:
       // Pick the best available backend for the platform automatically.
       // Engine creation failure (missing driver/lib) triggers CPU fallback
       // via allowFallback — no manual override needed here.

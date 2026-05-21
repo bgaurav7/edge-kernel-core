@@ -1,12 +1,12 @@
 package com.cortexswarm.cortexkernel.bench.harness.steps
 
-import com.cortexswarm.cortexkernel.core.ChatMessage
-import com.cortexswarm.cortexkernel.core.ChatRole
-import com.cortexswarm.cortexkernel.core.ContentPart
-import com.cortexswarm.cortexkernel.core.ContentPartType
-import com.cortexswarm.cortexkernel.core.ExecutionSettings
-import com.cortexswarm.cortexkernel.core.FinishReason
-import com.cortexswarm.cortexkernel.core.ToolResult
+import com.cortexswarm.cortexkernel.core.ai.ChatMessage
+import com.cortexswarm.cortexkernel.core.ai.ChatRole
+import com.cortexswarm.cortexkernel.core.ai.ContentPart
+import com.cortexswarm.cortexkernel.core.ai.ContentPartType
+import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.FinishReason
+import com.cortexswarm.cortexkernel.core.ai.ToolResult
 import com.cortexswarm.cortexkernel.bench.harness.ContextKeys
 import com.cortexswarm.cortexkernel.bench.harness.EngineHolder
 import com.cortexswarm.cortexkernel.bench.harness.FlowContext
@@ -35,7 +35,7 @@ class InjectToolResultStep : FlowStep {
         val resultJson = (params["result_json"] as? String)
             ?: ToolCatalog.fakeResult(toolCallData.name, toolCallData.arguments)
 
-        val emptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
+        val emptyPart = ContentPart(ContentPartType.TEXT)
         val toolResult = ToolResult(toolCallData.id, toolCallData.name, resultJson, false)
         history.add(ChatMessage(ChatRole.TOOL, listOf(emptyPart), listOf(toolResult), emptyMap()))
 
@@ -48,7 +48,7 @@ class InjectToolResultStep : FlowStep {
 
             if (result.finishReason == FinishReason.TOOL_CALL && result.toolCalls.isNotEmpty()) {
                 // Chained tool call
-                val nextEmptyPart = ContentPart(ContentPartType.TEXT, emptyMap())
+                val nextEmptyPart = ContentPart(ContentPartType.TEXT)
                 history.add(
                     ChatMessage(ChatRole.ASSISTANT, listOf(nextEmptyPart), emptyList(), result.metadata)
                 )
@@ -75,7 +75,7 @@ class InjectToolResultStep : FlowStep {
             } else {
                 // Final text response
                 val responseText = result.text.trim()
-                val assistPart = ContentPart(ContentPartType.TEXT, emptyMap()).also { it.text = responseText }
+                val assistPart = ContentPart(ContentPartType.TEXT).also { it.text = responseText }
                 history.add(ChatMessage(ChatRole.ASSISTANT, listOf(assistPart), emptyList(), emptyMap()))
 
                 ctx.data[ContextKeys.LAST_RESPONSE] = responseText

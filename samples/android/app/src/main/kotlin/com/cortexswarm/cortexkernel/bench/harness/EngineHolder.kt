@@ -1,9 +1,9 @@
 package com.cortexswarm.cortexkernel.bench.harness
 
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmAccelerator
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmChatCompletion
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmHistoryOverflowPolicy
-import com.cortexswarm.cortexkernel.ai.litertlm.LiteRtLmSettings
+import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
+import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
+import com.cortexswarm.cortexkernel.core.ai.AiSettings
 
 object EngineHolder {
 
@@ -13,19 +13,19 @@ object EngineHolder {
     fun load(path: String, backend: String): LiteRtLmChatCompletion {
         val key = keyFor(path, backend)
         return engines.getOrPut(key) {
-            val settings = LiteRtLmSettings(path)
+            val settings = AiSettings(path)
             settings.accelerator = when (backend.lowercase()) {
-                "gpu"  -> LiteRtLmAccelerator.GPU
-                "npu"  -> LiteRtLmAccelerator.NPU
-                "auto" -> LiteRtLmAccelerator.AUTO
-                else   -> LiteRtLmAccelerator.CPU
+                "gpu"  -> AiAccelerator.GPU
+                "npu"  -> AiAccelerator.NPU
+                "auto" -> AiAccelerator.AUTO
+                else   -> AiAccelerator.CPU
             }
             // AUTO builds a fallback chain (GPU→CPU) by design.
             // Explicit backends are strict — if GPU/NPU is unavailable, fail so the
             // caller can show "Not available" rather than silently running CPU.
             settings.allowFallback = backend.lowercase() == "auto"
             settings.waitTimeoutSeconds = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }
@@ -53,20 +53,20 @@ object EngineHolder {
             if (audio)  append(":audio")
         }
         return engines.getOrPut(key) {
-            val settings = LiteRtLmSettings(path)
+            val settings = AiSettings(path)
             settings.accelerator = when (backend.lowercase()) {
-                "gpu"  -> LiteRtLmAccelerator.GPU
-                "npu"  -> LiteRtLmAccelerator.NPU
-                "auto" -> LiteRtLmAccelerator.AUTO
-                else   -> LiteRtLmAccelerator.CPU
+                "gpu"  -> AiAccelerator.GPU
+                "npu"  -> AiAccelerator.NPU
+                "auto" -> AiAccelerator.AUTO
+                else   -> AiAccelerator.CPU
             }
             settings.allowFallback         = backend.lowercase() == "auto"
             settings.enableVision          = vision
             settings.enableAudio           = audio
-            settings.visionAccelerator     = LiteRtLmAccelerator.GPU
-            settings.audioAccelerator      = LiteRtLmAccelerator.CPU
+            settings.visionAccelerator     = AiAccelerator.GPU
+            settings.audioAccelerator      = AiAccelerator.CPU
             settings.waitTimeoutSeconds    = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }
@@ -82,13 +82,13 @@ object EngineHolder {
     fun loadForVision(path: String): LiteRtLmChatCompletion {
         val key = "$path:vision"
         return engines.getOrPut(key) {
-            val settings = LiteRtLmSettings(path)
-            settings.accelerator           = LiteRtLmAccelerator.AUTO
+            val settings = AiSettings(path)
+            settings.accelerator           = AiAccelerator.AUTO
             settings.enableVision          = true
-            settings.visionAccelerator     = LiteRtLmAccelerator.GPU
+            settings.visionAccelerator     = AiAccelerator.GPU
             settings.allowFallback         = true
             settings.waitTimeoutSeconds    = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }
@@ -97,14 +97,14 @@ object EngineHolder {
     fun loadForAudio(path: String): LiteRtLmChatCompletion {
         val key = "$path:audio"
         return engines.getOrPut(key) {
-            val settings = LiteRtLmSettings(path)
-            settings.accelerator           = LiteRtLmAccelerator.AUTO
+            val settings = AiSettings(path)
+            settings.accelerator           = AiAccelerator.AUTO
             settings.enableAudio           = true
             settings.enableVision          = false
-            settings.audioAccelerator      = LiteRtLmAccelerator.CPU
+            settings.audioAccelerator      = AiAccelerator.CPU
             settings.allowFallback         = true
             settings.waitTimeoutSeconds    = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }
@@ -113,15 +113,15 @@ object EngineHolder {
     fun loadForVisionAndAudio(path: String): LiteRtLmChatCompletion {
         val key = "$path:vision+audio"
         return engines.getOrPut(key) {
-            val settings = LiteRtLmSettings(path)
-            settings.accelerator           = LiteRtLmAccelerator.AUTO
+            val settings = AiSettings(path)
+            settings.accelerator           = AiAccelerator.AUTO
             settings.enableVision          = true
             settings.enableAudio           = true
-            settings.visionAccelerator     = LiteRtLmAccelerator.GPU
-            settings.audioAccelerator      = LiteRtLmAccelerator.CPU
+            settings.visionAccelerator     = AiAccelerator.GPU
+            settings.audioAccelerator      = AiAccelerator.CPU
             settings.allowFallback         = true
             settings.waitTimeoutSeconds    = 120
-            settings.historyOverflowPolicy = LiteRtLmHistoryOverflowPolicy.ROLLING_WINDOW
+            settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
             LiteRtLmChatCompletion(path, settings)
         }
     }

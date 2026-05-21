@@ -1,4 +1,4 @@
-#include <cortexkernel/memory/inmemory/Memory.h>
+#include <cortexkernel/core/memory/Memory.h>
 #include <fmt/format.h>
 
 #include <string>
@@ -6,15 +6,13 @@
 
 namespace {
 
-class MemoryImpl final
-    : public cortexkernel::memory::inmemory::Memory {
+class MemoryImpl final : public cortexkernel::core::memory::Memory {
  public:
   explicit MemoryImpl(std::string name) : name_(std::move(name)) {}
 
   std::string greet(
-      const cortexkernel::memory::inmemory::LanguageCode lang)
-      override {
-    using cortexkernel::memory::inmemory::LanguageCode;
+      const cortexkernel::core::memory::LanguageCode lang) override {
+    using cortexkernel::core::memory::LanguageCode;
     // Compare with enumerators (not switch) so invalid LanguageCode values from
     // FFI do not rely on switching on a non-enumerator value.
     if (lang == LanguageCode::DE) {
@@ -36,10 +34,10 @@ class MemoryImpl final
 
 }  // namespace
 
-namespace cortexkernel::memory::inmemory {
+namespace cortexkernel::core::memory {
 
-std::shared_ptr<Memory> Memory::make(const std::string &name) {
+std::shared_ptr<Memory> Memory::make(const std::string& name) {
   return std::make_shared<MemoryImpl>(name);
 }
 
-}  // namespace cortexkernel::memory::inmemory
+}  // namespace cortexkernel::core::memory

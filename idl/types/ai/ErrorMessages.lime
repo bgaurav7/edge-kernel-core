@@ -1,0 +1,9 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+struct ErrorMessages {
+    const KV_CACHE_BUDGET_EXCEEDED: String = "KV_CACHE_BUDGET_EXCEEDED"
+    const ALL_MESSAGE_CONTENT_STRIPPED: String = "ALL_MESSAGE_CONTENT_STRIPPED"
+    const MODEL_FILE_CORRUPT_OR_INCOMPATIBLE: String = "MODEL_FILE_CORRUPT_OR_INCOMPATIBLE"
+}

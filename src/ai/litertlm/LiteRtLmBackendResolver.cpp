@@ -3,7 +3,6 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmUtils.h"
-
 #include "absl/log/log.h"
 #include "runtime/components/model_resources.h"
 #include "runtime/engine/engine_settings.h"
@@ -15,6 +14,7 @@
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
 // ─── detectModelCapabilities ─────────────────────────────────────────────────
 //
 // Uses EngineSettings::CreateDefault (settings construction only — no engine
@@ -63,18 +63,20 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
-      ABSL_LOG(WARNING) << "[CortexKernel] detectModelCapabilities: cannot open model file: "
-                        << assets.status().message();
+      ABSL_LOG(WARNING)
+          << "[CortexKernel] detectModelCapabilities: cannot open model file: "
+          << assets.status().message();
       return caps;
     }
     auto resources = ::litert::lm::BuildLiteRtCompiledModelResources(*assets);
     if (resources.ok()) {
-      auto drafter = (*resources)->GetTFLiteModel(
-          ::litert::lm::ModelType::kTfLiteMtpDrafter);
+      auto drafter =
+          (*resources)
+              ->GetTFLiteModel(::litert::lm::ModelType::kTfLiteMtpDrafter);
       caps.hasMtpDrafter = drafter.ok() && *drafter != nullptr;
 
-      auto npu_section = (*resources)->GetTFLiteModel(
-          ::litert::lm::ModelType::kTfLiteAux);
+      auto npu_section =
+          (*resources)->GetTFLiteModel(::litert::lm::ModelType::kTfLiteAux);
       caps.hasNpuSections = npu_section.ok() && *npu_section != nullptr;
     }
   }
@@ -107,7 +109,7 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
           std::optional<::litert::lm::Backend>{::litert::lm::Backend::CPU});
       if (s.ok()) {
         caps.hasVision = s->GetVisionExecutorSettings().has_value();
-        caps.hasAudio  = s->GetAudioExecutorSettings().has_value();
+        caps.hasAudio = s->GetAudioExecutorSettings().has_value();
         readMeta(*s);
         if (caps.hasVision && caps.hasAudio) return caps;
       }
@@ -149,8 +151,8 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
   if (caps.contextWindowTokens == 0) {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (assets.ok()) {
-      auto s = ::litert::lm::EngineSettings::CreateDefault(std::move(*assets),
-                                                           ::litert::lm::Backend::CPU);
+      auto s = ::litert::lm::EngineSettings::CreateDefault(
+          std::move(*assets), ::litert::lm::Backend::CPU);
       if (s.ok()) readMeta(*s);
     }
   }
@@ -179,7 +181,7 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
 ResolvedBackends resolveBackends(const EngineConfig& config,
                                  const ModelCapabilities& caps) {
   using namespace ::litert::lm;
-  using Accel = cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using Accel = ai::AiAccelerator;
   ResolvedBackends r;
 
   if (config.accelerator == Accel::AUTO) {
@@ -194,8 +196,10 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
         r.textChain.push_back(Backend::CPU);
       }
     } else {
-      // Model lacks kTfLiteAux — skip NPU to avoid a known-failing CreateDefault.
-      ABSL_LOG(INFO) << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
+      // Model lacks kTfLiteAux — skip NPU to avoid a known-failing
+      // CreateDefault.
+      ABSL_LOG(INFO)
+          << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
       r.textChain.push_back(Backend::GPU);
       if (config.allowFallback) r.textChain.push_back(Backend::CPU);
     }
@@ -211,7 +215,8 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
     r.textChain.push_back(Backend::GPU);
     if (config.allowFallback) r.textChain.push_back(Backend::CPU);
 #elif defined(_WIN32)
-    // Windows: OpenCL (driver-dependent); CPU sampler workaround handled internally.
+    // Windows: OpenCL (driver-dependent); CPU sampler workaround handled
+    // internally.
     r.textChain.push_back(Backend::GPU);
     if (config.allowFallback) r.textChain.push_back(Backend::CPU);
 #else
@@ -230,13 +235,15 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
 #if !defined(__ANDROID__)
     // NPU (Qualcomm QNN, MediaTek NeuroPilot) only on Android.
     if (primary == Backend::NPU) {
-      ABSL_LOG(INFO) << "[CortexKernel] NPU not supported on this platform — using GPU.";
+      ABSL_LOG(INFO)
+          << "[CortexKernel] NPU not supported on this platform — using GPU.";
       primary = Backend::GPU;
     }
 #else
     // Android: also skip NPU when model lacks the compiled section.
     if (primary == Backend::NPU && !caps.hasNpuSections) {
-      ABSL_LOG(INFO) << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
+      ABSL_LOG(INFO)
+          << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
       primary = Backend::GPU;
     }
 #endif

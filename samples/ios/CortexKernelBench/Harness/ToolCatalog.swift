@@ -10,15 +10,15 @@ enum ToolCatalog {
     static let getWeather: ToolDefinition = {
         let location = ToolParameter(
             name: "location",
-            description: "City or place name, e.g. London",
             type: .string,
+            description: "City or place name, e.g. London",
             required: true,
             enumValues: []
         )
         let unit = ToolParameter(
             name: "unit",
-            description: "Temperature unit",
             type: .string,
+            description: "Temperature unit",
             required: false,
             enumValues: ["celsius", "fahrenheit"]
         )
@@ -32,8 +32,8 @@ enum ToolCatalog {
     static let getTime: ToolDefinition = {
         let timezone = ToolParameter(
             name: "timezone",
-            description: "IANA timezone string, e.g. Europe/London",
             type: .string,
+            description: "IANA timezone string, e.g. Europe/London",
             required: true,
             enumValues: []
         )

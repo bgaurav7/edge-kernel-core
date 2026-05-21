@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/StreamingListener.h>
-#include <cortexkernel/core/TokenUsage.h>
+#include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -15,35 +15,37 @@
 
 namespace TestUtil {
 
+namespace ai = ::cortexkernel::core::ai;
+
 // Reusable fake for unit and component tests that assert on chunk/terminal counts.
 // Fields are public for direct assertion in test bodies.
 // chunks and last_error are not synchronized — safe only when on_chunk / on_error
 // are called from one thread at a time (guaranteed by LiteRtLmStreamingContext CAS
 // for unit tests, and by the happens-before from waitForTerminal() for integration tests).
 // waitForTerminal() blocks until exactly one of on_complete or on_error fires.
-struct CountingStreamingListener final
-    : public ::cortexkernel::core::StreamingListener {
+struct CountingStreamingCallback final
+    : public ai::StreamingCallback {
   std::vector<std::string> chunks;
   std::atomic<int> chunk_count{0};
   std::atomic<int> complete_count{0};
   std::atomic<int> error_count{0};
   std::string last_error;
   // finish_reason of the last received chunk (nullopt if no chunks received).
-  std::optional<::cortexkernel::core::FinishReason> last_finish_reason;
+  std::optional<ai::FinishReason> last_finish_reason;
 
  private:
   std::once_flag terminal_once_;
   std::promise<void> terminal_promise_;
 
  public:
-  void on_chunk(const ::cortexkernel::core::StreamChunk& chunk) override {
+  void on_chunk(const ai::StreamingChunk& chunk) override {
     chunks.push_back(chunk.text);
     ++chunk_count;
     if (chunk.finish_reason.has_value()) {
       last_finish_reason = chunk.finish_reason;
     }
   }
-  void on_complete(const std::optional<::cortexkernel::core::TokenUsage>&)
+  void on_complete(const std::optional<ai::TokenUsage>&)
       override {
     ++complete_count;
     std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });

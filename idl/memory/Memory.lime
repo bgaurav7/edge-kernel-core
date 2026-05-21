@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.memory.inmemory
+package cortexkernel.core.memory
 
 // Supported greeting languages.
 enum LanguageCode {

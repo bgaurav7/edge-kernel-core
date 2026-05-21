@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core
+package cortexkernel.core.ai
 
 // Result of executing a tool; carried on ChatMessage when role is TOOL.
 struct ToolResult {
