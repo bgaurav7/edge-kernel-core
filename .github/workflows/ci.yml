@@ -18,7 +18,7 @@ jobs:
 
       - name: Setup dependencies
         run: |
-          npm install -g @bazel/bazelisk
+          sudo npm install -g @bazel/bazelisk
           echo "$(npm bin -g)" >> $GITHUB_PATH
           make setup-deps
 
