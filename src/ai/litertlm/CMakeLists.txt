@@ -36,18 +36,20 @@ if(CK_WITH_LITERTLM)
     endif()
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     set(_ck_litert_lm_detected_platform "MACOS")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(_ck_litert_lm_detected_platform "LINUX")
   endif()
 
-  # Override for CI/troubleshooting. Valid values: MACOS, ANDROID, IOS_DEVICE, IOS_SIM.
+  # Override for CI/troubleshooting. Valid values: MACOS, LINUX, ANDROID, IOS_DEVICE, IOS_SIM.
   set(CK_LITERTLM_PLATFORM
       "${_ck_litert_lm_detected_platform}"
-      CACHE STRING "LiteRT-LM build platform override (MACOS, ANDROID, IOS_DEVICE, IOS_SIM).")
-  set(_ck_litert_lm_valid_platforms MACOS ANDROID IOS_DEVICE IOS_SIM)
+      CACHE STRING "LiteRT-LM build platform override (MACOS, LINUX, ANDROID, IOS_DEVICE, IOS_SIM).")
+  set(_ck_litert_lm_valid_platforms MACOS LINUX ANDROID IOS_DEVICE IOS_SIM)
   list(FIND _ck_litert_lm_valid_platforms "${CK_LITERTLM_PLATFORM}" _ck_litert_lm_platform_index)
   if(_ck_litert_lm_platform_index EQUAL -1)
     message(FATAL_ERROR
             "Invalid CK_LITERTLM_PLATFORM='${CK_LITERTLM_PLATFORM}'. "
-            "Expected one of: MACOS, ANDROID, IOS_DEVICE, IOS_SIM.")
+            "Expected one of: MACOS, LINUX, ANDROID, IOS_DEVICE, IOS_SIM.")
   endif()
 
   setup_litert_lm("${CK_LITERTLM_PLATFORM}")

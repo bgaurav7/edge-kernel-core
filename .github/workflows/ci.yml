@@ -44,6 +44,6 @@ jobs:
           run_tidy() { clang-tidy -p build/test --quiet "$@"; }
           run_tidy src/core/kernel/CortexKernelImpl.cpp
           run_tidy src/memory/inmemory/MemoryImpl.cpp
-          run_tidy src/ai/litertlm/LiteRtChatCompletion.cpp
+          run_tidy src/ai/litertlm/LiteRtLmChatCompletion.cpp
           run_tidy test/memory/inmemory/memory.cpp test/core/kernel/kernel.cpp test/ai/litertlm/litert.cpp test/main.cpp
           run_tidy platforms/standalone/src/main.cpp

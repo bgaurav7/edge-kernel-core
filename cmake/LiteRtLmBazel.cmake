@@ -5,7 +5,7 @@ function(setup_litert_lm PLATFORM)
     return()
   endif()
 
-  set(_valid_platforms "MACOS" "ANDROID" "IOS_DEVICE" "IOS_SIM")
+  set(_valid_platforms "MACOS" "LINUX" "ANDROID" "IOS_DEVICE" "IOS_SIM")
   list(FIND _valid_platforms "${PLATFORM}" _platform_index)
   if(_platform_index EQUAL -1)
     message(FATAL_ERROR
@@ -127,6 +127,9 @@ function(setup_litert_lm PLATFORM)
   elseif(PLATFORM STREQUAL "IOS_SIM")
     list(APPEND _bazel_args --config=ios_sim_arm64)
     set(_bazel_out_prefix "bazel-out/ios_sim_arm64-opt/bin")
+    set(_bazel_env "${CMAKE_COMMAND}" -E env)
+  elseif(PLATFORM STREQUAL "LINUX")
+    set(_bazel_out_prefix "bazel-out/k8-opt/bin")
     set(_bazel_env "${CMAKE_COMMAND}" -E env)
   else()
     set(_bazel_out_prefix "bazel-out/darwin_arm64-opt/bin")
@@ -290,7 +293,7 @@ def main() -> None:
         raise SystemExit("No link arguments found in selected CppLink action.")
     items: list[str] = []
     options: list[str] = []
-    bazel_cfg = expected_cfg if expected_cfg else "darwin_arm64-opt"
+    bazel_cfg = expected_cfg if expected_cfg else "k8-opt"
     solib_dir_token = None
     gemma_lib_dir = None
     for scan in argv:
