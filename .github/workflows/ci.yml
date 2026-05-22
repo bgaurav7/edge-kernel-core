@@ -16,6 +16,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build clang-format clang-tidy default-jdk-headless
 
+      - name: Setup dependencies
+        run: |
+          npm install -g @bazel/bazelisk
+          echo "$(npm bin -g)" >> $GITHUB_PATH
+          make setup-deps
+
       - name: Configure and build tests
         run: |
           cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
