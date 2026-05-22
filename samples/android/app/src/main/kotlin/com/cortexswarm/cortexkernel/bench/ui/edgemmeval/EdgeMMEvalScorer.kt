@@ -1,5 +1,6 @@
 package com.cortexswarm.cortexkernel.bench.ui.edgemmeval
 
+import com.cortexswarm.cortexkernel.core.ai.JsonKeys
 import org.json.JSONObject
 
 object EdgeMMEvalScorer {
@@ -175,7 +176,7 @@ object EdgeMMEvalScorer {
         if (expectedTool == null) {
             return try {
                 val parsed = JSONObject(output)
-                if (parsed.has("tool_calls")) Triple(0.0, false, "unexpected_tool_call")
+                if (parsed.has(JsonKeys.TOOL_CALLS)) Triple(0.0, false, "unexpected_tool_call")
                 else {
                     val b = bleu1(output, refs)
                     Triple(b, b >= BLEU_PASS, "bleu1")
@@ -188,12 +189,12 @@ object EdgeMMEvalScorer {
 
         return try {
             val parsed = JSONObject(output)
-            val calls  = parsed.getJSONArray("tool_calls")
+            val calls  = parsed.getJSONArray(JsonKeys.TOOL_CALLS)
             if (calls.length() == 0) return Triple(0.0, false, "no_json_tool_call")
 
-            val fn      = calls.getJSONObject(0).getJSONObject("function")
-            val nameOk  = fn.getString("name").lowercase() == expectedTool.lowercase()
-            val argsRaw = fn.opt("arguments")
+            val fn      = calls.getJSONObject(0).getJSONObject(JsonKeys.FUNCTION)
+            val nameOk  = fn.getString(JsonKeys.NAME).lowercase() == expectedTool.lowercase()
+            val argsRaw = fn.opt(JsonKeys.ARGUMENTS)
             val args: Map<String, String> = when (argsRaw) {
                 is JSONObject -> argsRaw.keys().asSequence()
                     .associateWith { argsRaw.opt(it)?.toString() ?: "" }

@@ -336,7 +336,7 @@ private fun BackendResultCard(result: BackendResult) {
                 }
                 Text("→ ${result.actualBackend.uppercase()}$tierLabel",
                      style = MaterialTheme.typography.labelSmall,
-                     color = if (result.backendTier == "requested" || result.backendTier.isEmpty())
+                     color = if (result.backendTier == MetadataValues.TIER_REQUESTED || result.backendTier.isEmpty())
                                  MaterialTheme.colorScheme.onSurfaceVariant
                              else
                                  MaterialTheme.colorScheme.error)

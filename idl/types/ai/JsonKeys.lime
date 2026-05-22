@@ -23,4 +23,6 @@ struct JsonKeys {
     const BLOB: String = "blob"
     const TYPE_VALUE_IMAGE: String = "image"
     const TYPE_VALUE_AUDIO: String = "audio"
+    const TYPE_VALUE_FUNCTION: String = "function"
+    const TYPE_VALUE_OBJECT: String = "object"
 }

@@ -346,10 +346,10 @@ final class EdgeMMEvalViewModel: ObservableObject, @unchecked Sendable {
                 }
                 var calls: [[String: Any]] = []
                 for call in result.toolCalls {
-                    let fn: [String: Any] = ["name": call.name, "arguments": call.arguments]
-                    calls.append(["function": fn])
+                    let fn: [String: Any] = [JsonKeys.name: call.name, JsonKeys.arguments: call.arguments]
+                    calls.append([JsonKeys.function: fn])
                 }
-                guard let data = try? JSONSerialization.data(withJSONObject: ["tool_calls": calls] as [String: Any]),
+                guard let data = try? JSONSerialization.data(withJSONObject: [JsonKeys.toolCalls: calls] as [String: Any]),
                       let json = String(data: data, encoding: .utf8) else {
                     let fallback = result.toolCalls.first.map { "__TOOL__:\($0.name)" } ?? ""
                     return (text: fallback, promptTok: pt, completionTok: ct)

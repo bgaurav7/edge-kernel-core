@@ -24,6 +24,7 @@ import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
 import com.cortexswarm.cortexkernel.core.ai.InferenceResult
+import com.cortexswarm.cortexkernel.core.ai.JsonKeys
 import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
 import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.StreamingChunk
@@ -386,14 +387,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val jsonArr = JSONArray()
             for ((_, acc) in sortedEntries) {
                 val fnObj = JSONObject()
-                fnObj.put("name", acc.name)
+                fnObj.put(JsonKeys.NAME, acc.name)
                 val argsStr = acc.args.toString()
-                try { fnObj.put("arguments", JSONObject(argsStr)) }
-                catch (_: Exception) { fnObj.put("arguments", argsStr) }
+                try { fnObj.put(JsonKeys.ARGUMENTS, JSONObject(argsStr)) }
+                catch (_: Exception) { fnObj.put(JsonKeys.ARGUMENTS, argsStr) }
                 val tcObj = JSONObject()
-                tcObj.put("type", "function")
-                tcObj.put("id", acc.id)
-                tcObj.put("function", fnObj)
+                tcObj.put(JsonKeys.TYPE, JsonKeys.TYPE_VALUE_FUNCTION)
+                tcObj.put(JsonKeys.ID, acc.id)
+                tcObj.put(JsonKeys.FUNCTION, fnObj)
                 jsonArr.put(tcObj)
             }
             val metadata = lastMetadata.toMutableMap()

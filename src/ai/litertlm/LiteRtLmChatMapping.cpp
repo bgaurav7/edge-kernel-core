@@ -259,11 +259,12 @@ nlohmann::ordered_json ToToolsJson(const std::vector<ToolDefinition>& tools) {
         {JsonKeys::NAME, textForJson(tool.name)},
         {"description", textForJson(tool.description)},
         {JsonKeys::PARAMETERS,
-         nlohmann::ordered_json{{JsonKeys::TYPE, "object"},
+         nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TYPE_VALUE_OBJECT},
                                 {JsonKeys::PROPERTIES, props},
                                 {JsonKeys::REQUIRED, required}}}};
-    arr.push_back(
-        nlohmann::ordered_json{{JsonKeys::TYPE, "function"}, {"function", std::move(fn_def)}});
+    arr.push_back(nlohmann::ordered_json{
+        {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+        {JsonKeys::FUNCTION, std::move(fn_def)}});
   }
   return arr;
 }

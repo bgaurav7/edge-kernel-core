@@ -42,6 +42,7 @@ import com.cortexswarm.cortexkernel.core.ai.ChatRole
 import com.cortexswarm.cortexkernel.core.ai.ContentPart
 import com.cortexswarm.cortexkernel.core.ai.ContentPartType
 import com.cortexswarm.cortexkernel.core.ai.ExecutionSettings
+import com.cortexswarm.cortexkernel.core.ai.JsonKeys
 import com.cortexswarm.cortexkernel.core.ai.MetadataKeys
 import com.cortexswarm.cortexkernel.core.ai.MetadataValues
 import com.cortexswarm.cortexkernel.core.ai.FinishReason
@@ -796,11 +797,11 @@ private suspend fun inferToolCall(
         val callsArr = JSONArray()
         result.toolCalls.forEach { call ->
             val fnObj = JSONObject()
-            fnObj.put("name", call.name)
-            fnObj.put("arguments", JSONObject(call.arguments.toMap()))
-            callsArr.put(JSONObject().apply { put("function", fnObj) })
+            fnObj.put(JsonKeys.NAME, call.name)
+            fnObj.put(JsonKeys.ARGUMENTS, JSONObject(call.arguments.toMap()))
+            callsArr.put(JSONObject().apply { put(JsonKeys.FUNCTION, fnObj) })
         }
-        ScreenInferOut(JSONObject().apply { put("tool_calls", callsArr) }.toString(), pt, ct)
+        ScreenInferOut(JSONObject().apply { put(JsonKeys.TOOL_CALLS, callsArr) }.toString(), pt, ct)
     } catch (e: Exception) {
         ScreenInferOut(result.toolCalls.firstOrNull()?.let { "__TOOL__:${it.name}" } ?: "", pt, ct)
     }

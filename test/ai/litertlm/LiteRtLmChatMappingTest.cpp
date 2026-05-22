@@ -2,6 +2,7 @@
 #include <cortexkernel/core/ai/ContentPart.h>
 #include <cortexkernel/core/ai/ExecutionSettings.h>
 #include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/ToolChoice.h>
 #include <cortexkernel/core/ai/ToolDefinition.h>
@@ -11,12 +12,14 @@
 #include <nlohmann/json.hpp>
 
 #include "LiteRtLmChatMapping.h"
+#include "LiteRtLmWire.h"
 
 namespace litertlm = ::cortexkernel::litertlm;
 
 namespace {
 
 namespace ai = ::cortexkernel::core::ai;
+using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, const std::string& text) {
   ai::ChatMessage msg;
@@ -34,9 +37,9 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
   TEST_CASE("single TEXT part → string content") {
     auto msg = makeMsg(ai::ChatRole::USER, "hello");
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "user");
-    CHECK(json["content"] == "hello");
-    CHECK(json["content"].is_string());
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleUser);
+    CHECK(json[JsonKeys::CONTENT] == "hello");
+    CHECK(json[JsonKeys::CONTENT].is_string());
   }
 
   TEST_CASE("invalid UTF-8 in TEXT is sanitized before JSON serialization") {
@@ -51,8 +54,8 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.parts = {part};
 
     const auto json = litertlm::ToLiteRtLmMessage(msg);
-    REQUIRE(json["content"].is_string());
-    const std::string content = json["content"].get<std::string>();
+    REQUIRE(json[JsonKeys::CONTENT].is_string());
+    const std::string content = json[JsonKeys::CONTENT].get<std::string>();
     CHECK(content.find("\xEF\xBF\xBD") != std::string::npos);
     CHECK(content.find("hi ") == 0);
     CHECK(content.find("there") != std::string::npos);
@@ -69,57 +72,60 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.parts = {p1, p2};
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["content"] == "hello world");
-    CHECK(json["content"].is_string());
+    CHECK(json[JsonKeys::CONTENT] == "hello world");
+    CHECK(json[JsonKeys::CONTENT].is_string());
   }
 
   TEST_CASE("ASSISTANT role → model role string") {
     auto msg = makeMsg(ai::ChatRole::ASSISTANT, "hi");
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "model");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleModel);
   }
 
   TEST_CASE("SYSTEM role → system role string") {
     auto msg = makeMsg(ai::ChatRole::SYSTEM, "be helpful");
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "system");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleSystem);
   }
 
   TEST_CASE("USER role → user role string") {
     auto msg = makeMsg(ai::ChatRole::USER, "question");
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "user");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleUser);
   }
 
   TEST_CASE("extractText — string content") {
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"}, {"content", "The Burj Khalifa is tallest."}};
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, "The Burj Khalifa is tallest."}};
     auto result = litertlm::MessageToInferenceResult(response);
     CHECK(result.text == "The Burj Khalifa is tallest.");
   }
 
   TEST_CASE("extractText — array content with text parts") {
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"},
-        {"content",
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT,
          nlohmann::ordered_json::array(
-             {nlohmann::ordered_json{{"type", "text"}, {"text", "Hello "}},
-              nlohmann::ordered_json{{"type", "text"}, {"text", "world"}}})}};
+             {nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TEXT},
+                                     {JsonKeys::TEXT, "Hello "}},
+              nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TEXT},
+                                     {JsonKeys::TEXT, "world"}}})}};
     auto result = litertlm::MessageToInferenceResult(response);
     CHECK(result.text == "Hello world");
   }
 
   TEST_CASE("toInferenceResult — non-empty text → STOP") {
-    ::litert::lm::Message response =
-        nlohmann::ordered_json{{"role", "model"}, {"content", "answer"}};
+    ::litert::lm::Message response = nlohmann::ordered_json{
+        {JsonKeys::ROLE, litertlm::kWireRoleModel}, {JsonKeys::CONTENT, "answer"}};
     auto result = litertlm::MessageToInferenceResult(response);
     CHECK(result.text == "answer");
     CHECK(result.finish_reason == ai::FinishReason::STOP);
   }
 
   TEST_CASE("toInferenceResult — empty text → OTHER") {
-    ::litert::lm::Message response =
-        nlohmann::ordered_json{{"role", "model"}, {"content", ""}};
+    ::litert::lm::Message response = nlohmann::ordered_json{
+        {JsonKeys::ROLE, litertlm::kWireRoleModel}, {JsonKeys::CONTENT, ""}};
     auto result = litertlm::MessageToInferenceResult(response);
     CHECK(result.text.empty());
     CHECK(result.finish_reason == ai::FinishReason::OTHER);
@@ -129,13 +135,14 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     // ParseTextAndToolCalls format:
     // {"type":"function","function":{name,arguments}}
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"},
-        {"content", ""},
-        {"tool_calls", nlohmann::ordered_json::array({nlohmann::ordered_json{
-                           {"type", "function"},
-                           {"function",
-                            {{"name", "get_weather"},
-                             {"arguments", {{"city", "London"}}}}}}})}};
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, ""},
+        {JsonKeys::TOOL_CALLS,
+         nlohmann::ordered_json::array({nlohmann::ordered_json{
+             {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+             {JsonKeys::FUNCTION,
+              {{JsonKeys::NAME, "get_weather"},
+               {JsonKeys::ARGUMENTS, {{"city", "London"}}}}}}})}};
     auto result = litertlm::MessageToInferenceResult(response);
     CHECK(result.finish_reason == ai::FinishReason::TOOL_CALL);
     REQUIRE(!result.tool_calls.empty());
@@ -145,14 +152,15 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
   TEST_CASE(
       "toInferenceResult — tool_calls: synthetic id, argument extraction") {
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"},
-        {"content", ""},
-        {"tool_calls",
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, ""},
+        {JsonKeys::TOOL_CALLS,
          nlohmann::ordered_json::array({nlohmann::ordered_json{
-             {"type", "function"},
-             {"function",
-              {{"name", "get_weather"},
-               {"arguments", {{"city", "London"}, {"units", "celsius"}}}}}}})}};
+             {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+             {JsonKeys::FUNCTION,
+              {{JsonKeys::NAME, "get_weather"},
+               {JsonKeys::ARGUMENTS,
+                {{"city", "London"}, {"units", "celsius"}}}}}}})}};
     auto result = litertlm::MessageToInferenceResult(response);
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];
@@ -167,15 +175,16 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     // token. ExtractToolCalls must strip these so callers receive plain
     // strings.
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"},
-        {"content", ""},
-        {"tool_calls", nlohmann::ordered_json::array({nlohmann::ordered_json{
-                           {"type", "function"},
-                           {"function",
-                            {{"name", "get_weather"},
-                             {"arguments",
-                              {{"location", "<|\"|>Mumbai<|\"|>"},
-                               {"unit", "celsius"}}}}}}})}};
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, ""},
+        {JsonKeys::TOOL_CALLS,
+         nlohmann::ordered_json::array({nlohmann::ordered_json{
+             {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+             {JsonKeys::FUNCTION,
+              {{JsonKeys::NAME, "get_weather"},
+               {JsonKeys::ARGUMENTS,
+                {{"location", "<|\"|>Mumbai<|\"|>"},
+                 {"unit", "celsius"}}}}}}})}};
     auto result = litertlm::MessageToInferenceResult(response);
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];
@@ -192,13 +201,13 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.tool_results = {tr};
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 1);
-    CHECK(json["content"][0]["name"] == "get_weather");
-    REQUIRE(json["content"][0]["response"].is_object());
-    CHECK(json["content"][0]["response"]["temperature"] == "72");
-    CHECK(json["content"][0]["response"]["unit"] == "F");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
+    REQUIRE(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE].is_object());
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] == "72");
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["unit"] == "F");
   }
 
   TEST_CASE("TOOL role — non-JSON result wrapped as {result:...} object") {
@@ -210,12 +219,13 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.tool_results = {tr};
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 1);
-    CHECK(json["content"][0]["name"] == "say_hello");
-    REQUIRE(json["content"][0]["response"].is_object());
-    CHECK(json["content"][0]["response"]["result"] == "Hello, world!");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "say_hello");
+    REQUIRE(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE].is_object());
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE][JsonKeys::RESULT] ==
+          "Hello, world!");
   }
 
   TEST_CASE("TOOL role — multiple results → array of {name,response} objects") {
@@ -229,13 +239,13 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.tool_results = {tr1, tr2};
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 2);
-    CHECK(json["content"][0]["name"] == "get_weather");
-    CHECK(json["content"][0]["response"]["temp"] == "72");
-    CHECK(json["content"][1]["name"] == "get_time");
-    CHECK(json["content"][1]["response"]["time"] == "12:00");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 2);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temp"] == "72");
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::NAME] == "get_time");
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::RESPONSE]["time"] == "12:00");
   }
 
   TEST_CASE("BuildLiteRtLmPreface — injects prior turns verbatim") {
@@ -250,10 +260,10 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     auto preface = litertlm::BuildLiteRtLmPreface(history, settings, 3);
     const auto& jp = std::get<::litert::lm::JsonPreface>(preface);
     REQUIRE(jp.messages.size() == 3);
-    CHECK(jp.messages[0]["role"] == "system");
-    CHECK(jp.messages[0]["content"] == "you are helpful");
-    CHECK(jp.messages[1]["role"] == "user");
-    CHECK(jp.messages[2]["role"] == "model");
+    CHECK(jp.messages[0][JsonKeys::ROLE] == litertlm::kWireRoleSystem);
+    CHECK(jp.messages[0][JsonKeys::CONTENT] == "you are helpful");
+    CHECK(jp.messages[1][JsonKeys::ROLE] == litertlm::kWireRoleUser);
+    CHECK(jp.messages[2][JsonKeys::ROLE] == litertlm::kWireRoleModel);
   }
 
   TEST_CASE(
@@ -276,12 +286,13 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.tool_results = {tr};
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 1);
-    CHECK(json["content"][0]["name"] == "get_weather");
-    CHECK(json["content"][0]["response"]["is_error"] == true);
-    CHECK(json["content"][0]["response"]["temperature"] == "72");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE][JsonKeys::IS_ERROR] ==
+          true);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] == "72");
   }
 
   TEST_CASE(
@@ -295,12 +306,14 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     msg.tool_results = {tr};
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
-    CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 1);
-    CHECK(json["content"][0]["name"] == "compute");
-    CHECK(json["content"][0]["response"]["is_error"] == true);
-    CHECK(json["content"][0]["response"]["result"] == "division by zero");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "compute");
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE][JsonKeys::IS_ERROR] ==
+          true);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE][JsonKeys::RESULT] ==
+          "division by zero");
   }
 
   TEST_CASE(
@@ -395,11 +408,11 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     REQUIRE(jp.tools.is_array());
     REQUIRE(jp.tools.size() == 1);
     const auto& tool = jp.tools[0];
-    CHECK(tool["type"] == "function");
-    REQUIRE(tool["function"].is_object());
-    CHECK(tool["function"]["name"] == "get_weather");
-    CHECK(tool["function"]["description"] == "Gets weather.");
-    CHECK(tool["function"]["parameters"]["properties"]["location"]["type"] ==
-          "string");
+    CHECK(tool[JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_FUNCTION);
+    REQUIRE(tool[JsonKeys::FUNCTION].is_object());
+    CHECK(tool[JsonKeys::FUNCTION][JsonKeys::NAME] == "get_weather");
+    CHECK(tool[JsonKeys::FUNCTION]["description"] == "Gets weather.");
+    CHECK(tool[JsonKeys::FUNCTION][JsonKeys::PARAMETERS][JsonKeys::PROPERTIES]
+              ["location"][JsonKeys::TYPE] == "string");
   }
 }

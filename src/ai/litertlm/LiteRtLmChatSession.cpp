@@ -189,7 +189,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   // When enable_thinking=false, Qwen3-style models still emit an empty
   // <think>\n\n</think> prefix; the channel absorbs it silently.
   // When enable_thinking=true, reasoning is routed to the channel and
-  // exposed via result.metadata["thinking"].
+  // exposed via result.metadata[MetadataKeys::THINKING].
   if (::cortexkernel::litertlm::familySupportsThinking(family)) {
     std::string startToken, endToken;
     ::cortexkernel::litertlm::thinkingTokens(family, startToken, endToken);
@@ -225,7 +225,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
 ai::ChatMessage LiteRtLmChatSession::responseToAssistantMessage(
     const ::litert::lm::Message& response) const {
   // Mirror MessageToInferenceResult metadata so the tracker stores the same
-  // assistant message that the caller puts in history (preserving __tool_calls).
+  // assistant message that the caller puts in history (preserving toolCalls metadata).
   auto inferResult = MessageToInferenceResult(response);
   ai::ContentPart cp;
   cp.type = ai::ContentPartType::TEXT;

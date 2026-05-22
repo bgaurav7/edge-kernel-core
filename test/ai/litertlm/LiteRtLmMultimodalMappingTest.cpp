@@ -5,6 +5,7 @@
 #include <cortexkernel/core/ai/ChatMessage.h>
 #include <cortexkernel/core/ai/ContentPart.h>
 #include <cortexkernel/core/ai/ContentPartBuilder.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/ToolResult.h>
 
@@ -12,11 +13,13 @@
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmMultimodalMapping.h"
+#include "LiteRtLmWire.h"
 
 namespace {
 
 namespace litertlm = ::cortexkernel::litertlm;
 namespace ai = ::cortexkernel::core::ai;
+using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, std::vector<ai::ContentPart> parts) {
   ai::ChatMessage m;
@@ -59,12 +62,12 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto lm_msg = litertlm::ToLiteRtLmMessage(msg);
     auto json = lm_msg;
 
-    CHECK(json["role"] == "user");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 2);
-    CHECK(json["content"][0]["type"] == "text");
-    CHECK(json["content"][1]["type"] == "image");
-    CHECK(json["content"][1]["blob"] == "base64data");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleUser);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 2);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] == JsonKeys::TEXT);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::BLOB] == "base64data");
   }
 
   TEST_CASE("AUDIO part → array content with audio blob") {
@@ -73,11 +76,11 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto lm_msg = litertlm::ToLiteRtLmMessage(msg);
     auto json = lm_msg;
 
-    CHECK(json["role"] == "user");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 2);
-    CHECK(json["content"][1]["type"] == "audio");
-    CHECK(json["content"][1]["blob"] == "base64audio");
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleUser);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 2);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_AUDIO);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::BLOB] == "base64audio");
   }
 
   TEST_CASE("multiple images in one message — all present in array") {
@@ -86,9 +89,9 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto lm_msg = litertlm::ToLiteRtLmMessage(msg);
     auto json = lm_msg;
 
-    REQUIRE(json["content"].size() == 3);
-    CHECK(json["content"][0]["type"] == "image");
-    CHECK(json["content"][2]["type"] == "image");
+    REQUIRE(json[JsonKeys::CONTENT].size() == 3);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][2][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
   }
 
   TEST_CASE("image + audio in one message — both in array") {
@@ -98,9 +101,9 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto lm_msg = litertlm::ToLiteRtLmMessage(msg);
     auto json = lm_msg;
 
-    REQUIRE(json["content"].size() == 3);
-    CHECK(json["content"][1]["type"] == "image");
-    CHECK(json["content"][2]["type"] == "audio");
+    REQUIRE(json[JsonKeys::CONTENT].size() == 3);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][2][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_AUDIO);
   }
 
   TEST_CASE("invalid multimodal part skipped — only text remains") {
@@ -112,10 +115,10 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto lm_msg = litertlm::ToLiteRtLmMessage(msg);
     auto json = lm_msg;
 
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 1);
-    CHECK(json["content"][0]["type"] == "text");
-    CHECK(json["content"][0]["text"] == "hi");
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] == JsonKeys::TEXT);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TEXT] == "hi");
   }
 }
 

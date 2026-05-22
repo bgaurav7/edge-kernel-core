@@ -6,6 +6,7 @@
 #include <cortexkernel/core/ai/ContentPart.h>
 #include <cortexkernel/core/ai/ExecutionSettings.h>
 #include <cortexkernel/core/ai/FinishReason.h>
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/ToolChoice.h>
 #include <cortexkernel/core/ai/ToolDefinition.h>
@@ -16,12 +17,14 @@
 #include <nlohmann/json.hpp>
 
 #include "LiteRtLmChatMapping.h"
+#include "LiteRtLmWire.h"
 
 namespace litertlm = ::cortexkernel::litertlm;
 
 namespace {
 
 namespace ai = ::cortexkernel::core::ai;
+using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeTextMsg(ai::ChatRole role, const std::string& text) {
   ai::ChatMessage msg;
@@ -72,22 +75,22 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
 
     auto json = litertlm::ToLiteRtLmMessage(msg);
 
-    CHECK(json["role"] == "tool");
-    REQUIRE(json["content"].is_array());
-    REQUIRE(json["content"].size() == 1);
+    CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
+    REQUIRE(json[JsonKeys::CONTENT].is_array());
+    REQUIRE(json[JsonKeys::CONTENT].size() == 1);
 
-    const auto& entry = json["content"][0];
-    CHECK(entry["name"] == "get_forecast");
+    const auto& entry = json[JsonKeys::CONTENT][0];
+    CHECK(entry[JsonKeys::NAME] == "get_forecast");
 
-    REQUIRE(entry["response"].is_object());
+    REQUIRE(entry[JsonKeys::RESPONSE].is_object());
     // Nested object preserved
-    CHECK(entry["response"]["data"]["temp"] == 72);
+    CHECK(entry[JsonKeys::RESPONSE]["data"]["temp"] == 72);
     // Nested array preserved
-    REQUIRE(entry["response"]["data"]["forecast"].is_array());
-    CHECK(entry["response"]["data"]["forecast"].size() == 2);
-    CHECK(entry["response"]["data"]["forecast"][0] == "sunny");
+    REQUIRE(entry[JsonKeys::RESPONSE]["data"]["forecast"].is_array());
+    CHECK(entry[JsonKeys::RESPONSE]["data"]["forecast"].size() == 2);
+    CHECK(entry[JsonKeys::RESPONSE]["data"]["forecast"][0] == "sunny");
     // Top-level field preserved
-    CHECK(entry["response"]["status"] == "ok");
+    CHECK(entry[JsonKeys::RESPONSE]["status"] == "ok");
   }
 
   // ── Test 7.2 ─────────────────────────────────────────────────────────────
@@ -239,16 +242,16 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
     // tokens. ExtractToolCalls calls StripSpecialTokens on the string then
     // parses it.
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"},
-        {"content", ""},
-        {"tool_calls",
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, ""},
+        {JsonKeys::TOOL_CALLS,
          nlohmann::ordered_json::array({nlohmann::ordered_json{
-             {"type", "function"},
-             {"function",
-              {{"name", "get_weather"},
+             {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+             {JsonKeys::FUNCTION,
+              {{JsonKeys::NAME, "get_weather"},
                // String-form arguments with <|"|> tokens wrapping the city
                // value
-               {"arguments",
+               {JsonKeys::ARGUMENTS,
                 R"({"city": "<|"|>London<|"|>", "units": "<|"|>celsius<|"|>"})"}}}}})}};
 
     auto result = litertlm::MessageToInferenceResult(response);

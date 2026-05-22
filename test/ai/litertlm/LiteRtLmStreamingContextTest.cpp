@@ -1,3 +1,4 @@
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/StreamingCallback.h>
 #include <cortexkernel/core/ai/StreamingChunk.h>
 #include <cortexkernel/core/ai/TokenUsage.h>
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include "LiteRtLmStreamingContext.h"
+#include "LiteRtLmWire.h"
 #include "testutil/FakeStreamingCallback.h"
 
 namespace litertlm = ::cortexkernel::litertlm;
@@ -17,9 +19,11 @@ namespace litertlm = ::cortexkernel::litertlm;
 namespace {
 
 namespace ai = ::cortexkernel::core::ai;
+using JsonKeys = ai::JsonKeys;
 
 ::litert::lm::Message textChunk(const std::string& text) {
-  return ::litert::lm::Message{{"role", "model"}, {"content", text}};
+  return ::litert::lm::Message{{JsonKeys::ROLE, litertlm::kWireRoleModel},
+                               {JsonKeys::CONTENT, text}};
 }
 
 }  // namespace
@@ -166,22 +170,23 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
     ::litert::lm::Message response = nlohmann::ordered_json{
-        {"role", "model"},
-        {"content", ""},
-        {"tool_calls",
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, ""},
+        {JsonKeys::TOOL_CALLS,
          nlohmann::ordered_json::array(
              {nlohmann::ordered_json{
-                  {"type", "function"},
-                  {"id", "call_0"},
-                  {"function",
-                   {{"name", "get_weather"},
-                    {"arguments", nlohmann::ordered_json{{"city", "London"}}}}}},
+                  {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+                  {JsonKeys::ID, "call_0"},
+                  {JsonKeys::FUNCTION,
+                   {{JsonKeys::NAME, "get_weather"},
+                    {JsonKeys::ARGUMENTS,
+                     nlohmann::ordered_json{{"city", "London"}}}}}},
               nlohmann::ordered_json{
-                  {"type", "function"},
-                  {"id", "call_1"},
-                  {"function",
-                   {{"name", "get_time"},
-                    {"arguments", R"({"tz":"UTC"})"}}}}})}};
+                  {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+                  {JsonKeys::ID, "call_1"},
+                  {JsonKeys::FUNCTION,
+                   {{JsonKeys::NAME, "get_time"},
+                    {JsonKeys::ARGUMENTS, R"({"tz":"UTC"})"}}}}})}};
 
     ctx.on_litert_chunk(response);
 

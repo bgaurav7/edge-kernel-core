@@ -105,6 +105,8 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | File type | Location |
 |---|---|
 | Public API contract | `idl/<domain>/<area>/<ClassName>.lime` |
+| Metadata / wire string constants | `idl/types/ai/MetadataKeys.lime`, `MetadataValues.lime`, `JsonKeys.lime` |
+| LiteRT wire roles & extra_context (C++ internal) | `src/ai/litertlm/LiteRtLmWire.h` |
 | C++ implementation | `src/core/<module>/<ClassName>Impl.cpp`, `src/memory/<name>/<ClassName>Impl.cpp`, or `src/ai/<name>/<ClassName>.cpp` |
 | Module CMake build file | `src/core/CMakeLists.txt`, `src/memory/<name>/CMakeLists.txt`, `src/ai/<name>/CMakeLists.txt` |
 | C++ unit tests | `test/<domain>/<name>/<module>.cpp` |
@@ -210,13 +212,47 @@ Changes that fail format, tidy, or tests must not merge.
 
 ---
 
-## 13. What Not To Do
+## 13. Contract strings (metadata & LiteRT wire JSON)
+
+Cross-platform contract strings live in **Lime** (`idl/types/ai/`) and are generated into C++, Kotlin, and Swift. C++ LiteRT-LM code may also use **`LiteRtLmWire.h`** for wire roles and Jinja `extra_context` keys that are not part of the public SDK surface.
+
+### Which constant to use
+
+| Struct | When to use | Example |
+|---|---|---|
+| **`MetadataKeys`** | Keys on `ChatMessage.metadata`, `InferenceResult.metadata`, `StreamChunk.metadata`, `ModelInfo.attributes` | `MetadataKeys.ERROR` / `MetadataKeys.error` (Swift) → wire `"error"` |
+| **`MetadataValues`** | Values stored under those keys | `MetadataValues.TIER_REQUESTED` → `"requested"`; `VALUE_TRUE` → `"true"` |
+| **`JsonKeys`** | Building or parsing **LiteRT/OpenAI message JSON** (roles, content, tool_calls, multimodal parts) | `JsonKeys.TOOL_CALLS` → `"tool_calls"`; `TYPE_VALUE_FUNCTION` → `"function"` |
+| **`LiteRtLmWire.h`** | C++ only: wire role strings, `extra_context` tool-choice keys, accelerator wire names | `kWireRoleModel`, `kExtraToolChoiceRequired` |
+
+Do **not** confuse **`MetadataKeys.TOOL_CALLS`** (`"toolCalls"`, metadata/history) with **`JsonKeys.TOOL_CALLS`** (`"tool_calls"`, model JSON). UI line tags like `"thinking"` / `"error"` in sample screens are display labels, not metadata keys.
+
+### Adding or changing a contract string
+
+1. Edit the appropriate `.lime` struct (`MetadataKeys`, `MetadataValues`, or `JsonKeys`).
+2. Reconfigure/rebuild so Gluecodium regenerates bindings (`cmake` for C++ tests; `make platform a` / `make platform i` for mobile samples).
+3. Replace literals in `src/`, `platforms/`, and `samples/` that participate in the contract. C++ tests may keep full wire JSON fixtures; prefer `JsonKeys` + `LiteRtLmWire` in assertions for maintainability.
+
+Lime identifiers are `SCREAMING_SNAKE`; generated Kotlin/Swift use camelCase members (`MetadataKeys.toolCalls`, `JsonKeys.typeValueFunction`).
+
+### Intentional exceptions (no IDL constant required)
+
+- Bench harness report keys (scores, perf metrics) — local to eval flows.
+- EdgeMMEval control tokens (`__SKIP_*`, `__TIMEOUT__`, …).
+- Demo Info screens (`connector_name`, `model_family`, …) — display-only, not `ModelInfo.attributes`.
+- Arbitrary keys inside tool **argument** JSON blobs (model-defined schema).
+
+---
+
+## 14. What Not To Do
 
 - Do not add `using namespace` in headers.
 - Do not commit build artifacts, generated Gluecodium output, or `compile_commands.json`.
 - Do not change Gluecodium Kotlin package names or Swift module names casually — consumers (Gradle, SPM, Xcode) depend on these and changes break all downstream imports simultaneously.
 - Do not "fix" `snake_case` generated method names to `PascalCase` in only one layer — the name is set by Gluecodium and must be consistent across all language bindings.
 - Do not use in-source builds.
+- Do not use string literals for metadata keys, metadata values, or LiteRT message JSON field names when a `MetadataKeys` / `MetadataValues` / `JsonKeys` constant exists.
+- Do not store LiteRT wire keys (`tool_calls`, snake_case JSON) in `ChatMessage.metadata` — use camelCase `MetadataKeys` there and `JsonKeys` only when serializing model messages.
 
 ---
 

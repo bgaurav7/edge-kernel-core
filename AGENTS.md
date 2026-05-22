@@ -106,6 +106,17 @@ At the start of `namespace cortexkernel::litertlm {` (or the test’s namespace 
 
 **5. Module dependency chain** — `CortexKernelCore` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` link `CortexKernelCore` PRIVATE. Always build and link in this order: `CortexKernelCore` → `CortexKernelMemory` → `CortexKernelAiLiteRtLm`.
 
+**6. Contract strings (metadata vs wire JSON)** — shared map/JSON keys are declared in Lime under `idl/types/ai/` and generated into every binding. Do not use string literals for these in production code.
+
+| Constant struct | Lime file | Use for |
+|---|---|---|
+| `MetadataKeys` | `MetadataKeys.lime` | Keys on `ChatMessage.metadata`, `InferenceResult.metadata`, `ModelInfo.attributes` (camelCase wire, e.g. `toolCalls`, `error`) |
+| `MetadataValues` | `MetadataValues.lime` | Canonical values for those maps (e.g. `tierRequested`, `valueTrue`) |
+| `JsonKeys` | `JsonKeys.lime` | LiteRT/OpenAI **message JSON** field names and type discriminators (e.g. `tool_calls`, `function`, `TYPE_VALUE_FUNCTION`) |
+| `LiteRtLmWire.h` | `src/ai/litertlm/` (C++ only) | Wire roles (`model`, `user`, `tool`), Jinja `extra_context` keys, accelerator wire names |
+
+Critical distinction: **`MetadataKeys.TOOL_CALLS` → `"toolCalls"`** (metadata/history) vs **`JsonKeys.TOOL_CALLS` → `"tool_calls"`** (model JSON). New keys: add to `.lime` first, rebuild (`cmake` / `make platform a/i`) so Kotlin/Swift/C++ stay in sync. Bench-only harness keys, EdgeMMEval control tokens (`__SKIP_*`), and demo Info display attrs are intentionally **not** in IDL. See `CONVENTIONS.md` §13.
+
 ### Data Flow
 
 ```
@@ -249,6 +260,7 @@ make format f       # apply fixes
 - Verify formatting: `make format c` or `clang-format --dry-run --Werror` on changed files
 - When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
 - In `src/ai/litertlm/` use the `ai` namespace alias (`namespace ai = ::cortexkernel::core::ai;`) and `ai::` qualified types — see `CONVENTIONS.md` §3
+- Use `MetadataKeys` / `MetadataValues` / `JsonKeys` (and `LiteRtLmWire.h` in C++ litertlm) for contract strings — never raw `"tool_calls"`, `"error"`, `"requested"`, etc. in paths that define the public contract (see `CONVENTIONS.md` §13)
 
 ### Never
 
@@ -260,6 +272,7 @@ make format f       # apply fixes
 - Use `#pragma once` in hand-written headers (Google style requires include guards; generated headers follow Gluecodium's scheme)
 - Rename Kotlin package (`com.cortexswarm`) or Swift module names (`CortexKernel*`) without updating `Package.swift` and all consumer imports
 - Check in generated Gluecodium output — it belongs only in the build directory
+- Put LiteRT wire JSON keys (`tool_calls`, `content`, …) in `MetadataKeys` — they belong in `JsonKeys`; put metadata map keys in `JsonKeys` when building/parsing model message JSON
 
 ---
 
@@ -321,6 +334,7 @@ make format f       # apply fixes
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
 - **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/core/CMakeLists.txt`, `src/memory/inmemory/CMakeLists.txt`, and `src/ai/litertlm/CMakeLists.txt` in this repo; do not invent options
 - **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/CortexKernelCore/build.gradle.kts`
-- **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md §2`
+- **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md` §2
+- **Metadata vs LiteRT JSON keys** → see `CONVENTIONS.md` §13
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++
 - **When in doubt, stop and ask.** Do not invent Gluecodium CMake API or assume generated header paths — consult existing files or upstream docs.

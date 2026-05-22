@@ -4,7 +4,7 @@ package cortexkernel.core.ai
 
 # Map keys for InferenceResult.metadata, StreamChunk.metadata, ChatMessage.metadata,
 # and ModelInfo.attributes. Lime identifiers use SCREAMING_SNAKE; wire strings use
-# camelCase (except __tool_calls, a reserved internal encoding key).
+# camelCase. LiteRT/OpenAI JSON field names live in JsonKeys (e.g. tool_calls).
 struct MetadataKeys {
     // Model discovery and runtime capability (ModelInfo.attributes)
     const MODEL_TYPE: String = "modelType"
@@ -42,8 +42,8 @@ struct MetadataKeys {
     const USAGE_COMPLETION: String = "usageCompletion"
     const USAGE_TOTAL: String = "usageTotal"
 
-    // Tool calling (ChatMessage.metadata)
-    const TOOL_CALLS: String = "__tool_calls"
+    // Tool calling (ChatMessage.metadata) — JSON array; not JsonKeys.tool_calls wire field
+    const TOOL_CALLS: String = "toolCalls"
 
     // History / budget / errors (InferenceResult.metadata)
     const ERROR: String = "error"

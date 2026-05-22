@@ -1,5 +1,6 @@
 // EdgeMMEvalScorer.swift — on-device, zero-network scoring. No LiteRT-LM imports.
 
+@preconcurrency import CortexKernelCore
 import Foundation
 
 enum EdgeMMEvalScorer {
@@ -210,7 +211,7 @@ enum EdgeMMEvalScorer {
         if expectedTool == nil {
             if let data   = output.data(using: .utf8),
                let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               parsed["tool_calls"] != nil {
+               parsed[JsonKeys.toolCalls] != nil {
                 return (0.0, false, "unexpected_tool_call")
             }
             let b = bleu1(output, references: refs)
@@ -219,16 +220,16 @@ enum EdgeMMEvalScorer {
 
         guard let data   = output.data(using: .utf8),
               let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let calls  = parsed["tool_calls"] as? [[String: Any]],
-              let fn     = calls.first?["function"] as? [String: Any],
-              let name   = fn["name"] as? String
+              let calls  = parsed[JsonKeys.toolCalls] as? [[String: Any]],
+              let fn     = calls.first?[JsonKeys.function] as? [String: Any],
+              let name   = fn[JsonKeys.name] as? String
         else { return (0.0, false, "no_json_tool_call") }
 
         let nameOk = name.lowercased() == expectedTool!.lowercased()
         var args: [String: String] = [:]
-        if let rawArgs = fn["arguments"] as? [String: Any] {
+        if let rawArgs = fn[JsonKeys.arguments] as? [String: Any] {
             rawArgs.forEach { args[$0] = "\($1)" }
-        } else if let rawStr = fn["arguments"] as? String,
+        } else if let rawStr = fn[JsonKeys.arguments] as? String,
                   let d = rawStr.data(using: .utf8),
                   let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
             j.forEach { args[$0] = "\($1)" }

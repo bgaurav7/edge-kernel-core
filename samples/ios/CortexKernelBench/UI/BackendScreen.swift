@@ -378,7 +378,7 @@ private struct BackendResultRow: View {
                     }()
                     Text("→ \(result.actualBackend.uppercased())\(tierLabel)")
                         .font(.caption2)
-                        .foregroundColor(result.backendTier == "requested" || result.backendTier.isEmpty
+                        .foregroundColor(result.backendTier == MetadataValues.tierRequested || result.backendTier.isEmpty
                             ? .secondary : .red)
                 }
             }

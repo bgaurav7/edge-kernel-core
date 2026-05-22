@@ -251,7 +251,11 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
             }
             var meta = metadata
             let jsonArr = sorted.map { (_, tc) -> [String: Any] in
-                ["type": "function", "id": tc.id, "function": ["name": tc.name, "arguments": tc.args]]
+                [
+                    JsonKeys.type: JsonKeys.typeValueFunction,
+                    JsonKeys.id: tc.id,
+                    JsonKeys.function: [JsonKeys.name: tc.name, JsonKeys.arguments: tc.args],
+                ]
             }
             if let data = try? JSONSerialization.data(withJSONObject: jsonArr),
                let str = String(data: data, encoding: .utf8) {
@@ -338,7 +342,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                     }
                     continuation.resume(returning: (InferenceResult(
                         text: "", finishReason: .other, usage: nil, toolCalls: [],
-                        metadata: ["error": message]
+                        metadata: [MetadataKeys.error: message]
                     ), ""))
                 }
             )

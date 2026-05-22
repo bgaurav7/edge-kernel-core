@@ -1,5 +1,6 @@
 #include "LiteRtLmTextGeneration.h"
 
+#include <cortexkernel/core/ai/JsonKeys.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 #include <cortexkernel/core/ai/StreamingCallback.h>
@@ -67,7 +68,7 @@ void forwardResponsesChunk(
       continue;
     }
     ::litert::lm::Message message;
-    message["content"] = text;
+    message[ai::JsonKeys::CONTENT] = text;
     ctx->on_litert_chunk(message);
   }
 }

@@ -488,7 +488,7 @@ class EdgeMMEvalRunner {
 
   // Extract text content from InferenceResult.
   // When the model emits a tool call (finish_reason == TOOL_CALL), result.text
-  // may be empty. In that case we fall back to the __tool_calls metadata
+  // may be empty. In that case we fall back to the toolCalls metadata
   // field (set by the LiteRT-LM mapping layer) so the scorer can detect the
   // tool name and arguments via string matching.
   static std::string extractContent(const ai::InferenceResult& result) {
@@ -620,7 +620,7 @@ class EdgeMMEvalRunner {
           part.text = "";
           assistMsg.parts.push_back(part);
           // Store as bare array to match MessageToInferenceResult format.
-          // ToLiteRtLmMessage reads __tool_calls and puts it directly
+          // ToLiteRtLmMessage reads toolCalls metadata and puts it on the wire
           // as the "tool_calls" field — wrapping in {"tool_calls":[...]}
           // would double-nest and break the Jinja template on GPU.
           std::string tcJson =
