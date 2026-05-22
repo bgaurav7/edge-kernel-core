@@ -2,8 +2,12 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include "LiteRtLmWire.h"
+
 #include <cortexkernel/core/ai/ThinkingTokens.h>
 #include <cortexkernel/core/ai/ToolCallTokens.h>
+
+#include <cstring>
 
 namespace cortexkernel::litertlm {
 
@@ -78,16 +82,17 @@ ProcessedResponse LiteRtLmResponsePostProcessor::extractThinkBlock_Standard(
 
 std::string LiteRtLmResponsePostProcessor::stripTurnDelimiters_Gemma(
     const std::string& text) {
-  static constexpr const char kPrefix[] = "<start_of_turn>model\n";
-  static constexpr const char kSuffix[] = "<end_of_turn>";
+  const char* kPrefix = kTurnPrefixGemmaModel;
+  const char* kSuffix = kTurnSuffixGemma;
+  const std::size_t prefixLen = std::strlen(kPrefix);
+  const std::size_t suffixLen = std::strlen(kSuffix);
 
   std::string result = text;
 
-  if (result.rfind(kPrefix, 0) == 0) {
-    result = result.substr(sizeof(kPrefix) - 1);
+  if (result.size() >= prefixLen && result.compare(0, prefixLen, kPrefix) == 0) {
+    result = result.substr(prefixLen);
   }
 
-  const std::size_t suffixLen = sizeof(kSuffix) - 1;
   if (result.size() >= suffixLen &&
       result.compare(result.size() - suffixLen, suffixLen, kSuffix) == 0) {
     result.resize(result.size() - suffixLen);
@@ -98,16 +103,17 @@ std::string LiteRtLmResponsePostProcessor::stripTurnDelimiters_Gemma(
 
 std::string LiteRtLmResponsePostProcessor::stripTurnDelimiters_QwenStyle(
     const std::string& text) {
-  static constexpr const char kPrefix[] = "<|im_start|>assistant\n";
-  static constexpr const char kSuffix[] = "<|im_end|>";
+  const char* kPrefix = kTurnPrefixImStartAssistant;
+  const char* kSuffix = kTurnSuffixImEnd;
+  const std::size_t prefixLen = std::strlen(kPrefix);
+  const std::size_t suffixLen = std::strlen(kSuffix);
 
   std::string result = text;
 
-  if (result.rfind(kPrefix, 0) == 0) {
-    result = result.substr(sizeof(kPrefix) - 1);
+  if (result.size() >= prefixLen && result.compare(0, prefixLen, kPrefix) == 0) {
+    result = result.substr(prefixLen);
   }
 
-  const std::size_t suffixLen = sizeof(kSuffix) - 1;
   if (result.size() >= suffixLen &&
       result.compare(result.size() - suffixLen, suffixLen, kSuffix) == 0) {
     result.resize(result.size() - suffixLen);

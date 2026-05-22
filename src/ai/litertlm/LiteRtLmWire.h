@@ -35,6 +35,12 @@ inline const char* acceleratorWireName(ai::AiAccelerator acc) {
   return kAcceleratorCpu;
 }
 
+// Model turn delimiters stripped in LiteRtLmResponsePostProcessor (Mode B).
+inline constexpr const char* kTurnPrefixGemmaModel = "<start_of_turn>model\n";
+inline constexpr const char* kTurnSuffixGemma = "<end_of_turn>";
+inline constexpr const char* kTurnPrefixImStartAssistant = "<|im_start|>assistant\n";
+inline constexpr const char* kTurnSuffixImEnd = "<|im_end|>";
+
 // LiteRT-LM Jinja extra_context keys and values (parallel to ToolChoiceMode).
 inline constexpr const char* kExtraEnableThinking = "enable_thinking";
 inline constexpr const char* kExtraToolChoice = "tool_choice";

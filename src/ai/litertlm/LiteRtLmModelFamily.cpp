@@ -2,6 +2,8 @@
 
 #ifdef CK_WITH_LITERTLM
 
+#include <cortexkernel/core/ai/ThinkingTokens.h>
+
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -9,6 +11,7 @@
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
+using ai::ThinkingTokens;
 namespace {
 
 // Returns the basename of a path (everything after the last / or \).
@@ -146,19 +149,18 @@ void thinkingTokens(ai::AiModelFamily family, std::string& startToken,
   using MF = ai::AiModelFamily;
   switch (family) {
     case MF::QWEN3:
-      // Qwen3 chat template inserts "<think>\n" before reasoning begins.
-      startToken = "<think>\n";
-      endToken = "</think>";
+      // Qwen3 chat template inserts START_XML + newline before reasoning begins.
+      startToken = std::string(ThinkingTokens::START_XML) + "\n";
+      endToken = ThinkingTokens::END_XML;
       return;
     case MF::GEMMA4:
-      // Gemma 4 uses <|channel>thought\n ... <channel|>
-      startToken = "<|channel>thought\n";
-      endToken = "<channel|>";
+      startToken = ThinkingTokens::START_CHANNEL;
+      endToken = ThinkingTokens::END_CHANNEL;
       return;
     case MF::SMOLLM3:
     case MF::DEEPSEEK_R1:
-      startToken = "<think>";
-      endToken = "</think>";
+      startToken = ThinkingTokens::START_XML;
+      endToken = ThinkingTokens::END_XML;
       return;
     default:
       startToken.clear();

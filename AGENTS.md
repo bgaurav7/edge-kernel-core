@@ -11,9 +11,10 @@ CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/
 ```
 cortexkernel/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
-│   ├── core/kernel/Kernel.lime
-│   ├── memory/inmemory/Memory.lime
-│   └── ai/litertlm/LiteRtLm.lime
+│   ├── core/Kernel.lime
+│   ├── memory/Memory.lime, MemoryStore.lime
+│   ├── ai/*.lime (connectors), ai/litertlm/LiteRtLm.lime
+│   └── types/ai/, types/memory/
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
 │   ├── core/kernel/            # CortexKernel library: CortexKernelImpl.cpp
 │   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
@@ -252,6 +253,7 @@ make format f       # apply fixes
 ### Always
 
 - Read the full `.lime` file for the relevant module before touching `src/`
+- After adding or moving `.lime` files, update the matching `gluecodium_target_lime_sources` list and run `python3 scripts/verify-idl-cmake.py` from `cortexkernel-core/`
 - Add every new `*.cpp` to its module's `CMakeLists.txt` `target_sources` — CMake does not auto-discover sources
 - Use `snake_case` for all methods overriding Gluecodium-generated abstracts — the generated Kotlin/Swift bindings use this name and cannot be changed independently
 - Keep C++ implementation classes `final` and in an anonymous namespace

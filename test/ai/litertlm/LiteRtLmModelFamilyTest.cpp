@@ -86,6 +86,10 @@ TEST_SUITE("LiteRtLmModelFamily") {
     CHECK(s == "<|channel>thought\n");
     CHECK(e == "<channel|>");
 
+    litertlm::thinkingTokens(MF::QWEN3, s, e);
+    CHECK(s == "<think>\n");
+    CHECK(e == "</think>");
+
     litertlm::thinkingTokens(MF::DEEPSEEK_R1, s, e);
     CHECK(s == "<think>");
     CHECK(e == "</think>");
