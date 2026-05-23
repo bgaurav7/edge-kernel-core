@@ -10,13 +10,21 @@
 
 #include <iostream>
 
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
+
+namespace runtime = ::cortexkernel::core::ai::runtime;
+
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmGpuHealthState.h"
-#include "LiteRtLmHistoryTruncator.h"
+#include "ai/runtime/kv/HistoryTruncator.h"
 #include "LiteRtLmModelFamily.h"
 #include "LiteRtLmMultimodalMapping.h"
-#include "LiteRtLmTokenEstimator.h"
+#include "ai/runtime/kv/TokenBudgetEstimator.h"
+#include "ai/runtime/events/RuntimeEventBus.h"
+#include "ai/runtime/telemetry/RuntimeEventSources.h"
+#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 #include "absl/log/log.h"
 #endif
 
@@ -40,7 +48,7 @@ TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
   using Policy = ai::AiHistoryOverflowPolicy;
 
   if (policy == Policy::STOP) {
-    int current = LiteRtLmTokenEstimator::estimatePrefill(history);
+    int current = runtime::TokenBudgetEstimator::estimatePrefill(history);
     if (current > budget) {
       ai::InferenceResult r;
       r.finish_reason = ai::FinishReason::OTHER;
@@ -50,11 +58,11 @@ TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
     return {false, std::nullopt};
   }
 
-  TruncationResult res;
+  runtime::TruncationResult res;
   if (policy == Policy::TRUNCATE_MIDDLE) {
-    res = LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+    res = runtime::HistoryTruncator::truncateMiddle(history, budget);
   } else if (policy == Policy::ROLLING_WINDOW) {
-    res = LiteRtLmHistoryTruncator::rollingWindow(history, budget);
+    res = runtime::HistoryTruncator::rollingWindow(history, budget);
   }
 
   if (res.wasTruncated) {
@@ -69,6 +77,8 @@ TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
 
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config)
     : config_(config) {
+  runtime::RuntimeHost::instance().initialize();
+  session_id_ = runtime::RuntimeHost::instance().sessions().createSession();
 #ifdef CK_WITH_LITERTLM
   engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
   session_ = std::make_shared<LiteRtLmChatSession>(engine_);
@@ -79,6 +89,8 @@ LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config)
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
     : config_(config), engine_(std::move(engine)) {
+  runtime::RuntimeHost::instance().initialize();
+  session_id_ = runtime::RuntimeHost::instance().sessions().createSession();
   session_ = std::make_shared<LiteRtLmChatSession>(engine_);
 }
 #endif
@@ -166,11 +178,29 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
     }
   }
 
-  auto result = session_->run_completion(effective_history, settings);
-  for (const auto& kv : combined_meta) {
+  runtime::RuntimeHost::instance().eventBus().publish({
+      runtime::RuntimeEventType::REQUEST_STARTED,
+      runtime::telemetry::kLiteRtLmChatCompletion,
+      "Sync completion started"
+  });
+
+  // Phase 1 stretch: construct RuntimeRequest/Response to establish adapter shape.
+  runtime::RuntimeRequest runtime_req;
+  runtime_req.sessionId = session_id_;
+  runtime_req.history = effective_history;
+  runtime_req.settings = settings;
+  runtime_req.metadata = combined_meta;
+
+  auto result = session_->run_completion(runtime_req.history, runtime_req.settings);
+  for (const auto& kv : runtime_req.metadata) {
     result.metadata[kv.first] = kv.second;
   }
-  return result;
+
+  runtime::RuntimeResponse runtime_res;
+  runtime_res.sessionId = session_id_;
+  runtime_res.result = std::move(result);
+
+  return std::move(runtime_res.result);
 #endif
 }
 
@@ -237,7 +267,21 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     return;
   }
 
-  session_->run_completion_streaming(effective_history, settings, listener);
+  runtime::RuntimeHost::instance().eventBus().publish({
+      runtime::RuntimeEventType::REQUEST_STARTED,
+      runtime::telemetry::kLiteRtLmChatCompletion,
+      "Streaming completion started"
+  });
+
+  // Phase 1 stretch: construct RuntimeRequest to establish adapter shape.
+  runtime::RuntimeRequest runtime_req;
+  runtime_req.sessionId = session_id_;
+  runtime_req.history = effective_history;
+  runtime_req.settings = settings;
+  runtime_req.metadata = combined_meta;
+
+  session_->run_completion_streaming(runtime_req.history, runtime_req.settings,
+                                   listener);
 #endif
 }
 
@@ -403,7 +447,7 @@ std::optional<ai::InferenceResult> LiteRtLmChatCompletion::applyBudgetPolicy(
   using MetadataValues = ai::MetadataValues;
 
   const auto caps = engine_->modelCapabilities();
-  const int budget = LiteRtLmTokenEstimator::effectiveBudget(
+  const int budget = runtime::TokenBudgetEstimator::effectiveBudget(
       config_.engineConfig.maxHistoryTokens, caps.contextWindowTokens);
 
   auto res = truncateHistory(

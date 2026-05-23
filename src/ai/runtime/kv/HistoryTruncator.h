@@ -5,9 +5,9 @@
 
 #include <vector>
 
-#include "LiteRtLmTokenEstimator.h"
+#include "TokenBudgetEstimator.h"
 
-namespace cortexkernel::litertlm {
+namespace cortexkernel::core::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 struct TruncationResult {
@@ -17,7 +17,9 @@ struct TruncationResult {
   bool wasTruncated = false;
 };
 
-class LiteRtLmHistoryTruncator {
+// Owner: core::ai::runtime
+// Truncation policy is backend-independent.
+class HistoryTruncator {
  public:
   // TRUNCATE_MIDDLE: keep system messages + most recent turns that fit budget.
   // Drops oldest non-system turns first; image turns dropped preferentially
@@ -33,4 +35,4 @@ class LiteRtLmHistoryTruncator {
   static bool containsImage(const ai::ChatMessage& msg);
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace cortexkernel::core::ai::runtime

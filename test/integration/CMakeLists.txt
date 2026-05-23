@@ -1,59 +1,101 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
-project(CortexKernelIntegrationTests LANGUAGES CXX)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/CkTestHelpers.cmake)
+
+# ---- Cross-module (Core + Memory + optional AI) ----
 
 add_executable(
-  ${PROJECT_NAME}
+  CortexKernelCrossModuleIntegrationTests
   main.cpp
   core_memory_flow.cpp
   memory_ai_flow.cpp
   full_pipeline.cpp
-  gluecodium_boundary.cpp
-  litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
-  litertlm/ChatCompletionIntegrationTest.cpp
-  litertlm/StreamingIntegrationTest.cpp
-  litertlm/ToolCallingIntegrationTest.cpp
-  litertlm/MultimodalIntegrationTest.cpp
-  litertlm/SessionReuseTest.cpp
-  litertlm/TextGenerationIntegrationTest.cpp
-  litertlm/EngineCreationFallbackTest.cpp
-  litertlm/BudgetGuardIntegrationTest.cpp)
+  gluecodium_boundary.cpp)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
+if(TEST_INSTALLED_VERSION)
+  target_link_libraries(
+    CortexKernelCrossModuleIntegrationTests
+    PRIVATE doctest::doctest CortexKernel::CortexKernelCore
+            CortexKernel::CortexKernelMemory
+            CortexKernel::CortexKernelAiLiteRtLm
+            CortexKernel::CortexKernelAiRuntime)
+else()
+  target_link_libraries(CortexKernelCrossModuleIntegrationTests
+                        PRIVATE doctest::doctest ${_CK_CROSS_TEST_LIBS})
+endif()
 
-set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+set_target_properties(CortexKernelCrossModuleIntegrationTests
+                      PROPERTIES CXX_STANDARD 17)
 
 target_include_directories(
-  ${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
-                          "${CMAKE_CURRENT_LIST_DIR}/..")
+  CortexKernelCrossModuleIntegrationTests
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
+          "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
-target_compile_definitions(
-  ${PROJECT_NAME}
-  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
+ck_test_standard_definitions(CortexKernelCrossModuleIntegrationTests)
+ck_test_common_compile_options(CortexKernelCrossModuleIntegrationTests)
 
-if(NOT TEST_INSTALLED_VERSION)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
-                                              "GNU")
-    target_compile_options(
-      ${PROJECT_NAME}
-      PRIVATE -Wall
-              -Wpedantic
-              -Wextra
-              -Werror
-              -Wno-unused-parameter # Gluecodium JNI: _jinstance unused by JNI
-                                    # convention
-              -Wno-sign-compare # Gluecodium common: JniCallbackErrorChecking
-                                # int/size_t loop
-              -Wno-c++20-designator # LiteRtLmEnginePoolConfig{.x=y} used as
-                                    # C++17 Clang extension
-    )
-  elseif(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
-    target_compile_definitions(${PROJECT_NAME}
-                               PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
-  endif()
+if(CK_WITH_LITERTLM)
+  target_compile_definitions(CortexKernelCrossModuleIntegrationTests
+                             PRIVATE CK_WITH_LITERTLM=1)
+  target_link_libraries(CortexKernelCrossModuleIntegrationTests PRIVATE litert_lm)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(${PROJECT_NAME})
+  doctest_discover_tests(CortexKernelCrossModuleIntegrationTests)
 endif()
+
+ck_test_apply_sanitizers(CortexKernelCrossModuleIntegrationTests
+                         "${_CK_CROSS_TEST_LIBS}")
+ck_test_apply_coverage(CortexKernelCrossModuleIntegrationTests
+                       "${_CK_CROSS_TEST_LIBS}")
+
+# ---- AI-only LiteRT integration ----
+
+add_executable(CortexKernelAiIntegrationTests integration_ai_main.cpp)
+
+if(TEST_INSTALLED_VERSION)
+  target_link_libraries(
+    CortexKernelAiIntegrationTests
+    PRIVATE doctest::doctest CortexKernel::CortexKernelCore
+            CortexKernel::CortexKernelAiLiteRtLm
+            CortexKernel::CortexKernelAiRuntime)
+else()
+  target_link_libraries(CortexKernelAiIntegrationTests
+                        PRIVATE doctest::doctest ${_CK_AI_TEST_LIBS})
+endif()
+
+set_target_properties(CortexKernelAiIntegrationTests PROPERTIES CXX_STANDARD 17)
+
+target_include_directories(
+  CortexKernelAiIntegrationTests
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
+          "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+ck_test_standard_definitions(CortexKernelAiIntegrationTests)
+ck_test_common_compile_options(CortexKernelAiIntegrationTests)
+
+if(CK_WITH_LITERTLM)
+  target_compile_definitions(CortexKernelAiIntegrationTests PRIVATE CK_WITH_LITERTLM=1)
+  target_link_libraries(CortexKernelAiIntegrationTests PRIVATE litert_lm)
+  target_sources(
+    CortexKernelAiIntegrationTests
+    PRIVATE
+      litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
+      litertlm/ChatCompletionIntegrationTest.cpp
+      litertlm/StreamingIntegrationTest.cpp
+      litertlm/ToolCallingIntegrationTest.cpp
+      litertlm/MultimodalIntegrationTest.cpp
+      litertlm/SessionReuseTest.cpp
+      litertlm/TextGenerationIntegrationTest.cpp
+      litertlm/EngineCreationFallbackTest.cpp
+      litertlm/BudgetGuardIntegrationTest.cpp
+      litertlm/CancelIntegrationTest.cpp)
+endif()
+
+if(NOT CMAKE_CROSSCOMPILING)
+  doctest_discover_tests(CortexKernelAiIntegrationTests)
+endif()
+
+ck_test_apply_sanitizers(CortexKernelAiIntegrationTests "${_CK_AI_TEST_LIBS}")
+ck_test_apply_coverage(CortexKernelAiIntegrationTests "${_CK_AI_TEST_LIBS}")

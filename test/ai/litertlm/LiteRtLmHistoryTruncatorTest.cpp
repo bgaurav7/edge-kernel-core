@@ -6,10 +6,12 @@
 #include <string>
 #include <vector>
 
-#include "LiteRtLmHistoryTruncator.h"
-#include "LiteRtLmTokenEstimator.h"
+#include "ai/runtime/kv/HistoryTruncator.h"
+#include "ai/runtime/kv/TokenBudgetEstimator.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace runtime = ::cortexkernel::core::ai::runtime;
+
+
 
 namespace {
 
@@ -58,7 +60,7 @@ ai::ChatMessage makeCostlyText(ai::ChatRole role, int min_tokens) {
 
 }  // namespace
 
-TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
+TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
   TEST_CASE("within budget: no truncation") {
     std::vector<ai::ChatMessage> history = {
         makeText(R::USER, "hi"),
@@ -66,7 +68,7 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
     };
     int budget = 1000;
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+        runtime::HistoryTruncator::truncateMiddle(history, budget);
     CHECK(result.history.size() == 2);
     CHECK(result.droppedTurns == 0);
     CHECK_FALSE(result.wasTruncated);
@@ -85,7 +87,7 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
 
     int budget = 100;
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+        runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     // System message must be first in result.
     REQUIRE_FALSE(result.history.empty());
@@ -100,9 +102,9 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
     auto text_u = makeCostlyText(R::USER, 10);
     auto text_a = makeCostlyText(R::ASSISTANT, 10);
 
-    int img_cost = litertlm::LiteRtLmTokenEstimator::estimateMessage(img_turn);
-    int txt_cost = litertlm::LiteRtLmTokenEstimator::estimateMessage(text_u) +
-                   litertlm::LiteRtLmTokenEstimator::estimateMessage(text_a);
+    int img_cost = runtime::TokenBudgetEstimator::estimateMessage(img_turn);
+    int txt_cost = runtime::TokenBudgetEstimator::estimateMessage(text_u) +
+                   runtime::TokenBudgetEstimator::estimateMessage(text_a);
     int total = img_cost + txt_cost;
 
     // Budget: just below total but above text-only cost → forces drop of img
@@ -112,12 +114,12 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
 
     std::vector<ai::ChatMessage> history = {img_turn, text_u, text_a};
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+        runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     CHECK(result.wasTruncated);
     // Image turn should be dropped, text turns preserved.
     for (const auto& msg : result.history) {
-      CHECK_FALSE(litertlm::LiteRtLmHistoryTruncator::containsImage(msg));
+      CHECK_FALSE(runtime::HistoryTruncator::containsImage(msg));
     }
   }
 
@@ -130,7 +132,7 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
 
     int budget = 200;
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+        runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     CHECK(result.estimatedTokens <= budget);
     CHECK(result.wasTruncated);
@@ -147,15 +149,15 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
         makeCostlyText(R::ASSISTANT, 50),
     };
 
-    int sys_cost = litertlm::LiteRtLmTokenEstimator::estimateMessage(sys);
+    int sys_cost = runtime::TokenBudgetEstimator::estimateMessage(sys);
     // Budget: system + exactly 2 turn costs.
     int turn_cost =
-        litertlm::LiteRtLmTokenEstimator::estimateMessage(history[1]) +
-        litertlm::LiteRtLmTokenEstimator::estimateMessage(history[2]);
+        runtime::TokenBudgetEstimator::estimateMessage(history[1]) +
+        runtime::TokenBudgetEstimator::estimateMessage(history[2]);
     int budget = sys_cost + turn_cost;
 
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+        runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     CHECK(result.droppedTurns == 2);  // oldest 2 non-system turns dropped
     CHECK(result.wasTruncated);
@@ -168,14 +170,14 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
 
     int budget = 5;  // far below message cost
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, budget);
+        runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     REQUIRE_FALSE(result.history.empty());
     CHECK(result.history.back().role == R::USER);
   }
 
   TEST_CASE("empty history: no crash, returns empty") {
-    auto result = litertlm::LiteRtLmHistoryTruncator::truncateMiddle({}, 100);
+    auto result = runtime::HistoryTruncator::truncateMiddle({}, 100);
     CHECK(result.history.empty());
     CHECK(result.droppedTurns == 0);
     CHECK_FALSE(result.wasTruncated);
@@ -184,21 +186,21 @@ TEST_SUITE("LiteRtLmHistoryTruncator — truncateMiddle") {
   TEST_CASE("single message within budget: no truncation") {
     std::vector<ai::ChatMessage> history = {makeText(R::USER, "hello")};
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::truncateMiddle(history, 1000);
+        runtime::HistoryTruncator::truncateMiddle(history, 1000);
     CHECK(result.history.size() == 1);
     CHECK_FALSE(result.wasTruncated);
   }
 
 }  // TEST_SUITE
 
-TEST_SUITE("LiteRtLmHistoryTruncator — rollingWindow") {
+TEST_SUITE("core::ai::runtime::HistoryTruncator — rollingWindow") {
   TEST_CASE("within budget: history unchanged, wasTruncated=false") {
     std::vector<ai::ChatMessage> history = {
         makeText(R::USER, "hi"),
         makeText(R::ASSISTANT, "hello"),
     };
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::rollingWindow(history, 1000);
+        runtime::HistoryTruncator::rollingWindow(history, 1000);
     CHECK(result.history.size() == 2);
     CHECK_FALSE(result.wasTruncated);
   }
@@ -212,7 +214,7 @@ TEST_SUITE("LiteRtLmHistoryTruncator — rollingWindow") {
 
     int budget = 200;
     auto result =
-        litertlm::LiteRtLmHistoryTruncator::rollingWindow(history, budget);
+        runtime::HistoryTruncator::rollingWindow(history, budget);
 
     CHECK(result.estimatedTokens <= budget);
     CHECK(result.wasTruncated);
@@ -221,19 +223,19 @@ TEST_SUITE("LiteRtLmHistoryTruncator — rollingWindow") {
 
 }  // TEST_SUITE
 
-TEST_SUITE("LiteRtLmHistoryTruncator — containsImage") {
+TEST_SUITE("core::ai::runtime::HistoryTruncator — containsImage") {
   TEST_CASE("text message → false") {
-    CHECK_FALSE(litertlm::LiteRtLmHistoryTruncator::containsImage(
+    CHECK_FALSE(runtime::HistoryTruncator::containsImage(
         makeText(R::USER, "hi")));
   }
 
   TEST_CASE("image message → true") {
     CHECK(
-        litertlm::LiteRtLmHistoryTruncator::containsImage(makeImage(R::USER)));
+        runtime::HistoryTruncator::containsImage(makeImage(R::USER)));
   }
 
   TEST_CASE("image+text message → true") {
-    CHECK(litertlm::LiteRtLmHistoryTruncator::containsImage(
+    CHECK(runtime::HistoryTruncator::containsImage(
         makeImage(R::USER, "describe")));
   }
 

@@ -7,7 +7,10 @@
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmProbeImage.h"
-#include "LiteRtLmTokenEstimator.h"
+#include "ai/runtime/kv/TokenBudgetEstimator.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/events/RuntimeEventBus.h"
+#include "ai/runtime/telemetry/RuntimeEventSources.h"
 #include "LiteRtLmUtils.h"
 
 #ifdef CK_LITERTLM_SHARED
@@ -56,6 +59,8 @@
 #endif
 #if defined(_WIN32)
 #include <excpt.h>
+
+namespace runtime = ::cortexkernel::core::ai::runtime;
 #endif
 
 namespace cortexkernel::litertlm {
@@ -724,7 +729,7 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
   }
   if (caps.contextWindowTokens > 0 && effectiveCfg.maxHistoryTokens == 0) {
     effectiveCfg.maxHistoryTokens = std::max(
-        1, caps.contextWindowTokens - LiteRtLmTokenEstimator::kDecodeReserve);
+        1, caps.contextWindowTokens - runtime::TokenBudgetEstimator::kDecodeReserve);
     ABSL_LOG(INFO) << "[CortexKernel] Derived max_history_tokens="
                    << effectiveCfg.maxHistoryTokens
                    << " from model context window " << caps.contextWindowTokens;
@@ -974,6 +979,13 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
         // future.get().
         entry->state = LiteRtLmEngineState::LOAD_COMPLETING;
         finalStatus = absl::OkStatus();
+        
+        runtime::RuntimeHost::instance().eventBus().publish({
+            runtime::RuntimeEventType::MODEL_LOADED,
+            runtime::telemetry::kLiteRtLmEnginePool,
+            entry->config.modelPath
+        });
+
         // iOS device: if iosPoisoned was set during this load (wrong-arch Metal
         // dylib SIGSEGV caught by the probe), evict all other GPU-keyed pool
         // entries now. Those entries were keyed with iosPoisoned=false; future

@@ -24,9 +24,11 @@ namespace ai = ::cortexkernel::core::ai;
 // on_error fires. Thread-safe: on_litert_chunk and cancel may be called
 // concurrently from any thread.
 //
+// TODO(runtime-extraction): Extract to cortexkernel::core::ai::runtime::StreamingContext
+// ADR: cortexkernel/docs/adrs/001-runtime-extraction.md
+// Owner: runtime (streaming/cancellation)
+// Streaming control and cancellation are runtime concepts.
 // Exactly-once guarantee: on_complete or on_error fires exactly once even if
-// LiteRT-LM fires multiple terminal signals or WaitUntilDone races the
-// empty-message callback.
 class LiteRtLmStreamingContext {
  public:
   explicit LiteRtLmStreamingContext(

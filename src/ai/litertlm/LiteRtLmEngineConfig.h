@@ -59,7 +59,7 @@ struct EngineConfig {
   ai::AiHistoryOverflowPolicy historyOverflowPolicy =
       ai::AiHistoryOverflowPolicy::STOP;
   // Maximum safe prefill tokens (0 = use
-  // LiteRtLmTokenEstimator::kSafePrefillBudget).
+  // core::ai::runtime::TokenBudgetEstimator::kSafePrefillBudget).
   int maxHistoryTokens = 0;
   // Enable MTP speculative decoding when the model contains a drafter
   // sub-model. Only takes effect when hasMtpDrafter=true in detected

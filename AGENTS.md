@@ -232,8 +232,10 @@ a **Model** dropdown automatically — any model pushed via `m=` appears without
 
 ```bash
 ctest --test-dir build/test --output-on-failure
-# or directly:
-./build/test/CortexKernelTests
+# or run a single binary (ADR 002 — AI tests do not link Memory):
+./build/test/CortexKernelAiTests
+./build/test/CortexKernelMemoryTests
+./build/test/CortexKernelCoreTests
 ```
 
 ### Format checks

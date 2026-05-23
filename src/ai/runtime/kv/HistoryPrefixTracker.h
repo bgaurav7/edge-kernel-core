@@ -3,13 +3,10 @@
 #include <cortexkernel/core/ai/ChatMessage.h>
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
-#ifdef CK_WITH_LITERTLM
-#include "runtime/conversation/conversation.h"
-#endif
-
-namespace cortexkernel::litertlm {
+namespace cortexkernel::core::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 enum class PrefixDiffKind { FIRST_CALL, EXTENSION, RECREATION };
@@ -24,9 +21,11 @@ struct PrefixDiffResult {
 // Tracks fingerprints of the conversation history loaded in a Conversation's
 // KV-cache. On each call, diff() classifies the incoming history so the caller
 // can decide whether to extend or recreate the Conversation.
-class LiteRtLmHistoryTracker {
+// Owner: core::ai::runtime
+// This is a generic session-state tracking concept that should NOT depend on backend internals.
+class HistoryPrefixTracker {
  public:
-  LiteRtLmHistoryTracker() = default;
+  HistoryPrefixTracker() = default;
 
   // Classify incoming history relative to the cached fingerprints.
   //   FIRST_CALL  — no cached history yet.
@@ -43,31 +42,23 @@ class LiteRtLmHistoryTracker {
 
   std::size_t cached_size() const { return fingerprints_.size(); }
 
-  std::size_t litert_history_size() const { return litert_history_size_; }
+  std::size_t backend_history_boundary() const { return backend_history_boundary_; }
 
-#ifdef CK_WITH_LITERTLM
   // Sync tracker state from LiteRT-LM's authoritative internal history.
-  // Updates both fingerprints_ and litert_history_size_ from the LiteRT-LM
-  // message list. Call inside AccessHistory() visitor after any SendMessage.
-  void syncFromLiteRtHistory(const std::vector<::litert::lm::Message>& msgs);
+  // Uses dumped JSON strings instead of LiteRT-LM message structs to avoid coupling.
+  void syncFromLiteRtHistory(const std::vector<std::string>& dumpedMsgs);
 
   // Diff using LiteRT-LM's internal history size as the cache boundary.
-  // Compares the prefix of incoming (up to litert_history_size_) against
-  // stored fingerprints by converting ChatMessages via ToLiteRtLmMessage.
-  // For EXTENSION, newMessages contains incoming[litert_history_size_..].
   PrefixDiffResult diffWithLiteRtConversion(
-      const std::vector<ai::ChatMessage>& incoming) const;
-#endif
+      const std::vector<ai::ChatMessage>& incoming,
+      const std::vector<std::string>& incomingDumped) const;
 
  private:
   static std::size_t fingerprint(const ai::ChatMessage& msg);
-
-#ifdef CK_WITH_LITERTLM
-  static std::size_t fingerprintLiteRtMessage(const ::litert::lm::Message& msg);
-#endif
+  static std::size_t fingerprintDumpedMessage(const std::string& dumpedMsg);
 
   std::vector<std::size_t> fingerprints_;
-  std::size_t litert_history_size_ = 0;
+  std::size_t backend_history_boundary_ = 0;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace cortexkernel::core::ai::runtime

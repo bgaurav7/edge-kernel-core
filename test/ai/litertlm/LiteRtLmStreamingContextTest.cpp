@@ -4,6 +4,9 @@
 #include <cortexkernel/core/ai/TokenUsage.h>
 #include <doctest/doctest.h>
 
+#ifdef CK_WITH_LITERTLM
+#include "runtime/conversation/conversation.h"
+
 #include <future>
 #include <optional>
 #include <string>
@@ -355,3 +358,4 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     CHECK(listener->chunks.size() == 0);
   }
 }
+#endif  // CK_WITH_LITERTLM

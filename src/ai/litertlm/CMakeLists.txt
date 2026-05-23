@@ -94,7 +94,7 @@ if(CK_LITERTLM_IOS_METAL_GPU)
 endif()
 
 set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbeddingSession.cpp LiteRtLmEmbedding.cpp
-                   LiteRtLmFactories.cpp LiteRtLmHistoryTracker.cpp
+                   LiteRtLmFactories.cpp
                    LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp
                    LiteRtLmGpuHealthState.cpp)
 if(CK_WITH_LITERTLM)
@@ -108,8 +108,6 @@ if(CK_WITH_LITERTLM)
        LiteRtLmConstraintMapping.cpp
        LiteRtLmStreamingContext.cpp
        LiteRtLmChatSession.cpp
-       LiteRtLmTokenEstimator.cpp
-       LiteRtLmHistoryTruncator.cpp
        LiteRtLmModelFamily.cpp
        LiteRtLmModelDefaults.cpp
        LiteRtLmResponsePostProcessor.cpp)
@@ -148,7 +146,9 @@ if(CK_WITH_LITERTLM)
   target_include_directories(CortexKernelAiLiteRtLm SYSTEM PRIVATE "${LITERT_LM_DIR}")
 endif()
 
-target_link_libraries(CortexKernelAiLiteRtLm PRIVATE CortexKernelCore)
+# PUBLIC: propagate CortexKernelAiRuntime include dirs (src, src/ai, src/ai/runtime).
+target_link_libraries(CortexKernelAiLiteRtLm PUBLIC CortexKernelCore
+                                                   CortexKernelAiRuntime)
 
 if(CK_WITH_LITERTLM)
   if(NOT TARGET litert_lm)

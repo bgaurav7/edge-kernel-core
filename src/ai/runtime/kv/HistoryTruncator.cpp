@@ -1,16 +1,14 @@
-#include "LiteRtLmHistoryTruncator.h"
+#include "HistoryTruncator.h"
 
 #include <cortexkernel/core/ai/ContentPart.h>
 
-#include "LiteRtLmMultimodalMapping.h"
-
-namespace cortexkernel::litertlm {
+namespace cortexkernel::core::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 
-TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
+TruncationResult HistoryTruncator::truncateMiddle(
     const std::vector<ai::ChatMessage>& history, int budget) {
-  int current = LiteRtLmTokenEstimator::estimatePrefill(history);
+  int current = TokenBudgetEstimator::estimatePrefill(history);
   if (current <= budget) {
     return TruncationResult{history, 0, current, false};
   }
@@ -25,7 +23,7 @@ TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
     }
   }
 
-  int system_cost = LiteRtLmTokenEstimator::estimatePrefill(system_msgs);
+  int system_cost = TokenBudgetEstimator::estimatePrefill(system_msgs);
   int available = budget - system_cost;
 
   if (available <= 0) {
@@ -33,7 +31,7 @@ TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
     std::vector<ai::ChatMessage> minimal = system_msgs;
     if (!turns.empty()) minimal.push_back(turns.back());
     return TruncationResult{minimal, static_cast<int>(turns.size()) - 1,
-                            LiteRtLmTokenEstimator::estimatePrefill(minimal),
+                            TokenBudgetEstimator::estimatePrefill(minimal),
                             true};
   }
 
@@ -44,7 +42,7 @@ TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
   // tokens).
   for (int i = 0;
        i < static_cast<int>(candidates.size()) - 1 &&
-       LiteRtLmTokenEstimator::estimatePrefill(candidates) > available;) {
+       TokenBudgetEstimator::estimatePrefill(candidates) > available;) {
     if (containsImage(candidates[i])) {
       candidates.erase(candidates.begin() + i);
       dropped++;
@@ -55,7 +53,7 @@ TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
 
   // Phase 2: drop oldest turns regardless of type until budget satisfied.
   while (candidates.size() > 1 &&
-         LiteRtLmTokenEstimator::estimatePrefill(candidates) > available) {
+         TokenBudgetEstimator::estimatePrefill(candidates) > available) {
     candidates.erase(candidates.begin());
     dropped++;
   }
@@ -64,17 +62,20 @@ TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
   result.insert(result.end(), candidates.begin(), candidates.end());
 
   return TruncationResult{result, dropped,
-                          LiteRtLmTokenEstimator::estimatePrefill(result),
+                          TokenBudgetEstimator::estimatePrefill(result),
                           dropped > 0};
 }
 
-TruncationResult LiteRtLmHistoryTruncator::rollingWindow(
+TruncationResult HistoryTruncator::rollingWindow(
     const std::vector<ai::ChatMessage>& history, int budget) {
   return truncateMiddle(history, budget);
 }
 
-bool LiteRtLmHistoryTruncator::containsImage(const ai::ChatMessage& msg) {
-  return LiteRtLmMultimodalMapping::containsImage(msg.parts);
+bool HistoryTruncator::containsImage(const ai::ChatMessage& msg) {
+  for (const auto& part : msg.parts) {
+    if (part.type == ai::ContentPartType::IMAGE) return true;
+  }
+  return false;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace cortexkernel::core::ai::runtime

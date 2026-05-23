@@ -93,6 +93,7 @@ endif()
 # MAIN_ONLY and link CortexKernelCore (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory/inmemory")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/runtime")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/litertlm")
 
 target_include_directories(
@@ -212,6 +213,26 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     "fmt 10.2.1"
     "CortexKernelCore ${PROJECT_VERSION}")
 
+
+
+  packageproject(
+    NAME
+    CortexKernelAiRuntime
+    VERSION
+    ${PROJECT_VERSION}
+    NAMESPACE
+    CortexKernel
+    BINARY_DIR
+    ${PROJECT_BINARY_DIR}
+    INCLUDE_DIR
+    ${PROJECT_SOURCE_DIR}/src/ai/runtime
+    INCLUDE_DESTINATION
+    include/cortexkernel-${PROJECT_VERSION}
+    COMPATIBILITY
+    SameMajorVersion
+    DEPENDENCIES
+    "CortexKernelCore ${PROJECT_VERSION}")
+
   packageproject(
     NAME
     CortexKernelAiLiteRtLm
@@ -228,7 +249,8 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "CortexKernelCore ${PROJECT_VERSION}")
+    "CortexKernelCore ${PROJECT_VERSION}"
+    "CortexKernelAiRuntime ${PROJECT_VERSION}")
 endif()
 
 # Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT

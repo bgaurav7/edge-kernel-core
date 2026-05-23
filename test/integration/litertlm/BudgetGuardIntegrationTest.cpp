@@ -13,9 +13,11 @@
 #include <vector>
 
 #include "LiteRtLmChatCompletion.h"
-#include "LiteRtLmTokenEstimator.h"
+#include "ai/runtime/kv/TokenBudgetEstimator.h"
 #include "testutil/ConnectorTestFixture.h"
 #include "testutil/ModelGuard.h"
+
+namespace runtime = ::cortexkernel::core::ai::runtime;
 
 namespace {
 
@@ -47,7 +49,7 @@ static std::vector<ai::ChatMessage> makeOverBudgetHistory(int budget) {
   std::vector<ai::ChatMessage> history;
   // Add turns until we exceed budget; each turn costs ~52 tokens (50-char text
   // + overhead).
-  while (litertlm::LiteRtLmTokenEstimator::estimatePrefill(history) <= budget) {
+  while (runtime::TokenBudgetEstimator::estimatePrefill(history) <= budget) {
     std::string text(200, 'x');  // 200 chars → 50 tokens + 2 overhead = 52
     history.push_back(makeUser(text));
     history.push_back(makeAssistant(text));
@@ -74,10 +76,10 @@ TEST_SUITE("BudgetGuard [integration]") {
     SKIP_IF_NO_MODEL();
     auto connector = makeConnector(ai::AiHistoryOverflowPolicy::STOP);
 
-    int budget = litertlm::LiteRtLmTokenEstimator::kSafePrefillBudget;
+    int budget = runtime::TokenBudgetEstimator::kSafePrefillBudget;
     auto history = makeOverBudgetHistory(budget);
     // Verify the history we built actually exceeds budget.
-    REQUIRE(litertlm::LiteRtLmTokenEstimator::estimatePrefill(history) >
+    REQUIRE(runtime::TokenBudgetEstimator::estimatePrefill(history) >
             budget);
 
     auto result = connector->run_completion(history, ai::ExecutionSettings{});
@@ -92,7 +94,7 @@ TEST_SUITE("BudgetGuard [integration]") {
     auto connector =
         makeConnector(ai::AiHistoryOverflowPolicy::TRUNCATE_MIDDLE);
 
-    int budget = litertlm::LiteRtLmTokenEstimator::kSafePrefillBudget;
+    int budget = runtime::TokenBudgetEstimator::kSafePrefillBudget;
     auto history = makeOverBudgetHistory(budget);
     history.push_back(makeUser("Say hello."));
 

@@ -18,40 +18,26 @@ object LiteRtLmConnectorFactory {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
     }
 
-    @Volatile
-    private var chatEngine: LiteRtLmChatCompletion? = null
-
-    @Volatile
-    private var embeddingEngine: LiteRtLmEmbedding? = null
-
     /**
-     * Returns a shared [LiteRtLmChatCompletion] for [modelPath] (absolute path to a `.litertlm` bundle).
+     * Returns a new [LiteRtLmChatCompletion] for [modelPath] (absolute path to a `.litertlm` bundle).
      */
     fun chatCompletion(
         modelPath: String,
         settings: AiSettings = defaultSettings(modelPath),
     ): LiteRtLmChatCompletion {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
-        chatEngine?.let { return it }
-        synchronized(this) {
-            chatEngine?.let { return it }
-            return LiteRtLmChatCompletion(modelPath, settings).also { chatEngine = it }
-        }
+        return LiteRtLmChatCompletion(modelPath, settings)
     }
 
     /**
-     * Returns a shared [LiteRtLmEmbedding] for [modelPath].
+     * Returns a new [LiteRtLmEmbedding] for [modelPath].
      */
     fun embedding(
         modelPath: String,
         settings: AiSettings = defaultSettings(modelPath),
     ): LiteRtLmEmbedding {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
-        embeddingEngine?.let { return it }
-        synchronized(this) {
-            embeddingEngine?.let { return it }
-            return LiteRtLmEmbedding(modelPath, settings).also { embeddingEngine = it }
-        }
+        return LiteRtLmEmbedding(modelPath, settings)
     }
 
     private fun defaultSettings(modelPath: String): AiSettings {

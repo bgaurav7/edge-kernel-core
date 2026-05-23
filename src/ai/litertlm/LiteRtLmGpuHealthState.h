@@ -15,6 +15,10 @@ namespace cortexkernel::litertlm {
 //
 // Always compiled (including CK_WITH_LITERTLM=OFF stubs) so shared sources such
 // as LiteRtLmTextGeneration::errorResult can record failures without #ifdefs.
+// TODO(runtime-extraction): Extract to cortexkernel::core::ai::runtime::GpuHealthState
+// ADR: cortexkernel/docs/adrs/001-runtime-extraction.md
+// Owner: runtime (telemetry/backend resolver)
+// Device health tracking is a runtime concern used to route inference to healthy backends.
 struct GpuHealthState {
   // iOS: set when SIGSEGV/SIGBUS recovery leaves the Metal GPU context dirty.
   // Once set, GPU and AUTO backends are permanently downgraded to CPU for

@@ -11,6 +11,11 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/events/RuntimeEventBus.h"
+#include "ai/runtime/telemetry/RuntimeEventSources.h"
+#include "ai/runtime/kv/HistoryPrefixTracker.h"
+
 #include "LiteRtLmWire.h"
 #include <cortexkernel/core/ai/StreamingChunk.h>
 #include <cortexkernel/core/ai/ToolChoice.h>
@@ -30,11 +35,35 @@
 #include "absl/log/log.h"
 #include "absl/time/time.h"
 
+namespace runtime = ::cortexkernel::core::ai::runtime;
+
 namespace cortexkernel::litertlm {
 
 namespace {
 using ai::MetadataKeys;
 using ai::MetadataValues;
+
+void syncTrackerFromLiteRtHistory(
+    runtime::HistoryPrefixTracker& tracker,
+    const std::vector<::litert::lm::Message>& msgs) {
+  std::vector<std::string> dumpedMsgs;
+  dumpedMsgs.reserve(msgs.size());
+  for (const auto& msg : msgs) {
+    dumpedMsgs.push_back(msg.dump());
+  }
+  tracker.syncFromLiteRtHistory(dumpedMsgs);
+}
+
+runtime::PrefixDiffResult diffTrackerWithLiteRtConversion(
+    const runtime::HistoryPrefixTracker& tracker,
+    const std::vector<ai::ChatMessage>& incoming) {
+  std::vector<std::string> dumpedMsgs;
+  dumpedMsgs.reserve(incoming.size());
+  for (const auto& msg : incoming) {
+    dumpedMsgs.push_back(ToLiteRtLmMessage(msg).dump());
+  }
+  return tracker.diffWithLiteRtConversion(incoming, dumpedMsgs);
+}
 
 int resolveTopK(const ::litert::lm::Engine& engine) {
   const auto& meta = engine.GetEngineSettings().GetLlmMetadata();
@@ -211,6 +240,13 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   if (!conv.ok()) return conv.status();
 
   conv_ = std::move(*conv);
+  
+  runtime::RuntimeHost::instance().eventBus().publish({
+      runtime::RuntimeEventType::SESSION_RECREATED,
+      runtime::telemetry::kLiteRtLmChatSession,
+      "Recreated Conversation from scratch"
+  });
+
   last_settings_ = {settings.temperature,
                     settings.top_p,
                     settings.max_tokens,
@@ -280,8 +316,8 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
     return errorResult(std::string(s.message()));
   }
 
-  auto diff = tracker_.diffWithLiteRtConversion(history);
-  bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) || !conv_ ||
+  auto diff = diffTrackerWithLiteRtConversion(tracker_, history);
+  bool needRecreate = (diff.kind != runtime::PrefixDiffKind::EXTENSION) || !conv_ ||
                       !last_settings_.matches(settings);
 
   if (!needRecreate) {
@@ -301,7 +337,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
           conv_ = std::move(pre_tool_snapshot_);
           conv_->AccessHistory(
               [this](const std::vector<::litert::lm::Message>& msgs) {
-                tracker_.syncFromLiteRtHistory(msgs);
+                syncTrackerFromLiteRtHistory(tracker_, msgs);
               });
           r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
         }
@@ -312,7 +348,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
       }
       conv_->AccessHistory(
           [this](const std::vector<::litert::lm::Message>& msgs) {
-            tracker_.syncFromLiteRtHistory(msgs);
+            syncTrackerFromLiteRtHistory(tracker_, msgs);
           });
     }
   }
@@ -344,7 +380,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
       conv_ = std::move(pre_tool_snapshot_);
       conv_->AccessHistory(
           [this](const std::vector<::litert::lm::Message>& msgs) {
-            tracker_.syncFromLiteRtHistory(msgs);
+            syncTrackerFromLiteRtHistory(tracker_, msgs);
           });
       ::litert::lm::OptionalArgs retryArgs;
       retryArgs.decoding_constraint =
@@ -362,7 +398,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
 
   // Sync tracker from LiteRT-LM's authoritative internal history.
   conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
-    tracker_.syncFromLiteRtHistory(msgs);
+    syncTrackerFromLiteRtHistory(tracker_, msgs);
   });
 
   // Clone a CoW snapshot if a tool call was detected so we can recover
@@ -446,11 +482,11 @@ void LiteRtLmChatSession::run_completion_streaming(
         }
 
         if (setup_status.ok()) {
-          auto diff = session->tracker_.diffWithLiteRtConversion(history);
+          auto diff = diffTrackerWithLiteRtConversion(session->tracker_, history);
           // Streaming only handles the simple +1 case; if there are multiple
           // new messages (e.g. tool result + user follow-up in one shot) we
           // recreate.
-          bool needRecreate = (diff.kind != PrefixDiffKind::EXTENSION) ||
+          bool needRecreate = (diff.kind != runtime::PrefixDiffKind::EXTENSION) ||
                               !session->conv_ ||
                               !session->last_settings_.matches(settings) ||
                               diff.newMessages.size() > 1;
@@ -525,7 +561,7 @@ void LiteRtLmChatSession::run_completion_streaming(
           // Sync tracker from LiteRT-LM's authoritative internal history.
           session->conv_->AccessHistory(
               [&session](const std::vector<::litert::lm::Message>& msgs) {
-                session->tracker_.syncFromLiteRtHistory(msgs);
+                syncTrackerFromLiteRtHistory(session->tracker_, msgs);
               });
         } else {
           session->conv_.reset();
@@ -545,11 +581,20 @@ void LiteRtLmChatSession::cancel_active_stream() {
     // Match setup lock order: mutex_ then active_context_mutex_
     std::lock_guard<std::mutex> lock(mutex_);
     {
-      std::lock_guard<std::mutex> active_lock(active_context_mutex_);
+      std::lock_guard<std::mutex> lock(active_context_mutex_);
       ctx = active_context_.lock();
     }
-    if (ctx && conv_) {
-      conv_->CancelProcess();
+
+    if (ctx) {
+      runtime::RuntimeHost::instance().eventBus().publish({
+          runtime::RuntimeEventType::CANCELLATION,
+          runtime::telemetry::kLiteRtLmChatSession,
+          "Stream cancelled"
+      });
+
+      if (conv_) {
+        conv_->CancelProcess();
+      }
     }
   }
 

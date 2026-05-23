@@ -120,6 +120,11 @@ struct EngineCreationResult {
   EngineRuntimeFacts facts;  // Fix 8: composed struct
 };
 
+// TODO(runtime-extraction): Extract scheduler/pooling logic to core::ai::runtime
+// ADR: cortexkernel/docs/adrs/001-runtime-extraction.md
+// Owner: runtime (scheduling/resource management)
+// Memory limits and model loading should be governed by the runtime platform,
+// delegating only backend-specific engine creation to LiteRT adapter.
 class LiteRtLmEnginePool {
  public:
   // Public creator type — backward-compatible with existing tests.

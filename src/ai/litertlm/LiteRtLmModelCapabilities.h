@@ -18,7 +18,7 @@ struct ModelCapabilities {
   // throughput. Requires a model downloaded after 2026-05-05 for Gemma 4.
   bool hasMtpDrafter = false;
   // From LlmMetadata::max_num_tokens(). 0 means the field was not present in
-  // the model file — callers should fall back to LiteRtLmTokenEstimator defaults.
+  // the model file — callers should fall back to core::ai::runtime::TokenBudgetEstimator defaults.
   int contextWindowTokens = 0;
 };
 

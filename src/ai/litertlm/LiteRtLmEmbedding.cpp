@@ -3,8 +3,12 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 
+#include "ai/runtime/host/RuntimeHost.h"
+
 #include <cmath>
 #include <iostream>
+
+namespace runtime = ::cortexkernel::core::ai::runtime;
 
 namespace cortexkernel::litertlm {
 
@@ -15,7 +19,9 @@ using ai::MetadataValues;
 LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config)
     : config_(config),
       session_(
-          std::make_shared<LiteRtLmEmbeddingSession>(config.sessionConfig)) {}
+          std::make_shared<LiteRtLmEmbeddingSession>(config.sessionConfig)) {
+  runtime::RuntimeHost::instance().initialize();
+}
 
 std::string LiteRtLmEmbedding::fetch_model_id() { return config_.modelId; }
 

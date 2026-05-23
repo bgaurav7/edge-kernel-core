@@ -18,17 +18,19 @@
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineLease.h"
-#include "LiteRtLmHistoryTracker.h"
+#include "ai/runtime/kv/HistoryPrefixTracker.h"
 #include "LiteRtLmStreamingContext.h"
 #include "absl/status/status.h"
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
+namespace runtime = ::cortexkernel::core::ai::runtime;
+
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
 // Owns a single Conversation across multiple calls to reuse its KV-cache.
-// diffWithLiteRtConversion() in LiteRtLmHistoryTracker decides whether to
+// diffWithLiteRtConversion() in HistoryPrefixTracker decides whether to
 // extend the current Conversation (EXTENSION) or recreate from scratch
 // (FIRST_CALL/RECREATION).
 //
@@ -36,6 +38,11 @@ namespace ai = ::cortexkernel::core::ai;
 // last_settings_. Streaming calls narrow the lock to setup + SendMessageAsync
 // and release it before WaitUntilDone; streaming_active_ prevents concurrent
 // run_completion or reset during the wait phase.
+// TODO(runtime-extraction): Extract to cortexkernel::core::ai::runtime::SessionCoordinator
+// ADR: cortexkernel/docs/adrs/001-runtime-extraction.md
+// Owner: runtime (session lifecycle)
+// Session management is backend-agnostic. Once extracted, connectors will no
+// longer own sessions.
 class LiteRtLmChatSession
     : public std::enable_shared_from_this<LiteRtLmChatSession> {
  public:
@@ -119,7 +126,7 @@ class LiteRtLmChatSession
   // Restored if the subsequent SendMessage fails with a template error,
   // avoiding a full recreateConversation() in the common case.
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
-  LiteRtLmHistoryTracker tracker_;
+  runtime::HistoryPrefixTracker tracker_;
   SettingsSnapshot last_settings_;
   mutable std::mutex mutex_;
   // True between SendMessageAsync return and streaming_active_ clearance.
@@ -129,8 +136,8 @@ class LiteRtLmChatSession
   std::atomic<bool> streaming_active_{false};
   // Monotonically increasing; incremented each time a new streaming call
   // commits (i.e. SendMessageAsync succeeds). Used by Phase 3 cleanup to
-  // detect whether a newer call has taken ownership of conv_/tracker_ before
-  // the old call's WaitUntilDone returns.
+  // detect whether a newer call has taken ownership of conv_/tracker_ (gen
+  // mismatch).
   std::atomic<uint64_t> session_gen_{0};
   // Weak reference to the active streaming context. Set under
   // active_context_mutex_ as soon as a streaming call is claimed (before

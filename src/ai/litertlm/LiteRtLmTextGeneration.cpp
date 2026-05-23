@@ -9,6 +9,9 @@
 #include <iostream>
 
 #include "LiteRtLmGpuHealthState.h"
+#include "ai/runtime/host/RuntimeHost.h"
+
+namespace runtime = ::cortexkernel::core::ai::runtime;
 
 #ifdef CK_WITH_LITERTLM
 #include <thread>
@@ -77,6 +80,7 @@ void forwardResponsesChunk(
 
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
     : config_(config) {
+  runtime::RuntimeHost::instance().initialize();
 #ifdef CK_WITH_LITERTLM
   engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
 #endif
@@ -85,7 +89,9 @@ LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
 #ifdef CK_WITH_LITERTLM
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
-    : config_(config), engine_(std::move(engine)) {}
+    : config_(config), engine_(std::move(engine)) {
+  runtime::RuntimeHost::instance().initialize();
+}
 #endif
 
 std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
@@ -275,3 +281,4 @@ ai::InferenceResult LiteRtLmTextGeneration::errorResult(
 }
 
 }  // namespace cortexkernel::litertlm
+

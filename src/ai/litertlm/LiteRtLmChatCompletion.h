@@ -71,6 +71,8 @@ class LiteRtLmChatCompletion final
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
+  // Logical session id from core::ai::runtime::SessionCoordinator (Phase 2).
+  std::string session_id_;
 
 #ifdef CK_WITH_LITERTLM
   // Applies the configured historyOverflowPolicy to history.
