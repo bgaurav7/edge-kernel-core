@@ -5,6 +5,7 @@
 
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEnginePool.h"
+#include "testutil/LiteRtLmPoolTestHelpers.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "runtime/components/tokenizer.h"
@@ -43,19 +44,21 @@ struct CountingCreator {
   std::atomic<int> callCount{0};
 
   litertlm::LiteRtLmEnginePool::EngineCreator make() {
-    return [this](const litertlm::EngineConfig&)
-               -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-      ++callCount;
-      return std::make_unique<MinimalFakeEngine>();
-    };
+    return litertlm::testutil::wrapEngineFactory(
+        [this](const litertlm::EngineConfig&)
+            -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+          ++callCount;
+          return std::make_unique<MinimalFakeEngine>();
+        });
   }
 };
 
 litertlm::LiteRtLmEnginePool::EngineCreator makeFakeCreator() {
-  return [](const litertlm::EngineConfig&)
-             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    return std::make_unique<MinimalFakeEngine>();
-  };
+  return litertlm::testutil::wrapEngineFactory(
+      [](const litertlm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        return std::make_unique<MinimalFakeEngine>();
+      });
 }
 
 litertlm::EngineConfig minimalConfig() {

@@ -15,7 +15,6 @@ namespace ai_core = ::cortexkernel::core::ai;
 
 // Encapsulates a runtime inference request independent of public API or backend.
 struct RuntimeRequest {
-  // Phase 2: SessionCoordinator will own and populate the sessionId.
   std::string sessionId;
   std::vector<ai_core::ChatMessage> history;
   ai_core::ExecutionSettings settings;

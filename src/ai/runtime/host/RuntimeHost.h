@@ -10,10 +10,8 @@ class SessionCoordinator;
 class GlobalInferenceScheduler;
 class AdmissionController;
 
-// Process-global root for the AI runtime platform.
-// In Phase 1, this mostly serves as architectural scaffolding to claim ownership
-// of runtime concepts (scheduling, telemetry, event bus) away from backends.
-// It exposes access points without forcing immediate rewrites.
+// Process-global root for the AI runtime platform (sessions, scheduler,
+// admission, telemetry).
 class RuntimeHost {
  public:
   static RuntimeHost& instance();

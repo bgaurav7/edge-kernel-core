@@ -4,6 +4,7 @@
 
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEnginePool.h"
+#include "testutil/LiteRtLmPoolTestHelpers.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "runtime/components/tokenizer.h"
@@ -40,20 +41,20 @@ class MinimalFakeEngine final : public ::litert::lm::Engine {
   }
 };
 
-// EngineCreatorEx that always succeeds and records the tier + availability
-// it was told to use (via EngineCreationResult).
 litertlm::LiteRtLmEnginePool::EngineCreator makeSuccessCreator() {
-  return [](const litertlm::EngineConfig&)
-             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    return std::make_unique<MinimalFakeEngine>();
-  };
+  return litertlm::testutil::wrapEngineFactory(
+      [](const litertlm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        return std::make_unique<MinimalFakeEngine>();
+      });
 }
 
 litertlm::LiteRtLmEnginePool::EngineCreator makeFailCreator() {
-  return [](const litertlm::EngineConfig&)
-             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    return absl::InternalError("injected failure");
-  };
+  return litertlm::testutil::wrapEngineFactory(
+      [](const litertlm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        return absl::InternalError("injected failure");
+      });
 }
 
 litertlm::EngineConfig textOnlyConfig() {
@@ -213,34 +214,5 @@ TEST_SUITE("Audio accelerator — EngineConfig defaults") {
     CHECK(pool.creationTier(key) == Tier::REQUESTED);
     CHECK(pool.audioAvailable(key, false) == true);
     CHECK(pool.visionAvailable(key, false) == false);
-  }
-}
-
-// ─── Backward-compatible EngineCreator wrapping
-// ───────────────────────────────
-
-TEST_SUITE("EnginePool — backward-compatible EngineCreator wrapping") {
-  TEST_CASE("old-style EngineCreator still works — REQUESTED tier recorded") {
-    // Existing test-style creator (returns unique_ptr<Engine>).
-    litertlm::LiteRtLmEnginePool::EngineCreator legacy =
-        [](const litertlm::EngineConfig&)
-        -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-      return std::make_unique<MinimalFakeEngine>();
-    };
-
-    litertlm::LiteRtLmEnginePool pool({.maxLoadedModels = 1},
-                                      std::move(legacy));
-    auto cfg = visionConfig();
-    auto key = keyFor(cfg);
-
-    auto lease = pool.acquireEngine(key, cfg);
-    REQUIRE(lease.ok());
-
-    // Wrapped creators record REQUESTED tier and config availability.
-    CHECK(pool.creationTier(key) == Tier::REQUESTED);
-    CHECK(pool.visionAvailable(key, false) ==
-          true);  // enableVision=true in config
-    CHECK(pool.audioAvailable(key, false) ==
-          false);  // enableAudio=false in config
   }
 }

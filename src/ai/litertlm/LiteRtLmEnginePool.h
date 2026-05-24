@@ -127,14 +127,10 @@ struct EngineCreationResult {
 // delegating only backend-specific engine creation to LiteRT adapter.
 class LiteRtLmEnginePool {
  public:
-  // Public creator type — backward-compatible with existing tests.
   using EngineCreator =
-      std::function<absl::StatusOr<std::unique_ptr<::litert::lm::Engine>>(
-          const EngineConfig&)>;
+      std::function<absl::StatusOr<EngineCreationResult>(const EngineConfig&)>;
 
-  // Fix 4: healthState=nullptr uses processGpuHealthState() (process-wide
-  // singleton). Inject a local GpuHealthState in tests to prevent cross-test
-  // poison contamination.
+  // healthState=nullptr uses processGpuHealthState() (process-wide singleton).
   explicit LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config = {},
                               GpuHealthState* healthState = nullptr);
   LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config, EngineCreator creator,
@@ -164,9 +160,6 @@ class LiteRtLmEnginePool {
   GpuHealthState& healthState() noexcept { return *healthState_; }
 
  private:
-  using EngineCreatorEx =
-      std::function<absl::StatusOr<EngineCreationResult>(const EngineConfig&)>;
-
   void releaseLease(LiteRtLmEngineEntry* entry);
   std::shared_future<absl::Status> startLoadingLocked(
       LiteRtLmEngineEntry* entry);
@@ -180,7 +173,7 @@ class LiteRtLmEnginePool {
   void evictStalePoisonedKeysLocked(LiteRtLmEngineEntry* skip = nullptr);
 
   LiteRtLmEnginePoolConfig config_;
-  EngineCreatorEx creator_;
+  EngineCreator creator_;
   mutable std::mutex mutex_;
   std::unordered_map<LiteRtLmEngineKey, std::unique_ptr<LiteRtLmEngineEntry>,
                      LiteRtLmEngineKeyHash>

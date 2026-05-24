@@ -49,22 +49,17 @@ class LiteRtLmChatSession
   std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> executeStreaming(
       const ::cortexkernel::ai::runtime::RuntimeRequest& request) override;
 
+  void cancel() override;
+
   void reset() override;
 
+ private:
   ai::InferenceResult run_completion(
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings);
 
-  void run_completion_streaming(
-      const std::vector<ai::ChatMessage>& history,
-      const ai::ExecutionSettings& settings,
-      std::shared_ptr<ai::StreamingCallback> listener);
-
-  // Best-effort cancel of the in-flight streaming call, if any.
-  // No-op if idle. Thread-safe.
   void cancel_active_stream();
 
- private:
   struct SettingsSnapshot {
     float temperature = 0.0f;
     float top_p = 0.0f;
@@ -107,50 +102,18 @@ class LiteRtLmChatSession
 
   static ai::InferenceResult errorResult(const std::string& message);
 
-  // Returns true if the LiteRT-LM response contains at least one tool call.
   static bool responseContainsToolCall(const ::litert::lm::Message& response);
 
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::optional<LiteRtLmEngineLease> lease_;
   std::optional<ai::AiModelFamily> cached_family_;
   std::unique_ptr<::litert::lm::Conversation> conv_;
-  // CoW snapshot of conv_ captured immediately after a tool-call response.
-  // Restored if the subsequent SendMessage fails with a template error,
-  // avoiding a full recreateConversation() in the common case.
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
   runtime::HistoryPrefixTracker tracker_;
   SettingsSnapshot last_settings_;
   mutable std::mutex mutex_;
-  // True between SendMessageAsync return and streaming_active_ clearance.
-  // Cleared by LiteRtLmStreamingContext::pre_terminate_fn_ just before the
-  // listener's on_complete/on_error fires, so callers never see the flag still
-  // set when they wake from their latch.
   std::atomic<bool> streaming_active_{false};
-  // Monotonically increasing; incremented each time a new streaming call
-  // commits (i.e. SendMessageAsync succeeds). Used by Phase 3 cleanup to
-  // detect whether a newer call has taken ownership of conv_/tracker_ (gen
-  // mismatch).
   std::atomic<uint64_t> session_gen_{0};
-  // Weak reference to the active streaming context. Set under
-  // active_context_mutex_ as soon as a streaming call is claimed (before
-  // setup/prefill); cleared by pre_terminate_fn before listener wakes.
-  // cancel_active_stream() locks active_context_mutex_ temporarily to safely
-  // lock the weak_ptr, allowing cancel to interrupt Phase 1 setup without
-  // waiting on the main session mutex_.
-  std::mutex active_context_mutex_;
-  std::weak_ptr<LiteRtLmStreamingContext> active_context_;
-};
-
-}  // namespace cortexkernel::litertlm
-
-#endif  // CK_WITH_LITERTLM
-<uint64_t> session_gen_{0};
-  // Weak reference to the active streaming context. Set under
-  // active_context_mutex_ as soon as a streaming call is claimed (before
-  // setup/prefill); cleared by pre_terminate_fn before listener wakes.
-  // cancel_active_stream() locks active_context_mutex_ temporarily to safely
-  // lock the weak_ptr, allowing cancel to interrupt Phase 1 setup without
-  // waiting on the main session mutex_.
   std::mutex active_context_mutex_;
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
 };

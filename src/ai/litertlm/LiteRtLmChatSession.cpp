@@ -589,23 +589,6 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
   ai::ExecutionSettings settings;
 };
 
-void LiteRtLmChatSession::run_completion_streaming(
-    const std::vector<ai::ChatMessage>& history,
-    const ai::ExecutionSettings& settings,
-    std::shared_ptr<ai::StreamingCallback> listener) {
-  runtime::RuntimeRequest request;
-  request.history = history;
-  request.settings = settings;
-  request.listener = std::move(listener);
-  
-  auto job = executeStreaming(request);
-  if (job) {
-    if (!runtime::RuntimeHost::instance().scheduler().submit(std::move(job))) {
-      request.listener->on_error("Request rejected by admission control: queue full");
-    }
-  }
-}
-
 std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> LiteRtLmChatSession::executeStreaming(
     const ::cortexkernel::ai::runtime::RuntimeRequest& request) {
   if (!request.listener) return nullptr;
@@ -624,6 +607,10 @@ std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> LiteRtLmChatSession:
   res.sessionId = request.sessionId;
   res.result = std::move(result);
   return res;
+}
+
+void LiteRtLmChatSession::cancel() {
+  cancel_active_stream();
 }
 
 void LiteRtLmChatSession::cancel_active_stream() {

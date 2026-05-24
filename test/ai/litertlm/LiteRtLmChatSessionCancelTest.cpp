@@ -1,18 +1,13 @@
-// Unit tests for LiteRtLmChatSession cancellation via cancel_active_stream().
+// Unit tests for LiteRtLmChatSession cancellation via IBackendSession::cancel().
 //
 // Cancellation test pyramid (LiteRT-LM):
 // 1. LiteRtLmStreamingContext (this file, first TEST_SUITE)
 //    - cancel(), CANCELLED chunk, idempotence, chunk suppression
-// 2. LiteRtLmChatSession::cancel_active_stream (this file, second TEST_SUITE)
+// 2. LiteRtLmChatSession::cancel (this file, second TEST_SUITE)
 //    - idle session: no crash
-//    - [optional] active stream: see harness in
-//    LiteRtLmChatCompletionComponentTest.cpp
 // 3. LiteRtLmChatCompletion::cancel (component)
-//    - delegates to session_->cancel_active_stream()
+//    - logical session -> IBackendSession::cancel()
 // 4. CancelIntegrationTest.cpp (integration, requires LITERT_MODEL_PATH)
-//    - Full path: connector.cancel() -> LiteRtLmChatCompletion::cancel()
-//      -> LiteRtLmChatSession::cancel_active_stream()
-//      -> LiteRtLmStreamingContext::cancel() -> CANCELLED + on_error
 
 #include <doctest/doctest.h>
 
@@ -200,15 +195,15 @@ TEST_SUITE("LiteRtLmStreamingContext — cancel() produces CANCELLED chunk") {
   }
 }
 
-TEST_SUITE("LiteRtLmChatSession — cancel_active_stream") {
-  TEST_CASE("cancel_active_stream on idle session — no crash") {
+TEST_SUITE("LiteRtLmChatSession — cancel") {
+  TEST_CASE("cancel on idle session — no crash") {
     // Requires LITERT_MODEL_PATH for full E2E; see CancelIntegrationTest.cpp.
     auto engine = makeStubEngine();
     auto session = std::make_shared<litertlm::LiteRtLmChatSession>(engine);
 
     // No stream active, active_context_ is empty.
     // Must not crash or call any (non-existent) listeners.
-    session->cancel_active_stream();
+    session->cancel();
     CHECK(true);
   }
 }

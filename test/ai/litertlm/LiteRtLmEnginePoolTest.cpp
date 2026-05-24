@@ -10,6 +10,7 @@
 
 #include "LiteRtLmEngineLease.h"
 #include "LiteRtLmEnginePool.h"
+#include "testutil/LiteRtLmPoolTestHelpers.h"
 #include "runtime/components/tokenizer.h"
 #include "runtime/engine/engine.h"
 #include "runtime/engine/engine_settings.h"
@@ -48,32 +49,31 @@ using Accel = ai::AiAccelerator;
 // Factory that succeeds and increments a counter.
 litertlm::LiteRtLmEnginePool::EngineCreator makeCountingFactory(
     std::atomic<int>& counter) {
-  return [&counter](const litertlm::EngineConfig&)
-             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    ++counter;
-    return std::make_unique<MinimalFakeEngine>();
-  };
+  return litertlm::testutil::wrapEngineFactory(
+      [&counter](const litertlm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        ++counter;
+        return std::make_unique<MinimalFakeEngine>();
+      });
 }
 
-// Factory that always fails.
 litertlm::LiteRtLmEnginePool::EngineCreator makeFailFactory() {
-  return [](const litertlm::EngineConfig&)
-             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    return absl::NotFoundError("no model in unit test");
-  };
+  return litertlm::testutil::wrapEngineFactory(
+      [](const litertlm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        return absl::NotFoundError("no model in unit test");
+      });
 }
 
-// Factory that sleeps for `delay` before succeeding — used to force LOADING
-// state to remain observable while a concurrent acquireEngine call is in
-// flight.
 litertlm::LiteRtLmEnginePool::EngineCreator makeSlowCountingFactory(
     std::atomic<int>& counter, std::chrono::milliseconds delay) {
-  return [&counter, delay](const litertlm::EngineConfig&)
-             -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-    std::this_thread::sleep_for(delay);
-    ++counter;
-    return std::make_unique<MinimalFakeEngine>();
-  };
+  return litertlm::testutil::wrapEngineFactory(
+      [&counter, delay](const litertlm::EngineConfig&)
+          -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+        std::this_thread::sleep_for(delay);
+        ++counter;
+        return std::make_unique<MinimalFakeEngine>();
+      });
 }
 
 litertlm::LiteRtLmEngineKey cpuKey(const std::string& model) {

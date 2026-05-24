@@ -815,7 +815,6 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
   };
 }
 
-// Backward-compatible constructor: wraps EngineCreator → EngineCreatorEx.
 LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
                                        EngineCreator creator,
                                        GpuHealthState* healthState)
@@ -826,20 +825,7 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
 #endif
   ensureMacosArchCheckRan(*healthState_);
   ensureAndroidGpuEnvironmentCheckRan(*healthState_);
-  // Fix 7: populate modelCapabilities in the adapter so test-injected engines
-  // don't produce zeroed caps in fetch_model_info() diagnostics.
-  creator_ =
-      [c = std::move(creator)](
-          const EngineConfig& cfg) -> absl::StatusOr<EngineCreationResult> {
-    auto result = c(cfg);
-    if (!result.ok()) return result.status();
-    ModelCapabilities caps = detectModelCapabilitiesCached(cfg.modelPath);
-    return EngineCreationResult{
-        std::move(*result),
-        EngineRuntimeFacts{EngineCreationTier::REQUESTED, cfg.enableVision,
-                           cfg.enableAudio, ModalitiesProbed{}, caps,
-                           ::litert::lm::Backend::CPU, false}};
-  };
+  creator_ = std::move(creator);
 }
 
 LiteRtLmEnginePool::~LiteRtLmEnginePool() {

@@ -41,6 +41,18 @@ struct TruncateHistoryResult {
   std::optional<ai::InferenceResult> error;
 };
 
+std::shared_ptr<LiteRtLmChatSession> liteRtBackend(
+    const std::shared_ptr<runtime::LogicalSession>& logical_session) {
+  if (!logical_session) return nullptr;
+  return std::static_pointer_cast<LiteRtLmChatSession>(
+      logical_session->getBackendSession());
+}
+
+std::shared_ptr<runtime::LogicalSession> logicalSessionFor(
+    const std::string& session_id) {
+  return runtime::RuntimeHost::instance().sessions().getSession(session_id);
+}
+
 TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
                                       ai::AiHistoryOverflowPolicy policy,
                                       int budget,
@@ -112,9 +124,9 @@ std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 std::unordered_map<std::string, std::string>
 LiteRtLmChatCompletion::fetch_attributes() {
 #ifdef CK_WITH_LITERTLM
-  auto logical_session = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().getSession(session_id_);
+  auto logical_session = logicalSessionFor(session_id_);
   if (!logical_session) return {};
-  auto backend_session = std::static_pointer_cast<LiteRtLmChatSession>(logical_session->getBackendSession());
+  auto backend_session = liteRtBackend(logical_session);
   if (!backend_session) return {};
   auto engine = backend_session->engine();
 
@@ -157,9 +169,9 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
   if (history.back().role == ai::ChatRole::SYSTEM) {
     return errorResult("last message must not be SYSTEM role");
   }
-  auto logical_session = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().getSession(session_id_);
+  auto logical_session = logicalSessionFor(session_id_);
   if (!logical_session) return errorResult("Logical session not found");
-  auto backend_session = std::static_pointer_cast<LiteRtLmChatSession>(logical_session->getBackendSession());
+  auto backend_session = liteRtBackend(logical_session);
   if (!backend_session) return errorResult("Backend session not attached");
   auto engine = backend_session->engine();
 
@@ -208,22 +220,11 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
       "Sync completion started"
   });
 
-  // Phase 1 stretch: construct RuntimeRequest/Response to establish adapter shape.
   runtime::RuntimeRequest runtime_req;
   runtime_req.sessionId = session_id_;
   runtime_req.history = effective_history;
   runtime_req.settings = settings;
   runtime_req.metadata = combined_meta;
-
-  auto logical_session = runtime::RuntimeHost::instance().sessions().getSession(session_id_);
-  if (!logical_session) {
-      return errorResult("Logical session not found");
-  }
-  
-  auto backend_session = logical_session->getBackendSession();
-  if (!backend_session) {
-      return errorResult("Backend session not attached");
-  }
 
   auto runtime_res = backend_session->execute(runtime_req);
   return std::move(runtime_res.result);
@@ -245,12 +246,12 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     listener->on_error("last message must not be SYSTEM role");
     return;
   }
-  auto logical_session = runtime::RuntimeHost::instance().sessions().getSession(session_id_);
+  auto logical_session = logicalSessionFor(session_id_);
   if (!logical_session) {
     listener->on_error("Logical session not found");
     return;
   }
-  auto backend_session = std::static_pointer_cast<LiteRtLmChatSession>(logical_session->getBackendSession());
+  auto backend_session = liteRtBackend(logical_session);
   if (!backend_session) {
     listener->on_error("Backend session not attached");
     return;
@@ -311,25 +312,12 @@ void LiteRtLmChatCompletion::run_completion_streaming(
       "Streaming completion started"
   });
 
-  // Phase 1 stretch: construct RuntimeRequest to establish adapter shape.
   runtime::RuntimeRequest runtime_req;
   runtime_req.sessionId = session_id_;
   runtime_req.history = effective_history;
   runtime_req.settings = settings;
   runtime_req.metadata = combined_meta;
   runtime_req.listener = listener;
-
-  auto logical_session = runtime::RuntimeHost::instance().sessions().getSession(session_id_);
-  if (!logical_session) {
-      listener->on_error("Logical session not found");
-      return;
-  }
-  
-  auto backend_session = logical_session->getBackendSession();
-  if (!backend_session) {
-      listener->on_error("Backend session not attached");
-      return;
-  }
 
   auto job = backend_session->executeStreaming(runtime_req);
   if (job) {
@@ -348,9 +336,9 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   info.display_name = "LiteRT-LM Model";
   info.attributes = fetch_attributes();
 #ifdef CK_WITH_LITERTLM
-  auto logical_session = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().getSession(session_id_);
+  auto logical_session = logicalSessionFor(session_id_);
   if (!logical_session) return info;
-  auto backend_session = std::static_pointer_cast<LiteRtLmChatSession>(logical_session->getBackendSession());
+  auto backend_session = liteRtBackend(logical_session);
   if (!backend_session) return info;
   auto engine = backend_session->engine();
 
@@ -425,15 +413,10 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
 
 void LiteRtLmChatCompletion::cancel() {
 #ifdef CK_WITH_LITERTLM
-  auto logical_session = runtime::RuntimeHost::instance().sessions().getSession(session_id_);
-  if (logical_session) {
-      auto backend_session = logical_session->getBackendSession();
-      if (backend_session) {
-          // Phase 2: Still use concrete cast for stream cancel as interface
-          // doesn't own the active stream job yet.
-          auto concrete = std::static_pointer_cast<LiteRtLmChatSession>(backend_session);
-          concrete->cancel_active_stream();
-      }
+  auto logical_session = logicalSessionFor(session_id_);
+  if (!logical_session) return;
+  if (auto backend_session = logical_session->getBackendSession()) {
+    backend_session->cancel();
   }
 #endif
 }

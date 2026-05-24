@@ -21,6 +21,7 @@
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEnginePool.h"
+#include "testutil/LiteRtLmPoolTestHelpers.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "runtime/components/tokenizer.h"
@@ -64,11 +65,12 @@ struct CountingFailCreator {
   std::atomic<int> count{0};
 
   litertlm::LiteRtLmEnginePool::EngineCreator make() {
-    return [this](const litertlm::EngineConfig&)
-               -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
-      ++count;
-      return absl::NotFoundError("no model in component test");
-    };
+    return litertlm::testutil::wrapEngineFactory(
+        [this](const litertlm::EngineConfig&)
+            -> absl::StatusOr<std::unique_ptr<::litert::lm::Engine>> {
+          ++count;
+          return absl::NotFoundError("no model in component test");
+        });
   }
 };
 

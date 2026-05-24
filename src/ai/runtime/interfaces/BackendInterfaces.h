@@ -9,9 +9,8 @@
 namespace cortexkernel::ai::runtime {
 
 // ADR: cortexkernel/docs/adrs/001-runtime-extraction.md
-// NOTE: These interfaces are being wired in Phase 2 to enable backend-agnostic
-// execution. They will be narrowed to match LiteRT implementation details
-// (EngineKey, lease, session id) in Phase 3/4.
+// NOTE: These interfaces are wired for backend-agnostic execution via the
+// runtime scheduler and SessionCoordinator (Phase 2+).
 
 class IInferenceJob {
 public:
@@ -38,6 +37,9 @@ public:
 
     // Reset internal session state (e.g. KV cache).
     virtual void reset() = 0;
+
+    // Best-effort cancel of in-flight streaming work, if any.
+    virtual void cancel() = 0;
 };
 
 class IChatBackend {
