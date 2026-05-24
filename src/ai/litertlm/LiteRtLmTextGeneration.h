@@ -36,7 +36,7 @@ class LiteRtLmTextGeneration final
   LiteRtLmTextGeneration(const Config& config,
                          std::shared_ptr<LiteRtLmEngine> engine);
 #endif
-  ~LiteRtLmTextGeneration() override = default;
+  ~LiteRtLmTextGeneration() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -53,9 +53,10 @@ class LiteRtLmTextGeneration final
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
+  // Logical session id from ai::runtime::SessionCoordinator (Phase 2).
+  std::string session_id_;
 
 #ifdef CK_WITH_LITERTLM
-  std::shared_ptr<LiteRtLmEngine> engine_;
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
   std::shared_ptr<::litert::lm::Engine::Session> active_session_;
   std::mutex active_context_mutex_;

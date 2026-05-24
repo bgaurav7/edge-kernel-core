@@ -1,34 +1,30 @@
 #include "SessionCoordinator.h"
+#include <chrono>
 
-#include <string>
+namespace cortexkernel::ai::runtime {
 
-namespace cortexkernel::core::ai::runtime {
+LogicalSession::LogicalSession(SessionId id, std::string model_path)
+    : id_(std::move(id)), model_path_(std::move(model_path)) {}
 
-SessionId SessionCoordinator::createSession() {
+SessionId SessionCoordinator::createSession(const std::string& model_path) {
   std::lock_guard<std::mutex> lock(mutex_);
-  const SessionId id = "ck-session-" + std::to_string(next_id_++);
-  sessions_.emplace(id, LogicalSession{id});
+  SessionId id = "sess_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(next_id_++);
+  sessions_[id] = std::make_shared<LogicalSession>(id, model_path);
   return id;
 }
 
-std::optional<LogicalSession> SessionCoordinator::findSession(
-    const SessionId& id) const {
+std::shared_ptr<LogicalSession> SessionCoordinator::getSession(const SessionId& id) {
   std::lock_guard<std::mutex> lock(mutex_);
-  const auto it = sessions_.find(id);
-  if (it == sessions_.end()) {
-    return std::nullopt;
+  auto it = sessions_.find(id);
+  if (it != sessions_.end()) {
+    return it->second;
   }
-  return it->second;
+  return nullptr;
 }
 
-bool SessionCoordinator::destroySession(const SessionId& id) {
+void SessionCoordinator::destroySession(const SessionId& id) {
   std::lock_guard<std::mutex> lock(mutex_);
-  return sessions_.erase(id) > 0;
+  sessions_.erase(id);
 }
 
-std::size_t SessionCoordinator::activeSessionCount() const {
-  std::lock_guard<std::mutex> lock(mutex_);
-  return sessions_.size();
-}
-
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

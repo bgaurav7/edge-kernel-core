@@ -12,18 +12,10 @@
 #include <cortexkernel/core/ai/MetadataValues.h>
 
 #include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/events/RuntimeEventBus.h"
-#include "ai/runtime/telemetry/RuntimeEventSources.h"
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
-
-#include "LiteRtLmWire.h"
-#include <cortexkernel/core/ai/StreamingChunk.h>
-#include <cortexkernel/core/ai/ToolChoice.h>
-#include <cortexkernel/core/ai/ToolChoiceMode.h>
-#include <cortexkernel/core/ai/ToolDefinition.h>
-
-#include <functional>
-#include <iostream>
 #include <thread>
 
 #include "LiteRtLmConstraintMapping.h"
@@ -35,7 +27,7 @@
 #include "absl/log/log.h"
 #include "absl/time/time.h"
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace cortexkernel::litertlm {
 
@@ -436,14 +428,18 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
   return result;
 }
 
-void LiteRtLmChatSession::run_completion_streaming(
-    const std::vector<ai::ChatMessage>& history,
-    const ai::ExecutionSettings& settings,
-    std::shared_ptr<ai::StreamingCallback> listener) {
-  auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
-  auto session = shared_from_this();
+class StreamingInferenceJob : public runtime::IInferenceJob {
+ public:
+  StreamingInferenceJob(std::shared_ptr<LiteRtLmChatSession> session,
+                        std::shared_ptr<LiteRtLmStreamingContext> context,
+                        std::vector<ai::ChatMessage> history,
+                        ai::ExecutionSettings settings)
+      : session(std::move(session)),
+        context(std::move(context)),
+        history(std::move(history)),
+        settings(std::move(settings)) {}
 
-  std::thread([session, context, history, settings]() mutable {
+  void execute() override {
     // Phase 1: Setup — hold mutex to access/modify session state and start
     // async. Terminal callbacks (on_wait_complete → pre_terminate_fn) MUST run
     // only after releasing mutex_ — pre_terminate_fn re-acquires mutex_ and
@@ -467,13 +463,13 @@ void LiteRtLmChatSession::run_completion_streaming(
               session->active_context_mutex_);
           session->active_context_ = context;
         }
-        context->set_pre_terminate_fn([session, my_gen]() {
-          std::lock_guard<std::mutex> lock(session->mutex_);
-          if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
-            session->streaming_active_.store(false, std::memory_order_release);
+        context->set_pre_terminate_fn([s = session, my_gen]() {
+          std::lock_guard<std::mutex> lock(s->mutex_);
+          if (s->session_gen_.load(std::memory_order_acquire) == my_gen) {
+            s->streaming_active_.store(false, std::memory_order_release);
             std::lock_guard<std::mutex> active_lock(
-                session->active_context_mutex_);
-            session->active_context_.reset();
+                s->active_context_mutex_);
+            s->active_context_.reset();
           }
         });
 
@@ -515,8 +511,8 @@ void LiteRtLmChatSession::run_completion_streaming(
               ToLiteRtLmConstraintArg(settings.constrained_decoding);
           auto status = session->conv_->SendMessageAsync(
               ToLiteRtLmMessage(history.back()),
-              [context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
-                context->on_litert_chunk(std::move(chunk));
+              [ctx = context](absl::StatusOr<::litert::lm::Message> chunk) mutable {
+                ctx->on_litert_chunk(std::move(chunk));
               },
               std::move(asyncArgs));
 
@@ -525,6 +521,7 @@ void LiteRtLmChatSession::run_completion_streaming(
             session->tracker_.reset();
             setup_status = status;
           } else {
+            setState(runtime::RequestState::DECODE);
             send_started = true;
           }
         }
@@ -532,19 +529,26 @@ void LiteRtLmChatSession::run_completion_streaming(
     }
 
     if (!setup_status.ok()) {
+      setState(runtime::RequestState::FAILED);
       context->on_wait_complete(setup_status);
       return;
     }
 
     if (!send_started || context->is_cancelled()) {
+      setState(runtime::RequestState::CANCELLED);
       context->on_wait_complete(absl::CancelledError("streaming cancelled"));
       return;
     }
     // Lock released — WaitUntilDone runs without blocking other callers.
+    setState(runtime::RequestState::STREAMING);
 
     // Phase 2: Wait for inference to complete (no mutex held).
     auto wait_status = session->lease_->engine()->WaitUntilDone(
         absl::Seconds(session->engine_->config().waitTimeoutSeconds));
+
+    if (!wait_status.ok()) {
+        setState(runtime::RequestState::FAILED);
+    }
 
     // Phase 3: Sync state after WaitUntilDone — re-acquire mutex.
     // streaming_active_ was already cleared by pre_terminate_fn before the
@@ -560,8 +564,8 @@ void LiteRtLmChatSession::run_completion_streaming(
         if (wait_status.ok() && !context->is_cancelled()) {
           // Sync tracker from LiteRT-LM's authoritative internal history.
           session->conv_->AccessHistory(
-              [&session](const std::vector<::litert::lm::Message>& msgs) {
-                syncTrackerFromLiteRtHistory(session->tracker_, msgs);
+              [s = session](const std::vector<::litert::lm::Message>& msgs) {
+                syncTrackerFromLiteRtHistory(s->tracker_, msgs);
               });
         } else {
           session->conv_.reset();
@@ -572,7 +576,54 @@ void LiteRtLmChatSession::run_completion_streaming(
     }
 
     context->on_wait_complete(wait_status);
-  }).detach();
+  }
+
+  void cancel() override {
+    session->cancel_active_stream();
+  }
+
+ private:
+  std::shared_ptr<LiteRtLmChatSession> session;
+  std::shared_ptr<LiteRtLmStreamingContext> context;
+  std::vector<ai::ChatMessage> history;
+  ai::ExecutionSettings settings;
+};
+
+void LiteRtLmChatSession::run_completion_streaming(
+    const std::vector<ai::ChatMessage>& history,
+    const ai::ExecutionSettings& settings,
+    std::shared_ptr<ai::StreamingCallback> listener) {
+  runtime::RuntimeRequest request;
+  request.history = history;
+  request.settings = settings;
+  request.listener = std::move(listener);
+  
+  auto job = executeStreaming(request);
+  if (job) {
+    if (!runtime::RuntimeHost::instance().scheduler().submit(std::move(job))) {
+      request.listener->on_error("Request rejected by admission control: queue full");
+    }
+  }
+}
+
+std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> LiteRtLmChatSession::executeStreaming(
+    const ::cortexkernel::ai::runtime::RuntimeRequest& request) {
+  if (!request.listener) return nullptr;
+  auto context = std::make_shared<LiteRtLmStreamingContext>(request.listener);
+  return std::make_shared<StreamingInferenceJob>(
+      shared_from_this(), context, request.history, request.settings);
+}
+
+::cortexkernel::ai::runtime::RuntimeResponse LiteRtLmChatSession::execute(
+    const ::cortexkernel::ai::runtime::RuntimeRequest& request) {
+  auto result = run_completion(request.history, request.settings);
+  for (const auto& kv : request.metadata) {
+    result.metadata[kv.first] = kv.second;
+  }
+  ::cortexkernel::ai::runtime::RuntimeResponse res;
+  res.sessionId = request.sessionId;
+  res.result = std::move(result);
+  return res;
 }
 
 void LiteRtLmChatSession::cancel_active_stream() {

@@ -7,7 +7,7 @@
 
 #include "TokenBudgetEstimator.h"
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 struct TruncationResult {
@@ -35,4 +35,4 @@ class HistoryTruncator {
   static bool containsImage(const ai::ChatMessage& msg);
 };
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

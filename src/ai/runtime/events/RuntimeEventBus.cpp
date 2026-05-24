@@ -1,6 +1,6 @@
 #include "RuntimeEventBus.h"
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 void RuntimeEventBus::publish(const RuntimeEvent& event) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -14,4 +14,4 @@ void RuntimeEventBus::subscribe(Listener listener) {
   listeners_.push_back(std::move(listener));
 }
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

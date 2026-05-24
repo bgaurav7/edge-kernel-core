@@ -2,7 +2,7 @@
 
 #include <cortexkernel/core/ai/ContentPart.h>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 
@@ -78,4 +78,4 @@ bool HistoryTruncator::containsImage(const ai::ChatMessage& msg) {
   return false;
 }
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

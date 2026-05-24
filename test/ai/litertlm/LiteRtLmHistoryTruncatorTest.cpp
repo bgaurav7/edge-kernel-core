@@ -9,7 +9,7 @@
 #include "ai/runtime/kv/HistoryTruncator.h"
 #include "ai/runtime/kv/TokenBudgetEstimator.h"
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 
 

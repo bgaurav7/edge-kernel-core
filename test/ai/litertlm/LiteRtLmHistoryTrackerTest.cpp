@@ -9,7 +9,7 @@
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
 
 namespace ai = ::cortexkernel::core::ai;
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace {
 

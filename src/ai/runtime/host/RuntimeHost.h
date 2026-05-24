@@ -3,10 +3,12 @@
 #include <memory>
 #include <mutex>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 class RuntimeEventBus;
 class SessionCoordinator;
+class GlobalInferenceScheduler;
+class AdmissionController;
 
 // Process-global root for the AI runtime platform.
 // In Phase 1, this mostly serves as architectural scaffolding to claim ownership
@@ -22,6 +24,11 @@ class RuntimeHost {
 
   RuntimeEventBus& eventBus();
   SessionCoordinator& sessions();
+  GlobalInferenceScheduler& scheduler();
+  AdmissionController& admission();
+
+  // For testing purposes only
+  void resetForTest();
 
  private:
   RuntimeHost();
@@ -34,6 +41,8 @@ class RuntimeHost {
   bool initialized_ = false;
   std::unique_ptr<RuntimeEventBus> event_bus_;
   std::unique_ptr<SessionCoordinator> sessions_;
+  std::unique_ptr<GlobalInferenceScheduler> scheduler_;
+  std::unique_ptr<AdmissionController> admission_;
 };
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

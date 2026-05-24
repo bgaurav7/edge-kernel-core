@@ -8,7 +8,7 @@
 #include <cmath>
 #include <iostream>
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace cortexkernel::litertlm {
 

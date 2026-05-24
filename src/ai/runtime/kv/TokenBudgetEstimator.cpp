@@ -2,7 +2,7 @@
 
 #include <cortexkernel/core/ai/ContentPart.h>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 
@@ -58,4 +58,4 @@ int TokenBudgetEstimator::effectiveBudget(int override_budget,
   return kSafePrefillBudget;
 }
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

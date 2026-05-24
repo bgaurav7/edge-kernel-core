@@ -5,14 +5,16 @@ add_library(CortexKernelAiRuntime STATIC
     kv/HistoryPrefixTracker.cpp
     kv/TokenBudgetEstimator.cpp
     kv/HistoryTruncator.cpp
+    scheduler/GlobalInferenceScheduler.cpp
+    state/RuntimeRequestLifecycle.cpp
 )
 
 set_target_properties(CortexKernelAiRuntime PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD})
 
 target_include_directories(CortexKernelAiRuntime PUBLIC
-    "${CMAKE_CURRENT_LIST_DIR}/../.."
-    "${CMAKE_CURRENT_LIST_DIR}/.."
-    "${CMAKE_CURRENT_LIST_DIR}"
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../..>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
 )
 
 target_link_libraries(CortexKernelAiRuntime PUBLIC CortexKernelCore)

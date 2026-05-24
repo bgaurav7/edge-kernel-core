@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 enum class PrefixDiffKind { FIRST_CALL, EXTENSION, RECREATION };
@@ -61,4 +61,4 @@ class HistoryPrefixTracker {
   std::size_t backend_history_boundary_ = 0;
 };
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

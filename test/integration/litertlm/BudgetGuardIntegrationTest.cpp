@@ -17,7 +17,7 @@
 #include "testutil/ConnectorTestFixture.h"
 #include "testutil/ModelGuard.h"
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace {
 

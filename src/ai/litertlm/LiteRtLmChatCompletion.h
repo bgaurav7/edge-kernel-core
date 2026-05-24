@@ -53,7 +53,7 @@ class LiteRtLmChatCompletion final
   LiteRtLmChatCompletion(const Config& config,
                          std::shared_ptr<LiteRtLmEngine> engine);
 #endif
-  ~LiteRtLmChatCompletion() override = default;
+  ~LiteRtLmChatCompletion() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -71,7 +71,7 @@ class LiteRtLmChatCompletion final
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
-  // Logical session id from core::ai::runtime::SessionCoordinator (Phase 2).
+  // Logical session id from ai::runtime::SessionCoordinator (Phase 2).
   std::string session_id_;
 
 #ifdef CK_WITH_LITERTLM
@@ -83,10 +83,8 @@ class LiteRtLmChatCompletion final
   // action taken).
   std::optional<ai::InferenceResult> applyBudgetPolicy(
       std::vector<ai::ChatMessage>& history,
-      std::unordered_map<std::string, std::string>& meta) const;
-
-  std::shared_ptr<LiteRtLmEngine> engine_;
-  std::shared_ptr<LiteRtLmChatSession> session_;
+      std::unordered_map<std::string, std::string>& meta,
+      const LiteRtLmEngine& engine) const;
 #endif
 };
 

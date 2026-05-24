@@ -60,7 +60,7 @@
 #if defined(_WIN32)
 #include <excpt.h>
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 #endif
 
 namespace cortexkernel::litertlm {

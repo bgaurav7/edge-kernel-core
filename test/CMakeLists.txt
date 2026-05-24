@@ -56,6 +56,7 @@ ck_test_apply_lib_warnings("${_CK_ALL_PRODUCTION_LIBS}")
 add_executable(
   CortexKernelAiTests
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/SessionCoordinatorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GlobalInferenceSchedulerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp

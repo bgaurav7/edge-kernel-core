@@ -5,7 +5,7 @@
 
 #include <functional>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 
@@ -113,4 +113,4 @@ PrefixDiffResult HistoryPrefixTracker::diffWithLiteRtConversion(
   return {PrefixDiffKind::EXTENSION, std::move(newMsgs)};
 }
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

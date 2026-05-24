@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 enum class RuntimeEventType {
   REQUEST_STARTED,
@@ -36,4 +36,4 @@ class RuntimeEventBus {
   std::vector<Listener> listeners_;
 };
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

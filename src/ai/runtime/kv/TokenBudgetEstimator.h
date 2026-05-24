@@ -35,7 +35,7 @@
 #include <string>
 #include <vector>
 
-namespace cortexkernel::core::ai::runtime {
+namespace cortexkernel::ai::runtime {
 
 namespace ai = ::cortexkernel::core::ai;
 // Owner: core::ai::runtime
@@ -85,4 +85,4 @@ class TokenBudgetEstimator {
   static int effectiveBudget(int override_budget, int context_window_tokens);
 };
 
-}  // namespace cortexkernel::core::ai::runtime
+}  // namespace cortexkernel::ai::runtime

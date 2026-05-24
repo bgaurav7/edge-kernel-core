@@ -24,49 +24,41 @@
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
+
+#include "ai/runtime/interfaces/BackendInterfaces.h"
 
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
-// Owns a single Conversation across multiple calls to reuse its KV-cache.
-// diffWithLiteRtConversion() in HistoryPrefixTracker decides whether to
-// extend the current Conversation (EXTENSION) or recreate from scratch
-// (FIRST_CALL/RECREATION).
-//
-// Thread safety: mutex_ serialises access to conv_, tracker_, lease_, and
-// last_settings_. Streaming calls narrow the lock to setup + SendMessageAsync
-// and release it before WaitUntilDone; streaming_active_ prevents concurrent
-// run_completion or reset during the wait phase.
-// TODO(runtime-extraction): Extract to cortexkernel::core::ai::runtime::SessionCoordinator
-// ADR: cortexkernel/docs/adrs/001-runtime-extraction.md
-// Owner: runtime (session lifecycle)
-// Session management is backend-agnostic. Once extracted, connectors will no
-// longer own sessions.
+
 class LiteRtLmChatSession
-    : public std::enable_shared_from_this<LiteRtLmChatSession> {
+    : public std::enable_shared_from_this<LiteRtLmChatSession>,
+      public ::cortexkernel::ai::runtime::IBackendSession {
  public:
   explicit LiteRtLmChatSession(std::shared_ptr<LiteRtLmEngine> engine);
 
+  std::shared_ptr<LiteRtLmEngine> engine() const { return engine_; }
+
   LiteRtLmChatSession(const LiteRtLmChatSession&) = delete;
   LiteRtLmChatSession& operator=(const LiteRtLmChatSession&) = delete;
+
+  ::cortexkernel::ai::runtime::RuntimeResponse execute(
+      const ::cortexkernel::ai::runtime::RuntimeRequest& request) override;
+
+  std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> executeStreaming(
+      const ::cortexkernel::ai::runtime::RuntimeRequest& request) override;
+
+  void reset() override;
 
   ai::InferenceResult run_completion(
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings);
 
-  // Spawns a detached background thread. Mutex held for setup +
-  // SendMessageAsync only; released before WaitUntilDone. Listener callbacks
-  // fire from that thread.
   void run_completion_streaming(
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings,
       std::shared_ptr<ai::StreamingCallback> listener);
-
-  // Destroy the current Conversation and release the engine lease.
-  // Returns false (no-op) if a streaming call is still waiting on
-  // WaitUntilDone.
-  bool reset();
 
   // Best-effort cancel of the in-flight streaming call, if any.
   // No-op if idle. Thread-safe.
@@ -139,6 +131,20 @@ class LiteRtLmChatSession
   // detect whether a newer call has taken ownership of conv_/tracker_ (gen
   // mismatch).
   std::atomic<uint64_t> session_gen_{0};
+  // Weak reference to the active streaming context. Set under
+  // active_context_mutex_ as soon as a streaming call is claimed (before
+  // setup/prefill); cleared by pre_terminate_fn before listener wakes.
+  // cancel_active_stream() locks active_context_mutex_ temporarily to safely
+  // lock the weak_ptr, allowing cancel to interrupt Phase 1 setup without
+  // waiting on the main session mutex_.
+  std::mutex active_context_mutex_;
+  std::weak_ptr<LiteRtLmStreamingContext> active_context_;
+};
+
+}  // namespace cortexkernel::litertlm
+
+#endif  // CK_WITH_LITERTLM
+<uint64_t> session_gen_{0};
   // Weak reference to the active streaming context. Set under
   // active_context_mutex_ as soon as a streaming call is claimed (before
   // setup/prefill); cleared by pre_terminate_fn before listener wakes.

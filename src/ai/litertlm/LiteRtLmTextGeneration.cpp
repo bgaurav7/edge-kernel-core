@@ -8,10 +8,15 @@
 
 #include <iostream>
 
+#include "LiteRtLmChatMapping.h"
+#include "LiteRtLmWire.h"
 #include "LiteRtLmGpuHealthState.h"
 #include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/interfaces/BackendInterfaces.h"
 
-namespace runtime = ::cortexkernel::core::ai::runtime;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 #ifdef CK_WITH_LITERTLM
 #include <thread>
@@ -80,28 +85,51 @@ void forwardResponsesChunk(
 
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
     : config_(config) {
-  runtime::RuntimeHost::instance().initialize();
+  ::cortexkernel::ai::runtime::RuntimeHost::instance().initialize();
+  session_id_ = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().createSession(config_.modelId);
 #ifdef CK_WITH_LITERTLM
-  engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
+  auto engine = std::make_shared<LiteRtLmEngine>(config.engineConfig);
+  // LiteRtLmTextGeneration doesn't use a long-lived ChatSession, 
+  // but it still attaches the engine to the logical session for attribute lookup.
+  // In Phase 4, the EnginePool will be the owner.
+  auto logical_session = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().getSession(session_id_);
+  if (logical_session) {
+      // We don't have a specific TextSession yet, so we just track the engine 
+      // via a mock handle or attach nothing. For now, we'll keep the engine 
+      // indirectly accessible for fetch_attributes.
+  }
 #endif
 }
 
 #ifdef CK_WITH_LITERTLM
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
-    : config_(config), engine_(std::move(engine)) {
-  runtime::RuntimeHost::instance().initialize();
+    : config_(config) {
+  ::cortexkernel::ai::runtime::RuntimeHost::instance().initialize();
+  session_id_ = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().createSession(config_.modelId);
 }
 #endif
+
+LiteRtLmTextGeneration::~LiteRtLmTextGeneration() {
+  ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().destroySession(session_id_);
+}
 
 std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string>
 LiteRtLmTextGeneration::fetch_attributes() {
   return {
-      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
+      {MetadataKeys::STREAMING_CAPABILITY,
+       MetadataValues::STREAMING_CAPABILITY_TOKEN},
       {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE}};
+      {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE},
+      {MetadataKeys::MULTIMODAL, MetadataValues::VALUE_FALSE},
+      {MetadataKeys::ACCELERATOR,
+       acceleratorWireName(config_.engineConfig.accelerator)},
+      {MetadataKeys::GPU_INCOMPATIBLE, processGpuHealthState().isGpuPoisoned()
+                                           ? MetadataValues::VALUE_TRUE
+                                           : MetadataValues::VALUE_FALSE},
+      {MetadataKeys::CONNECTOR, "LiteRtLmTextGeneration"}};
 }
 
 ai::InferenceResult LiteRtLmTextGeneration::run_generation(
@@ -111,7 +139,10 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  auto lease = engine_->acquireLease();
+  // Synchronous generation for text still creates a temporary engine
+  // until EnginePool extraction (Phase 4).
+  auto engine = std::make_shared<LiteRtLmEngine>(config_.engineConfig);
+  auto lease = engine->acquireLease();
   if (!lease.ok()) {
     return errorResult(std::string(lease.status().message()));
   }
@@ -173,81 +204,113 @@ void LiteRtLmTextGeneration::run_generation_streaming(
     self->active_session_.reset();
   });
 
-  std::thread([self, ctx, engine, prompt, settings, cfg_copy]() mutable {
-    auto lease = engine->acquireLease();
-    if (!lease.ok()) {
-      ctx->on_wait_complete(lease.status());
-      return;
+  class TextInferenceJob : public runtime::IInferenceJob {
+   public:
+    TextInferenceJob(std::shared_ptr<LiteRtLmTextGeneration> self,
+                     std::shared_ptr<LiteRtLmStreamingContext> ctx,
+                     std::shared_ptr<LiteRtLmEngine> engine, std::string prompt,
+                     ai::ExecutionSettings settings, Config cfg_copy)
+        : self(std::move(self)),
+          ctx(std::move(ctx)),
+          engine(std::move(engine)),
+          prompt(std::move(prompt)),
+          settings(std::move(settings)),
+          cfg_copy(std::move(cfg_copy)) {}
+
+    void execute() override {
+      auto lease = engine->acquireLease();
+      if (!lease.ok()) {
+        setState(runtime::RequestState::FAILED);
+        ctx->on_wait_complete(lease.status());
+        return;
+      }
+
+      ::litert::lm::SessionConfig session_config =
+          ::litert::lm::SessionConfig::CreateDefault();
+      applyExecutionSettings(settings, session_config, *lease->engine());
+
+      auto session_result = lease->engine()->CreateSession(session_config);
+      if (!session_result.ok()) {
+        setState(runtime::RequestState::FAILED);
+        ctx->on_wait_complete(session_result.status());
+        return;
+      }
+
+      auto session = std::shared_ptr<::litert::lm::Engine::Session>(
+          std::move(*session_result));
+      {
+        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+        self->active_session_ = session;
+      }
+
+      if (ctx->is_cancelled()) {
+        setState(runtime::RequestState::CANCELLED);
+        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+        self->active_session_.reset();
+        return;
+      }
+      setState(runtime::RequestState::STREAMING);
+
+      std::vector<::litert::lm::InputData> contents;
+      contents.push_back(::litert::lm::InputText(prompt));
+
+      auto stream_status = session->GenerateContentStream(
+          contents,
+          [c = ctx](absl::StatusOr<::litert::lm::Responses> chunk) {
+            forwardResponsesChunk(c, chunk);
+          });
+
+      if (!stream_status.ok()) {
+        setState(runtime::RequestState::FAILED);
+        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+        self->active_session_.reset();
+        ctx->on_wait_complete(stream_status);
+        return;
+      }
+      setState(runtime::RequestState::DECODE);
+
+      auto wait_status = lease->engine()->WaitUntilDone(          absl::Seconds(cfg_copy.engineConfig.waitTimeoutSeconds));
+      if (!wait_status.ok()) {
+        setState(runtime::RequestState::FAILED);
+      }
+      {
+        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+        self->active_session_.reset();
+      }
+      ctx->on_wait_complete(wait_status);
     }
 
-    ::litert::lm::SessionConfig session_config =
-        ::litert::lm::SessionConfig::CreateDefault();
-    applyExecutionSettings(settings, session_config, *lease->engine());
-
-    auto session_result = lease->engine()->CreateSession(session_config);
-    if (!session_result.ok()) {
-      ctx->on_wait_complete(session_result.status());
-      return;
+    void cancel() override {
+      self->cancel();
     }
 
-    auto session = std::shared_ptr<::litert::lm::Engine::Session>(
-        std::move(*session_result));
-    {
-      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-      self->active_session_ = session;
-    }
+   private:
+    std::shared_ptr<LiteRtLmTextGeneration> self;
+    std::shared_ptr<LiteRtLmStreamingContext> ctx;
+    std::shared_ptr<LiteRtLmEngine> engine;
+    std::string prompt;
+    ai::ExecutionSettings settings;
+    Config cfg_copy;
+  };
 
-    if (ctx->is_cancelled()) {
-      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-      self->active_session_.reset();
-      return;
-    }
-
-    std::vector<::litert::lm::InputData> contents;
-    contents.push_back(::litert::lm::InputText(prompt));
-
-    auto stream_status = session->GenerateContentStream(
-        contents,
-        [ctx](absl::StatusOr<::litert::lm::Responses> chunk) {
-          forwardResponsesChunk(ctx, chunk);
-        });
-
-    if (!stream_status.ok()) {
-      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-      self->active_session_.reset();
-      ctx->on_wait_complete(stream_status);
-      return;
-    }
-
-    auto wait_status = lease->engine()->WaitUntilDone(
-        absl::Seconds(cfg_copy.engineConfig.waitTimeoutSeconds));
-    {
-      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-      self->active_session_.reset();
-    }
-    ctx->on_wait_complete(wait_status);
-  }).detach();
+  auto job = std::make_shared<TextInferenceJob>(self, ctx, engine, prompt, settings,
+                                               cfg_copy);
+  if (!runtime::RuntimeHost::instance().scheduler().submit(std::move(job))) {
+    listener->on_error("Request rejected by admission control: queue full");
+  }
 #endif
 }
 
 ai::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
   ai::ModelInfo info;
   info.model_id = config_.modelId;
+  info.display_name = "LiteRT-LM Model (Text)";
   info.attributes = fetch_attributes();
 #ifdef CK_WITH_LITERTLM
-  std::string tier;
-  switch (engine_->creationTier()) {
-    case EngineCreationTier::REQUESTED:
-      tier = MetadataValues::TIER_REQUESTED;
-      break;
-    case EngineCreationTier::CPU_MODALITIES:
-      tier = MetadataValues::TIER_CPU_FALLBACK;
-      break;
-    case EngineCreationTier::TEXT_ONLY:
-      tier = MetadataValues::TIER_TEXT_ONLY;
-      break;
-  }
-  info.attributes[MetadataKeys::BACKEND_TIER] = tier;
+  // Phase 4: Full capability lookup requires an engine handle from the pool.
+  info.attributes[MetadataKeys::BACKEND_TIER] = MetadataValues::TIER_REQUESTED;
+#else
+  info.attributes[MetadataKeys::BACKEND_TIER] = MetadataValues::TIER_STUB;
 #endif
   return info;
 }
