@@ -10,6 +10,9 @@
 #include <vector>
 
 #include "LiteRtLmEngine.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
+
+namespace runtime = ::cortexkernel::ai::runtime;
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
@@ -53,8 +56,8 @@ class LiteRtLmTextGeneration final
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
-  // Logical session id from ai::runtime::SessionCoordinator (Phase 2).
-  std::string session_id_;
+  // RAII session management (Phase 3 extraction).
+  std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
 
 #ifdef CK_WITH_LITERTLM
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;

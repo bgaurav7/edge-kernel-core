@@ -16,7 +16,10 @@
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/events/RuntimeEventBus.h"
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
+#include "ai/runtime/governance/RuntimeMemoryReporter.h"
 #include <thread>
+
+namespace runtime = ::cortexkernel::ai::runtime;
 
 #include "LiteRtLmConstraintMapping.h"
 #include "LiteRtLmGpuHealthState.h"
@@ -233,6 +236,9 @@ absl::Status LiteRtLmChatSession::recreateConversation(
 
   conv_ = std::move(*conv);
   
+  // Phase 3: Track KV cache allocation (~128KB baseline for LiteRT-LM window)
+  runtime::RuntimeMemoryReporter::trackKvCache(128 * 1024, true);
+
   runtime::RuntimeHost::instance().eventBus().publish({
       runtime::RuntimeEventType::SESSION_RECREATED,
       runtime::telemetry::kLiteRtLmChatSession,
@@ -287,6 +293,9 @@ bool LiteRtLmChatSession::reset() {
     // WaitUntilDone is running against conv_ and lease_. The streaming thread
     // will reset/update them when it re-acquires the lock. Skip here.
     return false;
+  }
+  if (conv_) {
+    runtime::RuntimeMemoryReporter::trackKvCache(128 * 1024, false);
   }
   conv_.reset();
   pre_tool_snapshot_.reset();
@@ -501,7 +510,7 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
           }
         }
 
-        if (setup_status.ok() && context->is_cancelled()) {
+        if (setup_status.ok() && (context->is_cancelled() || (cancellation() && cancellation()->isCancelled()))) {
           setup_status = absl::CancelledError("streaming cancelled");
         }
 
@@ -534,7 +543,7 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
       return;
     }
 
-    if (!send_started || context->is_cancelled()) {
+    if (!send_started || context->is_cancelled() || (cancellation() && cancellation()->isCancelled())) {
       setState(runtime::RequestState::CANCELLED);
       context->on_wait_complete(absl::CancelledError("streaming cancelled"));
       return;
@@ -589,21 +598,21 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
   ai::ExecutionSettings settings;
 };
 
-std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> LiteRtLmChatSession::executeStreaming(
-    const ::cortexkernel::ai::runtime::RuntimeRequest& request) {
+std::shared_ptr<runtime::IInferenceJob> LiteRtLmChatSession::executeStreaming(
+    const runtime::RuntimeRequest& request) {
   if (!request.listener) return nullptr;
   auto context = std::make_shared<LiteRtLmStreamingContext>(request.listener);
   return std::make_shared<StreamingInferenceJob>(
       shared_from_this(), context, request.history, request.settings);
 }
 
-::cortexkernel::ai::runtime::RuntimeResponse LiteRtLmChatSession::execute(
-    const ::cortexkernel::ai::runtime::RuntimeRequest& request) {
+runtime::RuntimeResponse LiteRtLmChatSession::execute(
+    const runtime::RuntimeRequest& request) {
   auto result = run_completion(request.history, request.settings);
   for (const auto& kv : request.metadata) {
     result.metadata[kv.first] = kv.second;
   }
-  ::cortexkernel::ai::runtime::RuntimeResponse res;
+  runtime::RuntimeResponse res;
   res.sessionId = request.sessionId;
   res.result = std::move(result);
   return res;

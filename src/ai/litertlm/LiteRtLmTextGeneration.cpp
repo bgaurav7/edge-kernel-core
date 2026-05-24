@@ -15,6 +15,8 @@
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
+#include "ai/runtime/connector/InferenceSubmission.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
@@ -84,35 +86,22 @@ void forwardResponsesChunk(
 }  // namespace
 
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
-    : config_(config) {
-  ::cortexkernel::ai::runtime::RuntimeHost::instance().initialize();
-  session_id_ = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().createSession(config_.modelId);
-#ifdef CK_WITH_LITERTLM
-  auto engine = std::make_shared<LiteRtLmEngine>(config.engineConfig);
-  // LiteRtLmTextGeneration doesn't use a long-lived ChatSession, 
-  // but it still attaches the engine to the logical session for attribute lookup.
-  // In Phase 4, the EnginePool will be the owner.
-  auto logical_session = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().getSession(session_id_);
-  if (logical_session) {
-      // We don't have a specific TextSession yet, so we just track the engine 
-      // via a mock handle or attach nothing. For now, we'll keep the engine 
-      // indirectly accessible for fetch_attributes.
-  }
-#endif
+    : config_(config),
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)) {
 }
 
 #ifdef CK_WITH_LITERTLM
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
-    : config_(config) {
-  ::cortexkernel::ai::runtime::RuntimeHost::instance().initialize();
-  session_id_ = ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().createSession(config_.modelId);
+    : config_(config),
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)) {
+  // engine is currently unused here as it is created per run_generation
+  // in this connector model.
+  (void)engine;
 }
 #endif
 
-LiteRtLmTextGeneration::~LiteRtLmTextGeneration() {
-  ::cortexkernel::ai::runtime::RuntimeHost::instance().sessions().destroySession(session_id_);
-}
+LiteRtLmTextGeneration::~LiteRtLmTextGeneration() = default;
 
 std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 
@@ -139,8 +128,6 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  // Synchronous generation for text still creates a temporary engine
-  // until EnginePool extraction (Phase 4).
   auto engine = std::make_shared<LiteRtLmEngine>(config_.engineConfig);
   auto lease = engine->acquireLease();
   if (!lease.ok()) {
@@ -188,7 +175,8 @@ void LiteRtLmTextGeneration::run_generation_streaming(
   }
 
   auto ctx = std::make_shared<LiteRtLmStreamingContext>(listener);
-  auto engine = engine_;
+  // Phase 4: obtain engine from pool. For now, create a new one.
+  auto engine = std::make_shared<LiteRtLmEngine>(config_.engineConfig);
   auto cfg_copy = config_;
 
   {
@@ -243,7 +231,7 @@ void LiteRtLmTextGeneration::run_generation_streaming(
         self->active_session_ = session;
       }
 
-      if (ctx->is_cancelled()) {
+      if (ctx->is_cancelled() || (cancellation() && cancellation()->isCancelled())) {
         setState(runtime::RequestState::CANCELLED);
         std::lock_guard<std::mutex> lock(self->active_context_mutex_);
         self->active_session_.reset();
@@ -256,7 +244,8 @@ void LiteRtLmTextGeneration::run_generation_streaming(
 
       auto stream_status = session->GenerateContentStream(
           contents,
-          [c = ctx](absl::StatusOr<::litert::lm::Responses> chunk) {
+          [c = ctx, job_scope = cancellation()](absl::StatusOr<::litert::lm::Responses> chunk) {
+            if (job_scope && job_scope->isCancelled()) return;
             forwardResponsesChunk(c, chunk);
           });
 
@@ -295,9 +284,7 @@ void LiteRtLmTextGeneration::run_generation_streaming(
 
   auto job = std::make_shared<TextInferenceJob>(self, ctx, engine, prompt, settings,
                                                cfg_copy);
-  if (!runtime::RuntimeHost::instance().scheduler().submit(std::move(job))) {
-    listener->on_error("Request rejected by admission control: queue full");
-  }
+  runtime::InferenceSubmission::submitStreaming(std::move(job), session_ctx_->id(), listener);
 #endif
 }
 
@@ -344,4 +331,3 @@ ai::InferenceResult LiteRtLmTextGeneration::errorResult(
 }
 
 }  // namespace cortexkernel::litertlm
-

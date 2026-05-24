@@ -102,6 +102,7 @@ struct LiteRtLmEngineEntry {
   std::unique_ptr<::litert::lm::Engine> engine;
   LiteRtLmEngineState state = LiteRtLmEngineState::UNLOADED;
   int refCount = 0;  // Fix 16: plain int — always accessed under mutex_; atomic unnecessary
+  std::chrono::steady_clock::time_point loadTime;
   std::chrono::steady_clock::time_point lastUsed;
   std::shared_future<absl::Status> loadFuture;
   bool pendingEviction = false;

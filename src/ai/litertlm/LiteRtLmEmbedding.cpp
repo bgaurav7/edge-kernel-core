@@ -4,6 +4,7 @@
 #include <cortexkernel/core/ai/MetadataValues.h>
 
 #include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
 
 #include <cmath>
 #include <iostream>
@@ -18,10 +19,12 @@ using ai::MetadataValues;
 
 LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config)
     : config_(config),
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)),
       session_(
           std::make_shared<LiteRtLmEmbeddingSession>(config.sessionConfig)) {
-  runtime::RuntimeHost::instance().initialize();
 }
+
+LiteRtLmEmbedding::~LiteRtLmEmbedding() = default;
 
 std::string LiteRtLmEmbedding::fetch_model_id() { return config_.modelId; }
 

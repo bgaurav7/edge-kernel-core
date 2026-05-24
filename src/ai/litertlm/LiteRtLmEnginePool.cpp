@@ -11,7 +11,10 @@
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/events/RuntimeEventBus.h"
 #include "ai/runtime/telemetry/RuntimeEventSources.h"
+#include "ai/runtime/governance/RuntimeMemoryReporter.h"
 #include "LiteRtLmUtils.h"
+
+namespace runtime = ::cortexkernel::ai::runtime;
 
 #ifdef CK_LITERTLM_SHARED
 #include "runtime/util/logging.h"
@@ -917,7 +920,21 @@ void LiteRtLmEnginePool::evictStalePoisonedKeysLocked(
 #endif
 }
 
+size_t getModelFileSize(const std::string& path) {
+  struct stat st;
+  if (stat(path.c_str(), &st) == 0) {
+    return static_cast<size_t>(st.st_size);
+  }
+  return 0;
+}
+
 void LiteRtLmEnginePool::evictEntryLocked(LiteRtLmEngineEntry* entry) {
+  auto now = std::chrono::steady_clock::now();
+  auto residency_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - entry->loadTime);
+  runtime::RuntimeMemoryReporter::recordModelResidency(residency_ms);
+
+  runtime::RuntimeMemoryReporter::trackModelWeights(
+      entry->config.modelPath, getModelFileSize(entry->config.modelPath), false);
   LiteRtLmEngineKey keyCopy = entry->key;
   entry->state = LiteRtLmEngineState::EVICTING;
   entry->engine.reset();
@@ -956,7 +973,8 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
       if (result.ok() && !cancelled) {
         entry->engine = std::move(result->engine);
         entry->facts = std::move(result->facts);
-        entry->lastUsed = std::chrono::steady_clock::now();
+        entry->loadTime = std::chrono::steady_clock::now();
+        entry->lastUsed = entry->loadTime;
         // Fix 6: transition to LOAD_COMPLETING (not IDLE) before releasing the
         // lock.  LOAD_COMPLETING prevents LRU eviction in the window between
         // lock release and set_value(), which would otherwise leave the
@@ -966,6 +984,12 @@ std::shared_future<absl::Status> LiteRtLmEnginePool::startLoadingLocked(
         entry->state = LiteRtLmEngineState::LOAD_COMPLETING;
         finalStatus = absl::OkStatus();
         
+        runtime::RuntimeMemoryReporter::trackModelWeights(
+            entry->config.modelPath, getModelFileSize(entry->config.modelPath), true);
+
+        // TODO(Phase 3): Report MULTIMODAL_BUFFERS when vision/audio enabled.
+        // Currently LiteRT-LM doesn't expose these buffer sizes explicitly.
+
         runtime::RuntimeHost::instance().eventBus().publish({
             runtime::RuntimeEventType::MODEL_LOADED,
             runtime::telemetry::kLiteRtLmEnginePool,
@@ -1017,6 +1041,7 @@ absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEnginePool::acquireEngine(
           ++entry->refCount;
           entry->state = LiteRtLmEngineState::LOADED;
           entry->lastUsed = std::chrono::steady_clock::now();
+          runtime::RuntimeMemoryReporter::recordModelReuse(true);
           return LiteRtLmEngineLease(entry, this);
 
         case LiteRtLmEngineState::LOADING:
@@ -1033,6 +1058,7 @@ absl::StatusOr<LiteRtLmEngineLease> LiteRtLmEnginePool::acquireEngine(
     }
 
     if (!future.valid()) {
+      runtime::RuntimeMemoryReporter::recordModelReuse(false);
       evictLruIfAtCapacityLocked();
       if (activeEngineCountLocked() >= config_.maxLoadedModels) {
         return absl::ResourceExhaustedError(

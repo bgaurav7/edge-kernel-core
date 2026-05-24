@@ -9,6 +9,8 @@
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmGpuHealthState.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/telemetry/TelemetryManager.h"
 
 #include <nlohmann/json.hpp>
 
@@ -65,6 +67,15 @@ void LiteRtLmStreamingContext::on_litert_chunk(
     fire_complete();
     return;
   }
+
+  // Phase 3 Telemetry: Record TTFT
+  if (!first_token_received_) {
+    first_token_received_ = true;
+    auto now = std::chrono::steady_clock::now();
+    auto ttft = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_);
+    runtime::RuntimeHost::instance().telemetry().record_ttft(ttft);
+  }
+  total_tokens_++;
 
   if (chunk->contains(JsonKeys::TOOL_CALLS) &&
       (*chunk)[JsonKeys::TOOL_CALLS].is_array() &&
@@ -146,13 +157,22 @@ void LiteRtLmStreamingContext::fire_complete() {
     return;
   }
 
+  // Phase 3 Telemetry: Record TPS
+  if (total_tokens_ > 0) {
+    auto now = std::chrono::steady_clock::now();
+    auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_).count();
+    if (total_ms > 0) {
+      double tps = static_cast<double>(total_tokens_) / (total_ms / 1000.0);
+      runtime::RuntimeHost::instance().telemetry().record_tps(tps);
+    }
+  }
+
   if (pre_terminate_fn_) {
     pre_terminate_fn_();
   }
-
   std::lock_guard<std::mutex> lock(listener_mutex_);
   if (listener_) {
-    listener_->on_complete(std::nullopt);
+    listener_->on_complete();
   }
 }
 

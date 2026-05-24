@@ -24,9 +24,9 @@
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
-namespace runtime = ::cortexkernel::ai::runtime;
-
 #include "ai/runtime/interfaces/BackendInterfaces.h"
+
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace cortexkernel::litertlm {
 
@@ -34,7 +34,7 @@ namespace ai = ::cortexkernel::core::ai;
 
 class LiteRtLmChatSession
     : public std::enable_shared_from_this<LiteRtLmChatSession>,
-      public ::cortexkernel::ai::runtime::IBackendSession {
+      public runtime::IBackendSession {
  public:
   explicit LiteRtLmChatSession(std::shared_ptr<LiteRtLmEngine> engine);
 
@@ -43,13 +43,11 @@ class LiteRtLmChatSession
   LiteRtLmChatSession(const LiteRtLmChatSession&) = delete;
   LiteRtLmChatSession& operator=(const LiteRtLmChatSession&) = delete;
 
-  ::cortexkernel::ai::runtime::RuntimeResponse execute(
-      const ::cortexkernel::ai::runtime::RuntimeRequest& request) override;
+  runtime::RuntimeResponse execute(
+      const runtime::RuntimeRequest& request) override;
 
-  std::shared_ptr<::cortexkernel::ai::runtime::IInferenceJob> executeStreaming(
-      const ::cortexkernel::ai::runtime::RuntimeRequest& request) override;
-
-  void cancel() override;
+  std::shared_ptr<runtime::IInferenceJob> executeStreaming(
+      const runtime::RuntimeRequest& request) override;
 
   void reset() override;
 

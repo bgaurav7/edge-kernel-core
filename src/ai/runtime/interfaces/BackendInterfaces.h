@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RuntimeRequestResponse.h"
+#include <chrono>
 #include <memory>
 #include <string>
 
@@ -12,6 +13,8 @@ namespace cortexkernel::ai::runtime {
 // NOTE: These interfaces are wired for backend-agnostic execution via the
 // runtime scheduler and SessionCoordinator (Phase 2+).
 
+class CancellationScope;
+
 class IInferenceJob {
 public:
     virtual ~IInferenceJob() = default;
@@ -21,10 +24,19 @@ public:
     RequestState state() const { return state_; }
     void setState(RequestState s) { state_ = s; }
 
+    std::shared_ptr<CancellationScope> cancellation() const { return cancellation_; }
+    void setCancellation(std::shared_ptr<CancellationScope> scope) {
+        cancellation_ = std::move(scope);
+    }
+
+    std::chrono::steady_clock::time_point enqueueTime() const { return enqueue_time_; }
+    void setEnqueueTime(std::chrono::steady_clock::time_point t) { enqueue_time_ = t; }
+
 private:
     RequestState state_ = RequestState::CREATED;
+    std::shared_ptr<CancellationScope> cancellation_;
+    std::chrono::steady_clock::time_point enqueue_time_;
 };
-
 class IBackendSession {
 public:
     virtual ~IBackendSession() = default;

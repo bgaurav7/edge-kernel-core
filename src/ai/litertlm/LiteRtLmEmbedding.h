@@ -4,6 +4,9 @@
 #include <cortexkernel/core/ai/litertlm/LiteRtLmEmbedding.h>
 
 #include "LiteRtLmEmbeddingSession.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
+
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace cortexkernel::litertlm {
 
@@ -20,7 +23,7 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
       const std::string& model_id, const ai::AiSettings& settings);
 
   explicit LiteRtLmEmbedding(const Config& config);
-  ~LiteRtLmEmbedding() override = default;
+  ~LiteRtLmEmbedding() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -35,6 +38,9 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   std::vector<float> embedSingle(const std::string& text);
 
   Config config_;
+  // RAII session management (Phase 3 extraction).
+  std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
+
   std::shared_ptr<LiteRtLmEmbeddingSession> session_;
 };
 

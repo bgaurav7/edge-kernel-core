@@ -8,6 +8,7 @@
 #include <absl/status/statusor.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -69,6 +70,11 @@ class LiteRtLmStreamingContext {
   std::atomic<int32_t> chunk_index_{0};
   std::function<void()> pre_terminate_fn_;
   std::mutex listener_mutex_;
+
+  std::chrono::steady_clock::time_point start_time_ =
+      std::chrono::steady_clock::now();
+  bool first_token_received_ = false;
+  int32_t total_tokens_ = 0;
 };
 
 }  // namespace cortexkernel::litertlm

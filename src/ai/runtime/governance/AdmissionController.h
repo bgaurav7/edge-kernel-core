@@ -4,33 +4,23 @@
 
 namespace cortexkernel::ai::runtime {
 
+class ResourceGovernor;
+class ThermalGovernor;
+
 /**
  * AdmissionController: Initial governance hook for runtime protection.
  * Phase 2: Prevents infinite queue growth and CPU/GPU oversubscription.
  */
 class AdmissionController {
  public:
-  AdmissionController() = default;
+  explicit AdmissionController(ResourceGovernor* governor = nullptr,
+                               ThermalGovernor* thermal = nullptr);
 
   /**
    * Checks if a new request can be admitted to the scheduler queue.
-   * consults thermal and memory status (stubs for Phase 2).
+   * consults thermal and memory status.
    */
-  bool admitRequest() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    
-    // Phase 2: Basic rejection hooks
-    if (isMemoryPressureHighLocked() || isThermalThrottledLocked()) {
-      return false;
-    }
-
-    if (queued_count_ >= max_queue_depth_) {
-      return false;
-    }
-    
-    queued_count_++;
-    return true;
-  }
+  bool admitRequest();
 
   /**
    * Undoes a queued_count increment if submission fails after admission.
@@ -71,15 +61,8 @@ class AdmissionController {
   }
 
   // Phase 2 "Hooks" for future governors.
-  bool isMemoryPressureHigh() const { 
-    std::lock_guard<std::mutex> lock(mutex_);
-    return isMemoryPressureHighLocked(); 
-  }
-  
-  bool isThermalThrottled() const { 
-    std::lock_guard<std::mutex> lock(mutex_);
-    return isThermalThrottledLocked(); 
-  }
+  bool isMemoryPressureHigh() const;
+  bool isThermalThrottled() const;
 
   void setMaxQueueDepth(int depth) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -97,9 +80,8 @@ class AdmissionController {
   }
 
  private:
-  bool isMemoryPressureHighLocked() const { return false; } // TODO: Phase 3
-  bool isThermalThrottledLocked() const { return false; }   // TODO: Phase 3
-
+  ResourceGovernor* governor_;
+  ThermalGovernor* thermal_;
   mutable std::mutex mutex_;
   int queued_count_ = 0;
   int active_count_ = 0;

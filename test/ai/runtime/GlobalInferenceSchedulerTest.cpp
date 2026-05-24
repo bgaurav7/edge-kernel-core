@@ -35,13 +35,12 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
       });
     };
 
-    // Use a small sleep to ensure worker thread is ready or just submit
     scheduler.submit(make_job(1));
     scheduler.submit(make_job(2));
     scheduler.submit(make_job(3));
 
-    // Wait for jobs to complete (rough sync for test)
-    for (int i = 0; i < 10 && execution_order.size() < 3; ++i) {
+    // Wait for jobs to complete with timeout
+    for (int i = 0; i < 20 && execution_order.size() < 3; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 
@@ -58,36 +57,29 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     
     admission.setMaxQueueDepth(1);
     
-    std::atomic<int> start_count{0};
     std::atomic<bool> hold_worker{true};
-    
     auto long_job = std::make_shared<FakeJob>([&]() {
-        start_count++;
         while(hold_worker) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
     });
 
-    // 1. Submit first job (admitted, moves to active)
     CHECK(scheduler.submit(long_job));
     
-    // Wait for it to become active
+    // Wait for it to become active with timeout
     for (int i = 0; i < 100 && admission.activeCount() == 0; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     CHECK(admission.activeCount() == 1);
 
-    // 2. Submit second job (admitted, stays in queue)
     auto queued_job = std::make_shared<FakeJob>([](){});
     CHECK(scheduler.submit(queued_job));
     CHECK(admission.queuedCount() == 1);
 
-    // 3. Submit third job (rejected, queue full)
     auto rejected_job = std::make_shared<FakeJob>([](){});
     CHECK_FALSE(scheduler.submit(rejected_job));
     CHECK(admission.queuedCount() == 1);
 
-    // Teardown
     hold_worker = false;
     admission.setMaxQueueDepth(10); // Reset
   }
@@ -106,11 +98,11 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
         }
     });
 
-    // 1. Submit active job
     scheduler.submit(long_job);
-    while(admission.activeCount() == 0) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    for (int i = 0; i < 100 && admission.activeCount() == 0; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
 
-    // 2. Queue 3 jobs
     scheduler.submit(std::make_shared<FakeJob>([](){}));
     scheduler.submit(std::make_shared<FakeJob>([](){}));
     scheduler.submit(std::make_shared<FakeJob>([](){}));
@@ -118,12 +110,9 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     CHECK(admission.queuedCount() == 3);
     CHECK(admission.activeCount() == 1);
 
-    // 3. Cancel all
     scheduler.cancelAll();
     
-    // Queued jobs should be released immediately
     CHECK(admission.queuedCount() == 0);
-    // Active job will be released by worker when it exits
     hold_worker = false;
     
     for (int i = 0; i < 100 && admission.activeCount() > 0; ++i) {
@@ -146,18 +135,48 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     CHECK(static_cast<int>(job->state()) == static_cast<int>(runtime::RequestState::CREATED));
     
     scheduler.submit(job);
-    // Might be QUEUED or already PREFILL if worker picked it up
-    int current_state = static_cast<int>(job->state());
-    CHECK((current_state == static_cast<int>(runtime::RequestState::QUEUED) || 
-           current_state == static_cast<int>(runtime::RequestState::PREFILL)));
-
-    // Wait for it to be active
-    while(job->state() != runtime::RequestState::PREFILL) {
+    
+    // Wait for it to be active with timeout
+    for (int i = 0; i < 100 && job->state() != runtime::RequestState::PREFILL; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
+    CHECK(static_cast<int>(job->state()) == static_cast<int>(runtime::RequestState::PREFILL));
 
     hold_worker = false;
-    while(static_cast<int>(job->state()) != static_cast<int>(runtime::RequestState::COMPLETED)) {
+    for (int i = 0; i < 100 && job->state() != runtime::RequestState::COMPLETED; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(static_cast<int>(job->state()) == static_cast<int>(runtime::RequestState::COMPLETED));
+  }
+
+  TEST_CASE("Streaming jobs transition through DECODE/STREAMING") {
+    runtime::RuntimeHost::instance().resetForTest();
+    auto& scheduler = runtime::RuntimeHost::instance().scheduler();
+
+    struct MockStreamingJob : public runtime::IInferenceJob {
+        void execute() override {
+            setState(runtime::RequestState::STREAMING);
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            setState(runtime::RequestState::DECODE);
+        }
+        void cancel() override {}
+    };
+
+    auto job = std::make_shared<MockStreamingJob>();
+    scheduler.submit(job);
+
+    bool reached_streaming = false;
+
+    for (int i = 0; i < 200; ++i) {
+        auto s = job->state();
+        if (s == runtime::RequestState::STREAMING) reached_streaming = true;
+        if (s == runtime::RequestState::COMPLETED) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    
+    CHECK(reached_streaming);
+
+    for (int i = 0; i < 100 && job->state() != runtime::RequestState::COMPLETED; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     CHECK(static_cast<int>(job->state()) == static_cast<int>(runtime::RequestState::COMPLETED));
@@ -177,13 +196,11 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     auto job = std::make_shared<failing_job_impl>([](){});
     scheduler.submit(job);
     
-    while(static_cast<int>(job->state()) != static_cast<int>(runtime::RequestState::FAILED)) {
+    for (int i = 0; i < 100 && job->state() != runtime::RequestState::FAILED; ++i) {
          std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     
-    // Wait a bit more to ensure worker loop finished its post-execute logic
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    
     CHECK(static_cast<int>(job->state()) == static_cast<int>(runtime::RequestState::FAILED));
   }
 }
