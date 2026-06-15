@@ -3,17 +3,18 @@
 #ifdef CK_WITH_LITERTLM
 
 #include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
 #include <cortexkernel/core/ai/ChatMessage.h>
 #include <cortexkernel/core/ai/ContentPart.h>
 #include <cortexkernel/core/ai/ExecutionSettings.h>
 #include <cortexkernel/core/ai/MetadataKeys.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 
 #include <string>
 
 #include "LiteRtLmBackendResolver.h"
-#include "LiteRtLmChatCompletion.h"
-#include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineConfig.h"
+#include "testutil/LiteRtLmTestEngine.h"
 #include "testutil/ModelGuard.h"
 
 namespace {
@@ -69,32 +70,34 @@ static bool gpuEngineAvailable(const std::string& modelPath) {
   cfg.modelPath = modelPath;
   cfg.accelerator = Accel::GPU;
   cfg.allowFallback = false;
-  litertlm::LiteRtLmEngine engine(cfg);
-  auto lease = engine.acquireLease();
-  if (!lease.ok()) {
-    MESSAGE("GPU engine unavailable: " << lease.status().message());
+  if (!litertlm::testutil::loadTestEngine(cfg)) {
+    MESSAGE("GPU engine unavailable");
     return false;
   }
   return true;
 }
 
-static litertlm::LiteRtLmChatCompletion::Config makeConfig(
+static ai::AiSettings makeSettings(const std::string& modelPath, Accel accel,
+                                   bool vision = false, bool audio = false,
+                                   Accel vAccel = Accel::GPU, bool mtp = false) {
+  ai::AiSettings s;
+  s.model_path = modelPath;
+  s.accelerator = accel;
+  s.allow_fallback = false;
+  s.enable_vision = vision;
+  s.enable_audio = audio;
+  s.vision_accelerator = vAccel;
+  s.audio_accelerator = Accel::CPU;
+  s.probe_multimodal_on_init = false;
+  s.enable_speculative_decoding = mtp;
+  return s;
+}
+
+static std::shared_ptr<ai::ChatCompletionConnector> makeChat(
     const std::string& modelPath, Accel accel, bool vision = false,
     bool audio = false, Accel vAccel = Accel::GPU, bool mtp = false) {
-  litertlm::EngineConfig eng;
-  eng.modelPath = modelPath;
-  eng.accelerator = accel;
-  eng.allowFallback = false;
-  eng.enableVision = vision;
-  eng.enableAudio = audio;
-  eng.visionAccelerator = vAccel;
-  eng.audioAccelerator = Accel::CPU;
-  eng.probeMultimodalOnInit = false;
-  eng.enableSpeculativeDecoding = mtp;
-  litertlm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = modelPath;
-  cfg.engineConfig = eng;
-  return cfg;
+  return ai::litertlm::LiteRtLm::make_chat_completion(
+      modelPath, makeSettings(modelPath, accel, vision, audio, vAccel, mtp));
 }
 
 static ai::ExecutionSettings shortExecSettings() {
@@ -109,9 +112,10 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     SKIP_IF_NO_MODEL();
     const std::string model = getLiteRtModelPath();
 
-    litertlm::LiteRtLmChatCompletion cc(makeConfig(model, Accel::CPU));
+    auto cc = makeChat(model, Accel::CPU);
+    REQUIRE(cc != nullptr);
     const auto result =
-        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
+        cc->run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text CPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -122,9 +126,10 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
 
     if (!gpuEngineAvailable(model)) return;
 
-    litertlm::LiteRtLmChatCompletion cc(makeConfig(model, Accel::GPU));
+    auto cc = makeChat(model, Accel::GPU);
+    REQUIRE(cc != nullptr);
     const auto result =
-        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
+        cc->run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -139,10 +144,10 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
       return;
     }
 
-    litertlm::LiteRtLmChatCompletion cc(
-        makeConfig(model, Accel::CPU, false, false, Accel::GPU, /*mtp=*/true));
+    auto cc = makeChat(model, Accel::CPU, false, false, Accel::GPU, /*mtp=*/true);
+    REQUIRE(cc != nullptr);
     const auto result =
-        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
+        cc->run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text CPU+MTP output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -158,10 +163,10 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     }
     if (!gpuEngineAvailable(model)) return;
 
-    litertlm::LiteRtLmChatCompletion cc(
-        makeConfig(model, Accel::GPU, false, false, Accel::GPU, /*mtp=*/true));
+    auto cc = makeChat(model, Accel::GPU, false, false, Accel::GPU, /*mtp=*/true);
+    REQUIRE(cc != nullptr);
     const auto result =
-        cc.run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
+        cc->run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
     INFO("text GPU+MTP output: '", result.text, "'");
     CHECK(!result.text.empty());
   }
@@ -179,9 +184,9 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     }
     if (!gpuEngineAvailable(model)) return;
 
-    litertlm::LiteRtLmChatCompletion cc(
-        makeConfig(model, Accel::GPU, /*vision=*/true, false, Accel::GPU));
-    const auto result = cc.run_completion(
+    auto cc = makeChat(model, Accel::GPU, /*vision=*/true, false, Accel::GPU);
+    REQUIRE(cc != nullptr);
+    const auto result = cc->run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
     INFO("vision GPU+GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
@@ -202,9 +207,9 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
       MESSAGE("GPU dylib absent — falling through to CPU vision");
     }
 
-    litertlm::LiteRtLmChatCompletion cc(
-        makeConfig(model, Accel::CPU, /*vision=*/true, false, Accel::GPU));
-    const auto result = cc.run_completion(
+    auto cc = makeChat(model, Accel::CPU, /*vision=*/true, false, Accel::GPU);
+    REQUIRE(cc != nullptr);
+    const auto result = cc->run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
     INFO("vision CPU+GPU output: '", result.text, "'");
     CHECK(!result.text.empty());
@@ -222,9 +227,9 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
       return;
     }
 
-    litertlm::LiteRtLmChatCompletion cc(
-        makeConfig(model, Accel::CPU, /*vision=*/true, false, Accel::CPU));
-    const auto result = cc.run_completion(
+    auto cc = makeChat(model, Accel::CPU, /*vision=*/true, false, Accel::CPU);
+    REQUIRE(cc != nullptr);
+    const auto result = cc->run_completion(
         {makeImageMsg("Describe briefly.", imagePath)}, shortExecSettings());
     INFO("vision CPU+CPU output: '", result.text, "'");
     CHECK(!result.text.empty());
@@ -242,9 +247,9 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
       return;
     }
 
-    litertlm::LiteRtLmChatCompletion cc(
-        makeConfig(model, Accel::CPU, false, /*audio=*/true));
-    const auto result = cc.run_completion(
+    auto cc = makeChat(model, Accel::CPU, false, /*audio=*/true);
+    REQUIRE(cc != nullptr);
+    const auto result = cc->run_completion(
         {makeAudioMsg("Transcribe briefly.", audioPath)}, shortExecSettings());
     INFO("audio CPU output: '", result.text, "'");
     CHECK(!result.text.empty());

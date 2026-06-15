@@ -61,10 +61,8 @@ TEST_CASE("LiteRtLmEmbedding stub is safe alongside Memory") {
   ai::AiSettings settings;
   settings.model_path = "/tmp/fake.task";
   auto emb = ai::litertlm::LiteRtLm::make_embedding("stub", settings);
+  REQUIRE(emb == nullptr);
 
   CHECK(mem->greet(memory_ns::LanguageCode::EN) == "Hello, embed-test!");
-  // Stub EmbeddingSession always returns empty; verify no crash.
-  const auto vec = emb->generate_embedding("hello");
-  CHECK(vec.empty());
 }
 #endif

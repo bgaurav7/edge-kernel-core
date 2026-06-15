@@ -8,7 +8,7 @@
 #include <cortexkernel/core/ai/ToolCallChunk.h>
 
 #include "LiteRtLmChatMapping.h"
-#include "LiteRtLmGpuHealthState.h"
+#include "ai/runtime/governance/GpuHealthState.h"
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/telemetry/TelemetryManager.h"
 
@@ -20,6 +20,7 @@
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
+namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace {
 
@@ -49,6 +50,19 @@ void LiteRtLmStreamingContext::emit_chunk(ai::StreamingChunk chunk) {
   }
   if (listener_) {
     listener_->on_chunk(std::move(chunk));
+  }
+}
+
+void LiteRtLmStreamingContext::on_litert_chunk_json(const std::string& json) {
+  on_litert_chunk(::litert::lm::Message::parse(json));
+}
+
+void LiteRtLmStreamingContext::on_litert_error(absl::Status status) {
+  if (terminated_.load() || cancelled_.load()) {
+    return;
+  }
+  if (!status.ok()) {
+    fire_error(std::string(status.message()));
   }
 }
 
@@ -172,7 +186,7 @@ void LiteRtLmStreamingContext::fire_complete() {
   }
   std::lock_guard<std::mutex> lock(listener_mutex_);
   if (listener_) {
-    listener_->on_complete();
+    listener_->on_complete(std::nullopt);
   }
 }
 
@@ -196,7 +210,7 @@ void LiteRtLmStreamingContext::fire_error(const std::string& message) {
     return;
   }
 
-  processGpuHealthState().recordInferenceGpuFailure(message);
+  runtime::processGpuHealthState().recordInferenceGpuFailure(message);
 
   if (pre_terminate_fn_) {
     pre_terminate_fn_();

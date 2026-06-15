@@ -21,8 +21,12 @@
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
+#include "LiteRtLmChatMapping.h"
 #include "LiteRtLmConstraintMapping.h"
-#include "LiteRtLmGpuHealthState.h"
+#include "LiteRtLmWire.h"
+#include "ai/runtime/governance/GpuHealthState.h"
+#include "ai/runtime/telemetry/RuntimeEventSources.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "LiteRtLmModelDefaults.h"
 #include "LiteRtLmResponsePostProcessor.h"
 #include "LiteRtLmStreamingContext.h"
@@ -30,13 +34,19 @@ namespace runtime = ::cortexkernel::ai::runtime;
 #include "absl/log/log.h"
 #include "absl/time/time.h"
 
-namespace runtime = ::cortexkernel::ai::runtime;
-
 namespace cortexkernel::litertlm {
 
 namespace {
 using ai::MetadataKeys;
 using ai::MetadataValues;
+
+runtime::HistoryPrefixTracker& ensureTracker(
+    std::unique_ptr<runtime::HistoryPrefixTracker>& tracker) {
+  if (!tracker) {
+    tracker = std::make_unique<runtime::HistoryPrefixTracker>();
+  }
+  return *tracker;
+}
 
 void syncTrackerFromLiteRtHistory(
     runtime::HistoryPrefixTracker& tracker,
@@ -105,13 +115,31 @@ std::size_t LiteRtLmChatSession::SettingsSnapshot::fingerprintTools(
 LiteRtLmChatSession::LiteRtLmChatSession(std::shared_ptr<LiteRtLmEngine> engine)
     : engine_(std::move(engine)) {}
 
-absl::Status LiteRtLmChatSession::ensureLease() {
-  if (!lease_.has_value()) {
-    auto r = engine_->acquireLease();
-    if (!r.ok()) return r.status();
-    lease_ = std::move(*r);
+bool LiteRtLmChatSession::isStreamingActive() const {
+  return streaming_active_.load(std::memory_order_acquire);
+}
+
+bool LiteRtLmChatSession::tryBeginStreaming(uint64_t& out_generation) {
+  if (streaming_active_.load(std::memory_order_acquire)) {
+    return false;
   }
-  return absl::OkStatus();
+  out_generation = session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
+  streaming_active_.store(true, std::memory_order_release);
+  return true;
+}
+
+void LiteRtLmChatSession::endStreamingIfGeneration(uint64_t generation) {
+  if (session_gen_.load(std::memory_order_acquire) == generation) {
+    streaming_active_.store(false, std::memory_order_release);
+    std::lock_guard<std::mutex> active_lock(active_context_mutex_);
+    active_context_.reset();
+  }
+}
+
+void LiteRtLmChatSession::clearStreamingIfGeneration(uint64_t generation) {
+  if (session_gen_.load(std::memory_order_acquire) == generation) {
+    streaming_active_.store(false, std::memory_order_release);
+  }
 }
 
 ::litert::lm::SessionConfig LiteRtLmChatSession::buildSessionConfig(
@@ -119,8 +147,6 @@ absl::Status LiteRtLmChatSession::ensureLease() {
   auto sc = ::litert::lm::SessionConfig::CreateDefault();
   if (settings.max_tokens > 0) sc.SetMaxOutputTokens(settings.max_tokens);
 
-  // Family-specific sampler defaults: only applied when the caller passes 0
-  // (meaning "no preference"). Model-metadata defaults remain active otherwise.
   const auto defaults = defaultsForFamily(family, settings.enable_thinking);
 
   if (settings.temperature > 0.0f) {
@@ -131,12 +157,12 @@ absl::Status LiteRtLmChatSession::ensureLease() {
 
   if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
     sc.GetMutableSamplerParams().set_p(settings.top_p);
-    sc.GetMutableSamplerParams().set_k(resolveTopK(*lease_->engine()));
+    sc.GetMutableSamplerParams().set_k(resolveTopK(engine_->vendorEngine()));
     sc.GetMutableSamplerParams().set_type(
         ::litert::lm::proto::SamplerParameters::TOP_P);
   } else if (defaults.topP > 0.0f) {
     sc.GetMutableSamplerParams().set_p(defaults.topP);
-    sc.GetMutableSamplerParams().set_k(resolveTopK(*lease_->engine()));
+    sc.GetMutableSamplerParams().set_k(resolveTopK(engine_->vendorEngine()));
     sc.GetMutableSamplerParams().set_type(
         ::litert::lm::proto::SamplerParameters::TOP_P);
   }
@@ -153,7 +179,6 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   conv_.reset();
   tracker_.reset();
 
-  // Resolve effective model family once; cache for use in post-processing.
   const auto& cfg_engine = engine_->config();
   if (!cached_family_.has_value() ||
       cached_family_ == ai::AiModelFamily::AUTO) {
@@ -171,33 +196,17 @@ absl::Status LiteRtLmChatSession::recreateConversation(
 
   const bool supportsThinking =
       ::cortexkernel::litertlm::familySupportsThinking(family);
-  if (settings.enable_thinking && !supportsThinking) {
-    ABSL_LOG(WARNING) << "enable_thinking=true requested but model family "
-                      << static_cast<int>(family)
-                      << " does not support thinking mode; ignoring.";
-  }
   const bool thinkingEnabled = settings.enable_thinking && supportsThinking;
 
-  // For families whose Jinja template is gated on `enable_thinking` (Qwen3),
-  // always inject the value so the template sees the variable as defined.
-  // Injecting "false" causes the template to emit an empty <think>\n\n</think>
-  // block that suppresses reasoning output; omitting the key entirely leaves
-  // the variable undefined and thinking stays on regardless of the setting.
   if (::cortexkernel::litertlm::familyUsesThinkingTemplateVar(family)) {
     auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
-    if (!jp) {
-      return absl::InternalError(
-          "Unexpected Preface variant type: cannot inject enable_thinking");
+    if (jp) {
+      jp->extra_context[kExtraEnableThinking] =
+          thinkingEnabled ? MetadataValues::VALUE_TRUE
+                          : MetadataValues::VALUE_FALSE;
     }
-    jp->extra_context[kExtraEnableThinking] =
-        thinkingEnabled ? MetadataValues::VALUE_TRUE
-                        : MetadataValues::VALUE_FALSE;
   }
 
-  // Pre-fill only when there are actual preface messages (e.g. multiturn with
-  // media). With an empty preface, setting true causes the GPU template engine
-  // to lose the tools/extra_context by the time SendMessage is called,
-  // producing "Failed to apply template: undefined value" on GPU backends.
   const bool prefillPreface = !preface.empty();
   auto builder = ::litert::lm::ConversationConfig::Builder()
                      .SetSessionConfig(sc)
@@ -207,13 +216,6 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     builder.SetEnableConstrainedDecoding(true).SetConstraintProviderConfig(
         ::litert::lm::LlGuidanceConfig{});
   }
-  // Always configure the "thought" channel for thinking-capable families,
-  // regardless of enable_thinking. This routes <think>…</think> tokens
-  // out-of-band so they do NOT consume the user's max_tokens budget.
-  // When enable_thinking=false, Qwen3-style models still emit an empty
-  // <think>\n\n</think> prefix; the channel absorbs it silently.
-  // When enable_thinking=true, reasoning is routed to the channel and
-  // exposed via result.metadata[MetadataKeys::THINKING].
   if (::cortexkernel::litertlm::familySupportsThinking(family)) {
     std::string startToken, endToken;
     ::cortexkernel::litertlm::thinkingTokens(family, startToken, endToken);
@@ -223,21 +225,22 @@ absl::Status LiteRtLmChatSession::recreateConversation(
           .start = startToken,
           .end = endToken,
       }});
-      // Prevent thinking tokens from accumulating in the KV cache across turns.
       builder.SetFilterChannelContentFromKvCache(true);
     }
   }
 
-  auto conv_cfg = builder.Build(*lease_->engine());
+  auto conv_cfg = builder.Build(engine_->vendorEngine());
   if (!conv_cfg.ok()) return conv_cfg.status();
 
-  auto conv = ::litert::lm::Conversation::Create(*lease_->engine(), *conv_cfg);
+  auto conv = ::litert::lm::Conversation::Create(engine_->vendorEngine(), *conv_cfg);
   if (!conv.ok()) return conv.status();
 
   conv_ = std::move(*conv);
+  tracker_ = std::make_unique<runtime::HistoryPrefixTracker>();
   
-  // Phase 3: Track KV cache allocation (~128KB baseline for LiteRT-LM window)
-  runtime::RuntimeMemoryReporter::trackKvCache(128 * 1024, true);
+  // Phase 4: More accurate KV accounting baseline
+  tracked_kv_bytes_ = (settings.max_tokens > 0 ? settings.max_tokens : 1024) * 128;
+  runtime::RuntimeMemoryReporter::trackKvCache(tracked_kv_bytes_, true);
 
   runtime::RuntimeHost::instance().eventBus().publish({
       runtime::RuntimeEventType::SESSION_RECREATED,
@@ -258,8 +261,6 @@ absl::Status LiteRtLmChatSession::recreateConversation(
 
 ai::ChatMessage LiteRtLmChatSession::responseToAssistantMessage(
     const ::litert::lm::Message& response) const {
-  // Mirror MessageToInferenceResult metadata so the tracker stores the same
-  // assistant message that the caller puts in history (preserving toolCalls metadata).
   auto inferResult = MessageToInferenceResult(response);
   ai::ContentPart cp;
   cp.type = ai::ContentPartType::TEXT;
@@ -273,7 +274,7 @@ ai::ChatMessage LiteRtLmChatSession::responseToAssistantMessage(
 
 ai::InferenceResult LiteRtLmChatSession::errorResult(
     const std::string& message) {
-  processGpuHealthState().recordInferenceGpuFailure(message);
+  runtime::processGpuHealthState().recordInferenceGpuFailure(message);
   std::cerr << "[LiteRtLmSession] " << message << "\n";
   ai::InferenceResult result;
   result.finish_reason = ai::FinishReason::OTHER;
@@ -287,21 +288,18 @@ bool LiteRtLmChatSession::responseContainsToolCall(
          !response[ai::JsonKeys::TOOL_CALLS].empty();
 }
 
-bool LiteRtLmChatSession::reset() {
+void LiteRtLmChatSession::reset() {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (streaming_active_.load(std::memory_order_acquire)) {
-    // WaitUntilDone is running against conv_ and lease_. The streaming thread
-    // will reset/update them when it re-acquires the lock. Skip here.
-    return false;
+  if (isStreamingActive()) {
+    return;
   }
   if (conv_) {
-    runtime::RuntimeMemoryReporter::trackKvCache(128 * 1024, false);
+    runtime::RuntimeMemoryReporter::trackKvCache(tracked_kv_bytes_, false);
+    tracked_kv_bytes_ = 0;
   }
   conv_.reset();
   pre_tool_snapshot_.reset();
   tracker_.reset();
-  lease_.reset();
-  return true;
 }
 
 ai::InferenceResult LiteRtLmChatSession::run_completion(
@@ -309,23 +307,19 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
     const ai::ExecutionSettings& settings) {
   std::lock_guard<std::mutex> lock(mutex_);
 
-  if (streaming_active_.load(std::memory_order_acquire)) {
+  if (isStreamingActive()) {
     return errorResult("streaming in progress; retry after completion");
   }
 
-  if (auto s = ensureLease(); !s.ok()) {
-    return errorResult(std::string(s.message()));
+  if (!engine_) {
+    return errorResult("No engine attached to session");
   }
 
-  auto diff = diffTrackerWithLiteRtConversion(tracker_, history);
+  auto diff = diffTrackerWithLiteRtConversion(ensureTracker(tracker_), history);
   bool needRecreate = (diff.kind != runtime::PrefixDiffKind::EXTENSION) || !conv_ ||
                       !last_settings_.matches(settings);
 
   if (!needRecreate) {
-    // Send intermediate messages [0..N-2] to advance the KV-cache state.
-    // The last message in diff.newMessages is the one we want a response to;
-    // the earlier ones are context messages (e.g. tool results) that need to
-    // be fed through SendMessage before the final user turn.
     for (std::size_t i = 0; i + 1 < diff.newMessages.size(); ++i) {
       auto r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
       if (!r.ok()) {
@@ -334,11 +328,10 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
             err.find("does not start with the previous") != std::string::npos ||
             err.find("template string") != std::string::npos;
         if (is_template_err && pre_tool_snapshot_) {
-          // Restore the snapshot taken before the tool call and retry.
           conv_ = std::move(pre_tool_snapshot_);
           conv_->AccessHistory(
               [this](const std::vector<::litert::lm::Message>& msgs) {
-                syncTrackerFromLiteRtHistory(tracker_, msgs);
+                syncTrackerFromLiteRtHistory(ensureTracker(tracker_), msgs);
               });
           r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
         }
@@ -349,7 +342,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
       }
       conv_->AccessHistory(
           [this](const std::vector<::litert::lm::Message>& msgs) {
-            syncTrackerFromLiteRtHistory(tracker_, msgs);
+            syncTrackerFromLiteRtHistory(ensureTracker(tracker_), msgs);
           });
     }
   }
@@ -365,7 +358,6 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
     pre_tool_snapshot_.reset();
   }
 
-  // Send the final message and generate a response.
   ::litert::lm::OptionalArgs sendArgs;
   sendArgs.decoding_constraint =
       ToLiteRtLmConstraintArg(settings.constrained_decoding);
@@ -381,7 +373,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
       conv_ = std::move(pre_tool_snapshot_);
       conv_->AccessHistory(
           [this](const std::vector<::litert::lm::Message>& msgs) {
-            syncTrackerFromLiteRtHistory(tracker_, msgs);
+            syncTrackerFromLiteRtHistory(ensureTracker(tracker_), msgs);
           });
       ::litert::lm::OptionalArgs retryArgs;
       retryArgs.decoding_constraint =
@@ -397,25 +389,23 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
     }
   }
 
-  // Sync tracker from LiteRT-LM's authoritative internal history.
   conv_->AccessHistory([this](const std::vector<::litert::lm::Message>& msgs) {
-    syncTrackerFromLiteRtHistory(tracker_, msgs);
+    syncTrackerFromLiteRtHistory(ensureTracker(tracker_), msgs);
   });
 
-  // Clone a CoW snapshot if a tool call was detected so we can recover
-  // from template-string errors on the next round-trip.
   if (responseContainsToolCall(*response)) {
     auto clone = conv_->Clone();
-    pre_tool_snapshot_ = clone.ok() ? std::move(*clone) : nullptr;
+    if (clone.ok()) {
+      pre_tool_snapshot_ = std::move(*clone);
+    } else {
+      pre_tool_snapshot_.reset();
+    }
   } else {
     pre_tool_snapshot_.reset();
   }
 
   auto result = MessageToInferenceResult(*response);
 
-  // Fallback: parse think blocks from raw text when the channel path didn't
-  // fire (e.g. some GPU backends). Guard checks whether the channel already
-  // populated thinking via MessageToInferenceResult.
   if (cached_family_.has_value() &&
       ::cortexkernel::litertlm::familySupportsThinking(*cached_family_) &&
       result.metadata.find(MetadataKeys::THINKING) == result.metadata.end()) {
@@ -428,8 +418,6 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
     }
   }
 
-  // Don't expose thinking content when the caller did not request thinking
-  // mode.
   if (!settings.enable_thinking) {
     result.metadata.erase(MetadataKeys::THINKING);
   }
@@ -449,24 +437,15 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
         settings(std::move(settings)) {}
 
   void execute() override {
-    // Phase 1: Setup — hold mutex to access/modify session state and start
-    // async. Terminal callbacks (on_wait_complete → pre_terminate_fn) MUST run
-    // only after releasing mutex_ — pre_terminate_fn re-acquires mutex_ and
-    // would deadlock.
     uint64_t my_gen = 0;
     bool send_started = false;
     absl::Status setup_status = absl::OkStatus();
     {
       std::lock_guard<std::mutex> lock(session->mutex_);
 
-      if (session->streaming_active_.load(std::memory_order_acquire)) {
+      if (!session->tryBeginStreaming(my_gen)) {
         setup_status = absl::UnavailableError("streaming already in progress");
       } else {
-        // Claim the streaming slot immediately so cancel_active_stream() works
-        // during conversation setup / prefill (before the first token).
-        my_gen =
-            session->session_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
-        session->streaming_active_.store(true, std::memory_order_release);
         {
           std::lock_guard<std::mutex> active_lock(
               session->active_context_mutex_);
@@ -474,23 +453,12 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
         }
         context->set_pre_terminate_fn([s = session, my_gen]() {
           std::lock_guard<std::mutex> lock(s->mutex_);
-          if (s->session_gen_.load(std::memory_order_acquire) == my_gen) {
-            s->streaming_active_.store(false, std::memory_order_release);
-            std::lock_guard<std::mutex> active_lock(
-                s->active_context_mutex_);
-            s->active_context_.reset();
-          }
+          s->endStreamingIfGeneration(my_gen);
         });
 
-        if (auto s = session->ensureLease(); !s.ok()) {
-          setup_status = s;
-        }
-
         if (setup_status.ok()) {
-          auto diff = diffTrackerWithLiteRtConversion(session->tracker_, history);
-          // Streaming only handles the simple +1 case; if there are multiple
-          // new messages (e.g. tool result + user follow-up in one shot) we
-          // recreate.
+          auto diff = diffTrackerWithLiteRtConversion(
+              ensureTracker(session->tracker_), history);
           bool needRecreate = (diff.kind != runtime::PrefixDiffKind::EXTENSION) ||
                               !session->conv_ ||
                               !session->last_settings_.matches(settings) ||
@@ -548,39 +516,29 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
       context->on_wait_complete(absl::CancelledError("streaming cancelled"));
       return;
     }
-    // Lock released — WaitUntilDone runs without blocking other callers.
     setState(runtime::RequestState::STREAMING);
 
-    // Phase 2: Wait for inference to complete (no mutex held).
-    auto wait_status = session->lease_->engine()->WaitUntilDone(
+    auto wait_status = session->engine_->WaitUntilDone(
         absl::Seconds(session->engine_->config().waitTimeoutSeconds));
 
     if (!wait_status.ok()) {
         setState(runtime::RequestState::FAILED);
     }
 
-    // Phase 3: Sync state after WaitUntilDone — re-acquire mutex.
-    // streaming_active_ was already cleared by pre_terminate_fn before the
-    // listener was notified. Skip state update entirely if a newer call has
-    // taken ownership of conv_/tracker_ (gen mismatch).
     {
       std::lock_guard<std::mutex> lock(session->mutex_);
       if (session->session_gen_.load(std::memory_order_acquire) == my_gen) {
-        // Ensure streaming_active_ is cleared even if pre_terminate_fn_ ran via
-        // the on_wait_complete safety-net path (no prior chunk callback).
-        session->streaming_active_.store(false, std::memory_order_release);
-
         if (wait_status.ok() && !context->is_cancelled()) {
-          // Sync tracker from LiteRT-LM's authoritative internal history.
           session->conv_->AccessHistory(
               [s = session](const std::vector<::litert::lm::Message>& msgs) {
-                syncTrackerFromLiteRtHistory(s->tracker_, msgs);
+                syncTrackerFromLiteRtHistory(ensureTracker(s->tracker_), msgs);
               });
         } else {
           session->conv_.reset();
           session->tracker_.reset();
           session->pre_tool_snapshot_.reset();
         }
+        session->clearStreamingIfGeneration(my_gen);
       }
     }
 
@@ -601,6 +559,7 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
 std::shared_ptr<runtime::IInferenceJob> LiteRtLmChatSession::executeStreaming(
     const runtime::RuntimeRequest& request) {
   if (!request.listener) return nullptr;
+  if (!engine_) return nullptr;
   auto context = std::make_shared<LiteRtLmStreamingContext>(request.listener);
   return std::make_shared<StreamingInferenceJob>(
       shared_from_this(), context, request.history, request.settings);
@@ -618,6 +577,13 @@ runtime::RuntimeResponse LiteRtLmChatSession::execute(
   return res;
 }
 
+absl::StatusOr<std::vector<float>> LiteRtLmChatSession::executeEmbedding(
+    const runtime::RuntimeRequest& /*request*/) {
+  return absl::UnimplementedError(
+      "[LiteRtLmSession] executeEmbedding called on ChatSession. "
+      "LiteRT backend does not support embeddings. Ensure adapter reports supports_embeddings=false.");
+}
+
 void LiteRtLmChatSession::cancel() {
   cancel_active_stream();
 }
@@ -625,7 +591,6 @@ void LiteRtLmChatSession::cancel() {
 void LiteRtLmChatSession::cancel_active_stream() {
   std::shared_ptr<LiteRtLmStreamingContext> ctx;
   {
-    // Match setup lock order: mutex_ then active_context_mutex_
     std::lock_guard<std::mutex> lock(mutex_);
     {
       std::lock_guard<std::mutex> lock(active_context_mutex_);
@@ -646,8 +611,6 @@ void LiteRtLmChatSession::cancel_active_stream() {
   }
 
   if (ctx) {
-    // Must run outside mutex_ because ctx->cancel() invokes pre_terminate_fn
-    // which re-acquires mutex_, causing a deadlock if held here.
     ctx->cancel();
   }
 }

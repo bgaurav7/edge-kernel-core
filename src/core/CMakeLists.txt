@@ -1,12 +1,18 @@
 if(ANDROID)
-  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp ai/Base64.cpp
+  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp 
+                                      kernel/ProdBackendRegistrationPolicy.cpp
+                                      ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp)
   target_link_options(CortexKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp ai/Base64.cpp
+  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp 
+                                      kernel/ProdBackendRegistrationPolicy.cpp
+                                      ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp)
 else()
-  add_library(CortexKernelCore STATIC kernel/CortexKernelImpl.cpp ai/Base64.cpp
+  add_library(CortexKernelCore STATIC kernel/CortexKernelImpl.cpp 
+                                      kernel/ProdBackendRegistrationPolicy.cpp
+                                      ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp)
 endif()
 
@@ -60,7 +66,15 @@ gluecodium_target_lime_sources(
 
 target_include_directories(
   CortexKernelCore
-  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>)
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
+  PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
+)
+
+# Use find_package to ensure abseil is found correctly when building tests
+find_package(absl CONFIG)
+if(absl_FOUND)
+  target_link_libraries(CortexKernelCore PUBLIC absl::statusor absl::status)
+endif()
 
 target_compile_options(
   CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

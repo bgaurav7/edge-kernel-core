@@ -93,15 +93,11 @@ if(CK_LITERTLM_IOS_METAL_GPU)
   endif()
 endif()
 
-set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbeddingSession.cpp LiteRtLmEmbedding.cpp
-                   LiteRtLmFactories.cpp
-                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp
-                   LiteRtLmGpuHealthState.cpp)
+set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbedding.cpp LiteRtLmFactories.cpp
+                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp)
 if(CK_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
        LiteRtLmEngine.cpp
-       LiteRtLmEngineLease.cpp
-       LiteRtLmEnginePool.cpp
        LiteRtLmBackendResolver.cpp
        LiteRtLmChatMapping.cpp
        LiteRtLmMultimodalMapping.cpp
@@ -110,7 +106,8 @@ if(CK_WITH_LITERTLM)
        LiteRtLmChatSession.cpp
        LiteRtLmModelFamily.cpp
        LiteRtLmModelDefaults.cpp
-       LiteRtLmResponsePostProcessor.cpp)
+       LiteRtLmResponsePostProcessor.cpp
+       LiteRtLmBackendAdapter.cpp)
 
 endif()
 
@@ -150,14 +147,31 @@ endif()
 target_link_libraries(CortexKernelAiLiteRtLm PUBLIC CortexKernelCore
                                                    CortexKernelAiRuntime)
 
+if(TARGET nlohmann_json::nlohmann_json)
+  get_target_property(_ck_json_include_dirs nlohmann_json::nlohmann_json
+                      INTERFACE_INCLUDE_DIRECTORIES)
+  target_include_directories(CortexKernelAiLiteRtLm SYSTEM PRIVATE
+                             ${_ck_json_include_dirs})
+endif()
+
 if(CK_WITH_LITERTLM)
   if(NOT TARGET litert_lm)
     message(FATAL_ERROR
             "CK_WITH_LITERTLM=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
+  # Bazel-pinned protobuf/nlohmann must precede Homebrew headers (from absl via AiRuntime).
+  set(_ck_litert_bazel_workspace "${LITERT_LM_DIR}/bazel-LiteRT-LM-0.11.0")
+  target_include_directories(
+    CortexKernelAiLiteRtLm SYSTEM BEFORE
+    PRIVATE
+      "${_ck_litert_bazel_workspace}/external/com_google_protobuf/src"
+      "${_ck_litert_bazel_workspace}/external/nlohmann_json/include")
   add_dependencies(CortexKernelAiLiteRtLm litert_lm)
   target_link_libraries(CortexKernelAiLiteRtLm PRIVATE litert_lm)
+  target_compile_options(CortexKernelAiLiteRtLm PRIVATE
+                         -Wno-error=deprecated-literal-operator)
   target_compile_definitions(CortexKernelAiLiteRtLm PRIVATE CK_WITH_LITERTLM=1)
+  target_compile_definitions(CortexKernelCore PRIVATE CK_WITH_LITERTLM=1)
   if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
     target_compile_definitions(CortexKernelAiLiteRtLm PRIVATE CK_LITERTLM_SHARED=1)
   endif()

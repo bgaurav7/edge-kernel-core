@@ -400,6 +400,10 @@ std::string StripSpecialTokens(std::string text) {
                                {JsonKeys::CONTENT, ContentArr}};
 }
 
+ai::InferenceResult MessageToInferenceResultFromJson(const std::string& json) {
+  return MessageToInferenceResult(::litert::lm::Message::parse(json));
+}
+
 ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Msg) {
   using ai::FinishReason;
   using ai::JsonKeys;

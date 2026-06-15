@@ -17,6 +17,11 @@ GlobalInferenceScheduler::~GlobalInferenceScheduler() {
   shutdown();
 }
 
+size_t GlobalInferenceScheduler::totalQueued() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return total_queued_;
+}
+
 bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
   if (!RuntimeHost::instance().admission().admitRequest()) {
     return false;
@@ -29,24 +34,26 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
     }
     job->setEnqueueTime(std::chrono::steady_clock::now());
     job->setState(RequestState::QUEUED);
-    
-    // Phase 3: Wire scope cancellation to job cancellation
+
     if (job->cancellation()) {
-        std::weak_ptr<IInferenceJob> weak_job = job;
-        job->cancellation()->onCancelled([weak_job]() {
-            if (auto shared_job = weak_job.lock()) {
-                shared_job->cancel();
-            }
-        });
+      std::weak_ptr<IInferenceJob> weak_job = job;
+      job->cancellation()->onCancelled([weak_job]() {
+        if (auto shared_job = weak_job.lock()) {
+          shared_job->cancel();
+        }
+      });
     }
 
-    queue_.push_back(std::move(job));
+    const int bucket = static_cast<int>(job->qos());
+    queues_[bucket].push_back(std::move(job));
+    ++total_queued_;
+
     RuntimeHost::instance().telemetry().record_gauge(
         telemetry::metric::kSchedulerQueuedCount,
-        static_cast<double>(queue_.size()));
+        static_cast<double>(total_queued_));
     RuntimeHost::instance().diagnostics().log_event(
         telemetry::diagnostic::kSchedulerQueued,
-        "queue_size=" + std::to_string(queue_.size()));
+        "queue_size=" + std::to_string(total_queued_));
   }
   cv_.notify_one();
   return true;
@@ -59,40 +66,51 @@ void GlobalInferenceScheduler::shutdown() {
     shutdown_ = true;
   }
   cv_.notify_all();
-  
-  // cancelAll can be outside the shutdown lock, it has its own lock.
   cancelAll();
-
   if (worker_thread_.joinable()) {
     worker_thread_.join();
   }
 }
 
 void GlobalInferenceScheduler::cancelAll() {
-  std::deque<std::shared_ptr<IInferenceJob>> to_cancel;
+  std::array<std::deque<std::shared_ptr<IInferenceJob>>, kQoSLevels> snapshot;
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    to_cancel.swap(queue_);
-    // active_job_ is handled separately to avoid holding lock during cancel()
+    for (int i = 0; i < kQoSLevels; ++i) {
+      snapshot[i].swap(queues_[i]);
+    }
+    total_queued_ = 0;
   }
 
-  // Release admission slots for all queued jobs
-  for (auto& job : to_cancel) {
-    job->cancel();
-    job->setState(RequestState::CANCELLED);
-    RuntimeHost::instance().admission().releaseRequest(false /* was_executing */);
+  for (auto& bucket : snapshot) {
+    for (auto& job : bucket) {
+      job->cancel();
+      job->setState(RequestState::CANCELLED);
+      RuntimeHost::instance().admission().releaseRequest(false);
+    }
   }
-  
+
   std::shared_ptr<IInferenceJob> active;
   {
-      std::lock_guard<std::mutex> lock(mutex_);
-      active = active_job_;
+    std::lock_guard<std::mutex> lock(mutex_);
+    active = active_job_;
   }
-  
   if (active) {
     active->cancel();
     active->setState(RequestState::CANCELLED);
   }
+}
+
+std::shared_ptr<IInferenceJob> GlobalInferenceScheduler::dequeueNextLocked() {
+  for (int i = 0; i < kQoSLevels; ++i) {
+    if (!queues_[i].empty()) {
+      auto job = std::move(queues_[i].front());
+      queues_[i].pop_front();
+      --total_queued_;
+      return job;
+    }
+  }
+  return nullptr;
 }
 
 void GlobalInferenceScheduler::workerLoop() {
@@ -100,75 +118,69 @@ void GlobalInferenceScheduler::workerLoop() {
     std::shared_ptr<IInferenceJob> job;
     {
       std::unique_lock<std::mutex> lock(mutex_);
-      cv_.wait(lock, [this] { return shutdown_ || !queue_.empty(); });
+      cv_.wait(lock, [this] { return shutdown_ || total_queued_ > 0; });
 
-      if (shutdown_ && queue_.empty()) {
+      if (shutdown_ && total_queued_ == 0) {
         break;
       }
 
-      job = std::move(queue_.front());
-      queue_.pop_front();
-      
+      job = dequeueNextLocked();
+      if (!job) continue;
+
       RuntimeHost::instance().telemetry().record_gauge(
           telemetry::metric::kSchedulerQueuedCount,
-          static_cast<double>(queue_.size()));
+          static_cast<double>(total_queued_));
 
-      // Phase 3 Telemetry: Record queue wait
       auto wait_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
           std::chrono::steady_clock::now() - job->enqueueTime());
       RuntimeHost::instance().telemetry().record_gauge(
           telemetry::metric::kSchedulerQueueWaitMs,
           static_cast<double>(wait_ms.count()));
-      
       RuntimeHost::instance().diagnostics().log_event(
           telemetry::diagnostic::kSchedulerDequeue,
-          "wait_ms=" + std::to_string(wait_ms.count()));
+          "wait_ms=" + std::to_string(wait_ms.count()) +
+          " qos=" + std::to_string(static_cast<int>(job->qos())));
 
-      // Phase 3: Check for early cancellation before starting prefill.
       if (job->cancellation() && job->cancellation()->isCancelled()) {
-          job->setState(RequestState::CANCELLED);
-          RuntimeHost::instance().diagnostics().log_event(
-              telemetry::diagnostic::kSchedulerSkipCancelled);
-          RuntimeHost::instance().admission().releaseRequest(false);
-          continue;
+        job->setState(RequestState::CANCELLED);
+        RuntimeHost::instance().diagnostics().log_event(
+            telemetry::diagnostic::kSchedulerSkipCancelled);
+        RuntimeHost::instance().admission().releaseRequest(false);
+        continue;
       }
 
       job->setState(RequestState::PREFILL);
       active_job_ = job;
     }
 
-    // Execute the job
     RuntimeHost::instance().admission().onBeginExecute();
     RuntimeHost::instance().diagnostics().log_event(
         telemetry::diagnostic::kSchedulerExecuteStart);
-    
-    // Phase 3: Check thermal/memory pressure before real work
+
     if (RuntimeHost::instance().governor().should_slowdown_execution()) {
-        RuntimeHost::instance().diagnostics().log_event(
-            telemetry::diagnostic::kSchedulerBackpressureApplied);
-        // Simple backoff for mobile thermal safety
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      RuntimeHost::instance().diagnostics().log_event(
+          telemetry::diagnostic::kSchedulerBackpressureApplied);
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
     job->execute();
-    
+
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      // Only promote to COMPLETED if not already in a terminal state (FAILED/CANCELLED).
-      if (job->state() != RequestState::CANCELLED && 
+      if (job->state() != RequestState::CANCELLED &&
           job->state() != RequestState::FAILED) {
-          job->setState(RequestState::COMPLETED);
-          RuntimeHost::instance().diagnostics().log_event(
-              telemetry::diagnostic::kSchedulerExecuteSuccess);
+        job->setState(RequestState::COMPLETED);
+        RuntimeHost::instance().diagnostics().log_event(
+            telemetry::diagnostic::kSchedulerExecuteSuccess);
       } else {
-          RuntimeHost::instance().diagnostics().log_event(
-              telemetry::diagnostic::kSchedulerExecuteTerminal,
-              "state=" + std::string(toString(job->state())));
+        RuntimeHost::instance().diagnostics().log_event(
+            telemetry::diagnostic::kSchedulerExecuteTerminal,
+            "state=" + std::string(toString(job->state())));
       }
       active_job_.reset();
     }
-    
-    RuntimeHost::instance().admission().releaseRequest(true /* was_executing */);
+
+    RuntimeHost::instance().admission().releaseRequest(true);
   }
 }
 

@@ -2,8 +2,18 @@
 
 #include <memory>
 #include <mutex>
+#include <vector>
+
+#include "ai/runtime/governance/DeviceConstraints.h"
+#include "ai/runtime/orchestration/BackendCapabilityRegistry.h"
 
 namespace cortexkernel::ai::runtime {
+
+class IBackendRegistrationPolicy {
+ public:
+  virtual ~IBackendRegistrationPolicy() = default;
+  virtual void registerBackends(BackendCapabilityRegistry& registry) = 0;
+};
 
 class RuntimeEventBus;
 class SessionCoordinator;
@@ -12,6 +22,7 @@ class AdmissionController;
 class ResourceGovernor;
 class TelemetryManager;
 class DiagnosticsProvider;
+class ModelOrchestrator;
 
 // Process-global root for the AI runtime platform (sessions, scheduler,
 // admission, telemetry, governance).
@@ -23,6 +34,17 @@ class RuntimeHost {
   void initialize();
   void shutdown();
 
+  /**
+   * Applies device-level runtime constraints (memory budget, queue depth).
+   * Call before the first inference request; safe to call after initialize().
+   */
+  void configureDeviceConstraints(const DeviceConstraints& constraints);
+
+  /**
+   * Sets the policy used to register backends during initialization.
+   */
+  void setRegistrationPolicy(std::unique_ptr<IBackendRegistrationPolicy> policy);
+
   RuntimeEventBus& eventBus();
   SessionCoordinator& sessions();
   GlobalInferenceScheduler& scheduler();
@@ -30,6 +52,7 @@ class RuntimeHost {
   ResourceGovernor& governor();
   TelemetryManager& telemetry();
   DiagnosticsProvider& diagnostics();
+  ModelOrchestrator& orchestrator();
 
   // For testing purposes only
   void resetForTest();
@@ -50,6 +73,8 @@ class RuntimeHost {
   std::unique_ptr<ResourceGovernor> governor_;
   std::unique_ptr<TelemetryManager> telemetry_;
   std::unique_ptr<DiagnosticsProvider> diagnostics_;
+  std::unique_ptr<ModelOrchestrator> orchestrator_;
+  std::unique_ptr<IBackendRegistrationPolicy> registration_policy_;
 };
 
 }  // namespace cortexkernel::ai::runtime

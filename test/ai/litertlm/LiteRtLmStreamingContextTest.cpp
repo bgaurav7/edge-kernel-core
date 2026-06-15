@@ -5,6 +5,10 @@
 #include <doctest/doctest.h>
 
 #ifdef CK_WITH_LITERTLM
+#include <cortexkernel/core/ai/ChatMessage.h>
+#include <cortexkernel/core/ai/ContentPart.h>
+
+#include "LiteRtLmChatMapping.h"
 #include "runtime/conversation/conversation.h"
 
 #include <future>
@@ -24,9 +28,14 @@ namespace {
 namespace ai = ::cortexkernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
-::litert::lm::Message textChunk(const std::string& text) {
-  return ::litert::lm::Message{{JsonKeys::ROLE, litertlm::kWireRoleModel},
-                               {JsonKeys::CONTENT, text}};
+std::string textChunkJson(const std::string& text) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::ASSISTANT;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
+  part.text = text;
+  msg.parts = {part};
+  return litertlm::ToLiteRtLmMessage(msg).dump();
 }
 
 }  // namespace
@@ -36,8 +45,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(textChunk("He"));
-    ctx.on_litert_chunk(textChunk("llo"));
+    ctx.on_litert_chunk_json(textChunkJson("He"));
+    ctx.on_litert_chunk_json(textChunkJson("llo"));
 
     REQUIRE(listener->chunks.size() == 2);
     CHECK(listener->chunks[0] == "He");
@@ -56,9 +65,9 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(textChunk("He"));
-    ctx.on_litert_chunk(textChunk("llo"));
-    ctx.on_litert_chunk(textChunk(" world"));
+    ctx.on_litert_chunk_json(textChunkJson("He"));
+    ctx.on_litert_chunk_json(textChunkJson("llo"));
+    ctx.on_litert_chunk_json(textChunkJson(" world"));
 
     REQUIRE(listener->chunks.size() == 3);
     CHECK(listener->chunks[0] == "He");
@@ -74,8 +83,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(textChunk("hi"));
-    ctx.on_litert_chunk(::litert::lm::Message{});  // completion signal
+    ctx.on_litert_chunk_json(textChunkJson("hi"));
+    ctx.on_litert_chunk_json("{}");  // completion signal
 
     CHECK(listener->complete_count == 1);
     CHECK(listener->error_count == 0);
@@ -86,8 +95,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(::litert::lm::Message{});
-    ctx.on_litert_chunk(::litert::lm::Message{});
+    ctx.on_litert_chunk_json("{}");
+    ctx.on_litert_chunk_json("{}");
 
     CHECK(listener->complete_count == 1);
   }
@@ -96,8 +105,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(::litert::lm::Message{});
-    ctx.on_litert_chunk(textChunk("late"));
+    ctx.on_litert_chunk_json("{}");
+    ctx.on_litert_chunk_json(textChunkJson("late"));
 
     CHECK(listener->chunks.empty());
     CHECK(listener->complete_count == 1);
@@ -107,7 +116,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(absl::InternalError("inference failed"));
+    ctx.on_litert_error(absl::InternalError("inference failed"));
 
     CHECK(listener->error_count == 1);
     CHECK(listener->complete_count == 0);
@@ -118,8 +127,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(absl::InternalError("error 1"));
-    ctx.on_litert_chunk(absl::InternalError("error 2"));
+    ctx.on_litert_error(absl::InternalError("error 1"));
+    ctx.on_litert_error(absl::InternalError("error 2"));
 
     CHECK(listener->error_count == 1);
   }
@@ -128,10 +137,10 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(textChunk("He"));
+    ctx.on_litert_chunk_json(textChunkJson("He"));
     ctx.cancel();
-    ctx.on_litert_chunk(textChunk("llo"));  // ignored — already terminated
-    ctx.on_litert_chunk(::litert::lm::Message{});  // ignored
+    ctx.on_litert_chunk_json(textChunkJson("llo"));  // ignored — already terminated
+    ctx.on_litert_chunk_json("{}");  // ignored
 
     // cancel() emits the real "He" chunk + a CANCELLED terminal chunk (text="")
     // before on_error fires.  Subsequent "llo" and EOS are discarded.
@@ -149,7 +158,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(textChunk("He"));
+    ctx.on_litert_chunk_json(textChunkJson("He"));
     ctx.on_wait_complete(absl::DeadlineExceededError("timeout after 30s"));
 
     CHECK(listener->error_count == 1);
@@ -161,7 +170,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(::litert::lm::Message{});  // fires on_complete
+    ctx.on_litert_chunk_json("{}");  // fires on_complete
     ctx.on_wait_complete(absl::OkStatus());        // should be no-op
 
     CHECK(listener->complete_count == 1);
@@ -172,26 +181,26 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response{
         {JsonKeys::ROLE, litertlm::kWireRoleModel},
         {JsonKeys::CONTENT, ""},
         {JsonKeys::TOOL_CALLS,
-         nlohmann::ordered_json::array(
-             {nlohmann::ordered_json{
+         ::litert::lm::Message::array(
+             {::litert::lm::Message{
                   {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
                   {JsonKeys::ID, "call_0"},
                   {JsonKeys::FUNCTION,
                    {{JsonKeys::NAME, "get_weather"},
                     {JsonKeys::ARGUMENTS,
-                     nlohmann::ordered_json{{"city", "London"}}}}}},
-              nlohmann::ordered_json{
+                     ::litert::lm::Message{{"city", "London"}}}}}},
+              ::litert::lm::Message{
                   {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
                   {JsonKeys::ID, "call_1"},
                   {JsonKeys::FUNCTION,
                    {{JsonKeys::NAME, "get_time"},
                     {JsonKeys::ARGUMENTS, R"({"tz":"UTC"})"}}}}})}};
 
-    ctx.on_litert_chunk(response);
+    ctx.on_litert_chunk_json(response.dump());
 
     REQUIRE(listener->chunk_count == 3);
     CHECK(listener->chunks[0] == "");
@@ -207,7 +216,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(textChunk("hi"));
+    ctx.on_litert_chunk_json(textChunkJson("hi"));
     // No empty-message signal — WaitUntilDone returns ok
     ctx.on_wait_complete(absl::OkStatus());
 
@@ -251,7 +260,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
 
       std::thread tA([&] {
         ready.wait();
-        ctx.on_litert_chunk(textChunk("race"));
+        ctx.on_litert_chunk_json(textChunkJson("race"));
       });
       std::thread tB([&] {
         ready.wait();
@@ -300,8 +309,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk(
-        ::litert::lm::Message{});  // EOS — fires on_complete, terminated_=true
+    ctx.on_litert_chunk_json("{}");  // EOS — fires on_complete, terminated_=true
     REQUIRE(listener->complete_count == 1);
     REQUIRE(ctx.is_terminated());
 
@@ -346,8 +354,7 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
     auto f = std::async(std::launch::async, [&] {
-      ctx.on_litert_chunk(
-          ::litert::lm::Message{});  // empty EOS, zero prior chunks
+      ctx.on_litert_chunk_json("{}");  // empty EOS, zero prior chunks
     });
     auto status = f.wait_for(std::chrono::seconds(5));
     REQUIRE(status == std::future_status::ready);  // not timeout

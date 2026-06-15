@@ -7,6 +7,14 @@
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
+
+enum class EngineCreationTier {
+  REQUESTED,
+  CPU,
+  CPU_MODALITIES,
+  TEXT_ONLY,
+};
+
 struct EngineConfig {
   std::string modelPath;
   ai::AiAccelerator accelerator = ai::AiAccelerator::AUTO;
@@ -69,6 +77,13 @@ struct EngineConfig {
   // channels, constrained-decoding format). AUTO detects from the model
   // filename at session creation time.
   ai::AiModelFamily modelFamily = ai::AiModelFamily::AUTO;
+};
+
+struct EmbeddingSessionConfig {
+  std::string modelPath;
+  int embeddingDimension = 0;
+  ai::AiAccelerator accelerator = ai::AiAccelerator::CPU;
+  bool allowFallback = true;
 };
 
 }  // namespace cortexkernel::litertlm

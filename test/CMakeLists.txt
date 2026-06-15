@@ -29,6 +29,8 @@ else()
   cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
+find_package(absl CONFIG)
+
 file(READ "${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
      _cortexkernel_root_cmakelists)
 if(NOT _cortexkernel_root_cmakelists MATCHES
@@ -44,6 +46,9 @@ set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 set(_CK_AI_TEST_LIBS CortexKernelCore CortexKernelAiLiteRtLm CortexKernelAiRuntime)
 set(_CK_MEMORY_TEST_LIBS CortexKernelCore CortexKernelMemory)
 set(_CK_CORE_TEST_LIBS CortexKernelCore)
+if(CK_WITH_LITERTLM)
+  list(APPEND _CK_CORE_TEST_LIBS CortexKernelAiLiteRtLm CortexKernelAiRuntime)
+endif()
 set(_CK_CROSS_TEST_LIBS CortexKernelCore CortexKernelMemory
                       CortexKernelAiLiteRtLm CortexKernelAiRuntime)
 
@@ -59,6 +64,12 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GlobalInferenceSchedulerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GovernanceTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ChatRequestPolicyTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ModelOrchestratorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/RuntimeModelPoolTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/RuntimeModelPoolConcurrencyTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/BootstrapIntegrationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GpuHealthStateTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../src/ai/llamacpp/LlamaCppBackendAdapter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
@@ -92,14 +103,12 @@ ck_test_common_compile_options(CortexKernelAiTests)
 if(CK_WITH_LITERTLM)
   target_compile_definitions(CortexKernelAiTests PRIVATE CK_WITH_LITERTLM=1)
   target_link_libraries(CortexKernelAiTests PRIVATE litert_lm)
+  ck_test_apply_litert_lm_compile_options(CortexKernelAiTests)
   target_sources(
     CortexKernelAiTests
     PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConnectorTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuBackendTest.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEnginePoolTest.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuHealthStateTest.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatMappingTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConstraintMappingTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmStreamingContextTest.cpp
@@ -107,9 +116,6 @@ if(CK_WITH_LITERTLM)
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmBackendCompatibilityTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTextGenerationTest.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatSessionCancelTest.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatCompletionComponentTest.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineCreationTierTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmBackendResolverTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModalityStrippingTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModelFamilyTest.cpp
@@ -199,6 +205,7 @@ if(CK_WITH_LITERTLM)
                              PRIVATE CK_WITH_LITERTLM=1)
   set_target_properties(CortexKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
   ck_test_common_compile_options(CortexKernelEdgeMMEvalTests)
+  ck_test_apply_litert_lm_compile_options(CortexKernelEdgeMMEvalTests)
   ck_test_apply_sanitizers(CortexKernelEdgeMMEvalTests "${_CK_AI_TEST_LIBS}")
 
   if(NOT CMAKE_CROSSCOMPILING)

@@ -2,6 +2,7 @@
 
 #include "../events/RuntimeEventBus.h"
 #include "../governance/AdmissionController.h"
+#include "../governance/DeviceConstraints.h"
 #include "../governance/MemoryBudgetManager.h"
 #include "../governance/ResourceGovernor.h"
 #include "../governance/ThermalGovernor.h"
@@ -10,6 +11,9 @@
 #include "../governance/ThermalPlatformMonitor.h"
 #include "../telemetry/DiagnosticsProvider.h"
 #include "../telemetry/TelemetryManager.h"
+#include "../orchestration/ModelOrchestrator.h"
+#include "../orchestration/BackendCapabilityRegistry.h"
+#include "../orchestration/RuntimeModelPool.h"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -51,6 +55,13 @@ RuntimeHost::RuntimeHost()
       governor_.get(), &governor_->thermal());
 
   governor_->set_admission_controller(admission_.get());
+
+  // Phase 4 Orchestration
+  auto registry = std::make_unique<BackendCapabilityRegistry>();
+  auto pool = std::make_unique<RuntimeModelPool>();
+  
+  orchestrator_ = std::make_unique<ModelOrchestrator>(
+      std::move(registry), std::move(pool));
 }
 
 RuntimeHost::~RuntimeHost() { shutdown(); }
@@ -61,7 +72,45 @@ void RuntimeHost::initialize() {
   if constexpr (kEnablePlatformThermalMonitor) {
     thermal_platform_monitor_ensure_started();
   }
+  
+  if (registration_policy_) {
+    orchestrator_->registry().clear();
+    registration_policy_->registerBackends(orchestrator_->registry());
+  }
+  
   initialized_ = true;
+}
+
+void RuntimeHost::configureDeviceConstraints(const DeviceConstraints& constraints) {
+  std::lock_guard<std::mutex> lock(mutex_);
+
+  if (constraints.memory_budget_bytes > 0) {
+    governor_->memory().setLimit(constraints.memory_budget_bytes);
+  } else if (constraints.device_class == DeviceConstraints::DeviceClass::LOW_END) {
+    governor_->memory().setLimit(512UL * 1024 * 1024);   // 512 MB
+  } else if (constraints.device_class == DeviceConstraints::DeviceClass::HIGH_END) {
+    governor_->memory().setLimit(4UL * 1024 * 1024 * 1024);  // 4 GB
+  }
+  // MID_RANGE keeps the built-in 1 GB default.
+
+  if (constraints.max_queue_depth > 0) {
+    admission_->setMaxQueueDepth(constraints.max_queue_depth);
+  } else if (constraints.device_class == DeviceConstraints::DeviceClass::LOW_END) {
+    admission_->setMaxQueueDepth(4);
+  } else if (constraints.device_class == DeviceConstraints::DeviceClass::HIGH_END) {
+    admission_->setMaxQueueDepth(20);
+  }
+}
+
+void RuntimeHost::setRegistrationPolicy(std::unique_ptr<IBackendRegistrationPolicy> policy) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  registration_policy_ = std::move(policy);
+  if (initialized_) {
+    orchestrator_->registry().clear();
+    if (registration_policy_) {
+      registration_policy_->registerBackends(orchestrator_->registry());
+    }
+  }
 }
 
 void RuntimeHost::shutdown() {
@@ -77,18 +126,13 @@ void RuntimeHost::shutdown() {
 }
 
 RuntimeEventBus& RuntimeHost::eventBus() { return *event_bus_; }
-
 SessionCoordinator& RuntimeHost::sessions() { return *sessions_; }
-
 GlobalInferenceScheduler& RuntimeHost::scheduler() { return *scheduler_; }
-
 AdmissionController& RuntimeHost::admission() { return *admission_; }
-
 ResourceGovernor& RuntimeHost::governor() { return *governor_; }
-
 TelemetryManager& RuntimeHost::telemetry() { return *telemetry_; }
-
 DiagnosticsProvider& RuntimeHost::diagnostics() { return *diagnostics_; }
+ModelOrchestrator& RuntimeHost::orchestrator() { return *orchestrator_; }
 
 void RuntimeHost::resetForTest() {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -106,6 +150,15 @@ void RuntimeHost::resetForTest() {
   governor_ = std::make_unique<ResourceGovernor>(std::move(memory), std::move(thermal));
   admission_ = std::make_unique<AdmissionController>(governor_.get(), &governor_->thermal());
   governor_->set_admission_controller(admission_.get());
+
+  auto registry = std::make_unique<BackendCapabilityRegistry>();
+  auto pool = std::make_unique<RuntimeModelPool>();
+
+  orchestrator_ = std::make_unique<ModelOrchestrator>(std::move(registry), std::move(pool));
+  
+  if (registration_policy_) {
+    registration_policy_->registerBackends(orchestrator_->registry());
+  }
   
   initialized_ = true;
 }

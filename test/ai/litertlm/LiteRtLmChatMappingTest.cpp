@@ -9,9 +9,8 @@
 #include <cortexkernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
-#include <nlohmann/json.hpp>
-
 #include "LiteRtLmChatMapping.h"
+#include "runtime/conversation/io_types.h"
 #include "LiteRtLmWire.h"
 
 namespace litertlm = ::cortexkernel::litertlm;
@@ -95,38 +94,40 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
   }
 
   TEST_CASE("extractText — string content") {
-    ::litert::lm::Message response = nlohmann::ordered_json{
-        {JsonKeys::ROLE, litertlm::kWireRoleModel},
-        {JsonKeys::CONTENT, "The Burj Khalifa is tallest."}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto msg = makeMsg(ai::ChatRole::ASSISTANT, "The Burj Khalifa is tallest.");
+    const ::litert::lm::Message response = litertlm::ToLiteRtLmMessage(msg);
+    CHECK(response[JsonKeys::CONTENT].get<std::string>() ==
+          "The Burj Khalifa is tallest.");
+    const auto result =
+        litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.text == "The Burj Khalifa is tallest.");
   }
 
   TEST_CASE("extractText — array content with text parts") {
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response = ::litert::lm::Message{
         {JsonKeys::ROLE, litertlm::kWireRoleModel},
         {JsonKeys::CONTENT,
-         nlohmann::ordered_json::array(
-             {nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TEXT},
+         ::litert::lm::Message::array(
+             {::litert::lm::Message{{JsonKeys::TYPE, JsonKeys::TEXT},
                                      {JsonKeys::TEXT, "Hello "}},
-              nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TEXT},
+              ::litert::lm::Message{{JsonKeys::TYPE, JsonKeys::TEXT},
                                      {JsonKeys::TEXT, "world"}}})}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.text == "Hello world");
   }
 
   TEST_CASE("toInferenceResult — non-empty text → STOP") {
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response = ::litert::lm::Message{
         {JsonKeys::ROLE, litertlm::kWireRoleModel}, {JsonKeys::CONTENT, "answer"}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.text == "answer");
     CHECK(result.finish_reason == ai::FinishReason::STOP);
   }
 
   TEST_CASE("toInferenceResult — empty text → OTHER") {
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response = ::litert::lm::Message{
         {JsonKeys::ROLE, litertlm::kWireRoleModel}, {JsonKeys::CONTENT, ""}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.text.empty());
     CHECK(result.finish_reason == ai::FinishReason::OTHER);
   }
@@ -134,16 +135,16 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
   TEST_CASE("toInferenceResult — tool_calls present → TOOL_CALL") {
     // ParseTextAndToolCalls format:
     // {"type":"function","function":{name,arguments}}
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response = ::litert::lm::Message{
         {JsonKeys::ROLE, litertlm::kWireRoleModel},
         {JsonKeys::CONTENT, ""},
         {JsonKeys::TOOL_CALLS,
-         nlohmann::ordered_json::array({nlohmann::ordered_json{
+         ::litert::lm::Message::array({::litert::lm::Message{
              {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
              {JsonKeys::FUNCTION,
               {{JsonKeys::NAME, "get_weather"},
                {JsonKeys::ARGUMENTS, {{"city", "London"}}}}}}})}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.finish_reason == ai::FinishReason::TOOL_CALL);
     REQUIRE(!result.tool_calls.empty());
     CHECK(result.tool_calls[0].name == "get_weather");
@@ -151,17 +152,17 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
 
   TEST_CASE(
       "toInferenceResult — tool_calls: synthetic id, argument extraction") {
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response = ::litert::lm::Message{
         {JsonKeys::ROLE, litertlm::kWireRoleModel},
         {JsonKeys::CONTENT, ""},
         {JsonKeys::TOOL_CALLS,
-         nlohmann::ordered_json::array({nlohmann::ordered_json{
+         ::litert::lm::Message::array({::litert::lm::Message{
              {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
              {JsonKeys::FUNCTION,
               {{JsonKeys::NAME, "get_weather"},
                {JsonKeys::ARGUMENTS,
                 {{"city", "London"}, {"units", "celsius"}}}}}}})}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];
     CHECK(call.id == "call_get_weather_0");
@@ -174,18 +175,18 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     // Gemma encodes string values in tool-call JSON using <|"|> as a quote
     // token. ExtractToolCalls must strip these so callers receive plain
     // strings.
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response = ::litert::lm::Message{
         {JsonKeys::ROLE, litertlm::kWireRoleModel},
         {JsonKeys::CONTENT, ""},
         {JsonKeys::TOOL_CALLS,
-         nlohmann::ordered_json::array({nlohmann::ordered_json{
+         ::litert::lm::Message::array({::litert::lm::Message{
              {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
              {JsonKeys::FUNCTION,
               {{JsonKeys::NAME, "get_weather"},
                {JsonKeys::ARGUMENTS,
                 {{"location", "<|\"|>Mumbai<|\"|>"},
                  {"unit", "celsius"}}}}}}})}};
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];
     CHECK(call.arguments.at("location") == "Mumbai");

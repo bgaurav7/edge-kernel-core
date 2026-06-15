@@ -37,6 +37,8 @@ class LiteRtLmStreamingContext {
 
   // Called by the SendMessageAsync callback (LiteRT-LM internal thread).
   void on_litert_chunk(absl::StatusOr<::litert::lm::Message> chunk);
+  void on_litert_chunk_json(const std::string& json);
+  void on_litert_error(absl::Status status);
 
   // Called after WaitUntilDone returns (background thread).
   // Fires on_error on non-ok status; fires on_complete as safety-net if not

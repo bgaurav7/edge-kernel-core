@@ -1,6 +1,7 @@
 #include "LiteRtLmUtils.h"
 
 #include <algorithm>
+#include <filesystem>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -16,6 +17,12 @@ std::string urlToPath(const std::string& url) {
     return url.substr(7);
   }
   return url;
+}
+
+std::size_t getModelFileSize(const std::string& model_path) {
+  std::error_code ec;
+  const auto size = std::filesystem::file_size(model_path, ec);
+  return ec ? 0 : static_cast<std::size_t>(size);
 }
 
 #ifdef CK_WITH_LITERTLM

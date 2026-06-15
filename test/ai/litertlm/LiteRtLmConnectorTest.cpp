@@ -8,12 +8,14 @@
 #include "testutil/ModelGuard.h"
 
 #include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/ChatCompletionConnector.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 
 #include <memory>
 #include <string>
 
-#include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngine.h"
+#include "testutil/LiteRtLmTestEngine.h"
 
 namespace ai = ::cortexkernel::core::ai;
 namespace litertlm = ::cortexkernel::litertlm;
@@ -32,19 +34,19 @@ TEST_CASE("LiteRtLmEngine lifecycle") {
   cfg.allowFallback = true;
 
   SUBCASE("init and teardown do not crash") {
-    litertlm::LiteRtLmEngine engine(cfg);
-    auto lease = engine.acquireLease();
-    REQUIRE(lease.ok());
-    CHECK(lease->valid());
+    auto engine = litertlm::testutil::loadTestEngine(cfg);
+    REQUIRE(engine != nullptr);
   }
 
   SUBCASE("CPU backend is not GPU") {
-    litertlm::LiteRtLmEngine engine(cfg);
-    CHECK(engine.config().accelerator == ai::AiAccelerator::CPU);
+    auto engine = litertlm::testutil::loadTestEngine(cfg);
+    REQUIRE(engine != nullptr);
+    CHECK(engine->config().accelerator == ai::AiAccelerator::CPU);
   }
 
   SUBCASE("shared_ptr double-release is safe") {
-    auto e1 = std::make_shared<litertlm::LiteRtLmEngine>(cfg);
+    auto e1 = litertlm::testutil::loadTestEngine(cfg);
+    REQUIRE(e1 != nullptr);
     auto e2 = e1;
     e1.reset();
     CHECK(e2.use_count() == 1);
@@ -59,15 +61,15 @@ TEST_CASE("LiteRtLmChatCompletion.cancel() when idle — no crash") {
   SKIP_IF_NO_MODEL();
   const char* modelPath = getLiteRtModelPath();
 
-  litertlm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = "test";
-  cfg.engineConfig.modelPath = modelPath;
-  cfg.engineConfig.accelerator = ai::AiAccelerator::CPU;
-  cfg.engineConfig.allowFallback = true;
+  ai::AiSettings settings;
+  settings.model_path = modelPath;
+  settings.accelerator = ai::AiAccelerator::CPU;
+  settings.allow_fallback = true;
 
-  litertlm::LiteRtLmChatCompletion connector(cfg);
+  auto connector = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
+  REQUIRE(connector != nullptr);
 
   // Must not crash or assert.
-  connector.cancel();
-  connector.cancel();  // double cancel also safe
+  connector->cancel();
+  connector->cancel();  // double cancel also safe
 }

@@ -10,23 +10,27 @@
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"
-#include "LiteRtLmGpuHealthState.h"
+#include "ai/runtime/governance/GpuHealthState.h"
 #include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/orchestration/ModelOrchestrator.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
+#include "absl/log/log.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
 #ifdef CK_WITH_LITERTLM
 #include <thread>
 
+#include "LiteRtLmChatSession.h"
 #include "LiteRtLmStreamingContext.h"
 #include "absl/time/time.h"
 #include "runtime/engine/engine.h"
 #include "runtime/proto/sampler_params.pb.h"
+#include "LiteRtLmBackendAdapter.h"
 #endif
 
 namespace cortexkernel::litertlm {
@@ -37,88 +41,71 @@ using MetadataKeys = ai::MetadataKeys;
 using MetadataValues = ai::MetadataValues;
 
 #ifdef CK_WITH_LITERTLM
-int resolveTopK(const ::litert::lm::Engine& engine) {
-  const auto& meta = engine.GetEngineSettings().GetLlmMetadata();
-  if (meta.has_value() && meta->has_sampler_params() &&
-      meta->sampler_params().k() > 0) {
-    return meta->sampler_params().k();
-  }
-  return 40;
-}
-
-void applyExecutionSettings(
-    const ai::ExecutionSettings& settings,
-    ::litert::lm::SessionConfig& session_config,
-    const ::litert::lm::Engine& engine) {
-  if (settings.max_tokens > 0) {
-    session_config.SetMaxOutputTokens(settings.max_tokens);
-  }
-  if (settings.temperature > 0.0f) {
-    session_config.GetMutableSamplerParams().set_temperature(
-        settings.temperature);
-  }
-  if (settings.top_p > 0.0f && settings.top_p <= 1.0f) {
-    session_config.GetMutableSamplerParams().set_p(settings.top_p);
-    session_config.GetMutableSamplerParams().set_k(resolveTopK(engine));
-    session_config.GetMutableSamplerParams().set_type(
-        ::litert::lm::proto::SamplerParameters::TOP_P);
-  }
-}
-
-void forwardResponsesChunk(
-    const std::shared_ptr<LiteRtLmStreamingContext>& ctx,
-    const absl::StatusOr<::litert::lm::Responses>& responses) {
-  if (!responses.ok()) {
-    ctx->on_litert_chunk(
-        absl::StatusOr<::litert::lm::Message>(responses.status()));
-    return;
-  }
-  for (const auto& text : responses->GetTexts()) {
-    if (text.empty()) {
-      continue;
-    }
-    ::litert::lm::Message message;
-    message[ai::JsonKeys::CONTENT] = text;
-    ctx->on_litert_chunk(message);
-  }
-}
 #endif
 }  // namespace
 
+LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config, const runtime::RuntimeRequest& request)
+    : config_(config),
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
+#ifdef CK_WITH_LITERTLM
+  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
+      config_.engineConfig.modelPath, request);
+      
+  if (session_res.ok()) {
+    if (auto logical = session_ctx_->logical()) {
+      logical->attachBackendSession(session_res.value());
+    }
+  } else {
+    LOG(ERROR) << "Failed to acquire backend session for " << config_.engineConfig.modelPath 
+               << ": " << session_res.status().message();
+  }
+#endif
+}
+
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)) {
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
+#ifdef CK_WITH_LITERTLM
+  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
+      config_.engineConfig.modelPath, runtime::RuntimeRequest{});
+      
+  if (session_res.ok()) {
+    if (auto logical = session_ctx_->logical()) {
+      logical->attachBackendSession(session_res.value());
+    }
+  } else {
+    LOG(ERROR) << "Failed to acquire backend session for " << config_.engineConfig.modelPath 
+               << ": " << session_res.status().message();
+  }
+#endif
 }
 
 #ifdef CK_WITH_LITERTLM
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)) {
-  // engine is currently unused here as it is created per run_generation
-  // in this connector model.
-  (void)engine;
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
+  // Test/Legacy constructor: wrap engine and attach.
+  auto session = std::make_shared<LiteRtLmChatSession>(std::move(engine));
+  if (auto logical = session_ctx_->logical()) {
+    logical->attachBackendSession(
+        std::static_pointer_cast<runtime::IBackendSession>(session));
+  }
 }
 #endif
 
-LiteRtLmTextGeneration::~LiteRtLmTextGeneration() = default;
+LiteRtLmTextGeneration::~LiteRtLmTextGeneration() { cancel(); }
 
 std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string>
 LiteRtLmTextGeneration::fetch_attributes() {
-  return {
-      {MetadataKeys::STREAMING_CAPABILITY,
-       MetadataValues::STREAMING_CAPABILITY_TOKEN},
-      {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::MULTIMODAL, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::ACCELERATOR,
-       acceleratorWireName(config_.engineConfig.accelerator)},
-      {MetadataKeys::GPU_INCOMPATIBLE, processGpuHealthState().isGpuPoisoned()
-                                           ? MetadataValues::VALUE_TRUE
-                                           : MetadataValues::VALUE_FALSE},
-      {MetadataKeys::CONNECTOR, "LiteRtLmTextGeneration"}};
+  return {{MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
+          {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
+          {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE}};
 }
 
 ai::InferenceResult LiteRtLmTextGeneration::run_generation(
@@ -128,163 +115,107 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  auto engine = std::make_shared<LiteRtLmEngine>(config_.engineConfig);
-  auto lease = engine->acquireLease();
-  if (!lease.ok()) {
-    return errorResult(std::string(lease.status().message()));
-  }
+  auto logical = session_ctx_->logical();
+  if (!logical) return errorResult("Logical session not found");
+  
+  auto backend = logical->getBackendSession();
+  if (!backend) return errorResult("Backend session not attached");
 
-  ::litert::lm::SessionConfig session_config =
-      ::litert::lm::SessionConfig::CreateDefault();
-  applyExecutionSettings(settings, session_config, *lease->engine());
+  runtime::RuntimeRequest req;
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
+  part.text = prompt;
+  msg.parts = {part};
+  req.history = {msg};
+  req.settings = settings;
+  req.sessionId = logical->id();
 
-  auto session = lease->engine()->CreateSession(session_config);
-  if (!session.ok()) {
-    return errorResult(std::string(session.status().message()));
-  }
-
-  std::vector<::litert::lm::InputData> contents;
-  contents.push_back(::litert::lm::InputText(prompt));
-
-  auto response = (*session)->GenerateContent(contents);
-  if (!response.ok()) {
-    return errorResult(std::string(response.status().message()));
-  }
-
-  ai::InferenceResult result;
-  for (const auto& text : response->GetTexts()) {
-    result.text += text;
-  }
-  result.finish_reason =
-      result.text.empty() ? ai::FinishReason::OTHER : ai::FinishReason::STOP;
-  return result;
+  auto res = backend->execute(req);
+  return std::move(res.result);
 #endif
 }
 
 void LiteRtLmTextGeneration::run_generation_streaming(
     const std::string& prompt, const ai::ExecutionSettings& settings,
     const std::shared_ptr<ai::StreamingCallback>& listener) {
+  if (!listener) return;
 #ifndef CK_WITH_LITERTLM
   (void)prompt;
   (void)settings;
   listener->on_error("LiteRT-LM not compiled in");
 #else
-  if (prompt.empty()) {
-    listener->on_error("prompt must not be empty");
+  auto self = shared_from_this();
+  auto context = std::make_shared<LiteRtLmStreamingContext>(listener);
+  {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    active_context_ = context;
+  }
+
+  auto logical = session_ctx_->logical();
+  if (!logical) {
+    listener->on_error("Logical session not found");
     return;
   }
 
-  auto ctx = std::make_shared<LiteRtLmStreamingContext>(listener);
-  // Phase 4: obtain engine from pool. For now, create a new one.
-  auto engine = std::make_shared<LiteRtLmEngine>(config_.engineConfig);
-  auto cfg_copy = config_;
-
-  {
-    std::lock_guard<std::mutex> lock(active_context_mutex_);
-    active_context_ = ctx;
+  auto backend = logical->getBackendSession();
+  if (!backend) {
+    listener->on_error("Backend session not attached");
+    return;
   }
-
-  auto self =
-      std::static_pointer_cast<LiteRtLmTextGeneration>(shared_from_this());
-  ctx->set_pre_terminate_fn([self]() {
-    std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-    self->active_context_.reset();
-    self->active_session_.reset();
-  });
 
   class TextInferenceJob : public runtime::IInferenceJob {
    public:
     TextInferenceJob(std::shared_ptr<LiteRtLmTextGeneration> self,
-                     std::shared_ptr<LiteRtLmStreamingContext> ctx,
-                     std::shared_ptr<LiteRtLmEngine> engine, std::string prompt,
-                     ai::ExecutionSettings settings, Config cfg_copy)
+                    std::shared_ptr<LiteRtLmStreamingContext> ctx,
+                    std::shared_ptr<runtime::IBackendSession> backend,
+                    std::shared_ptr<ai::StreamingCallback> listener,
+                    std::string prompt, ai::ExecutionSettings settings)
         : self(std::move(self)),
           ctx(std::move(ctx)),
-          engine(std::move(engine)),
+          backend(std::move(backend)),
+          listener_(std::move(listener)),
           prompt(std::move(prompt)),
-          settings(std::move(settings)),
-          cfg_copy(std::move(cfg_copy)) {}
+          settings(std::move(settings)) {}
 
     void execute() override {
-      auto lease = engine->acquireLease();
-      if (!lease.ok()) {
-        setState(runtime::RequestState::FAILED);
-        ctx->on_wait_complete(lease.status());
-        return;
+      setState(runtime::RequestState::PREFILL);
+
+      runtime::RuntimeRequest req;
+      ai::ChatMessage msg;
+      msg.role = ai::ChatRole::USER;
+      ai::ContentPart part;
+      part.type = ai::ContentPartType::TEXT;
+      part.text = prompt;
+      msg.parts = {part};
+      req.history = {msg};
+      req.settings = settings;
+      req.listener = listener_;
+
+      auto job = backend->executeStreaming(req);
+      if (!job) {
+          ctx->on_wait_complete(absl::InternalError("Failed to create backend job"));
+          return;
       }
-
-      ::litert::lm::SessionConfig session_config =
-          ::litert::lm::SessionConfig::CreateDefault();
-      applyExecutionSettings(settings, session_config, *lease->engine());
-
-      auto session_result = lease->engine()->CreateSession(session_config);
-      if (!session_result.ok()) {
-        setState(runtime::RequestState::FAILED);
-        ctx->on_wait_complete(session_result.status());
-        return;
-      }
-
-      auto session = std::shared_ptr<::litert::lm::Engine::Session>(
-          std::move(*session_result));
-      {
-        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-        self->active_session_ = session;
-      }
-
-      if (ctx->is_cancelled() || (cancellation() && cancellation()->isCancelled())) {
-        setState(runtime::RequestState::CANCELLED);
-        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-        self->active_session_.reset();
-        return;
-      }
-      setState(runtime::RequestState::STREAMING);
-
-      std::vector<::litert::lm::InputData> contents;
-      contents.push_back(::litert::lm::InputText(prompt));
-
-      auto stream_status = session->GenerateContentStream(
-          contents,
-          [c = ctx, job_scope = cancellation()](absl::StatusOr<::litert::lm::Responses> chunk) {
-            if (job_scope && job_scope->isCancelled()) return;
-            forwardResponsesChunk(c, chunk);
-          });
-
-      if (!stream_status.ok()) {
-        setState(runtime::RequestState::FAILED);
-        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-        self->active_session_.reset();
-        ctx->on_wait_complete(stream_status);
-        return;
-      }
-      setState(runtime::RequestState::DECODE);
-
-      auto wait_status = lease->engine()->WaitUntilDone(          absl::Seconds(cfg_copy.engineConfig.waitTimeoutSeconds));
-      if (!wait_status.ok()) {
-        setState(runtime::RequestState::FAILED);
-      }
-      {
-        std::lock_guard<std::mutex> lock(self->active_context_mutex_);
-        self->active_session_.reset();
-      }
-      ctx->on_wait_complete(wait_status);
+      job->setCancellation(cancellation());
+      job->execute();
     }
 
-    void cancel() override {
-      self->cancel();
-    }
+    void cancel() override { self->cancel(); }
 
    private:
     std::shared_ptr<LiteRtLmTextGeneration> self;
     std::shared_ptr<LiteRtLmStreamingContext> ctx;
-    std::shared_ptr<LiteRtLmEngine> engine;
+    std::shared_ptr<runtime::IBackendSession> backend;
+    std::shared_ptr<ai::StreamingCallback> listener_;
     std::string prompt;
     ai::ExecutionSettings settings;
-    Config cfg_copy;
   };
 
-  auto job = std::make_shared<TextInferenceJob>(self, ctx, engine, prompt, settings,
-                                               cfg_copy);
-  runtime::InferenceSubmission::submitStreaming(std::move(job), session_ctx_->id(), listener);
+  auto job = std::make_shared<TextInferenceJob>(
+      self, context, backend, listener, prompt, settings);
+  runtime::InferenceSubmission::submitStreaming(std::move(job), logical->id(), listener);
 #endif
 }
 
@@ -293,37 +224,27 @@ ai::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
   info.model_id = config_.modelId;
   info.display_name = "LiteRT-LM Model (Text)";
   info.attributes = fetch_attributes();
-#ifdef CK_WITH_LITERTLM
-  // Phase 4: Full capability lookup requires an engine handle from the pool.
-  info.attributes[MetadataKeys::BACKEND_TIER] = MetadataValues::TIER_REQUESTED;
-#else
-  info.attributes[MetadataKeys::BACKEND_TIER] = MetadataValues::TIER_STUB;
-#endif
   return info;
 }
 
 void LiteRtLmTextGeneration::cancel() {
 #ifdef CK_WITH_LITERTLM
   std::shared_ptr<LiteRtLmStreamingContext> ctx;
-  std::shared_ptr<::litert::lm::Engine::Session> session;
   {
     std::lock_guard<std::mutex> lock(active_context_mutex_);
     ctx = active_context_.lock();
-    session = active_session_;
   }
-  if (ctx) {
-    ctx->cancel();
-  }
-  if (session) {
-    session->CancelProcess();
+  if (ctx) ctx->cancel();
+
+  auto logical = session_ctx_->logical();
+  if (logical) {
+      auto backend = logical->getBackendSession();
+      if (backend) backend->cancel();
   }
 #endif
 }
 
-ai::InferenceResult LiteRtLmTextGeneration::errorResult(
-    const std::string& message) {
-  processGpuHealthState().recordInferenceGpuFailure(message);
-  std::cerr << "[LiteRtLm] " << message << "\n";
+ai::InferenceResult LiteRtLmTextGeneration::errorResult(const std::string& message) {
   ai::InferenceResult result;
   result.finish_reason = ai::FinishReason::OTHER;
   result.metadata[MetadataKeys::ERROR] = message;

@@ -18,12 +18,17 @@ bool InferenceSubmission::submitStreaming(
     return false;
   }
 
-  // Phase 3: Create child cancellation scope linked to session
+  // Propagate QoS from RuntimeRequest if the job hasn't already set it.
+  // The job is created by the backend session which has access to the request,
+  // so qos is expected to already be set; this is a safety fallback.
+  // (Callers that need explicit control call job->setQoS() before submitting.)
+
+  // Create a child cancellation scope linked to the session.
   if (!session_id.empty()) {
     auto logical = RuntimeHost::instance().sessions().getSession(session_id);
     if (logical) {
-      auto job_scope = CancellationScope::create("inference", 
-          logical->cancellation().shared_from_this());
+      auto job_scope = CancellationScope::create(
+          "inference", logical->cancellation().shared_from_this());
       job->setCancellation(std::move(job_scope));
     }
   }

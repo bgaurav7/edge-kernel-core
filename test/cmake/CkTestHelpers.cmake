@@ -79,3 +79,20 @@ function(ck_test_standard_definitions target)
       "CK_TEST_FIXTURES_DIR=\"${CK_TEST_ROOT_DIR}/../samples/shared/datasets/fixtures\""
   )
 endfunction()
+
+# Match CortexKernelAiLiteRtLm: Bazel protobuf headers must precede Homebrew.
+function(ck_test_apply_litert_lm_compile_options target)
+  if(NOT CK_WITH_LITERTLM OR TEST_INSTALLED_VERSION)
+    return()
+  endif()
+  set(_ck_litert_lm_dir "${CK_TEST_ROOT_DIR}/../third_party/litert_lm/LiteRT-LM-0.11.0")
+  set(_ck_litert_bazel_workspace "${_ck_litert_lm_dir}/bazel-LiteRT-LM-0.11.0")
+  target_include_directories(${target} SYSTEM PRIVATE "${_ck_litert_lm_dir}")
+  # BEFORE: must precede Homebrew absl (-isystem /opt/homebrew/include).
+  target_include_directories(
+    ${target} SYSTEM BEFORE
+    PRIVATE
+      "${_ck_litert_bazel_workspace}/external/com_google_protobuf/src"
+      "${_ck_litert_bazel_workspace}/external/nlohmann_json/include")
+  target_compile_options(${target} PRIVATE -Wno-error=deprecated-literal-operator)
+endfunction()

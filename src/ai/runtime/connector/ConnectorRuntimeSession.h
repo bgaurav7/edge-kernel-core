@@ -1,7 +1,8 @@
 #pragma once
 
-#include <string>
 #include <memory>
+#include <string>
+#include "../cancellation/CancellationScope.h"
 #include "../host/RuntimeHost.h"
 #include "../sessions/SessionCoordinator.h"
 
@@ -9,13 +10,24 @@ namespace cortexkernel::ai::runtime {
 
 /**
  * RAII wrapper for connector-to-runtime session association.
- * Standardizes initialize() + createSession() + destroySession().
+ *
+ * Accepts an optional parent CancellationScope to participate in the
+ * hierarchical cancellation tree.  Pass an agent-level scope here to
+ * allow cancelling all sessions belonging to an agent in one call:
+ *
+ *   auto agent_scope = CancellationScope::create("my-agent");
+ *   ConnectorRuntimeSession sess_a(model, agent_scope);
+ *   ConnectorRuntimeSession sess_b(model, agent_scope);
+ *   agent_scope->cancel();  // cancels both sessions and their in-flight jobs
  */
 class ConnectorRuntimeSession {
  public:
-  explicit ConnectorRuntimeSession(const std::string& model_id) {
+  explicit ConnectorRuntimeSession(
+      const std::string& model_id,
+      std::shared_ptr<CancellationScope> parent_scope = nullptr) {
     RuntimeHost::instance().initialize();
-    session_id_ = RuntimeHost::instance().sessions().createSession(model_id);
+    session_id_ = RuntimeHost::instance().sessions().createSession(
+        model_id, std::move(parent_scope));
   }
 
   ~ConnectorRuntimeSession() {
@@ -24,7 +36,6 @@ class ConnectorRuntimeSession {
     }
   }
 
-  // Non-copyable
   ConnectorRuntimeSession(const ConnectorRuntimeSession&) = delete;
   ConnectorRuntimeSession& operator=(const ConnectorRuntimeSession&) = delete;
 

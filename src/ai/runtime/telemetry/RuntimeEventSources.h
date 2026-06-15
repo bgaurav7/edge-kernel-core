@@ -7,6 +7,5 @@ namespace cortexkernel::ai::runtime::telemetry {
 
 inline constexpr const char kLiteRtLmChatCompletion[] = "LiteRtLmChatCompletion";
 inline constexpr const char kLiteRtLmChatSession[] = "LiteRtLmChatSession";
-inline constexpr const char kLiteRtLmEnginePool[] = "LiteRtLmEnginePool";
 
 }  // namespace cortexkernel::ai::runtime::telemetry

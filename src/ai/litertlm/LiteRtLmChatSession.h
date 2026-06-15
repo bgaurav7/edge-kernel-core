@@ -1,36 +1,28 @@
 #pragma once
 
 #ifdef CK_WITH_LITERTLM
-
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/InferenceResult.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
-
-#include <atomic>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <vector>
 
-#include "LiteRtLmChatMapping.h"
 #include "LiteRtLmEngine.h"
-#include "LiteRtLmEngineLease.h"
-#include "ai/runtime/kv/HistoryPrefixTracker.h"
 #include "LiteRtLmStreamingContext.h"
 #include "absl/status/status.h"
+#include <optional>
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
 #include "ai/runtime/interfaces/BackendInterfaces.h"
+#include "ai/runtime/kv/HistoryPrefixTracker.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
+
+class LiteRtLmStreamingContext;
 
 class LiteRtLmChatSession
     : public std::enable_shared_from_this<LiteRtLmChatSession>,
@@ -49,73 +41,86 @@ class LiteRtLmChatSession
   std::shared_ptr<runtime::IInferenceJob> executeStreaming(
       const runtime::RuntimeRequest& request) override;
 
+  absl::StatusOr<std::vector<float>> executeEmbedding(
+      const runtime::RuntimeRequest& request) override;
+
   void reset() override;
+  void cancel() override;
+  
+  // Internal helper for cancellation
+  void cancel_active_stream();
+
+  friend class LiteRtLmStreamingContext;
+  friend class StreamingInferenceJob;
+
+  bool isStreamingActive() const;
+  bool tryBeginStreaming(uint64_t& out_generation);
+  void endStreamingIfGeneration(uint64_t generation);
+  void clearStreamingIfGeneration(uint64_t generation);
 
  private:
   ai::InferenceResult run_completion(
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings);
 
-  void cancel_active_stream();
-
-  struct SettingsSnapshot {
-    float temperature = 0.0f;
-    float top_p = 0.0f;
-    int max_tokens = 0;
-    std::size_t tools_fingerprint = 0;
-    int tool_choice_mode = -1;
-    std::string forced_tool_name;
-    bool constrained_decoding_enabled = false;
-    bool enable_thinking = false;
-
-    bool matches(const ai::ExecutionSettings& s) const {
-      return temperature == s.temperature && top_p == s.top_p &&
-             max_tokens == s.max_tokens &&
-             tools_fingerprint == fingerprintTools(s.tools) &&
-             tool_choice_mode == toolChoiceMode(s.tool_choice) &&
-             forced_tool_name == forcedToolName(s.tool_choice) &&
-             constrained_decoding_enabled ==
-                 s.constrained_decoding.has_value() &&
-             enable_thinking == s.enable_thinking;
-    }
-
-    static std::size_t fingerprintTools(
-        const std::vector<ai::ToolDefinition>& tools);
-
-    static int toolChoiceMode(const std::optional<ai::ToolChoice>& tc);
-
-    static std::string forcedToolName(const std::optional<ai::ToolChoice>& tc);
-  };
-
-  absl::Status ensureLease();
-
-  absl::Status recreateConversation(const std::vector<ai::ChatMessage>& preface,
-                                    const ai::ExecutionSettings& settings);
-
   ::litert::lm::SessionConfig buildSessionConfig(
       const ai::ExecutionSettings& settings, ai::AiModelFamily family) const;
+
+  absl::Status recreateConversation(
+      const std::vector<ai::ChatMessage>& preface,
+      const ai::ExecutionSettings& settings);
 
   ai::ChatMessage responseToAssistantMessage(
       const ::litert::lm::Message& response) const;
 
   static ai::InferenceResult errorResult(const std::string& message);
-
   static bool responseContainsToolCall(const ::litert::lm::Message& response);
 
+  struct SettingsSnapshot {
+    float temperature = 0.0f;
+    float top_p = 0.0f;
+    int max_tokens = 0;
+    std::size_t tools_hash = 0;
+    int tool_choice_mode = -1;
+    std::string forced_tool_name;
+    bool constrained = false;
+    bool thinking = false;
+
+    bool matches(const ai::ExecutionSettings& s) const {
+      return temperature == s.temperature && top_p == s.top_p &&
+             max_tokens == s.max_tokens &&
+             tools_hash == fingerprintTools(s.tools) &&
+             tool_choice_mode == toolChoiceMode(s.tool_choice) &&
+             forced_tool_name == forcedToolName(s.tool_choice) &&
+             constrained == s.constrained_decoding.has_value() &&
+             thinking == s.enable_thinking;
+    }
+
+    static int toolChoiceMode(const std::optional<ai::ToolChoice>& tc);
+    static std::string forcedToolName(const std::optional<ai::ToolChoice>& tc);
+    static std::size_t fingerprintTools(const std::vector<ai::ToolDefinition>& tools);
+    static void mixHash(std::size_t& h, std::size_t v) {
+      h ^= v + 0x9e3779b9 + (h << 6) + (h >> 2);
+    }
+  };
+
   std::shared_ptr<LiteRtLmEngine> engine_;
-  std::optional<LiteRtLmEngineLease> lease_;
-  std::optional<ai::AiModelFamily> cached_family_;
+  std::mutex mutex_;
   std::unique_ptr<::litert::lm::Conversation> conv_;
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
-  runtime::HistoryPrefixTracker tracker_;
+  
+  // Type fixed for Phase 4
+  std::unique_ptr<runtime::HistoryPrefixTracker> tracker_;
+  size_t tracked_kv_bytes_ = 0;
+  
   SettingsSnapshot last_settings_;
-  mutable std::mutex mutex_;
+  std::optional<ai::AiModelFamily> cached_family_;
   std::atomic<bool> streaming_active_{false};
   std::atomic<uint64_t> session_gen_{0};
-  std::mutex active_context_mutex_;
+  
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
+  std::mutex active_context_mutex_;
 };
 
 }  // namespace cortexkernel::litertlm
-
-#endif  // CK_WITH_LITERTLM
+#endif

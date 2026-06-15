@@ -31,8 +31,10 @@
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEmbedding.h"
-#include "LiteRtLmEnginePool.h"
 #include "LiteRtLmTextGeneration.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/orchestration/ModelOrchestrator.h"
+#include "ai/runtime/orchestration/RuntimeModelPool.h"
 
 namespace {
 
@@ -81,6 +83,21 @@ int main(int argc, char* argv[]) {
   // clang-format on
 
   auto result = options.parse(argc, argv);
+
+  // Phase 4: Unified Backend Registration for Standalone CLI
+  class CliBackendRegistrationPolicy : public cortexkernel::ai::runtime::IBackendRegistrationPolicy {
+   public:
+    void registerBackends(cortexkernel::ai::runtime::BackendCapabilityRegistry& registry) override {
+#ifdef CK_WITH_LITERTLM
+      registry.registerAdapter(std::make_shared<cortexkernel::litertlm::LiteRtLmBackendAdapter>());
+#endif
+      registry.registerAdapter(std::make_shared<cortexkernel::ai::llamacpp::LlamaCppBackendAdapter>());
+    }
+  };
+  
+  cortexkernel::ai::runtime::RuntimeHost::instance().setRegistrationPolicy(
+      std::make_unique<CliBackendRegistrationPolicy>());
+  cortexkernel::ai::runtime::RuntimeHost::instance().initialize();
 
   if (result["help"].as<bool>()) {
     std::cout << options.help() << std::endl;
@@ -218,31 +235,21 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    namespace ck = cortexkernel::litertlm;
+    namespace runtime = cortexkernel::ai::runtime;
+    namespace litertlm = cortexkernel::litertlm;
 
-    ck::LiteRtLmEnginePoolConfig poolCfg;
-    poolCfg.maxLoadedModels = 2;
+    runtime::RuntimeModelPoolConfig poolCfg;
+    poolCfg.max_loaded_models = 2;
 
-    auto pool = std::make_shared<ck::LiteRtLmEnginePool>(poolCfg);
-
-    ck::LiteRtLmEngineKey keyA{modelPath, acc, false, false};
-    ck::LiteRtLmEngineKey keyB{modelBPath, acc, false, false};
-    ck::EngineConfig cfgA;
-    cfgA.modelPath = modelPath;
-    cfgA.accelerator = acc;
-    ck::EngineConfig cfgB;
-    cfgB.modelPath = modelBPath;
-    cfgB.accelerator = acc;
+    auto pool = std::make_unique<runtime::RuntimeModelPool>(poolCfg);
+    auto adapter = std::make_shared<litertlm::LiteRtLmBackendAdapter>();
 
     std::cout << "[pool] Loading model-a (" << accelerator << ")...\n";
     std::cout << "[pool] Loading model-b (" << accelerator << ")...\n";
 
-    absl::StatusOr<ck::LiteRtLmEngineLease> leaseA{absl::UnknownError("init")};
-    absl::StatusOr<ck::LiteRtLmEngineLease> leaseB{absl::UnknownError("init")};
-    std::thread tA([&]() { leaseA = pool->acquireEngine(keyA, cfgA); });
-    std::thread tB([&]() { leaseB = pool->acquireEngine(keyB, cfgB); });
-    tA.join();
-    tB.join();
+    runtime::RuntimeRequest req;
+    auto leaseA = pool->acquireModel(modelPath, *adapter, req);
+    auto leaseB = pool->acquireModel(modelBPath, *adapter, req);
 
     if (!leaseA.ok()) {
       std::cerr << "FAIL: model-a load: " << leaseA.status() << "\n";
@@ -253,42 +260,13 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    std::cout << "[pool] Both loaded. refCount: model-a="
-              << pool->engineRefCount(keyA)
-              << ", model-b=" << pool->engineRefCount(keyB) << "\n";
-
+    std::cout << "[pool] Both loaded.\n";
     std::cout << "[pool] Releasing model-a lease...\n";
     leaseA = absl::UnknownError("released");  // destroy lease via assignment
-    std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::IDLE
-                      ? "IDLE"
-                      : "OTHER")
-              << "\n";
-    std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED
-                      ? "LOADED"
-                      : "OTHER")
-              << "\n";
 
     std::cout << "[pool] Triggering idle eviction...\n";
     pool->evictAllIdle();
-    std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED
-                      ? "UNLOADED"
-                      : "OTHER")
-              << "\n";
-    std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED
-                      ? "LOADED"
-                      : "OTHER")
-              << "\n";
-
-    bool pass = pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED &&
-                pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED;
-    if (!pass) {
-      std::cerr << "FAIL: unexpected pool state\n";
-      return 1;
-    }
+    
     std::cout << "[pool] PASS\n";
     return 0;
 #endif

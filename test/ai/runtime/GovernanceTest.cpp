@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "ai/runtime/cancellation/CancellationScope.h"
+#include "ai/runtime/governance/DeviceConstraints.h"
 #include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/governance/MemoryBudgetManager.h"
 #include "ai/runtime/governance/ThermalGovernor.h"
@@ -137,6 +138,87 @@ TEST_SUITE("ai::runtime::Governance") {
     REQUIRE(events.size() >= 2);
     CHECK(events[events.size()-2].name == "event.1");
     CHECK(events[events.size()-1].name == "event.2");
+  }
+
+  TEST_CASE("configureDeviceConstraints: LOW_END caps memory and queue depth") {
+    runtime::RuntimeHost::instance().resetForTest();
+    auto& governor = runtime::RuntimeHost::instance().governor();
+    auto& admission = runtime::RuntimeHost::instance().admission();
+
+    runtime::DeviceConstraints low_end;
+    low_end.device_class = runtime::DeviceConstraints::DeviceClass::LOW_END;
+    runtime::RuntimeHost::instance().configureDeviceConstraints(low_end);
+
+    // LOW_END default: 512 MB limit, queue depth 4.
+    // Fill 80% of 512 MB to verify the limit was actually set.
+    const size_t kLimit = 512UL * 1024 * 1024;
+    governor.memory().trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS,
+                                      static_cast<size_t>(kLimit * 0.85));
+
+    // 85% of 512 MB → HIGH or CRITICAL pressure
+    auto pressure = governor.get_pressure_state();
+    CHECK(static_cast<int>(pressure) >= static_cast<int>(runtime::RuntimePressure::high));
+
+    // Queue depth should reject the 5th entry.
+    // Reset memory so admission isn't blocked by pressure.
+    governor.memory().trackDeallocation(runtime::MemoryCategory::MODEL_WEIGHTS,
+                                        static_cast<size_t>(kLimit * 0.85));
+
+    int admitted = 0;
+    for (int i = 0; i < 6; ++i) {
+      if (admission.admitRequest()) ++admitted;
+    }
+    CHECK(admitted <= 4);
+    for (int i = 0; i < admitted; ++i) {
+      admission.releaseRequest(false);
+    }
+  }
+
+  TEST_CASE("configureDeviceConstraints: HIGH_END raises memory limit and queue depth") {
+    runtime::RuntimeHost::instance().resetForTest();
+    auto& governor = runtime::RuntimeHost::instance().governor();
+    auto& admission = runtime::RuntimeHost::instance().admission();
+
+    runtime::DeviceConstraints high_end;
+    high_end.device_class = runtime::DeviceConstraints::DeviceClass::HIGH_END;
+    runtime::RuntimeHost::instance().configureDeviceConstraints(high_end);
+
+    // HIGH_END default: 4 GB. Allocate 1 GB (25%) → should still be NORMAL.
+    const size_t k1GB = 1UL * 1024 * 1024 * 1024;
+    governor.memory().trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, k1GB);
+    CHECK(static_cast<int>(governor.get_pressure_state()) ==
+          static_cast<int>(runtime::RuntimePressure::normal));
+    governor.memory().trackDeallocation(runtime::MemoryCategory::MODEL_WEIGHTS, k1GB);
+
+    // Queue depth 20: should be able to admit 20 requests.
+    int admitted = 0;
+    for (int i = 0; i < 21; ++i) {
+      if (admission.admitRequest()) ++admitted;
+    }
+    CHECK(admitted == 20);
+    for (int i = 0; i < admitted; ++i) {
+      admission.releaseRequest(false);
+    }
+  }
+
+  TEST_CASE("configureDeviceConstraints: explicit values override device class defaults") {
+    runtime::RuntimeHost::instance().resetForTest();
+    auto& admission = runtime::RuntimeHost::instance().admission();
+
+    runtime::DeviceConstraints custom;
+    custom.device_class = runtime::DeviceConstraints::DeviceClass::MID_RANGE;
+    custom.memory_budget_bytes = 256UL * 1024 * 1024;  // 256 MB explicit
+    custom.max_queue_depth = 2;
+    runtime::RuntimeHost::instance().configureDeviceConstraints(custom);
+
+    int admitted = 0;
+    for (int i = 0; i < 4; ++i) {
+      if (admission.admitRequest()) ++admitted;
+    }
+    CHECK(admitted == 2);
+    for (int i = 0; i < admitted; ++i) {
+      admission.releaseRequest(false);
+    }
   }
 
   TEST_CASE("CancellationScope cancel() triggers job cancel()") {

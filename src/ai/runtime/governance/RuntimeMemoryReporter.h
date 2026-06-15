@@ -3,8 +3,10 @@
 #include <chrono>
 #include <string>
 #include "../host/RuntimeHost.h"
+#include "ResourceGovernor.h"
 #include "../governance/MemoryBudgetManager.h"
 #include "../telemetry/TelemetryManager.h"
+#include "../telemetry/RuntimeTelemetryIds.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
 
 namespace cortexkernel::ai::runtime {

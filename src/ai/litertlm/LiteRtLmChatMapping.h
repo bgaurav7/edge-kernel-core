@@ -4,6 +4,7 @@
 #include <cortexkernel/core/ai/ExecutionSettings.h>
 #include <cortexkernel/core/ai/InferenceResult.h>
 
+#include <string>
 #include <vector>
 
 #ifdef CK_WITH_LITERTLM
@@ -26,6 +27,9 @@ namespace ai = ::cortexkernel::core::ai;
 ::litert::lm::Message ToLiteRtLmMessage(const ai::ChatMessage& Msg);
 
 ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Json);
+
+// Parse wire JSON in the LiteRT-LM library TU (avoids nlohmann ABI skew in tests).
+ai::InferenceResult MessageToInferenceResultFromJson(const std::string& json);
 
 // Extract combined text from a LiteRT-LM "content" value:
 // string → returns it directly; array → concatenates "text"-typed parts.

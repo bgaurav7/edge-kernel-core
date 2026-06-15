@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "LiteRtLmEngine.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
@@ -29,12 +30,22 @@ class LiteRtLmTextGeneration final
   struct Config {
     std::string modelId;
     EngineConfig engineConfig;
+    std::shared_ptr<runtime::CancellationScope> agent_scope;
   };
 
   static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
       const std::string& model_id, const ai::AiSettings& settings);
 
+  // Deprecated: Use LiteRtLm::make_text_generation() instead.
+  // Direct construction bypasses factory backend validation.
+  [[deprecated("Use LiteRtLm::make_text_generation(). "
+               "Direct construction bypasses backend validation.")]]
   explicit LiteRtLmTextGeneration(const Config& config);
+
+  [[deprecated("Use LiteRtLm::make_text_generation(). "
+               "Direct construction bypasses backend validation.")]]
+  LiteRtLmTextGeneration(const Config& config, const runtime::RuntimeRequest& request);
+
 #ifdef CK_WITH_LITERTLM
   LiteRtLmTextGeneration(const Config& config,
                          std::shared_ptr<LiteRtLmEngine> engine);
@@ -51,6 +62,12 @@ class LiteRtLmTextGeneration final
       const std::shared_ptr<ai::StreamingCallback>& listener) override;
   ai::ModelInfo fetch_model_info() override;
   void cancel() override;
+
+  bool has_backend() const {
+    if (!session_ctx_) return false;
+    auto logical = session_ctx_->logical();
+    return logical && logical->getBackendSession() != nullptr;
+  }
 
  private:
   static ai::InferenceResult errorResult(const std::string& message);

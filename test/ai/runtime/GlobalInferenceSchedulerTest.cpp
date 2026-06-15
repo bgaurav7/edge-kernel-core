@@ -22,24 +22,25 @@ class FakeJob : public runtime::IInferenceJob {
 };
 
 TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
-  TEST_CASE("Jobs execute in FIFO order") {
+  TEST_CASE("Jobs at same QoS execute in FIFO order") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& scheduler = runtime::RuntimeHost::instance().scheduler();
     
     std::vector<int> execution_order;
     std::mutex m;
-    auto make_job = [&](int id) {
-      return std::make_shared<FakeJob>([&execution_order, &m, id]() {
+    auto make_job = [&](int id, runtime::InferenceQoS qos = runtime::InferenceQoS::NORMAL) {
+      auto job = std::make_shared<FakeJob>([&execution_order, &m, id]() {
         std::lock_guard<std::mutex> lock(m);
         execution_order.push_back(id);
       });
+      job->setQoS(qos);
+      return job;
     };
 
     scheduler.submit(make_job(1));
     scheduler.submit(make_job(2));
     scheduler.submit(make_job(3));
 
-    // Wait for jobs to complete with timeout
     for (int i = 0; i < 20 && execution_order.size() < 3; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
@@ -48,6 +49,51 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     CHECK(execution_order[0] == 1);
     CHECK(execution_order[1] == 2);
     CHECK(execution_order[2] == 3);
+  }
+
+  TEST_CASE("INTERACTIVE jobs are prioritised over BACKGROUND jobs") {
+    runtime::RuntimeHost::instance().resetForTest();
+    auto& scheduler = runtime::RuntimeHost::instance().scheduler();
+    auto& admission = runtime::RuntimeHost::instance().admission();
+
+    // Pin the worker so we can queue multiple jobs before any executes.
+    std::atomic<bool> hold_worker{true};
+    auto gate_job = std::make_shared<FakeJob>([&]() {
+      while (hold_worker) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
+    });
+    gate_job->setQoS(runtime::InferenceQoS::NORMAL);
+    scheduler.submit(gate_job);
+
+    for (int i = 0; i < 100 && admission.activeCount() == 0; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    std::vector<int> order;
+    std::mutex m;
+    auto make_ordered = [&](int id, runtime::InferenceQoS qos) {
+      auto job = std::make_shared<FakeJob>([&, id]() {
+        std::lock_guard<std::mutex> lock(m);
+        order.push_back(id);
+      });
+      job->setQoS(qos);
+      return job;
+    };
+
+    // Submit BACKGROUND first, then INTERACTIVE — INTERACTIVE should run first.
+    scheduler.submit(make_ordered(10, runtime::InferenceQoS::BACKGROUND));
+    scheduler.submit(make_ordered(20, runtime::InferenceQoS::INTERACTIVE));
+
+    hold_worker = false;
+
+    for (int i = 0; i < 40 && order.size() < 2; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    REQUIRE(order.size() == 2);
+    CHECK(order[0] == 20);  // INTERACTIVE ran before BACKGROUND
+    CHECK(order[1] == 10);
   }
 
   TEST_CASE("Admission control limits queue depth") {

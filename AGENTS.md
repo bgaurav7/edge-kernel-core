@@ -43,7 +43,7 @@ cortexkernel/
 
 ## Backend Behaviour — LiteRT-LM (src/ai/litertlm/)
 
-Effective after fix applied to LiteRtLmUtils.cpp and LiteRtLmEnginePool.cpp:
+Effective after Phase 4 orchestration migration:
 
 | Accelerator (caller sets) | Android        | macOS (Metal)  | Linux / Windows | Embedded |
 |---------------------------|----------------|----------------|-----------------|----------|
@@ -53,15 +53,15 @@ Effective after fix applied to LiteRtLmUtils.cpp and LiteRtLmEnginePool.cpp:
 | `AUTO`                    | GPU → CPU †    | GPU → CPU †    | CPU             | CPU      |
 
 † AUTO resolves to GPU on Android and macOS. If GPU engine creation fails and
-`allowFallback = true` (the default in LiteRtLmSettings.lime), the engine
-pool retries with CPU automatically on ALL platforms (not macOS-only).
+`allowFallback = true` (the default in AiSettings), the orchestrator retries
+with CPU automatically on ALL platforms (not macOS-only).
 
 ### Android GPU requirements
 GPU on Android requires `libOpenCL.so` at runtime. Both AndroidManifest.xml
 files (library + sample) declare it with `android:required="false"` so the
-app installs on non-OpenCL devices; EnginePool falls back to CPU on those.
+app installs on non-OpenCL devices; the orchestrator falls back to CPU on those.
 
-**Emulator / AVD:** `GpuHealthState::androidGpuPoisoned` is set at pool init
+**Emulator / AVD:** `GpuHealthState::androidGpuPoisoned` is set at initialization
 from `ro.kernel.qemu`, `ro.hardware` (goldfish/ranchu), etc. AUTO/GPU/NPU
 requests are downgraded to CPU before engine creation (WebGPU+SwiftShader
 otherwise passes creation but fails in `top_p_cpu_sampler`). Apps keep using

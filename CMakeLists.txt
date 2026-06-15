@@ -58,6 +58,8 @@ cpmaddpackage(
   "FMT_INSTALL YES" # create an installable target
 )
 
+cpmaddpackage("gh:nlohmann/json@3.11.2")
+
 # Single source of truth (also GLUECODIUM_VERSION on native targets).
 set(CK_GLUECODIUM_VERSION "14.1.1")
 set(CK_CXX_STANDARD 20)

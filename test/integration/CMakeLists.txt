@@ -39,6 +39,7 @@ if(CK_WITH_LITERTLM)
   target_compile_definitions(CortexKernelCrossModuleIntegrationTests
                              PRIVATE CK_WITH_LITERTLM=1)
   target_link_libraries(CortexKernelCrossModuleIntegrationTests PRIVATE litert_lm)
+  ck_test_apply_litert_lm_compile_options(CortexKernelCrossModuleIntegrationTests)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
@@ -78,17 +79,16 @@ ck_test_common_compile_options(CortexKernelAiIntegrationTests)
 if(CK_WITH_LITERTLM)
   target_compile_definitions(CortexKernelAiIntegrationTests PRIVATE CK_WITH_LITERTLM=1)
   target_link_libraries(CortexKernelAiIntegrationTests PRIVATE litert_lm)
+  ck_test_apply_litert_lm_compile_options(CortexKernelAiIntegrationTests)
   target_sources(
     CortexKernelAiIntegrationTests
     PRIVATE
-      litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
       litertlm/ChatCompletionIntegrationTest.cpp
       litertlm/StreamingIntegrationTest.cpp
       litertlm/ToolCallingIntegrationTest.cpp
       litertlm/MultimodalIntegrationTest.cpp
       litertlm/SessionReuseTest.cpp
       litertlm/TextGenerationIntegrationTest.cpp
-      litertlm/EngineCreationFallbackTest.cpp
       litertlm/BudgetGuardIntegrationTest.cpp
       litertlm/CancelIntegrationTest.cpp)
 endif()

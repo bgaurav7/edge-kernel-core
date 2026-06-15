@@ -11,6 +11,7 @@
 #include <iostream>
 
 #include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/orchestration/ModelOrchestrator.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
 #include "ai/runtime/policy/ChatRequestPolicy.h"
@@ -19,7 +20,7 @@ namespace runtime = ::cortexkernel::ai::runtime;
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
-#include "LiteRtLmGpuHealthState.h"
+#include "ai/runtime/governance/GpuHealthState.h"
 #include "ai/runtime/kv/HistoryTruncator.h"
 #include "LiteRtLmModelFamily.h"
 #include "LiteRtLmMultimodalMapping.h"
@@ -77,14 +78,40 @@ TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
 
 }  // namespace
 
+LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config, const runtime::RuntimeRequest& request)
+    : config_(config),
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
+#ifdef CK_WITH_LITERTLM
+  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
+      config_.engineConfig.modelPath, request);
+      
+  if (session_res.ok()) {
+    if (auto logical = session_ctx_->logical()) {
+      logical->attachBackendSession(session_res.value());
+    }
+  } else {
+    LOG(ERROR) << "Failed to acquire backend session for " << config_.engineConfig.modelPath 
+               << ": " << session_res.status().message();
+  }
+#endif
+}
+
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)) {
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
 #ifdef CK_WITH_LITERTLM
-  auto engine = std::make_shared<LiteRtLmEngine>(config.engineConfig);
-  auto session = std::make_shared<LiteRtLmChatSession>(std::move(engine));
-  if (auto logical = session_ctx_->logical()) {
-    logical->attachBackendSession(std::move(session));
+  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
+      config_.engineConfig.modelPath, runtime::RuntimeRequest{});
+      
+  if (session_res.ok()) {
+    if (auto logical = session_ctx_->logical()) {
+      logical->attachBackendSession(session_res.value());
+    }
+  } else {
+    LOG(ERROR) << "Failed to acquire backend session for " << config_.engineConfig.modelPath 
+               << ": " << session_res.status().message();
   }
 #endif
 }
@@ -93,10 +120,12 @@ LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config)
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)) {
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
   auto session = std::make_shared<LiteRtLmChatSession>(std::move(engine));
   if (auto logical = session_ctx_->logical()) {
-    logical->attachBackendSession(std::move(session));
+    logical->attachBackendSession(
+        std::static_pointer_cast<runtime::IBackendSession>(session));
   }
 }
 #endif
@@ -127,9 +156,10 @@ LiteRtLmChatCompletion::fetch_attributes() {
                                      : MetadataValues::VALUE_FALSE},
       {MetadataKeys::ACCELERATOR,
        acceleratorWireName(config_.engineConfig.accelerator)},
-      {MetadataKeys::GPU_INCOMPATIBLE, processGpuHealthState().isGpuPoisoned()
-                                           ? MetadataValues::VALUE_TRUE
-                                           : MetadataValues::VALUE_FALSE},
+      {MetadataKeys::GPU_INCOMPATIBLE,
+       runtime::processGpuHealthState().isGpuPoisoned()
+           ? MetadataValues::VALUE_TRUE
+           : MetadataValues::VALUE_FALSE},
       {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
 #else
   return {
@@ -159,14 +189,9 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
   if (!backend_session) return errorResult("Backend session not attached");
   auto engine = backend_session->engine();
 
-  bool visionOk = config_.engineConfig.enableVision;
-  bool audioOk = config_.engineConfig.enableAudio;
-  if (visionOk || audioOk) {
-    auto mods = engine->ensureLoadedModalities();
-    if (!mods.ok()) return errorResult(std::string(mods.status().message()));
-    visionOk = mods->first;
-    audioOk = mods->second;
-  }
+  bool visionOk =
+      config_.engineConfig.enableVision && engine->visionAvailable();
+  bool audioOk = config_.engineConfig.enableAudio && engine->audioAvailable();
   auto validation = stripUnavailableModalities(history, visionOk, audioOk);
   if (validation.error.has_value()) {
     return *validation.error;
@@ -240,17 +265,9 @@ void LiteRtLmChatCompletion::run_completion_streaming(
   }
   auto engine = backend_session->engine();
 
-  bool visionOk = config_.engineConfig.enableVision;
-  bool audioOk = config_.engineConfig.enableAudio;
-  if (visionOk || audioOk) {
-    auto mods = engine->ensureLoadedModalities();
-    if (!mods.ok()) {
-      listener->on_error(std::string(mods.status().message()));
-      return;
-    }
-    visionOk = mods->first;
-    audioOk = mods->second;
-  }
+  bool visionOk =
+      config_.engineConfig.enableVision && engine->visionAvailable();
+  bool audioOk = config_.engineConfig.enableAudio && engine->audioAvailable();
   auto validation = stripUnavailableModalities(history, visionOk, audioOk);
   if (validation.error.has_value()) {
     auto it = validation.error->metadata.find(MetadataKeys::ERROR);
@@ -324,6 +341,7 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
     case EngineCreationTier::REQUESTED:
       tier = MetadataValues::TIER_REQUESTED;
       break;
+    case EngineCreationTier::CPU:
     case EngineCreationTier::CPU_MODALITIES:
       tier = MetadataValues::TIER_CPU_FALLBACK;
       break;
@@ -347,24 +365,13 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
     default:
       break;
   }
-  auto probeStr = [](ProbeResult r) -> const char* {
-    switch (r) {
-      case ProbeResult::kPassed:
-        return MetadataValues::PROBE_PASSED.c_str();
-      case ProbeResult::kFailed:
-        return MetadataValues::PROBE_FAILED.c_str();
-      default:
-        return MetadataValues::PROBE_NOT_RUN.c_str();
-    }
-  };
-  const auto probed = engine->modalitiesProbed();
   info.attributes[MetadataKeys::VISION_AVAILABLE] =
       vision ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE;
   info.attributes[MetadataKeys::AUDIO_AVAILABLE] =
       audio ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE;
   info.attributes[MetadataKeys::BACKEND_TIER] = tier;
-  info.attributes[MetadataKeys::PROBE_VISION] = probeStr(probed.vision);
-  info.attributes[MetadataKeys::PROBE_AUDIO] = probeStr(probed.audio);
+  info.attributes[MetadataKeys::PROBE_VISION] = MetadataValues::PROBE_NOT_RUN;
+  info.attributes[MetadataKeys::PROBE_AUDIO] = MetadataValues::PROBE_NOT_RUN;
   info.attributes[MetadataKeys::MODEL_HAS_VISION] =
       caps.hasVision ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE;
   info.attributes[MetadataKeys::MODEL_HAS_AUDIO] =

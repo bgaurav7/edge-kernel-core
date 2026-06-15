@@ -1,11 +1,11 @@
 #pragma once
 
+#include <array>
 #include <condition_variable>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <thread>
-#include <vector>
 
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
@@ -13,36 +13,47 @@
 
 namespace cortexkernel::ai::runtime {
 
-// Initial Mobile inference scheduler.
-// Replaces detached threads in the backend with a runtime-managed worker.
+/**
+ * GlobalInferenceScheduler: QoS-aware, priority-bucketed mobile inference scheduler.
+ *
+ * Four priority tiers (InferenceQoS::INTERACTIVE..BATCH) each have their own FIFO
+ * queue.  The worker always drains the highest-priority non-empty bucket first,
+ * giving strict priority ordering with natural FIFO fairness within a tier.
+ *
+ * A single worker thread is intentional: on mobile, CPU/GPU oversubscription is
+ * more harmful than the latency cost of serialisation.
+ */
 class GlobalInferenceScheduler {
  public:
   GlobalInferenceScheduler();
   ~GlobalInferenceScheduler();
 
-  // Non-copyable, non-movable
   GlobalInferenceScheduler(const GlobalInferenceScheduler&) = delete;
   GlobalInferenceScheduler& operator=(const GlobalInferenceScheduler&) = delete;
 
-  // Submit an async job to the scheduler. Returns false if rejected by admission control.
+  // Submit a job. QoS is read from job->qos(). Returns false if rejected by
+  // admission control.
   bool submit(std::shared_ptr<IInferenceJob> job);
 
-  // Stop the scheduler (joins the worker thread).
   void shutdown();
-
-  // Cancel all queued and active jobs.
   void cancelAll();
+
+  // Total jobs currently waiting across all priority buckets.
+  size_t totalQueued() const;
 
  private:
   void workerLoop();
+  std::shared_ptr<IInferenceJob> dequeueNextLocked();
 
-  std::mutex mutex_;
+  static constexpr int kQoSLevels = 4;
+
+  mutable std::mutex mutex_;
   std::condition_variable cv_;
-  std::deque<std::shared_ptr<IInferenceJob>> queue_;
+  std::array<std::deque<std::shared_ptr<IInferenceJob>>, kQoSLevels> queues_;
+  size_t total_queued_ = 0;
   std::shared_ptr<IInferenceJob> active_job_;
   bool shutdown_ = false;
 
-  // For Phase 2, a single worker thread avoids CPU/GPU oversubscription.
   std::thread worker_thread_;
 };
 

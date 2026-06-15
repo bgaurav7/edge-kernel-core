@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RuntimeRequestResponse.h"
+#include "absl/status/statusor.h"
 #include <chrono>
 #include <memory>
 #include <string>
@@ -32,10 +33,14 @@ public:
     std::chrono::steady_clock::time_point enqueueTime() const { return enqueue_time_; }
     void setEnqueueTime(std::chrono::steady_clock::time_point t) { enqueue_time_ = t; }
 
+    InferenceQoS qos() const { return qos_; }
+    void setQoS(InferenceQoS q) { qos_ = q; }
+
 private:
     RequestState state_ = RequestState::CREATED;
     std::shared_ptr<CancellationScope> cancellation_;
     std::chrono::steady_clock::time_point enqueue_time_;
+    InferenceQoS qos_ = InferenceQoS::NORMAL;
 };
 class IBackendSession {
 public:
@@ -47,6 +52,9 @@ public:
     // Starts an asynchronous/streaming completion job.
     virtual std::shared_ptr<IInferenceJob> executeStreaming(const RuntimeRequest& request) = 0;
 
+    // Executes an embedding generation synchronously.
+    virtual absl::StatusOr<std::vector<float>> executeEmbedding(const RuntimeRequest& request) = 0;
+
     // Reset internal session state (e.g. KV cache).
     virtual void reset() = 0;
 
@@ -54,23 +62,44 @@ public:
     virtual void cancel() = 0;
 };
 
-class IChatBackend {
+/**
+ * IBackendModel: Represents an opaque, loaded model resource in memory.
+ * Backend-specific implementations (LiteRT Engine, llama.cpp context, etc)
+ * implement this to participate in runtime orchestration.
+ */
+class IBackendModel {
 public:
-    virtual ~IChatBackend() = default;
+    virtual ~IBackendModel() = default;
 
-    // Creates a new stateless/stateful session depending on backend capabilities.
-    virtual std::shared_ptr<IBackendSession> createSession() = 0;
+    // Unique identifier for the model (e.g. file path).
+    virtual std::string modelId() const = 0;
+
+    // Estimated memory footprint in bytes.
+    virtual size_t memoryUsageBytes() const = 0;
 };
 
-class IModelResourcePool {
+struct BackendCapabilities;
+
+/**
+ * IBackendAdapter: High-level backend implementation provider.
+ * Responsible for loading models and creating sessions.
+ */
+class IBackendAdapter {
 public:
-    virtual ~IModelResourcePool() = default;
+    virtual ~IBackendAdapter() = default;
 
-    // Acquires a backend handle (loads model if needed).
-    virtual std::shared_ptr<IChatBackend> acquireBackend(const std::string& modelPath) = 0;
+    // Unique backend ID (e.g. "litertlm", "llamacpp").
+    virtual std::string backendId() const = 0;
 
-    // Releases or evicts models.
-    virtual void evictAllIdle() = 0;
+    // Returns the capabilities of this backend.
+    virtual const BackendCapabilities& capabilities() const = 0;
+
+    // Synchronously or asynchronously loads a model.
+    virtual std::shared_ptr<IBackendModel> loadModel(
+        const std::string& modelPath, const RuntimeRequest& request) = 0;
+
+    // Creates a session from a loaded model.
+    virtual std::shared_ptr<IBackendSession> createSession(std::shared_ptr<IBackendModel> model) = 0;
 };
 
 }  // namespace cortexkernel::ai::runtime

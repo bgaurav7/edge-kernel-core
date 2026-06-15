@@ -5,6 +5,8 @@
 #include "../telemetry/DiagnosticsProvider.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
 #include "../host/RuntimeHost.h"
+#include "../orchestration/ModelOrchestrator.h"
+#include "../orchestration/RuntimeModelPool.h"
 
 #include <algorithm>
 
@@ -64,6 +66,9 @@ RuntimePressure ResourceGovernor::get_pressure_state() const {
       RuntimeHost::instance().diagnostics().log_event(
           telemetry::diagnostic::kGovernancePressureCritical,
           "memory_snapshot: " + memory_manager_->get_snapshot_string());
+
+      // Phase 4: Evict idle models on critical pressure
+      RuntimeHost::instance().orchestrator().pool().evictAllIdle();
   }
 
   return result;

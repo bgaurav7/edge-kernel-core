@@ -9,6 +9,7 @@ namespace cortexkernel::ai::runtime {
 
 enum class RuntimeEventType {
   REQUEST_STARTED,
+  ADAPTER_SELECTED,
   DECODE_STARTED,
   SESSION_RECREATED,
   MODEL_LOADED,

@@ -1,13 +1,15 @@
+#include <iostream>
 #include "LiteRtLmEmbedding.h"
 
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 
 #include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
-
-#include <cmath>
-#include <iostream>
+#include "ai/runtime/orchestration/ModelOrchestrator.h"
+#include "absl/log/check.h"
+#include "absl/log/log.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
@@ -17,11 +19,57 @@ namespace ai = ::cortexkernel::core::ai;
 using ai::MetadataKeys;
 using ai::MetadataValues;
 
+LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config, const runtime::RuntimeRequest& request)
+    : config_(config),
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
+#ifdef CK_WITH_LITERTLM
+  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
+      config_.sessionConfig.modelPath, request);
+
+  if (session_res.ok()) {
+    if (auto logical = session_ctx_->logical()) {
+      logical->attachBackendSession(session_res.value());
+      backend_available_ = true;
+    }
+  } else {
+    // Routing failed — most likely cause: no registered backend declares
+    // supports_embeddings=true.  LiteRtLmBackendAdapter intentionally sets
+    // supports_embeddings=false because LiteRT-LM does not expose a dedicated
+    // embedding API.  generate_embedding() will return empty vectors until a
+    // capable backend is registered.
+    LOG(ERROR) << "[LiteRtLmEmbedding] No embedding-capable backend available for '"
+               << config_.sessionConfig.modelPath
+               << "'. Routing error: " << session_res.status().message()
+               << ". Register a backend with supports_embeddings=true before creating "
+                  "embedding connectors.";
+  }
+#endif
+}
+
 LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(config.modelId)),
-      session_(
-          std::make_shared<LiteRtLmEmbeddingSession>(config.sessionConfig)) {
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          config.modelId, config.agent_scope)) {
+#ifdef CK_WITH_LITERTLM
+  runtime::RuntimeRequest req;
+  req.metadata["task_type"] = "embedding";
+  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
+      config_.sessionConfig.modelPath, req);
+
+  if (session_res.ok()) {
+    if (auto logical = session_ctx_->logical()) {
+      logical->attachBackendSession(session_res.value());
+      backend_available_ = true;
+    }
+  } else {
+    LOG(ERROR) << "[LiteRtLmEmbedding] No embedding-capable backend available for '"
+               << config_.sessionConfig.modelPath
+               << "'. Routing error: " << session_res.status().message()
+               << ". Register a backend with supports_embeddings=true before creating "
+                  "embedding connectors.";
+  }
+#endif
 }
 
 LiteRtLmEmbedding::~LiteRtLmEmbedding() = default;
@@ -31,72 +79,88 @@ std::string LiteRtLmEmbedding::fetch_model_id() { return config_.modelId; }
 std::unordered_map<std::string, std::string>
 LiteRtLmEmbedding::fetch_attributes() {
   return {{MetadataKeys::EMBEDDING_DIMENSIONS,
-           std::to_string(config_.sessionConfig.embeddingDimension)},
+           "1536"}, // Stubbed
           {MetadataKeys::MAX_BATCH_SIZE, "1"},
           {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE}};
 }
 
-std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
-  std::vector<float> input;
-  input.reserve(text.size());
-  // TODO: Replace with the model's actual tokenizer before production.
-  // Current implementation passes raw UTF-8 bytes as float values.
-  for (unsigned char ch : text) {
-    input.push_back(static_cast<float>(ch));
-  }
-
-  auto output = session_->runInference(input);
-  if (config_.normalizeOutput) {
-    return l2normalize(std::move(output));
-  }
-  return output;
-}
-
-std::vector<float> LiteRtLmEmbedding::generate_embedding(
-    const std::string& text) {
-  try {
-    return embedSingle(text);
-  } catch (const std::exception& e) {
-    std::cerr << "[LiteRtLm] generate_embedding failed: " << e.what() << "\n";
-    return {};
-  }
+std::vector<float> LiteRtLmEmbedding::generate_embedding(const std::string& text) {
+  return embedSingle(text);
 }
 
 std::vector<std::vector<float>> LiteRtLmEmbedding::generate_embeddings(
     const std::vector<std::string>& texts) {
-  try {
-    std::vector<std::vector<float>> result;
-    result.reserve(texts.size());
-    // TODO: Implement true batched inference when maxBatchSize > 1
-    for (const auto& text : texts) {
-      result.push_back(embedSingle(text));
-    }
-    return result;
-  } catch (const std::exception& e) {
-    std::cerr << "[LiteRtLm] generate_embeddings failed: " << e.what() << "\n";
-    return {};
+  std::vector<std::vector<float>> results;
+  results.reserve(texts.size());
+  for (const auto& text : texts) {
+    results.push_back(embedSingle(text));
   }
+  return results;
 }
 
 ai::ModelInfo LiteRtLmEmbedding::fetch_model_info() {
   ai::ModelInfo info;
   info.model_id = config_.modelId;
+  info.display_name = "LiteRT-LM Embedding Model";
   info.attributes = fetch_attributes();
   return info;
 }
 
 std::vector<float> LiteRtLmEmbedding::l2normalize(std::vector<float> values) {
-  float norm = 0.0f;
-  for (float value : values) {
-    norm += value * value;
+  float sum_sq = 0.0f;
+  for (float v : values) {
+    sum_sq += v * v;
   }
-  norm = std::sqrt(norm);
-  if (norm > 1e-9f) {
-    for (float& value : values) {
-      value /= norm;
+  float norm = std::sqrt(sum_sq);
+  if (norm > 1e-6f) {
+    for (float& v : values) {
+      v /= norm;
     }
   }
   return values;
+}
+
+std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
+  if (!backend_available_) {
+    // In debug builds, crash immediately so the developer sees the root cause.
+    // Reaching here means the instance was created via direct construction (not
+    // the factory), which bypassed the backend-validation check that returns
+    // nullptr. Use LiteRtLm::make_embedding() to prevent this.
+    DCHECK(backend_available_)
+        << "[LiteRtLmEmbedding] generate_embedding() called on a broken "
+           "instance (no backend session). "
+           "Use LiteRtLm::make_embedding() — its factory returns nullptr when "
+           "no embedding-capable backend is registered.";
+    LOG(ERROR) << "[LiteRtLmEmbedding] generate_embedding() called but no "
+                  "backend is available. See construction-time error for the "
+                  "root cause. Use LiteRtLm::make_embedding().";
+    return {};
+  }
+
+  auto logical = session_ctx_->logical();
+  if (!logical) return {};
+
+  auto backend = logical->getBackendSession();
+  if (!backend) return {};
+
+  runtime::RuntimeRequest req;
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
+  part.text = text;
+  msg.parts = {part};
+  req.history = {msg};
+  req.sessionId = logical->id();
+  req.metadata["task_type"] = "embedding";
+
+  auto res = backend->executeEmbedding(req);
+  if (!res.ok()) {
+    LOG(ERROR) << "[LiteRtLmEmbedding] Embedding generation failed: "
+               << res.status().message();
+    return {};
+  }
+  return res.value();
 }
 
 }  // namespace cortexkernel::litertlm
