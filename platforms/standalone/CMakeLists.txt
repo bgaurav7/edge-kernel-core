@@ -27,6 +27,13 @@ cpmaddpackage(
 # CortexKernelMemory + LiteRT MAIN_ONLY) linked below.
 cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../..)
 
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../../CMakeLists.txt" _ck_root_cmakelists)
+if(_ck_root_cmakelists MATCHES "VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)")
+  set(_CK_PACKAGE_VERSION "${CMAKE_MATCH_1}")
+else()
+  set(_CK_PACKAGE_VERSION "unknown")
+endif()
+
 # ---- Create standalone executable ----
 
 file(GLOB sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
@@ -36,6 +43,9 @@ add_executable(${PROJECT_NAME} ${sources})
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 OUTPUT_NAME
                                                                  "CortexKernel")
 
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    CORTEXKERNEL_VERSION="${_CK_PACKAGE_VERSION}")
+
 # Same names as root CMake add_library targets (not PackageProject import
 # names).
 target_link_libraries(
@@ -43,22 +53,6 @@ target_link_libraries(
   PRIVATE CortexKernelCore
           CortexKernelMemory
           CortexKernelAiLiteRtLm
-          cxxopts)
+          cxxopts
+          nlohmann_json::nlohmann_json)
 
-target_include_directories(
-  ${PROJECT_NAME}
-  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm")
-
-if(CK_WITH_LITERTLM)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
-  # litert_lm headers (absl, runtime/*) are PRIVATE to CortexKernelAiLiteRtLm;
-  # propagate them here so main.cpp can include pool/lease/engine headers directly.
-  get_target_property(_lm_incs litert_lm INTERFACE_INCLUDE_DIRECTORIES)
-  get_target_property(_lm_opts litert_lm INTERFACE_COMPILE_OPTIONS)
-  if(_lm_incs)
-    target_include_directories(${PROJECT_NAME} PRIVATE ${_lm_incs})
-  endif()
-  if(_lm_opts)
-    target_compile_options(${PROJECT_NAME} PRIVATE ${_lm_opts})
-  endif()
-endif()

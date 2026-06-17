@@ -210,8 +210,8 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker") {
 }  // TEST_SUITE
 
 // ---------------------------------------------------------------------------
-// Tests for CK_WITH_LITERTLM-gated APIs: syncFromLiteRtHistory,
-// diffWithLiteRtConversion, and backend_history_boundary.
+// Tests for CK_WITH_LITERTLM-gated APIs: syncFromSerializedHistory,
+// diffWithSerializedHistory, and backend_history_boundary.
 // ---------------------------------------------------------------------------
 
 #ifdef CK_WITH_LITERTLM
@@ -229,14 +229,14 @@ runtime::PrefixDiffResult testDiffWithLiteRtConversion(
   for (const auto& msg : incoming) {
     dumpedMsgs.push_back(::cortexkernel::litertlm::ToLiteRtLmMessage(msg).dump());
   }
-  return tracker.diffWithLiteRtConversion(incoming, dumpedMsgs);
+  return tracker.diffWithSerializedHistory(incoming, dumpedMsgs);
 }
 
 }  // namespace
 
 TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
   TEST_CASE(
-      "syncFromLiteRtHistory stores fingerprints and updates "
+      "syncFromSerializedHistory stores fingerprints and updates "
       "backend_history_boundary") {
     runtime::HistoryPrefixTracker t;
     CHECK(t.backend_history_boundary() == 0);
@@ -252,14 +252,14 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
 
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
 
     CHECK(t.backend_history_boundary() == 2);
     CHECK(t.cached_size() == 2);
   }
 
   TEST_CASE(
-      "backend_history_boundary updated by syncFromLiteRtHistory reflects message "
+      "backend_history_boundary updated by syncFromSerializedHistory reflects message "
       "count") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "ping");
@@ -269,7 +269,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
     CHECK(t.backend_history_boundary() == 1);
 
     // Sync again with more messages.
@@ -277,7 +277,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     lmMsgs.push_back(litertlm::ToLiteRtLmMessage(a1));
     dumpedMsgs.clear();
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
     CHECK(t.backend_history_boundary() == 2);
   }
 
@@ -290,7 +290,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
     REQUIRE(t.backend_history_boundary() == 1);
 
     t.reset();
@@ -298,19 +298,19 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     CHECK(t.cached_size() == 0);
   }
 
-  TEST_CASE("diffWithLiteRtConversion — FIRST_CALL when tracker is empty") {
+  TEST_CASE("diffWithSerializedHistory — FIRST_CALL when tracker is empty") {
     runtime::HistoryPrefixTracker t;
     auto r = testDiffWithLiteRtConversion(t, {makeMsg(R::USER, "hello")});
     CHECK(r.kind == runtime::PrefixDiffKind::FIRST_CALL);
     CHECK(r.newMessages.empty());
   }
 
-  TEST_CASE("diffWithLiteRtConversion — EXTENSION for exactly +1 new message") {
+  TEST_CASE("diffWithSerializedHistory — EXTENSION for exactly +1 new message") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "turn1");
     auto a1 = makeMsg(R::ASSISTANT, "reply1");
 
-    // Simulate what syncFromLiteRtHistory would store after SendMessage(u1) →
+    // Simulate what syncFromSerializedHistory would store after SendMessage(u1) →
     // a1.
     std::vector<::litert::lm::Message> lmMsgs = {
         litertlm::ToLiteRtLmMessage(u1),
@@ -318,7 +318,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
 
     auto u2 = makeMsg(R::USER, "turn2");
     auto r = testDiffWithLiteRtConversion(t, {u1, a1, u2});
@@ -326,7 +326,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     REQUIRE(r.newMessages.size() == 1);
   }
 
-  TEST_CASE("diffWithLiteRtConversion — EXTENSION for +3 new messages") {
+  TEST_CASE("diffWithSerializedHistory — EXTENSION for +3 new messages") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "turn1");
     auto a1 = makeMsg(R::ASSISTANT, "reply1");
@@ -337,7 +337,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
 
     auto asst_tc = makeToolCallMsg(R::ASSISTANT);
     auto tr = makeToolResultMsg("get_weather", R"({"temp":"72"})");
@@ -349,7 +349,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
   }
 
   TEST_CASE(
-      "diffWithLiteRtConversion — RECREATION when incoming shorter than "
+      "diffWithSerializedHistory — RECREATION when incoming shorter than "
       "backend_history_boundary") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "u1");
@@ -363,7 +363,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
 
     // Pass only 2 messages — shorter than the cached 3.
     auto r = testDiffWithLiteRtConversion(t, {u1, a1});
@@ -371,7 +371,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     CHECK(r.newMessages.empty());
   }
 
-  TEST_CASE("diffWithLiteRtConversion — RECREATION on prefix mismatch") {
+  TEST_CASE("diffWithSerializedHistory — RECREATION on prefix mismatch") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "original");
     auto a1 = makeMsg(R::ASSISTANT, "reply");
@@ -382,7 +382,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
 
     // Swap u1 for a different message — prefix mismatch.
     auto u1_alt = makeMsg(R::USER, "different");
@@ -393,7 +393,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
   }
 
   TEST_CASE(
-      "diffWithLiteRtConversion — same size as backend_history_boundary yields "
+      "diffWithSerializedHistory — same size as backend_history_boundary yields "
       "RECREATION") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "hello");
@@ -405,7 +405,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     };
     std::vector<std::string> dumpedMsgs;
     for (const auto& m : lmMsgs) dumpedMsgs.push_back(m.dump());
-    t.syncFromLiteRtHistory(dumpedMsgs);
+    t.syncFromSerializedHistory(dumpedMsgs);
 
     // Incoming same size as cached — not an extension.
     auto r = testDiffWithLiteRtConversion(t, {u1, a1});
@@ -416,7 +416,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
 
 // ---------------------------------------------------------------------------
 // Epic 3 edge cases: consecutive identity, system-message reset, large-N
-// boundary, and syncFromLiteRtHistory({}) functional reset.
+// boundary, and syncFromSerializedHistory({}) functional reset.
 // All tests are offline — no real model, no SKIP_IF_NO_MODEL needed.
 // ---------------------------------------------------------------------------
 
@@ -487,7 +487,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — Epic 3 edge cases") {
     CHECK(t.cached_size() == static_cast<std::size_t>(N));  // diff() is const
   }
 
-  TEST_CASE("syncFromLiteRtHistory with empty list resets cached state") {
+  TEST_CASE("syncFromSerializedHistory with empty list resets cached state") {
     // Verify that syncing an empty LM history clears fingerprints_ so that
     // a subsequent diff() returns FIRST_CALL — proving the cache was truly
     // cleared, not just the size counter.
@@ -497,7 +497,7 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — Epic 3 edge cases") {
     t.update({u1, a1});
     REQUIRE(t.cached_size() == 2);
 
-    t.syncFromLiteRtHistory(std::vector<std::string>{});
+    t.syncFromSerializedHistory(std::vector<std::string>{});
     CHECK(t.cached_size() == 0);
 
     // The follow-up diff() is the key assertion: fingerprints_ is empty so

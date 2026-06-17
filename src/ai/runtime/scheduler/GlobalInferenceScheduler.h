@@ -9,15 +9,14 @@
 
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
-#include "ai/runtime/state/RuntimeRequestLifecycle.h"
 
 namespace cortexkernel::ai::runtime {
 
 /**
  * GlobalInferenceScheduler: QoS-aware, priority-bucketed mobile inference scheduler.
  *
- * Four priority tiers (InferenceQoS::INTERACTIVE..BATCH) each have their own FIFO
- * queue.  The worker always drains the highest-priority non-empty bucket first,
+ * Four priority tiers (SchedulerPriorityTier::REALTIME..BATCH) each have their
+ * own FIFO queue.  The worker always drains the highest-priority non-empty bucket first,
  * giving strict priority ordering with natural FIFO fairness within a tier.
  *
  * A single worker thread is intentional: on mobile, CPU/GPU oversubscription is
@@ -31,9 +30,13 @@ class GlobalInferenceScheduler {
   GlobalInferenceScheduler(const GlobalInferenceScheduler&) = delete;
   GlobalInferenceScheduler& operator=(const GlobalInferenceScheduler&) = delete;
 
-  // Submit a job. QoS is read from job->qos(). Returns false if rejected by
-  // admission control.
+  // Submit a job to the async worker queue. Returns false if rejected.
   bool submit(std::shared_ptr<IInferenceJob> job);
+
+  // Execute a job synchronously on the caller's thread with admission control.
+  // Intended for INTERACTIVE-priority sync connectors (chat/text-gen sync paths).
+  // Returns false if admission is rejected by the governor.
+  bool executeSync(std::shared_ptr<IInferenceJob> job);
 
   void shutdown();
   void cancelAll();

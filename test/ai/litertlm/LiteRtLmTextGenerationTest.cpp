@@ -99,28 +99,28 @@ TEST_SUITE("LiteRTLM TextGeneration — offline unit tests") {
     settings.model_path = "/non/existent/path.task";
     settings.accelerator = ai::AiAccelerator::CPU;
 
-    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test-tg", settings);
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation(settings.model_path, settings);
     REQUIRE(tg == nullptr);
   }
 
   TEST_CASE("6.2: fetchAttributes skipped when factory returns nullptr") {
     ai::AiSettings settings;
     settings.model_path = "/non/existent/path.task";
-    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation(settings.model_path, settings);
     REQUIRE(tg == nullptr);
   }
 
   TEST_CASE("6.3: run_generation unavailable when factory returns nullptr") {
     ai::AiSettings settings;
     settings.model_path = "/non/existent/path.task";
-    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation(settings.model_path, settings);
     REQUIRE(tg == nullptr);
   }
 
   TEST_CASE("6.4: run_generation_streaming unavailable when factory returns nullptr") {
     ai::AiSettings settings;
     settings.model_path = "/fake/model.task";
-    auto tg = ai::litertlm::LiteRtLm::make_text_generation("test", settings);
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation(settings.model_path, settings);
     REQUIRE(tg == nullptr);
   }
 }
@@ -136,7 +136,7 @@ TEST_SUITE("LiteRTLM TextGeneration — online unit tests" * doctest::skip()) {
 
     ai::AiSettings settings;
     settings.model_path = modelPath;
-    auto tg = ai::litertlm::LiteRtLm::make_text_generation("gemma", settings);
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation(settings.model_path, settings);
 
     ai::ExecutionSettings exec;
     exec.max_tokens = 5;
@@ -154,7 +154,7 @@ TEST_SUITE("LiteRTLM TextGeneration — online unit tests" * doctest::skip()) {
 
     ai::AiSettings settings;
     settings.model_path = modelPath;
-    auto tg = ai::litertlm::LiteRtLm::make_text_generation("gemma", settings);
+    auto tg = ai::litertlm::LiteRtLm::make_text_generation(settings.model_path, settings);
 
     StreamResult res;
     auto callback = std::make_shared<SimpleCallback>(&res);

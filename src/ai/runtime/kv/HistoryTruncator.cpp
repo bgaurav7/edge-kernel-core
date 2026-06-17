@@ -38,8 +38,8 @@ TruncationResult HistoryTruncator::truncateMiddle(
   std::vector<ai::ChatMessage> candidates = turns;
   int dropped = 0;
 
-  // Phase 1: drop oldest image-containing turns first — high-value drops (256+
-  // tokens).
+  // Step 1: drop oldest image-containing turns first — high-value drops (256+
+  // tokens each) that free budget fastest.
   for (int i = 0;
        i < static_cast<int>(candidates.size()) - 1 &&
        TokenBudgetEstimator::estimatePrefill(candidates) > available;) {
@@ -51,7 +51,7 @@ TruncationResult HistoryTruncator::truncateMiddle(
     }
   }
 
-  // Phase 2: drop oldest turns regardless of type until budget satisfied.
+  // Step 2: drop oldest turns regardless of type until budget satisfied.
   while (candidates.size() > 1 &&
          TokenBudgetEstimator::estimatePrefill(candidates) > available) {
     candidates.erase(candidates.begin());

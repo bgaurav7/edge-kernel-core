@@ -6,23 +6,39 @@ import cortexkernel.core.ai.ChatCompletionConnector
 import cortexkernel.core.ai.TextGenerationConnector
 import cortexkernel.core.ai.EmbeddingGenerationConnector
 import cortexkernel.core.ai.AiSettings
+import cortexkernel.core.runtime.InferenceSession
 
 // Factory entry points for LiteRT-LM specific connectors.
+//
+// Two tiers of factory access:
+//
+//   Tier 1 — Simple: pass modelPath only. The runtime creates and owns the
+//   session internally. Lifecycle is managed by the connector. No runtime
+//   knowledge required from the caller.
+//
+//   Tier 2 — Advanced: pass an explicit InferenceSession. The caller owns
+//   session lifecycle and controls residency, QoS, and cancellation.
 class LiteRtLm {
-    static fun makeChatCompletion(modelId: String, settings: AiSettings): ChatCompletionConnector
-    static fun makeTextGeneration(modelId: String, settings: AiSettings): TextGenerationConnector
-    static fun makeEmbedding(modelId: String, settings: AiSettings): EmbeddingGenerationConnector
+    // Tier 1: session created and managed internally by the connector
+    static fun makeChatCompletion(modelPath: String, settings: AiSettings): ChatCompletionConnector
+    static fun makeTextGeneration(modelPath: String, settings: AiSettings): TextGenerationConnector
+    static fun makeEmbedding(modelPath: String, settings: AiSettings): EmbeddingGenerationConnector
+
+    // Tier 2: caller owns the explicit session and its lifecycle
+    static fun makeChatCompletion(session: InferenceSession, settings: AiSettings): ChatCompletionConnector
+    static fun makeTextGeneration(session: InferenceSession, settings: AiSettings): TextGenerationConnector
+    static fun makeEmbedding(session: InferenceSession, settings: AiSettings): EmbeddingGenerationConnector
 }
 
 // Concrete classes for LiteRT-LM connectors (proxies for native implementations).
 class LiteRtLmChatCompletion: ChatCompletionConnector {
-    constructor make(modelId: String, settings: AiSettings)
+    constructor make(session: InferenceSession, settings: AiSettings)
 }
 
 class LiteRtLmTextGeneration: TextGenerationConnector {
-    constructor make(modelId: String, settings: AiSettings)
+    constructor make(session: InferenceSession, settings: AiSettings)
 }
 
 class LiteRtLmEmbedding: EmbeddingGenerationConnector {
-    constructor make(modelId: String, settings: AiSettings)
+    constructor make(session: InferenceSession, settings: AiSettings)
 }

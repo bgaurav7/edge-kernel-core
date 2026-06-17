@@ -3,6 +3,7 @@
 #ifdef CK_WITH_LITERTLM
 
 #include "LiteRtLmBackendAdapter.h"
+#include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineConfig.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
@@ -39,11 +40,15 @@ inline std::shared_ptr<LiteRtLmEngine> loadTestEngine(const EngineConfig& cfg) {
   LiteRtLmBackendAdapter adapter;
   runtime::RuntimeRequest req;
   req.backend_config_json = serializeEngineConfigJson(cfg);
-  auto model = adapter.loadModel(cfg.modelPath, req);
-  if (!model) {
+  auto session = adapter.createSession(cfg.modelPath, req);
+  if (!session) {
     return nullptr;
   }
-  return std::static_pointer_cast<LiteRtLmBackendModel>(model)->engine();
+  auto chat_session = std::dynamic_pointer_cast<LiteRtLmChatSession>(session);
+  if (!chat_session) {
+    return nullptr;
+  }
+  return chat_session->engine();
 }
 
 }  // namespace cortexkernel::litertlm::testutil

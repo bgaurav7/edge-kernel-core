@@ -1,152 +1,100 @@
 #include "ModelOrchestrator.h"
-#include "absl/status/status.h"
-#include <filesystem>
-#include <algorithm>
 
-#include "../host/RuntimeHost.h"
-#include "../events/RuntimeEventBus.h"
-#include "../telemetry/RuntimeEventSources.h"
+#include <algorithm>
 
 namespace cortexkernel::ai::runtime {
 
-ModelOrchestrator::ModelOrchestrator(std::unique_ptr<BackendCapabilityRegistry> registry,
-                                     std::unique_ptr<RuntimeModelPool> pool)
-    : registry_(std::move(registry)), pool_(std::move(pool)) {}
-
-absl::StatusOr<std::shared_ptr<IBackendSession>> ModelOrchestrator::createSession(
-    const std::string& modelPath, const RuntimeRequest& request) {
-  
-  auto adapter = routeRequest(modelPath, request);
-  if (!adapter) {
-    return absl::NotFoundError("No capable backend found for model: " + modelPath);
+void ModelOrchestrator::registerAdapter(std::shared_ptr<IBackendAdapter> adapter,
+                                        BackendCapabilities caps) {
+  caps.backendId = adapter->backendId();
+  std::lock_guard<std::mutex> lock(mutex_);
+  // Replace if already registered (allows re-registration after reset).
+  for (auto& entry : adapters_) {
+    if (entry.capabilities.backendId == caps.backendId) {
+      entry.adapter = std::move(adapter);
+      entry.capabilities = caps;
+      return;
+    }
   }
-
-  RuntimeHost::instance().eventBus().publish({
-      RuntimeEventType::ADAPTER_SELECTED,
-      "ModelOrchestrator",
-      "Routed model " + modelPath + " to backend " + adapter->backendId()
-  });
-
-  auto lease_result = pool_->acquireModel(modelPath, *adapter, request);
-  if (!lease_result.ok()) {
-    return lease_result.status();
-  }
-
-  auto session = adapter->createSession(lease_result.value().shared());
-  if (!session) {
-    return absl::InternalError("Failed to create session via adapter: " + adapter->backendId());
-  }
-
-  return session;
+  adapters_.push_back({std::move(adapter), caps});
 }
 
-namespace {
+void ModelOrchestrator::unregisterAdapter(const std::string& backendId) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  adapters_.erase(
+      std::remove_if(adapters_.begin(), adapters_.end(),
+                     [&](const AdapterEntry& e) {
+                       return e.capabilities.backendId == backendId;
+                     }),
+      adapters_.end());
+}
 
-// Scoring mechanism for backend selection.
-// 0 = incapable, higher is better.
-int calculateMatchScore(const IBackendAdapter& adapter, const RuntimeRequest& request) {
-  const auto& caps = adapter.capabilities();
-  int score = 10; // Baseline for an adapter that exists
+int ModelOrchestrator::calculateMatchScore(const BackendCapabilities& caps,
+                                           const RoutingRequest& req) const {
+  // Disqualify immediately on any missing required capability.
+  if (req.requiresVision && !caps.supportsVision) return -1;
+  if (req.requiresAudio && !caps.supportsAudio) return -1;
+  if (req.requiresEmbeddings && !caps.supportsEmbeddings) return -1;
+  if (req.requiresStreaming && !caps.supportsStreaming) return -1;
+  if (req.requiresStructuredOutput && !caps.supportsStructuredOutput) return -1;
+  if (req.requiresTools && !caps.supportsTools) return -1;
+  if (req.requiresThinking && !caps.supportsThinking) return -1;
 
-  // 1. Vision
-  bool needs_vision = false;
-  for (const auto& msg : request.history) {
-    for (const auto& part : msg.parts) {
-      if (part.type == ai_core::ContentPartType::IMAGE) {
-        needs_vision = true;
+  // Score positively for each optional capability the adapter has.
+  int score = 0;
+  if (caps.supportsVision) ++score;
+  if (caps.supportsAudio) ++score;
+  if (caps.supportsEmbeddings) ++score;
+  if (caps.supportsStreaming) ++score;
+  if (caps.supportsStructuredOutput) ++score;
+  if (caps.supportsTools) ++score;
+  if (caps.supportsThinking) ++score;
+
+  // Prefer adapters that explicitly declare model format compatibility.
+  if (!caps.supportedModelExtensions.empty() && !req.modelPath.empty()) {
+    const auto& path = req.modelPath;
+    for (const auto& ext : caps.supportedModelExtensions) {
+      if (path.size() >= ext.size() &&
+          path.compare(path.size() - ext.size(), ext.size(), ext) == 0) {
+        score += 10;
         break;
       }
     }
-    if (needs_vision) break;
-  }
-  if (needs_vision) {
-    if (!caps.supports_vision) return 0;
-    score += 50;
-  }
-
-  // 2. Audio
-  bool needs_audio = false;
-  for (const auto& msg : request.history) {
-    for (const auto& part : msg.parts) {
-      if (part.type == ai_core::ContentPartType::AUDIO) {
-        needs_audio = true;
-        break;
-      }
-    }
-    if (needs_audio) break;
-  }
-  if (needs_audio) {
-    if (!caps.supports_audio) return 0;
-    score += 50;
-  }
-
-  // 3. Embeddings
-  auto it = request.metadata.find("task_type");
-  if (it != request.metadata.end() && it->second == "embedding") {
-    if (!caps.supports_embeddings) return 0;
-    score += 100;
-  }
-
-  // 4. Streaming
-  if (request.listener) {
-    if (!caps.supports_streaming) return 0;
-    score += 20;
-  }
-
-  // 5. Tools
-  if (!request.settings.tools.empty() || request.settings.tool_choice.has_value()) {
-    if (!caps.supports_tools) return 0;
-    score += 30;
-  }
-
-  // 6. Structured Output
-  if (request.settings.constrained_decoding.has_value()) {
-    if (!caps.supports_structured_output) return 0;
-    score += 30;
-  }
-
-  // 7. Thinking
-  if (request.settings.enable_thinking) {
-    if (!caps.supports_thinking) return 0;
-    score += 20;
   }
 
   return score;
 }
 
-} // namespace
+std::shared_ptr<IBackendAdapter> ModelOrchestrator::selectAdapter(
+    const RoutingRequest& req) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::shared_ptr<IBackendAdapter> best;
+  int best_score = -1;
 
-std::shared_ptr<IBackendAdapter> ModelOrchestrator::routeRequest(
-    const std::string& modelPath, const RuntimeRequest& request) {
-  
-  std::string extension = std::filesystem::path(modelPath).extension().string();
-  
-  // If an extension is present, we MUST strictly route to an adapter that supports it.
-  // If no extension is present, we can evaluate all adapters.
-  std::vector<std::shared_ptr<IBackendAdapter>> candidates;
-  if (!extension.empty()) {
-    candidates = registry_->findAdaptersForExtension(extension);
-  } else {
-    candidates = registry_->getAllAdapters();
-  }
-  
-  std::shared_ptr<IBackendAdapter> best_adapter = nullptr;
-  int best_score = 0;
-
-  for (const auto& adapter : candidates) {
-    int score = calculateMatchScore(*adapter, request);
-    if (score > best_score) {
+  for (const auto& entry : adapters_) {
+    int score = calculateMatchScore(entry.capabilities, req);
+    if (score >= 0 && score > best_score) {
       best_score = score;
-      best_adapter = adapter;
-    } else if (score > 0 && score == best_score) {
-      // Deterministic tie-break: lowest backendId wins
-      if (adapter->backendId() < best_adapter->backendId()) {
-        best_adapter = adapter;
-      }
+      best = entry.adapter;
     }
   }
+  return best;
+}
 
-  return best_adapter;
+std::shared_ptr<IBackendAdapter> ModelOrchestrator::primaryAdapter() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (adapters_.empty()) return nullptr;
+  return adapters_.front().adapter;
+}
+
+size_t ModelOrchestrator::adapterCount() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return adapters_.size();
+}
+
+bool ModelOrchestrator::hasAdapters() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return !adapters_.empty();
 }
 
 }  // namespace cortexkernel::ai::runtime

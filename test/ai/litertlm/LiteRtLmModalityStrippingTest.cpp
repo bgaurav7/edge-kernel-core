@@ -8,7 +8,7 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 
-#include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmModalityStripping.h"
 
 namespace {
 

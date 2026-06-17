@@ -7,13 +7,13 @@
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
+#include "cortexkernel/core/runtime/InferenceSession.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace cortexkernel::litertlm {
 
 namespace ai = ::cortexkernel::core::ai;
-
 class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
  public:
   struct Config {
@@ -24,24 +24,13 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   };
 
   static std::shared_ptr<LiteRtLmEmbedding> make_internal(
-      const std::string& model_id, const ai::AiSettings& settings);
+      std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session, 
+      const ai::AiSettings& settings);
 
-  // Deprecated: Use LiteRtLm::make_embedding() instead.
-  // Direct construction bypasses factory backend validation.
-  [[deprecated("Use LiteRtLm::make_embedding(). "
-               "Direct construction bypasses backend validation.")]]
-  explicit LiteRtLmEmbedding(const Config& config);
-
-  [[deprecated("Use LiteRtLm::make_embedding(). "
-               "Direct construction bypasses backend validation.")]]
-  LiteRtLmEmbedding(const Config& config, const runtime::RuntimeRequest& request);
   ~LiteRtLmEmbedding() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
-
-  // Returns an empty vector when no embedding-capable backend is registered.
-  // Callers must check for empty before using the result.
   std::vector<float> generate_embedding(const std::string& text) override;
   std::vector<std::vector<float>> generate_embeddings(
       const std::vector<std::string>& texts) override;
@@ -52,6 +41,9 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   bool is_backend_available() const { return backend_available_; }
 
  private:
+  LiteRtLmEmbedding(const Config& config,
+                    std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session);
+
   static std::vector<float> l2normalize(std::vector<float> values);
   std::vector<float> embedSingle(const std::string& text);
 

@@ -1,6 +1,5 @@
 #include "GlobalInferenceScheduler.h"
 #include "../host/RuntimeHost.h"
-#include "../governance/AdmissionController.h"
 #include "../governance/ResourceGovernor.h"
 #include "../cancellation/CancellationScope.h"
 #include "../telemetry/TelemetryManager.h"
@@ -23,13 +22,13 @@ size_t GlobalInferenceScheduler::totalQueued() const {
 }
 
 bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
-  if (!RuntimeHost::instance().admission().admitRequest()) {
+  if (!RuntimeHost::instance().governor().admitRequest()) {
     return false;
   }
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (shutdown_) {
-      RuntimeHost::instance().admission().rollbackAdmit();
+      RuntimeHost::instance().governor().rollbackAdmit();
       return false;
     }
     job->setEnqueueTime(std::chrono::steady_clock::now());
@@ -51,11 +50,25 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
     RuntimeHost::instance().telemetry().record_gauge(
         telemetry::metric::kSchedulerQueuedCount,
         static_cast<double>(total_queued_));
-    RuntimeHost::instance().diagnostics().log_event(
-        telemetry::diagnostic::kSchedulerQueued,
-        "queue_size=" + std::to_string(total_queued_));
+    if (DiagnosticsProvider::verbose_enabled()) {
+      RuntimeHost::instance().diagnostics().log_event(
+          telemetry::diagnostic::kSchedulerQueued,
+          {{"queue_size", std::to_string(total_queued_)}});
+    }
   }
   cv_.notify_one();
+  return true;
+}
+
+bool GlobalInferenceScheduler::executeSync(std::shared_ptr<IInferenceJob> job) {
+  if (!RuntimeHost::instance().governor().admitRequest()) {
+    return false;
+  }
+  // Immediately transition to executing (not queued).
+  RuntimeHost::instance().governor().onBeginExecute();
+  job->setState(RequestState::PREFILL);
+  job->execute();
+  RuntimeHost::instance().governor().releaseRequest(true);
   return true;
 }
 
@@ -86,7 +99,7 @@ void GlobalInferenceScheduler::cancelAll() {
     for (auto& job : bucket) {
       job->cancel();
       job->setState(RequestState::CANCELLED);
-      RuntimeHost::instance().admission().releaseRequest(false);
+      RuntimeHost::instance().governor().releaseRequest(false);
     }
   }
 
@@ -136,16 +149,18 @@ void GlobalInferenceScheduler::workerLoop() {
       RuntimeHost::instance().telemetry().record_gauge(
           telemetry::metric::kSchedulerQueueWaitMs,
           static_cast<double>(wait_ms.count()));
-      RuntimeHost::instance().diagnostics().log_event(
-          telemetry::diagnostic::kSchedulerDequeue,
-          "wait_ms=" + std::to_string(wait_ms.count()) +
-          " qos=" + std::to_string(static_cast<int>(job->qos())));
+      if (DiagnosticsProvider::verbose_enabled()) {
+        RuntimeHost::instance().diagnostics().log_event(
+            telemetry::diagnostic::kSchedulerDequeue,
+            {{"wait_ms", std::to_string(wait_ms.count())},
+             {"qos", std::to_string(static_cast<int>(job->qos()))}});
+      }
 
       if (job->cancellation() && job->cancellation()->isCancelled()) {
         job->setState(RequestState::CANCELLED);
         RuntimeHost::instance().diagnostics().log_event(
             telemetry::diagnostic::kSchedulerSkipCancelled);
-        RuntimeHost::instance().admission().releaseRequest(false);
+        RuntimeHost::instance().governor().releaseRequest(false);
         continue;
       }
 
@@ -153,9 +168,14 @@ void GlobalInferenceScheduler::workerLoop() {
       active_job_ = job;
     }
 
-    RuntimeHost::instance().admission().onBeginExecute();
-    RuntimeHost::instance().diagnostics().log_event(
-        telemetry::diagnostic::kSchedulerExecuteStart);
+    // Cache pressure state once per iteration to avoid double evaluation.
+    RuntimeHost::instance().governor().onBeginExecute();
+    RuntimeHost::instance().governor().enforceResourcePolicy();
+
+    if (DiagnosticsProvider::verbose_enabled()) {
+      RuntimeHost::instance().diagnostics().log_event(
+          telemetry::diagnostic::kSchedulerExecuteStart);
+    }
 
     if (RuntimeHost::instance().governor().should_slowdown_execution()) {
       RuntimeHost::instance().diagnostics().log_event(
@@ -170,17 +190,19 @@ void GlobalInferenceScheduler::workerLoop() {
       if (job->state() != RequestState::CANCELLED &&
           job->state() != RequestState::FAILED) {
         job->setState(RequestState::COMPLETED);
-        RuntimeHost::instance().diagnostics().log_event(
-            telemetry::diagnostic::kSchedulerExecuteSuccess);
+        if (DiagnosticsProvider::verbose_enabled()) {
+          RuntimeHost::instance().diagnostics().log_event(
+              telemetry::diagnostic::kSchedulerExecuteSuccess);
+        }
       } else {
         RuntimeHost::instance().diagnostics().log_event(
             telemetry::diagnostic::kSchedulerExecuteTerminal,
-            "state=" + std::string(toString(job->state())));
+            {{"state", std::string(toString(job->state()))}});
       }
       active_job_.reset();
     }
 
-    RuntimeHost::instance().admission().releaseRequest(true);
+    RuntimeHost::instance().governor().releaseRequest(true);
   }
 }
 

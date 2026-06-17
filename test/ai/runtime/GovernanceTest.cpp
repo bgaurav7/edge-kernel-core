@@ -8,7 +8,6 @@
 #include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/governance/MemoryBudgetManager.h"
 #include "ai/runtime/governance/ThermalGovernor.h"
-#include "ai/runtime/governance/AdmissionController.h"
 #include "ai/runtime/telemetry/TelemetryManager.h"
 #include "ai/runtime/telemetry/RuntimeTelemetryIds.h"
 #include "ai/runtime/telemetry/DiagnosticsProvider.h"
@@ -96,42 +95,40 @@ TEST_SUITE("ai::runtime::Governance") {
     CHECK(snapshot[runtime::telemetry::metric::kInferenceTtftMs] == 150.0);
   }
 
-  TEST_CASE("AdmissionController consults governor for rejection") {
+  TEST_CASE("ResourceGovernor admission rejects under critical pressure") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& governor = runtime::RuntimeHost::instance().governor();
-    auto& admission = runtime::RuntimeHost::instance().admission();
-    
-    // 1. Nominal state -> Admitted
-    CHECK(admission.admitRequest());
-    admission.rollbackAdmit();
 
-    // 2. Critical pressure -> Rejected
+    // Nominal state -> Admitted
+    CHECK(governor.admitRequest());
+    governor.rollbackAdmit();
+
+    // Critical memory pressure -> Rejected
     governor.memory().setLimit(100);
-    governor.memory().trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, 95); // 95% -> CRITICAL
-    
-    CHECK_FALSE(admission.admitRequest());
+    governor.memory().trackAllocation(runtime::MemoryCategory::KV_CACHE, 95);
+
+    CHECK_FALSE(governor.admitRequest());
   }
 
-  TEST_CASE("AdmissionController rejects at thermal CRITICAL") {
+  TEST_CASE("ResourceGovernor admission rejects at thermal CRITICAL") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& governor = runtime::RuntimeHost::instance().governor();
-    auto& admission = runtime::RuntimeHost::instance().admission();
 
     runtime::ThermalSnapshot snapshot;
     snapshot.state = runtime::ThermalState::CRITICAL;
     governor.thermal().update(snapshot);
-    
-    CHECK_FALSE(admission.admitRequest());
-    
+    CHECK_FALSE(governor.admitRequest());
+
     snapshot.state = runtime::ThermalState::NOMINAL;
     governor.thermal().update(snapshot);
-    CHECK(admission.admitRequest());
+    CHECK(governor.admitRequest());
+    governor.rollbackAdmit();
   }
 
   TEST_CASE("DiagnosticsProvider stores trace events") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& diagnostics = runtime::RuntimeHost::instance().diagnostics();
-    diagnostics.log_event("event.1", "meta.1");
+    diagnostics.log_event("event.1", {{"detail", "meta.1"}});
     diagnostics.log_event("event.2");
 
     auto events = diagnostics.get_recent_events();
@@ -143,7 +140,7 @@ TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("configureDeviceConstraints: LOW_END caps memory and queue depth") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& governor = runtime::RuntimeHost::instance().governor();
-    auto& admission = runtime::RuntimeHost::instance().admission();
+    auto& admission = runtime::RuntimeHost::instance().governor();
 
     runtime::DeviceConstraints low_end;
     low_end.device_class = runtime::DeviceConstraints::DeviceClass::LOW_END;
@@ -177,13 +174,13 @@ TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("configureDeviceConstraints: HIGH_END raises memory limit and queue depth") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& governor = runtime::RuntimeHost::instance().governor();
-    auto& admission = runtime::RuntimeHost::instance().admission();
+    auto& admission = runtime::RuntimeHost::instance().governor();
 
     runtime::DeviceConstraints high_end;
     high_end.device_class = runtime::DeviceConstraints::DeviceClass::HIGH_END;
     runtime::RuntimeHost::instance().configureDeviceConstraints(high_end);
 
-    // HIGH_END default: 4 GB. Allocate 1 GB (25%) → should still be NORMAL.
+    // HIGH_END default: 8 GB. Allocate 1 GB (12.5%) → should still be NORMAL.
     const size_t k1GB = 1UL * 1024 * 1024 * 1024;
     governor.memory().trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, k1GB);
     CHECK(static_cast<int>(governor.get_pressure_state()) ==
@@ -203,7 +200,7 @@ TEST_SUITE("ai::runtime::Governance") {
 
   TEST_CASE("configureDeviceConstraints: explicit values override device class defaults") {
     runtime::RuntimeHost::instance().resetForTest();
-    auto& admission = runtime::RuntimeHost::instance().admission();
+    auto& admission = runtime::RuntimeHost::instance().governor();
 
     runtime::DeviceConstraints custom;
     custom.device_class = runtime::DeviceConstraints::DeviceClass::MID_RANGE;

@@ -7,6 +7,7 @@
 #include <cortexkernel/core/ai/ToolCall.h>
 #include <cortexkernel/core/ai/ToolChoice.h>
 #include <cortexkernel/core/ai/ToolDefinition.h>
+#include <cortexkernel/core/ai/ToolCalling.h>
 #include <cortexkernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
@@ -22,11 +23,6 @@ namespace {
 namespace ai = ::cortexkernel::core::ai;
 namespace litertlm = ::cortexkernel::litertlm;
 
-static std::string modelPath() {
-  const char* p = std::getenv("LITERT_MODEL_PATH");
-  return p ? std::string(p) : "";
-}
-
 static ai::ChatMessage makeUserMsg(const std::string& text) {
   ai::ChatMessage msg;
   msg.role = ai::ChatRole::USER;
@@ -37,31 +33,21 @@ static ai::ChatMessage makeUserMsg(const std::string& text) {
   return msg;
 }
 
-static ai::ChatMessage makeAssistantMsg(
-    const std::string& text, const std::string& tool_calls_json = "") {
+static ai::ChatMessage makeAssistantMsg(const std::string& text) {
   ai::ChatMessage msg;
   msg.role = ai::ChatRole::ASSISTANT;
   ai::ContentPart part;
   part.type = ai::ContentPartType::TEXT;
   part.text = text;
   msg.parts = {part};
-  if (!tool_calls_json.empty()) {
-    msg.metadata[ai::MetadataKeys::TOOL_CALLS.c_str()] = tool_calls_json;
-  }
   return msg;
 }
 
-static ai::ChatMessage makeToolResultMsg(const std::string& name,
-                                         const std::string& result,
-                                         bool is_error = false) {
+static ai::ToolResult makeWeatherResult(const std::string& json) {
   ai::ToolResult tr;
-  tr.name = name;
-  tr.result = result;
-  tr.is_error = is_error;
-  ai::ChatMessage msg;
-  msg.role = ai::ChatRole::TOOL;
-  msg.tool_results = {tr};
-  return msg;
+  tr.name = "get_weather";
+  tr.result = json;
+  return tr;
 }
 
 static ai::ToolDefinition makeWeatherTool() {
@@ -89,11 +75,7 @@ static ai::ChatMessage makeSystemMsg(const std::string& text) {
 }
 
 static std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeConnector() {
-  litertlm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = TestUtil::testModelId();
-  cfg.engineConfig.modelPath = modelPath();
-  cfg.engineConfig.accelerator = ai::AiAccelerator::CPU;
-  return std::make_shared<litertlm::LiteRtLmChatCompletion>(cfg);
+  return TestUtil::makeChatConnector();
 }
 
 }  // namespace
@@ -124,18 +106,13 @@ TEST_SUITE("KV-cache reuse [integration]") {
     }
     CHECK(!r1.tool_calls.empty());
 
-    std::string tc_json1 =
-        r1.metadata.count(ai::MetadataKeys::TOOL_CALLS.c_str())
-            ? r1.metadata.at(ai::MetadataKeys::TOOL_CALLS.c_str())
-            : "";
-    history.push_back(makeAssistantMsg("", tc_json1));
-    history.push_back(makeToolResultMsg(
-        "get_weather",
-        R"({"temperature":"15","unit":"C","condition":"cloudy"})"));
-
-    auto r2 = connector->run_completion(history, settings);
+    history.push_back(ai::ToolCalling::assistant_message_from_tool_call(r1));
+    const auto weatherResult1 = makeWeatherResult(
+        R"({"temperature":"15","unit":"C","condition":"cloudy"})");
+    auto r2 = connector->submit_tool_result(weatherResult1, settings);
     CHECK(r2.finish_reason == ai::FinishReason::STOP);
     CHECK(!r2.text.empty());
+    history.push_back(ai::ToolCalling::tool_result_message(weatherResult1));
 
     // --- Round 2 ---
     std::string asst_text2 = r2.text;
@@ -148,16 +125,10 @@ TEST_SUITE("KV-cache reuse [integration]") {
            r3.finish_reason == ai::FinishReason::STOP));
 
     if (r3.finish_reason == ai::FinishReason::TOOL_CALL) {
-      std::string tc_json3 =
-          r3.metadata.count(ai::MetadataKeys::TOOL_CALLS.c_str())
-              ? r3.metadata.at(ai::MetadataKeys::TOOL_CALLS.c_str())
-              : "";
-      history.push_back(makeAssistantMsg("", tc_json3));
-      history.push_back(makeToolResultMsg(
-          "get_weather",
-          R"({"temperature":"20","unit":"C","condition":"sunny"})"));
-
-      auto r4 = connector->run_completion(history, settings);
+      auto r4 = connector->submit_tool_result(
+          makeWeatherResult(
+              R"({"temperature":"20","unit":"C","condition":"sunny"})"),
+          settings);
       CHECK(r4.finish_reason == ai::FinishReason::STOP);
       CHECK(!r4.text.empty());
     }
@@ -272,17 +243,14 @@ TEST_CASE("Tool round-trip maintains tracker consistency") {
   CHECK(r1.tool_calls[0].name == "get_weather");
 
   // Turn 2: deliver tool result — tracker must extend, not recreate session.
-  std::string tc_json =
-      r1.metadata.count(ai::MetadataKeys::TOOL_CALLS.c_str())
-          ? r1.metadata.at(ai::MetadataKeys::TOOL_CALLS.c_str())
-          : "";
-  history.push_back(makeAssistantMsg("", tc_json));
-  history.push_back(makeToolResultMsg(
-      "get_weather", R"({"temperature":"22","unit":"C","condition":"sunny"})"));
-  auto r2 = connector->run_completion(history, settings);
+  history.push_back(ai::ToolCalling::assistant_message_from_tool_call(r1));
+  const auto weatherResult = makeWeatherResult(
+      R"({"temperature":"22","unit":"C","condition":"sunny"})");
+  auto r2 = connector->submit_tool_result(weatherResult, settings);
   REQUIRE(r2.finish_reason == ai::FinishReason::STOP);
   REQUIRE(!r2.text.empty());
   CHECK(r2.metadata.count(ai::MetadataKeys::ERROR) == 0);
+  history.push_back(ai::ToolCalling::tool_result_message(weatherResult));
 
   // Turn 3: follow-up after tool result — session must NOT have been recreated
   // between turn 2 and turn 3 (tracker handles tool messages as part of

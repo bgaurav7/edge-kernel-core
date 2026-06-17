@@ -59,14 +59,14 @@ static std::vector<ai::ChatMessage> makeOverBudgetHistory(int budget) {
 
 static std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeConnector(
     ai::AiHistoryOverflowPolicy policy, int maxTokens = 0) {
-  litertlm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = TestUtil::testModelId();
-  cfg.engineConfig.modelPath = std::string(
+  ai::AiSettings settings;
+  settings.model_path = std::string(
       std::getenv("LITERT_MODEL_PATH") ? std::getenv("LITERT_MODEL_PATH") : "");
-  cfg.engineConfig.accelerator = ai::AiAccelerator::CPU;
-  cfg.engineConfig.historyOverflowPolicy = policy;
-  cfg.engineConfig.maxHistoryTokens = maxTokens;
-  return std::make_shared<litertlm::LiteRtLmChatCompletion>(cfg);
+  settings.accelerator = ai::AiAccelerator::CPU;
+  settings.history_overflow_policy = policy;
+  settings.max_history_tokens = maxTokens;
+  return TestUtil::makeChatConnector(TestUtil::testModelId(),
+                                     settings.model_path, settings);
 }
 
 }  // namespace

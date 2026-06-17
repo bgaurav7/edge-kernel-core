@@ -3,13 +3,16 @@
 #ifdef CK_WITH_LITERTLM
 
 #include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmTextGeneration.h"
+#include "testutil/RuntimeTestBootstrap.h"
 
 namespace TestUtil {
 
@@ -35,20 +38,38 @@ inline std::string testModelId() { return detail::testModelId(); }
 
 inline std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeChatConnector(
     const std::string& modelId = "test-model",
-    const std::string& modelPath = detail::liteRtModelPath()) {
-  ai::AiSettings settings;
-  settings.model_path = modelPath;
-  settings.accelerator = ai::AiAccelerator::CPU;
-  return litertlm::LiteRtLmChatCompletion::make_internal(modelId, settings);
+    const std::string& modelPath = detail::liteRtModelPath(),
+    const std::optional<ai::AiSettings>& settingsOverride = std::nullopt) {
+  ensureRuntimeBootstrapped();
+  (void)modelId;
+  ai::AiSettings settings =
+      settingsOverride ? *settingsOverride : ai::AiSettings{};
+  if (!settingsOverride) {
+    settings.model_path = modelPath;
+    settings.accelerator = ai::AiAccelerator::CPU;
+  }
+  const std::string& path =
+      settings.model_path.empty() ? modelPath : settings.model_path;
+  auto conn = ai::litertlm::LiteRtLm::make_chat_completion(path, settings);
+  return std::dynamic_pointer_cast<litertlm::LiteRtLmChatCompletion>(conn);
 }
 
 inline std::shared_ptr<litertlm::LiteRtLmTextGeneration> makeTextConnector(
     const std::string& modelId = "test-model",
-    const std::string& modelPath = detail::liteRtModelPath()) {
-  ai::AiSettings settings;
-  settings.model_path = modelPath;
-  settings.accelerator = ai::AiAccelerator::CPU;
-  return litertlm::LiteRtLmTextGeneration::make_internal(modelId, settings);
+    const std::string& modelPath = detail::liteRtModelPath(),
+    const std::optional<ai::AiSettings>& settingsOverride = std::nullopt) {
+  ensureRuntimeBootstrapped();
+  (void)modelId;
+  ai::AiSettings settings =
+      settingsOverride ? *settingsOverride : ai::AiSettings{};
+  if (!settingsOverride) {
+    settings.model_path = modelPath;
+    settings.accelerator = ai::AiAccelerator::CPU;
+  }
+  const std::string& path =
+      settings.model_path.empty() ? modelPath : settings.model_path;
+  auto conn = ai::litertlm::LiteRtLm::make_text_generation(path, settings);
+  return std::dynamic_pointer_cast<litertlm::LiteRtLmTextGeneration>(conn);
 }
 
 }  // namespace TestUtil

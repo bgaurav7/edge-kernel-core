@@ -43,7 +43,7 @@ bool InferenceSubmission::submitStreaming(
 
   RuntimeHost::instance().diagnostics().log_event(
       telemetry::diagnostic::kSubmissionStreamingStart,
-      "session_id=" + session_id + " request_id=" + request_id);
+      {{"session_id", session_id}, {"request_id", request_id}});
 
   return true;
   }

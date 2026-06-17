@@ -1,0 +1,20 @@
+package cortexkernel.core.runtime
+
+// Tier-3 runtime observability API.
+// Exposes runtime state for platform engineers and performance tooling without
+// leaking internal implementation details or scheduler mechanics.
+//
+// Obtain via InferenceRuntime.diagnostics.
+interface RuntimeDiagnostics {
+
+    // Returns a point-in-time snapshot of current runtime state.
+    // Safe to call at any frequency; all values are read from atomic counters.
+    fun getSnapshot(): RuntimeSnapshot
+
+    // Returns recent diagnostic events from the runtime ring buffer.
+    // Event names are stable constants — they will not change between SDK versions.
+    // @param limit Maximum number of events to return (capped at 100 per call).
+    // Note: getSnapshot().metrics contains the same metrics data as the former
+    //       getMetrics() method; use getSnapshot() as the single canonical source.
+    fun getRecentEvents(limit: Int): List<RuntimeEventRecord>
+}

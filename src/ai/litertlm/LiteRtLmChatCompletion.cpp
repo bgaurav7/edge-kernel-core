@@ -4,131 +4,48 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 #include <cortexkernel/core/ai/StreamingCallback.h>
+#include <cortexkernel/core/ai/ToolCalling.h>
 
 #include "LiteRtLmWire.h"
-#include <cortexkernel/core/ai/StreamingChunk.h>
 
 #include <iostream>
 
 #include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/orchestration/ModelOrchestrator.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
+#include "ai/runtime/connector/SyncInferenceJob.h"
 #include "ai/runtime/policy/ChatRequestPolicy.h"
+#include "ai/runtime/telemetry/DiagnosticsProvider.h"
+#include "ai/runtime/telemetry/RuntimeTelemetryIds.h"
+#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
 #include "ai/runtime/governance/GpuHealthState.h"
-#include "ai/runtime/kv/HistoryTruncator.h"
 #include "LiteRtLmModelFamily.h"
-#include "LiteRtLmMultimodalMapping.h"
-#include "ai/runtime/kv/TokenBudgetEstimator.h"
-#include "ai/runtime/events/RuntimeEventBus.h"
-#include "ai/runtime/telemetry/RuntimeEventSources.h"
-#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 #include "absl/log/log.h"
 #endif
 
 namespace cortexkernel::litertlm {
 
+namespace ai = ::cortexkernel::core::ai;
+namespace runtime = ::cortexkernel::ai::runtime;
+
 namespace {
-using ai::ErrorMessages;
 using ai::MetadataKeys;
 using ai::MetadataValues;
-
-#ifdef CK_WITH_LITERTLM
-struct TruncateHistoryResult {
-  bool truncated = false;
-  std::optional<ai::InferenceResult> error;
-};
-
-TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
-                                      ai::AiHistoryOverflowPolicy policy,
-                                      int budget,
-                                      const LiteRtLmEngine& engine) {
-  using Policy = ai::AiHistoryOverflowPolicy;
-
-  if (policy == Policy::STOP) {
-    int current = runtime::TokenBudgetEstimator::estimatePrefill(history);
-    if (current > budget) {
-      ai::InferenceResult r;
-      r.finish_reason = ai::FinishReason::OTHER;
-      r.metadata[MetadataKeys::ERROR] = ErrorMessages::KV_CACHE_BUDGET_EXCEEDED;
-      return {false, std::move(r)};
-    }
-    return {false, std::nullopt};
-  }
-
-  runtime::TruncationResult res;
-  if (policy == Policy::TRUNCATE_MIDDLE) {
-    res = runtime::HistoryTruncator::truncateMiddle(history, budget);
-  } else if (policy == Policy::ROLLING_WINDOW) {
-    res = runtime::HistoryTruncator::rollingWindow(history, budget);
-  }
-
-  if (res.wasTruncated) {
-    history = std::move(res.history);
-    return {true, std::nullopt};
-  }
-  return {false, std::nullopt};
-}
-#endif
-
 }  // namespace
 
-LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config, const runtime::RuntimeRequest& request)
-    : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
-          config.modelId, config.agent_scope)) {
-#ifdef CK_WITH_LITERTLM
-  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
-      config_.engineConfig.modelPath, request);
-      
-  if (session_res.ok()) {
-    if (auto logical = session_ctx_->logical()) {
-      logical->attachBackendSession(session_res.value());
-    }
-  } else {
-    LOG(ERROR) << "Failed to acquire backend session for " << config_.engineConfig.modelPath 
-               << ": " << session_res.status().message();
-  }
-#endif
-}
-
-LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config)
-    : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
-          config.modelId, config.agent_scope)) {
-#ifdef CK_WITH_LITERTLM
-  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
-      config_.engineConfig.modelPath, runtime::RuntimeRequest{});
-      
-  if (session_res.ok()) {
-    if (auto logical = session_ctx_->logical()) {
-      logical->attachBackendSession(session_res.value());
-    }
-  } else {
-    LOG(ERROR) << "Failed to acquire backend session for " << config_.engineConfig.modelPath 
-               << ": " << session_res.status().message();
-  }
-#endif
-}
-
-#ifdef CK_WITH_LITERTLM
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(
-    const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
+    const Config& config,
+    std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
-          config.modelId, config.agent_scope)) {
-  auto session = std::make_shared<LiteRtLmChatSession>(std::move(engine));
-  if (auto logical = session_ctx_->logical()) {
-    logical->attachBackendSession(
-        std::static_pointer_cast<runtime::IBackendSession>(session));
-  }
+          session->get_id(), false /* owns_session */)) {
 }
-#endif
 
 LiteRtLmChatCompletion::~LiteRtLmChatCompletion() = default;
 
@@ -139,12 +56,19 @@ LiteRtLmChatCompletion::fetch_attributes() {
 #ifdef CK_WITH_LITERTLM
   auto logical_session = session_ctx_->logical();
   if (!logical_session) return {};
-  auto backend_session = logical_session->backendAs<LiteRtLmChatSession>();
+  auto backend_session = std::dynamic_pointer_cast<LiteRtLmChatSession>(
+      logical_session->getBackendSession());
   if (!backend_session) return {};
   auto engine = backend_session->engine();
 
-  const bool vision = engine->visionAvailable();
-  const bool audio = engine->audioAvailable();
+  const bool vision_cap = engine->modelCapabilities().hasVision;
+  const bool audio_cap = engine->modelCapabilities().hasAudio;
+  const bool vision_hw = engine->visionAvailable();
+  const bool audio_hw = engine->audioAvailable();
+  const bool vision =
+      config_.engineConfig.enableVision && (vision_cap || vision_hw);
+  const bool audio =
+      config_.engineConfig.enableAudio && (audio_cap || audio_hw);
   return {
       {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
       {MetadataKeys::SUPPORTS_VISION,
@@ -157,7 +81,7 @@ LiteRtLmChatCompletion::fetch_attributes() {
       {MetadataKeys::ACCELERATOR,
        acceleratorWireName(config_.engineConfig.accelerator)},
       {MetadataKeys::GPU_INCOMPATIBLE,
-       runtime::processGpuHealthState().isGpuPoisoned()
+       runtime::RuntimeHost::instance().gpuHealth().isGpuPoisoned()
            ? MetadataValues::VALUE_TRUE
            : MetadataValues::VALUE_FALSE},
       {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
@@ -185,56 +109,45 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
   }
   auto logical_session = session_ctx_->logical();
   if (!logical_session) return errorResult("Logical session not found");
-  auto backend_session = logical_session->backendAs<LiteRtLmChatSession>();
+  auto backend_session = logical_session->getBackendSession();
   if (!backend_session) return errorResult("Backend session not attached");
-  auto engine = backend_session->engine();
-
-  bool visionOk =
-      config_.engineConfig.enableVision && engine->visionAvailable();
-  bool audioOk = config_.engineConfig.enableAudio && engine->audioAvailable();
-  auto validation = stripUnavailableModalities(history, visionOk, audioOk);
-  if (validation.error.has_value()) {
-    return *validation.error;
-  }
-
-  std::vector<ai::ChatMessage> effective_history =
-      std::move(validation.history);
-
-  std::unordered_map<std::string, std::string> combined_meta =
-      std::move(validation.meta);
-  if (auto err = applyBudgetPolicy(effective_history, combined_meta, *engine);
-      err.has_value()) {
-    return *err;
-  }
-
-  if (!LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
-          effective_history)) {
-    const bool audio_strip_continue =
-        combined_meta.count(MetadataKeys::STRIPPED_AUDIO_TURNS) > 0;
-    if (!audio_strip_continue) {
-      auto empty_turn =
-          errorResult(ErrorMessages::ALL_MESSAGE_CONTENT_STRIPPED);
-      for (const auto& kv : combined_meta) {
-        empty_turn.metadata[kv.first] = kv.second;
-      }
-      return empty_turn;
-    }
-  }
-
-  runtime::RuntimeHost::instance().eventBus().publish({
-      runtime::RuntimeEventType::REQUEST_STARTED,
-      runtime::telemetry::kLiteRtLmChatCompletion,
-      "Sync completion started"
-  });
 
   runtime::RuntimeRequest runtime_req;
   runtime_req.sessionId = session_ctx_->id();
-  runtime_req.history = effective_history;
+  runtime_req.history = history;
   runtime_req.settings = settings;
-  runtime_req.metadata = combined_meta;
 
-  auto runtime_res = backend_session->execute(runtime_req);
-  return std::move(runtime_res.result);
+  auto job = std::make_shared<runtime::SyncInferenceJob>();
+  job->session = backend_session;
+  job->request = std::move(runtime_req);
+
+  // Inherit session priority; fall back to NORMAL if session is unavailable.
+  auto logical_session_for_qos = session_ctx_->logical();
+  job->setQoS(logical_session_for_qos
+                  ? logical_session_for_qos->executionPriority()
+                  : runtime::SchedulerPriorityTier::NORMAL);
+
+  if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
+    return errorResult("Request rejected: thermal or memory pressure too high");
+  }
+  return std::move(job->response.result);
+#endif
+}
+
+ai::InferenceResult LiteRtLmChatCompletion::submit_tool_result(
+    const ai::ToolResult& result, const ai::ExecutionSettings& settings) {
+#ifndef CK_WITH_LITERTLM
+  (void)result;
+  (void)settings;
+  return errorResult("LiteRT-LM not compiled in");
+#else
+  const auto history =
+      std::vector<ai::ChatMessage>{ai::ToolCalling::tool_result_message(result)};
+  if (auto err = runtime::ChatRequestPolicy::validateRequest(history);
+      err.has_value()) {
+    return *err;
+  }
+  return run_completion(history, settings);
 #endif
 }
 
@@ -258,66 +171,24 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     listener->on_error("Logical session not found");
     return;
   }
-  auto backend_session = logical_session->backendAs<LiteRtLmChatSession>();
+  auto backend_session = logical_session->getBackendSession();
   if (!backend_session) {
     listener->on_error("Backend session not attached");
     return;
   }
-  auto engine = backend_session->engine();
 
-  bool visionOk =
-      config_.engineConfig.enableVision && engine->visionAvailable();
-  bool audioOk = config_.engineConfig.enableAudio && engine->audioAvailable();
-  auto validation = stripUnavailableModalities(history, visionOk, audioOk);
-  if (validation.error.has_value()) {
-    auto it = validation.error->metadata.find(MetadataKeys::ERROR);
-    listener->on_error(it != validation.error->metadata.end()
-                           ? it->second
-                           : "Validation failed");
-    return;
-  }
-
-  std::vector<ai::ChatMessage> effective_history =
-      std::move(validation.history);
-
-  std::unordered_map<std::string, std::string> combined_meta =
-      std::move(validation.meta);
-  if (auto err = applyBudgetPolicy(effective_history, combined_meta, *engine);
-      err.has_value()) {
-    auto it = err->metadata.find(MetadataKeys::ERROR);
-    listener->on_error(it != err->metadata.end()
-                           ? it->second
-                           : ErrorMessages::KV_CACHE_BUDGET_EXCEEDED);
-    return;
-  }
-
-  if (!combined_meta.empty()) {
-    ai::StreamingChunk header;
-    header.index = 0;
-    header.metadata = combined_meta;
-    listener->on_chunk(header);
-  }
-
-  if (!LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
-          effective_history)) {
-    listener->on_error(ErrorMessages::ALL_MESSAGE_CONTENT_STRIPPED);
-    return;
-  }
-
-  runtime::RuntimeHost::instance().eventBus().publish({
-      runtime::RuntimeEventType::REQUEST_STARTED,
-      runtime::telemetry::kLiteRtLmChatCompletion,
-      "Streaming completion started"
-  });
+  runtime::RuntimeHost::instance().diagnostics().log_event(
+      runtime::telemetry::diagnostic::kSchedulerExecuteStart,
+      {{"streaming_chat_completion", "1"}});
 
   runtime::RuntimeRequest runtime_req;
   runtime_req.sessionId = session_ctx_->id();
-  runtime_req.history = effective_history;
+  runtime_req.history = history;
   runtime_req.settings = settings;
-  runtime_req.metadata = combined_meta;
   runtime_req.listener = listener;
 
   auto job = backend_session->executeStreaming(runtime_req);
+  if (!job) return;
   runtime::InferenceSubmission::submitStreaming(std::move(job), session_ctx_->id(), listener);
 #endif
 }
@@ -330,7 +201,8 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
 #ifdef CK_WITH_LITERTLM
   auto logical_session = session_ctx_->logical();
   if (!logical_session) return info;
-  auto backend_session = logical_session->backendAs<LiteRtLmChatSession>();
+  auto backend_session = std::dynamic_pointer_cast<LiteRtLmChatSession>(
+      logical_session->getBackendSession());
   if (!backend_session) return info;
   auto engine = backend_session->engine();
 
@@ -412,96 +284,5 @@ ai::InferenceResult LiteRtLmChatCompletion::errorResult(
   result.metadata[MetadataKeys::ERROR] = message;
   return result;
 }
-
-#ifdef CK_WITH_LITERTLM
-
-MultimodalValidationResult stripUnavailableModalities(
-    const std::vector<ai::ChatMessage>& history, bool vision_ok,
-    bool audio_ok) {
-  using MetadataKeys = ai::MetadataKeys;
-
-  MultimodalValidationResult result;
-  result.history = history;
-
-  int stripped_vision_turns = 0;
-  int stripped_audio_turns = 0;
-
-  for (auto& msg : result.history) {
-    if (audio_ok) {
-      for (const auto& part : msg.parts) {
-        if (auto err = LiteRtLmMultimodalMapping::validateWavFormat(part)) {
-          ai::InferenceResult err_result;
-          err_result.finish_reason = ai::FinishReason::OTHER;
-          err_result.metadata[MetadataKeys::ERROR] = *err;
-          ABSL_LOG(ERROR) << "[LiteRtLm] " << *err;
-          result.error = std::move(err_result);
-          return result;
-        }
-      }
-    }
-
-    std::vector<ai::ContentPart> kept;
-    bool had_image = false;
-    bool had_audio = false;
-    for (auto& part : msg.parts) {
-      if (!vision_ok && part.type == ai::ContentPartType::IMAGE) {
-        had_image = true;
-        continue;
-      }
-      if (!audio_ok && part.type == ai::ContentPartType::AUDIO) {
-        had_audio = true;
-        continue;
-      }
-      kept.push_back(std::move(part));
-    }
-    if (had_image) ++stripped_vision_turns;
-    if (had_audio) ++stripped_audio_turns;
-    msg.parts = std::move(kept);
-  }
-
-  if (stripped_vision_turns > 0 || stripped_audio_turns > 0) {
-    std::string modalities;
-    if (stripped_vision_turns > 0) {
-      result.meta[MetadataKeys::STRIPPED_VISION_TURNS] =
-          std::to_string(stripped_vision_turns);
-      modalities = MetadataValues::MODALITY_VISION;
-    }
-    if (stripped_audio_turns > 0) {
-      result.meta[MetadataKeys::STRIPPED_AUDIO_TURNS] =
-          std::to_string(stripped_audio_turns);
-      if (!modalities.empty()) modalities += ",";
-      modalities += MetadataValues::MODALITY_AUDIO;
-    }
-    result.meta[MetadataKeys::MODALITIES_STRIPPED] = modalities;
-  }
-
-  return result;
-}
-
-std::optional<ai::InferenceResult> LiteRtLmChatCompletion::applyBudgetPolicy(
-    std::vector<ai::ChatMessage>& history,
-    std::unordered_map<std::string, std::string>& truncation_meta,
-    const LiteRtLmEngine& engine) const {
-  using MetadataKeys = ai::MetadataKeys;
-  using MetadataValues = ai::MetadataValues;
-
-  const auto caps = engine.modelCapabilities();
-  const int budget = runtime::TokenBudgetEstimator::effectiveBudget(
-      config_.engineConfig.maxHistoryTokens, caps.contextWindowTokens);
-
-  auto res = truncateHistory(
-      history, config_.engineConfig.historyOverflowPolicy, budget, engine);
-
-  if (res.error.has_value()) {
-    return *res.error;
-  }
-
-  if (res.truncated) {
-    truncation_meta[MetadataKeys::TRUNCATED] = MetadataValues::VALUE_TRUE;
-  }
-  return std::nullopt;
-}
-
-#endif  // CK_WITH_LITERTLM
 
 }  // namespace cortexkernel::litertlm

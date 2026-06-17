@@ -19,11 +19,6 @@ namespace {
 namespace ai = ::cortexkernel::core::ai;
 namespace litertlm = ::cortexkernel::litertlm;
 
-static std::string modelPath() {
-  const char* p = std::getenv("LITERT_MODEL_PATH");
-  return p ? std::string(p) : "";
-}
-
 static ai::ChatMessage makeUserMsg(const std::string& text) {
   ai::ChatMessage msg;
   msg.role = ai::ChatRole::USER;
@@ -55,11 +50,7 @@ static ai::ChatMessage makeSystemMsg(const std::string& text) {
 }
 
 static std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeConnector() {
-  litertlm::LiteRtLmChatCompletion::Config cfg;
-  cfg.modelId = TestUtil::testModelId();
-  cfg.engineConfig.modelPath = modelPath();
-  cfg.engineConfig.accelerator = ai::AiAccelerator::CPU;
-  return std::make_shared<litertlm::LiteRtLmChatCompletion>(cfg);
+  return TestUtil::makeChatConnector();
 }
 
 }  // namespace

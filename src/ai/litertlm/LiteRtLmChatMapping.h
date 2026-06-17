@@ -26,6 +26,9 @@ namespace ai = ::cortexkernel::core::ai;
 
 ::litert::lm::Message ToLiteRtLmMessage(const ai::ChatMessage& Msg);
 
+std::vector<ai::ToolCall> extractToolCallsFromWireMessage(
+    const ::litert::lm::Message& Msg);
+
 ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Json);
 
 // Parse wire JSON in the LiteRT-LM library TU (avoids nlohmann ABI skew in tests).

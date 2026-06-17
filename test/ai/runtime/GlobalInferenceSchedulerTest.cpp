@@ -5,8 +5,8 @@
 #include <atomic>
 
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/governance/AdmissionController.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
@@ -28,7 +28,7 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     
     std::vector<int> execution_order;
     std::mutex m;
-    auto make_job = [&](int id, runtime::InferenceQoS qos = runtime::InferenceQoS::NORMAL) {
+    auto make_job = [&](int id, runtime::SchedulerPriorityTier qos = runtime::SchedulerPriorityTier::NORMAL) {
       auto job = std::make_shared<FakeJob>([&execution_order, &m, id]() {
         std::lock_guard<std::mutex> lock(m);
         execution_order.push_back(id);
@@ -54,7 +54,7 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
   TEST_CASE("INTERACTIVE jobs are prioritised over BACKGROUND jobs") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& scheduler = runtime::RuntimeHost::instance().scheduler();
-    auto& admission = runtime::RuntimeHost::instance().admission();
+    auto& admission = runtime::RuntimeHost::instance().governor();
 
     // Pin the worker so we can queue multiple jobs before any executes.
     std::atomic<bool> hold_worker{true};
@@ -63,7 +63,7 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
       }
     });
-    gate_job->setQoS(runtime::InferenceQoS::NORMAL);
+    gate_job->setQoS(runtime::SchedulerPriorityTier::NORMAL);
     scheduler.submit(gate_job);
 
     for (int i = 0; i < 100 && admission.activeCount() == 0; ++i) {
@@ -72,7 +72,7 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
 
     std::vector<int> order;
     std::mutex m;
-    auto make_ordered = [&](int id, runtime::InferenceQoS qos) {
+    auto make_ordered = [&](int id, runtime::SchedulerPriorityTier qos) {
       auto job = std::make_shared<FakeJob>([&, id]() {
         std::lock_guard<std::mutex> lock(m);
         order.push_back(id);
@@ -81,9 +81,9 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
       return job;
     };
 
-    // Submit BACKGROUND first, then INTERACTIVE — INTERACTIVE should run first.
-    scheduler.submit(make_ordered(10, runtime::InferenceQoS::BACKGROUND));
-    scheduler.submit(make_ordered(20, runtime::InferenceQoS::INTERACTIVE));
+    // Submit BACKGROUND first, then REALTIME — REALTIME should run first.
+    scheduler.submit(make_ordered(10, runtime::SchedulerPriorityTier::BACKGROUND));
+    scheduler.submit(make_ordered(20, runtime::SchedulerPriorityTier::REALTIME));
 
     hold_worker = false;
 
@@ -92,14 +92,14 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     }
 
     REQUIRE(order.size() == 2);
-    CHECK(order[0] == 20);  // INTERACTIVE ran before BACKGROUND
+    CHECK(order[0] == 20);  // REALTIME ran before BACKGROUND
     CHECK(order[1] == 10);
   }
 
   TEST_CASE("Admission control limits queue depth") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& scheduler = runtime::RuntimeHost::instance().scheduler();
-    auto& admission = runtime::RuntimeHost::instance().admission();
+    auto& admission = runtime::RuntimeHost::instance().governor();
     
     admission.setMaxQueueDepth(1);
     
@@ -133,7 +133,7 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
   TEST_CASE("cancelAll correctly releases admission slots for queued jobs") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& scheduler = runtime::RuntimeHost::instance().scheduler();
-    auto& admission = runtime::RuntimeHost::instance().admission();
+    auto& admission = runtime::RuntimeHost::instance().governor();
     
     admission.setMaxQueueDepth(5);
     

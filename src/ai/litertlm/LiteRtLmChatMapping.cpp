@@ -62,78 +62,6 @@ std::string extractTextContentInternal(const nlohmann::ordered_json& Content) {
   return {};
 }
 
-std::vector<ToolCall> ExtractToolCalls(const nlohmann::ordered_json& Json) {
-  std::vector<ToolCall> ToolCalls;
-  if (!Json.contains(JsonKeys::TOOL_CALLS) ||
-      !Json[JsonKeys::TOOL_CALLS].is_array()) {
-    return ToolCalls;
-  }
-
-  int index = 0;
-  for (const auto& tc_json : Json[JsonKeys::TOOL_CALLS]) {
-    if (!tc_json.is_object() || !tc_json.contains(JsonKeys::FUNCTION)) continue;
-    const auto& fn = tc_json[JsonKeys::FUNCTION];
-    if (!fn.contains(JsonKeys::NAME) || !fn[JsonKeys::NAME].is_string())
-      continue;
-
-    ToolCall tc;
-    const std::string name = fn[JsonKeys::NAME].get<std::string>();
-    tc.id = tc_json.contains(JsonKeys::ID)
-                ? tc_json[JsonKeys::ID].get<std::string>()
-                : "call_" + name + "_" + std::to_string(index++);
-    tc.name = name;
-
-    if (fn.contains(JsonKeys::ARGUMENTS)) {
-      if (fn[JsonKeys::ARGUMENTS].is_string()) {
-        std::string args = fn[JsonKeys::ARGUMENTS].get<std::string>();
-
-        static const std::string kGemmaQuote = "<|\"|>";
-        size_t qpos;
-        while ((qpos = args.find(kGemmaQuote)) != std::string::npos) {
-          args.erase(qpos, kGemmaQuote.length());
-        }
-
-        try {
-          auto args_json = nlohmann::ordered_json::parse(args);
-          if (args_json.is_object()) {
-            for (auto it = args_json.begin(); it != args_json.end(); ++it) {
-              std::string val = it.value().is_string()
-                                    ? it.value().get<std::string>()
-                                    : it.value().dump();
-
-              size_t inner_qpos;
-              while ((inner_qpos = val.find(kGemmaQuote)) !=
-                     std::string::npos) {
-                val.erase(inner_qpos, kGemmaQuote.length());
-              }
-              tc.arguments[it.key()] = val;
-            }
-          } else {
-            tc.arguments["_raw"] = args;
-          }
-        } catch (...) {
-          tc.arguments["_raw"] = args;
-        }
-      } else if (fn[JsonKeys::ARGUMENTS].is_object()) {
-        for (auto it = fn[JsonKeys::ARGUMENTS].begin();
-             it != fn[JsonKeys::ARGUMENTS].end(); ++it) {
-          std::string val = it.value().is_string()
-                                ? it.value().get<std::string>()
-                                : it.value().dump();
-          static const std::string kGemmaQuote = "<|\"|>";
-          size_t inner_qpos;
-          while ((inner_qpos = val.find(kGemmaQuote)) != std::string::npos) {
-            val.erase(inner_qpos, kGemmaQuote.length());
-          }
-          tc.arguments[it.key()] = val;
-        }
-      }
-    }
-    ToolCalls.push_back(std::move(tc));
-  }
-  return ToolCalls;
-}
-
 // Replace invalid UTF-8 with U+FFFD so nlohmann::json does not throw at serialize.
 static std::string sanitizeUtf8(const std::string& input) {
   static const char kRepl[] = "\xEF\xBF\xBD";
@@ -269,20 +197,83 @@ nlohmann::ordered_json ToToolsJson(const std::vector<ToolDefinition>& tools) {
   return arr;
 }
 
-std::string StripSpecialTokens(std::string text) {
-  static const std::vector<std::string> special = {
-      "<|start_header_id|>", "<|end_header_id|>", "<|eot_id|>",
-      "<|im_start|>",        "<|im_end|>",        "<|endoftext|>"};
-  for (const auto& s : special) {
-    size_t pos;
-    while ((pos = text.find(s)) != std::string::npos) {
-      text.erase(pos, s.length());
-    }
-  }
-  return text;
-}
-
 }  // namespace
+
+std::vector<ai::ToolCall> extractToolCallsFromWireMessage(
+    const ::litert::lm::Message& Msg) {
+  using ai::JsonKeys;
+  using ai::ToolCall;
+
+  std::vector<ToolCall> ToolCalls;
+  if (!Msg.contains(JsonKeys::TOOL_CALLS) ||
+      !Msg[JsonKeys::TOOL_CALLS].is_array()) {
+    return ToolCalls;
+  }
+
+  int index = 0;
+  for (const auto& tc_json : Msg[JsonKeys::TOOL_CALLS]) {
+    if (!tc_json.is_object() || !tc_json.contains(JsonKeys::FUNCTION)) continue;
+    const auto& fn = tc_json[JsonKeys::FUNCTION];
+    if (!fn.contains(JsonKeys::NAME) || !fn[JsonKeys::NAME].is_string())
+      continue;
+
+    ToolCall tc;
+    const std::string name = fn[JsonKeys::NAME].get<std::string>();
+    tc.id = tc_json.contains(JsonKeys::ID)
+                ? tc_json[JsonKeys::ID].get<std::string>()
+                : "call_" + name + "_" + std::to_string(index++);
+    tc.name = name;
+
+    if (fn.contains(JsonKeys::ARGUMENTS)) {
+      if (fn[JsonKeys::ARGUMENTS].is_string()) {
+        std::string args = fn[JsonKeys::ARGUMENTS].get<std::string>();
+
+        static const std::string kGemmaQuote = "<|\"|>";
+        size_t qpos;
+        while ((qpos = args.find(kGemmaQuote)) != std::string::npos) {
+          args.erase(qpos, kGemmaQuote.length());
+        }
+
+        try {
+          auto args_json = nlohmann::ordered_json::parse(args);
+          if (args_json.is_object()) {
+            for (auto it = args_json.begin(); it != args_json.end(); ++it) {
+              std::string val = it.value().is_string()
+                                    ? it.value().get<std::string>()
+                                    : it.value().dump();
+
+              size_t inner_qpos;
+              while ((inner_qpos = val.find(kGemmaQuote)) !=
+                     std::string::npos) {
+                val.erase(inner_qpos, kGemmaQuote.length());
+              }
+              tc.arguments[it.key()] = val;
+            }
+          } else {
+            tc.arguments["_raw"] = args;
+          }
+        } catch (...) {
+          tc.arguments["_raw"] = args;
+        }
+      } else if (fn[JsonKeys::ARGUMENTS].is_object()) {
+        for (auto it = fn[JsonKeys::ARGUMENTS].begin();
+             it != fn[JsonKeys::ARGUMENTS].end(); ++it) {
+          std::string val = it.value().is_string()
+                                ? it.value().get<std::string>()
+                                : it.value().dump();
+          static const std::string kGemmaQuote = "<|\"|>";
+          size_t inner_qpos;
+          while ((inner_qpos = val.find(kGemmaQuote)) != std::string::npos) {
+            val.erase(inner_qpos, kGemmaQuote.length());
+          }
+          tc.arguments[it.key()] = val;
+        }
+      }
+    }
+    ToolCalls.push_back(std::move(tc));
+  }
+  return ToolCalls;
+}
 
 ::litert::lm::Message ToLiteRtLmMessage(const ai::ChatMessage& Msg) {
   using ai::ChatRole;
@@ -296,6 +287,7 @@ std::string StripSpecialTokens(std::string text) {
     nlohmann::ordered_json ContentArr = nlohmann::ordered_json::array();
     for (const auto& Res : Msg.tool_results) {
       nlohmann::ordered_json ResJson;
+      ResJson[JsonKeys::TYPE] = JsonKeys::TYPE_VALUE_TOOL_RESPONSE;
       ResJson[JsonKeys::NAME] = textForJson(Res.name);
       nlohmann::ordered_json resp;
       try {
@@ -319,30 +311,9 @@ std::string StripSpecialTokens(std::string text) {
   }
 
   if (Msg.role == ChatRole::ASSISTANT) {
-    auto It = Msg.metadata.find(MetadataKeys::TOOL_CALLS);
-    if (It != Msg.metadata.end() && !It->second.empty()) {
-      try {
-        auto ToolCallsJson = nlohmann::ordered_json::parse(It->second);
-        std::string Text;
-        for (const auto& Part : Msg.parts) {
-          if (Part.type == ContentPartType::TEXT && Part.text.has_value()) {
-            Text += textForJson(*Part.text);
-          }
-        }
-        bool hasStripping =
-            Msg.metadata.count(MetadataKeys::STRIPPED_VISION_TURNS) ||
-            Msg.metadata.count(MetadataKeys::STRIPPED_AUDIO_TURNS);
-        if (Text.empty() && hasStripping) {
-          return ::litert::lm::Message{
-              {JsonKeys::ROLE, Role},
-              {JsonKeys::CONTENT, nlohmann::ordered_json::array()},
-              {JsonKeys::TOOL_CALLS, ToolCallsJson}};
-        }
-        return ::litert::lm::Message{{JsonKeys::ROLE, Role},
-                                     {JsonKeys::CONTENT, Text},
-                                     {JsonKeys::TOOL_CALLS, ToolCallsJson}};
-      } catch (const std::exception&) {
-      }
+    if (auto wire_it = Msg.metadata.find(MetadataKeys::LITERT_WIRE_MESSAGE);
+        wire_it != Msg.metadata.end() && !wire_it->second.empty()) {
+      return ::litert::lm::Message::parse(wire_it->second);
     }
   }
 
@@ -412,9 +383,8 @@ ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Msg) {
   ai::InferenceResult Result;
   if (Msg.contains(JsonKeys::TOOL_CALLS) &&
       !Msg[JsonKeys::TOOL_CALLS].empty()) {
-    Result.tool_calls = ExtractToolCalls(Msg);
-    Result.metadata[MetadataKeys::TOOL_CALLS] =
-        StripSpecialTokens(Msg[JsonKeys::TOOL_CALLS].dump());
+    Result.tool_calls = extractToolCallsFromWireMessage(Msg);
+    Result.metadata[MetadataKeys::LITERT_WIRE_MESSAGE] = Msg.dump();
     Result.finish_reason = FinishReason::TOOL_CALL;
     return Result;
   }

@@ -22,16 +22,13 @@ namespace cortexkernel::ai::runtime {
  */
 class ConnectorRuntimeSession {
  public:
-  explicit ConnectorRuntimeSession(
-      const std::string& model_id,
-      std::shared_ptr<CancellationScope> parent_scope = nullptr) {
-    RuntimeHost::instance().initialize();
-    session_id_ = RuntimeHost::instance().sessions().createSession(
-        model_id, std::move(parent_scope));
-  }
+  // Accepts an external session ID from InferenceRuntime::createSession().
+  // Lifecycle is managed by the caller (owns_session=false means no destroy on dtor).
+  explicit ConnectorRuntimeSession(SessionId session_id, bool owns_session)
+      : session_id_(std::move(session_id)), owns_session_(owns_session) {}
 
   ~ConnectorRuntimeSession() {
-    if (!session_id_.empty()) {
+    if (!session_id_.empty() && owns_session_) {
       RuntimeHost::instance().sessions().destroySession(session_id_);
     }
   }
@@ -47,6 +44,7 @@ class ConnectorRuntimeSession {
 
  private:
   std::string session_id_;
+  bool owns_session_ = false;
 };
 
 }  // namespace cortexkernel::ai::runtime

@@ -1,0 +1,103 @@
+package cortexkernel.core.runtime
+
+// Quality of Service intent for a session or request.
+// Maps internally to scheduler priority buckets. Express intent, not mechanics.
+enum ExecutionPriority {
+    // Foreground task blocking the user UI. Preempts background work.
+    REALTIME,
+
+    // Standard chat/interaction. Queued normally.
+    INTERACTIVE,
+
+    // Speculative generation, indexing, or background processing.
+    // Subject to aggressive thermal throttling and CPU-only fallbacks.
+    BACKGROUND
+}
+
+enum MemoryPressureLevel {
+    NORMAL,
+    MODERATE,
+    HIGH,
+    CRITICAL
+}
+
+struct RuntimeMetrics {
+    activeLogicalSessions: Int
+    modelsLoaded: Int
+    totalMemoryAllocatedBytes: ULong
+    schedulerQueueDepth: Int
+
+    // AI-specific performance gauges from TelemetryManager.
+    // Zero if no inference has been recorded yet.
+    ttftMs: Double = 0.0
+    tokensPerSecond: Double = 0.0
+}
+
+struct RuntimeSnapshot {
+    // Point-in-time runtime metrics
+    metrics: RuntimeMetrics
+
+    // Governance state
+    thermalThrottlingActive: Boolean
+    memoryPressureLevel: MemoryPressureLevel
+
+    // Platform resource constraints
+    batteryConstrained: Boolean
+    backgroundSuppressed: Boolean
+}
+
+struct SessionMetadata {
+    backendId: String
+    estimatedMemoryUsageBytes: ULong
+
+    // The model path this session was created with
+    modelPath: String
+
+    // The execution priority this session was created with
+    priority: ExecutionPriority
+
+    // Whether this session is currently active (not closed)
+    isActive: Boolean
+}
+
+struct SessionOptions {
+    priority: ExecutionPriority = ExecutionPriority.INTERACTIVE
+
+    // Optional idle eviction hint (overrides pool defaults)
+    keepAliveSeconds: Int? = null
+
+    // Optional debug label attached to diagnostics events for this session
+    tag: String? = null
+
+    // Hint that this session should execute as a background task.
+    // Enables aggressive throttling and CPU-only fallbacks for battery savings.
+    backgroundExecution: Boolean = false
+
+    // Optional agent-level cancellation group tag.
+    // All sessions created with the same non-null tag share a CancellationScope.
+    // Calling InferenceRuntime.cancelAgentScope(tag) cancels every session and
+    // in-flight request belonging to that group atomically.
+    //
+    // Example:
+    //   val opts = SessionOptions(agentScopeTag = "my-agent")
+    //   val session1 = runtime.createSession(modelA, opts)
+    //   val session2 = runtime.createSession(modelB, opts)
+    //   runtime.cancelAgentScope("my-agent")  // cancels both
+    agentScopeTag: String? = null
+}
+
+// A single structured event from the runtime diagnostics ring buffer.
+// Event names are stable constants from the runtime telemetry identifiers.
+struct RuntimeEventRecord {
+    // Stable event name (e.g. "scheduler.dequeue_execute")
+    name: String
+
+    // Nanosecond-precision wall-clock timestamp
+    timestampNs: Long
+
+    // Session ID this event is associated with, if any
+    sessionId: String?
+
+    // Key-value metadata attached to this event
+    metadata: Map<String, String>
+}

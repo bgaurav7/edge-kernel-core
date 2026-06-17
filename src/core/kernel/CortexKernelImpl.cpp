@@ -1,20 +1,13 @@
 #include <cortexkernel/core/Kernel.h>
 
-#include <string>
 #include <memory>
-
-#include "ai/runtime/host/RuntimeHost.h"
-#include "ProdBackendRegistrationPolicy.h"
+#include <string>
 
 namespace {
 
 class KernelImpl final : public cortexkernel::core::Kernel {
  public:
-  KernelImpl() {
-    cortexkernel::ai::runtime::RuntimeHost::instance().setRegistrationPolicy(
-        std::make_unique<cortexkernel::core::kernel::ProdBackendRegistrationPolicy>());
-  }
-
+  KernelImpl() = default;
   std::string hello_world() override { return "Hello from CortexKernel"; }
 };
 

@@ -2,59 +2,71 @@
 
 #include <memory>
 #include <mutex>
-#include <vector>
 
 #include "ai/runtime/governance/DeviceConstraints.h"
-#include "ai/runtime/orchestration/BackendCapabilityRegistry.h"
+#include "ai/runtime/governance/GpuHealthState.h"
+#include "ai/runtime/interfaces/BackendInterfaces.h"
+#include "ai/runtime/orchestration/ModelOrchestrator.h"
+#include "ai/runtime/orchestration/IBackendRegistrationPolicy.h"
 
 namespace cortexkernel::ai::runtime {
 
-class IBackendRegistrationPolicy {
- public:
-  virtual ~IBackendRegistrationPolicy() = default;
-  virtual void registerBackends(BackendCapabilityRegistry& registry) = 0;
-};
-
-class RuntimeEventBus;
 class SessionCoordinator;
 class GlobalInferenceScheduler;
-class AdmissionController;
 class ResourceGovernor;
 class TelemetryManager;
 class DiagnosticsProvider;
-class ModelOrchestrator;
 
-// Process-global root for the AI runtime platform (sessions, scheduler,
-// admission, telemetry, governance).
+/**
+ * RuntimeHost: Process-global root for the AI runtime platform.
+ *
+ * Owns sessions, scheduler, governance, telemetry, orchestration, and GPU health.
+ * All subsystems are composed here and accessed via typed accessors.
+ *
+ * Preferred usage — pluggable policy (set before initialize()):
+ *   RuntimeHost::instance().setRegistrationPolicy(std::make_unique<MyPolicy>());
+ *   RuntimeHost::instance().initialize();
+ *
+ * Single-backend convenience (auto-registers with default capabilities):
+ *   RuntimeHost::instance().setBackend(std::make_unique<MyAdapter>());
+ */
 class RuntimeHost {
  public:
   static RuntimeHost& instance();
 
-  // Lifecycle
   void initialize();
   void shutdown();
 
-  /**
-   * Applies device-level runtime constraints (memory budget, queue depth).
-   * Call before the first inference request; safe to call after initialize().
-   */
+  // Sets device-level resource constraints (memory budget, queue depth).
   void configureDeviceConstraints(const DeviceConstraints& constraints);
 
-  /**
-   * Sets the policy used to register backends during initialization.
-   */
+  // Single-backend convenience: registers the adapter with the orchestrator
+  // using default capabilities. Backward-compatible with existing factory code.
+  void setBackend(std::unique_ptr<IBackendAdapter> backend);
+
+  // Pluggable backend registration policy (called once during initialize()).
+  // Must be set before initialize() for it to take effect.
   void setRegistrationPolicy(std::unique_ptr<IBackendRegistrationPolicy> policy);
 
-  RuntimeEventBus& eventBus();
+  bool hasBackend() const;
+
+  bool isInitialized() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return initialized_;
+  }
+
   SessionCoordinator& sessions();
   GlobalInferenceScheduler& scheduler();
-  AdmissionController& admission();
   ResourceGovernor& governor();
   TelemetryManager& telemetry();
   DiagnosticsProvider& diagnostics();
   ModelOrchestrator& orchestrator();
+  GpuHealthState& gpuHealth();
 
-  // For testing purposes only
+  // Returns the primary (or only) backend adapter via the orchestrator.
+  // Terminates if no backend is registered.
+  IBackendAdapter& backend();
+
   void resetForTest();
 
  private:
@@ -64,16 +76,16 @@ class RuntimeHost {
   RuntimeHost(const RuntimeHost&) = delete;
   RuntimeHost& operator=(const RuntimeHost&) = delete;
 
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   bool initialized_ = false;
-  std::unique_ptr<RuntimeEventBus> event_bus_;
+
   std::unique_ptr<SessionCoordinator> sessions_;
   std::unique_ptr<GlobalInferenceScheduler> scheduler_;
-  std::unique_ptr<AdmissionController> admission_;
   std::unique_ptr<ResourceGovernor> governor_;
   std::unique_ptr<TelemetryManager> telemetry_;
   std::unique_ptr<DiagnosticsProvider> diagnostics_;
   std::unique_ptr<ModelOrchestrator> orchestrator_;
+  std::unique_ptr<GpuHealthState> gpu_health_;
   std::unique_ptr<IBackendRegistrationPolicy> registration_policy_;
 };
 

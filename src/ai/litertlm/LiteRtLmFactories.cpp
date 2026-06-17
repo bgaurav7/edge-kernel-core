@@ -3,29 +3,28 @@
 #include <cortexkernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
 #include <cortexkernel/core/ai/litertlm/LiteRtLmEmbedding.h>
 #include <cortexkernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <cortexkernel/core/runtime/CortexKernelRuntime.h>
+#include <cortexkernel/core/runtime/InferenceRuntime.h>
+#include <cortexkernel/core/runtime/InferenceSession.h>
+#include <cortexkernel/core/runtime/SessionOptions.h>
+#include <cortexkernel/core/runtime/ExecutionPriority.h>
 
+#include "LiteRtLmBackendAdapter.h"
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEmbedding.h"
 #include "LiteRtLmTextGeneration.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/orchestration/IBackendRegistrationPolicy.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 #include "LiteRtLmEngineConfigJson.h"
 
+#include <mutex>
 #include <nlohmann/json.hpp>
-#include "absl/log/log.h"
+#include <iostream>
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
-#endif
-
-// Suppress deprecated-constructor warnings for the make_internal functions.
-// These ARE the canonical factory path — the [[deprecated]] annotation exists
-// to warn callers that bypass the factory, not the factory itself.
-#if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-#elif defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #endif
 
 namespace cortexkernel::litertlm {
@@ -34,6 +33,44 @@ namespace ai = ::cortexkernel::core::ai;
 namespace runtime = ::cortexkernel::ai::runtime;
 
 namespace {
+
+// ---------------------------------------------------------------------------
+// LiteRtLmRegistrationPolicy
+// Pluggable strategy for registering LiteRtLmBackendAdapter with the runtime
+// orchestrator. Applied during RuntimeHost::initialize() or immediately on
+// setRegistrationPolicy() if the runtime is already initialized.
+// ---------------------------------------------------------------------------
+class LiteRtLmRegistrationPolicy : public runtime::IBackendRegistrationPolicy {
+ public:
+  void registerBackends(runtime::ModelOrchestrator& orchestrator) override {
+    runtime::BackendCapabilities caps;
+    caps.backendId              = "litertlm";
+    caps.supportsStreaming       = true;
+    caps.supportsVision          = true;   // adapter handles fallback internally
+    caps.supportsAudio           = true;
+    caps.supportsEmbeddings      = true;
+    caps.supportsStructuredOutput = true;
+    caps.supportsTools           = true;
+    caps.supportsThinking        = true;
+    caps.supportedModelExtensions = {".litertlm", ".task", ".tflite"};
+    orchestrator.registerAdapter(std::make_unique<LiteRtLmBackendAdapter>(), caps);
+  }
+};
+
+// Ensures LiteRtLmBackendAdapter is registered and the runtime is initialized.
+// Called at the start of every make_internal / Tier-1 factory path.
+// Re-registers after RuntimeHost::resetForTest() (no static once_flag — that
+// would skip registration after test resets clear the orchestrator).
+void ensureBackendRegistered() {
+  auto& host = runtime::RuntimeHost::instance();
+  if (host.hasBackend()) return;
+  static std::mutex mtx;
+  std::lock_guard<std::mutex> lock(mtx);
+  if (!host.hasBackend()) {
+    host.setRegistrationPolicy(std::make_unique<LiteRtLmRegistrationPolicy>());
+    host.initialize();
+  }
+}
 
 // Metal prebuilt packaging on iOS has the wrong architecture, so probe always
 // fails. Disable it by default on iOS; users can re-enable if needed.
@@ -66,73 +103,96 @@ bool resolveProbeMultimodal(bool requested) {
       settings.model_family};
 }
 
+// Selects an adapter via capability routing and attaches a backend session.
+// Falls back to primaryAdapter() when routing finds no match but a backend
+// is registered (single-backend deployments).
+void attachBackendSession(const std::string& session_id,
+                          const std::string& model_path,
+                          const runtime::RoutingRequest& routing,
+                          const std::string& config_json) {
+  auto& host = runtime::RuntimeHost::instance();
+  auto logical = host.sessions().getSession(session_id);
+  if (!logical || logical->getBackendSession()) return;
+
+  auto adapter = host.orchestrator().selectAdapter(routing);
+  if (!adapter) adapter = host.orchestrator().primaryAdapter();
+  if (!adapter) return;
+
+  runtime::RuntimeRequest req;
+  req.sessionId           = session_id;
+  req.backend_config_json = config_json;
+  if (auto backend_session = adapter->createSession(model_path, req)) {
+    logical->attachBackendSession(std::move(backend_session));
+  }
+}
+
 }  // namespace
 
 std::shared_ptr<::cortexkernel::litertlm::LiteRtLmChatCompletion>
-LiteRtLmChatCompletion::make_internal(const std::string& model_id,
-                                      const ai::AiSettings& settings) {
+LiteRtLmChatCompletion::make_internal(
+    std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session,
+    const ai::AiSettings& settings) {
   auto engine_cfg = toEngineConfig(settings);
+  ensureBackendRegistered();
+  runtime::RoutingRequest routing;
+  routing.modelPath      = settings.model_path;
+  routing.requiresVision = settings.enable_vision;
+  routing.requiresAudio  = settings.enable_audio;
+  attachBackendSession(session->get_id(), settings.model_path, routing,
+                       serializeEngineConfig(engine_cfg));
   ::cortexkernel::litertlm::LiteRtLmChatCompletion::Config config{
-      model_id, engine_cfg, nullptr};
+      session->get_id(), engine_cfg, nullptr};
 
-  runtime::RuntimeRequest req;
-  req.backend_config_json = serializeEngineConfig(engine_cfg);
-
-  auto conn = std::make_shared<::cortexkernel::litertlm::LiteRtLmChatCompletion>(config, req);
+  auto conn = std::shared_ptr<::cortexkernel::litertlm::LiteRtLmChatCompletion>(
+      new ::cortexkernel::litertlm::LiteRtLmChatCompletion(config, session));
   if (!conn->has_backend()) {
-    LOG(ERROR) << "[LiteRtLmChatCompletion] No backend session attached for '"
-               << engine_cfg.modelPath << "'. "
-               << "Ensure Kernel::make() is called before creating connectors "
-               << "and that a capable backend is registered. "
-               << "Factory returning nullptr — caller must check before use.";
+    std::cerr << "[LiteRtLmChatCompletion] Session has no backend attached.\n";
     return nullptr;
   }
   return conn;
 }
 
 std::shared_ptr<::cortexkernel::litertlm::LiteRtLmTextGeneration>
-LiteRtLmTextGeneration::make_internal(const std::string& model_id,
-                                      const ai::AiSettings& settings) {
+LiteRtLmTextGeneration::make_internal(
+    std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session,
+    const ai::AiSettings& settings) {
   auto engine_cfg = toEngineConfig(settings);
+  ensureBackendRegistered();
+  runtime::RoutingRequest routing;
+  routing.modelPath = settings.model_path;
+  attachBackendSession(session->get_id(), settings.model_path, routing,
+                       serializeEngineConfig(engine_cfg));
   ::cortexkernel::litertlm::LiteRtLmTextGeneration::Config config{
-      model_id, engine_cfg, nullptr};
+      session->get_id(), engine_cfg, nullptr};
 
-  runtime::RuntimeRequest req;
-  req.backend_config_json = serializeEngineConfig(engine_cfg);
-
-  auto conn = std::make_shared<::cortexkernel::litertlm::LiteRtLmTextGeneration>(config, req);
+  auto conn = std::shared_ptr<::cortexkernel::litertlm::LiteRtLmTextGeneration>(
+      new ::cortexkernel::litertlm::LiteRtLmTextGeneration(config, session));
   if (!conn->has_backend()) {
-    LOG(ERROR) << "[LiteRtLmTextGeneration] No backend session attached for '"
-               << engine_cfg.modelPath << "'. "
-               << "Ensure Kernel::make() is called before creating connectors "
-               << "and that a capable backend is registered. "
-               << "Factory returning nullptr — caller must check before use.";
+    std::cerr << "[LiteRtLmTextGeneration] Session has no backend attached.\n";
     return nullptr;
   }
   return conn;
 }
 
 std::shared_ptr<::cortexkernel::litertlm::LiteRtLmEmbedding>
-LiteRtLmEmbedding::make_internal(const std::string& model_id,
-                                 const ai::AiSettings& settings) {
+LiteRtLmEmbedding::make_internal(
+    std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session,
+    const ai::AiSettings& settings) {
   EmbeddingSessionConfig esc{settings.model_path, 0,
                              settings.accelerator,
                              settings.allow_fallback};
-
+  ensureBackendRegistered();
+  runtime::RoutingRequest routing;
+  routing.modelPath          = settings.model_path;
+  routing.requiresEmbeddings = true;
+  attachBackendSession(session->get_id(), settings.model_path, routing, "");
   ::cortexkernel::litertlm::LiteRtLmEmbedding::Config config{
-      model_id, esc, settings.normalize_embeddings, nullptr};
+      session->get_id(), esc, settings.normalize_embeddings, nullptr};
 
-  runtime::RuntimeRequest req;
-  req.backend_config_json = serializeEmbeddingConfig(esc);
-  req.metadata["task_type"] = "embedding";
-
-  auto conn = std::make_shared<::cortexkernel::litertlm::LiteRtLmEmbedding>(config, req);
+  auto conn = std::shared_ptr<::cortexkernel::litertlm::LiteRtLmEmbedding>(
+      new ::cortexkernel::litertlm::LiteRtLmEmbedding(config, session));
   if (!conn->is_backend_available()) {
-    LOG(ERROR) << "[LiteRtLmEmbedding] No embedding-capable backend for '"
-               << settings.model_path << "'. "
-               << "Ensure Kernel::make() is called before creating connectors "
-               << "and that a backend with embedding support is registered. "
-               << "Factory returning nullptr — caller must check before use.";
+    std::cerr << "[LiteRtLmEmbedding] Session has no backend attached.\n";
     return nullptr;
   }
   return conn;
@@ -140,53 +200,117 @@ LiteRtLmEmbedding::make_internal(const std::string& model_id,
 
 }  // namespace cortexkernel::litertlm
 
-// --- Proxy implementation for Gluecodium-generated LiteRtLm class ---
+// ---------------------------------------------------------------------------
+// Proxy implementations for Gluecodium-generated LiteRtLm class
+// ---------------------------------------------------------------------------
 
 namespace cortexkernel::core::ai::litertlm {
 
+namespace impl = ::cortexkernel::litertlm;
+using CKRuntime = ::cortexkernel::core::runtime::CortexKernelRuntime;
+using SessionOptions = ::cortexkernel::core::runtime::SessionOptions;
+using ExecutionPriority = ::cortexkernel::core::runtime::ExecutionPriority;
+
+// ---------------------------------------------------------------------------
+// Tier-1: session created and owned internally by the connector
+// ---------------------------------------------------------------------------
+
 std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
-    const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmChatCompletion::make_internal(
-      model_id, settings);
+    const std::string& model_path, const AiSettings& settings) {
+  auto session = CKRuntime::get_runtime()->create_session(
+      model_path,
+      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, std::nullopt,
+                     false, std::nullopt});
+  if (!session) return nullptr;
+
+  auto conn = impl::LiteRtLmChatCompletion::make_internal(session, settings);
+  if (!conn) return nullptr;
+
+  auto* raw = conn.get();
+  return std::shared_ptr<ChatCompletionConnector>(
+      raw,
+      [owned_conn = std::move(conn), owned_session = std::move(session)](
+          ChatCompletionConnector*) { (void)owned_session; });
 }
 
 std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
-    const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmTextGeneration::make_internal(
-      model_id, settings);
+    const std::string& model_path, const AiSettings& settings) {
+  auto session = CKRuntime::get_runtime()->create_session(
+      model_path,
+      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, std::nullopt,
+                     false, std::nullopt});
+  if (!session) return nullptr;
+
+  auto conn = impl::LiteRtLmTextGeneration::make_internal(session, settings);
+  if (!conn) return nullptr;
+
+  auto* raw = conn.get();
+  return std::shared_ptr<TextGenerationConnector>(
+      raw,
+      [owned_conn = std::move(conn), owned_session = std::move(session)](
+          TextGenerationConnector*) { (void)owned_session; });
 }
 
 std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
-    const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmEmbedding::make_internal(model_id,
-                                                                    settings);
+    const std::string& model_path, const AiSettings& settings) {
+  auto session = CKRuntime::get_runtime()->create_session(
+      model_path,
+      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, std::nullopt,
+                     false, std::nullopt});
+  if (!session) return nullptr;
+
+  auto conn = impl::LiteRtLmEmbedding::make_internal(session, settings);
+  if (!conn) return nullptr;
+
+  auto* raw = conn.get();
+  return std::shared_ptr<EmbeddingGenerationConnector>(
+      raw,
+      [owned_conn = std::move(conn), owned_session = std::move(session)](
+          EmbeddingGenerationConnector*) { (void)owned_session; });
 }
 
-// --- Static make methods for concrete proxy classes ---
+// ---------------------------------------------------------------------------
+// Tier-2: caller owns the explicit session and its lifecycle
+// ---------------------------------------------------------------------------
+
+std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
+    const std::shared_ptr<::cortexkernel::core::runtime::InferenceSession>& session,
+    const AiSettings& settings) {
+  return impl::LiteRtLmChatCompletion::make_internal(session, settings);
+}
+
+std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
+    const std::shared_ptr<::cortexkernel::core::runtime::InferenceSession>& session,
+    const AiSettings& settings) {
+  return impl::LiteRtLmTextGeneration::make_internal(session, settings);
+}
+
+std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
+    const std::shared_ptr<::cortexkernel::core::runtime::InferenceSession>& session,
+    const AiSettings& settings) {
+  return impl::LiteRtLmEmbedding::make_internal(session, settings);
+}
+
+// ---------------------------------------------------------------------------
+// Static make methods for concrete proxy classes (Tier-2 only)
+// ---------------------------------------------------------------------------
 
 std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
-    const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmChatCompletion::make_internal(
-      model_id, settings);
+    const std::shared_ptr<::cortexkernel::core::runtime::InferenceSession>& session,
+    const AiSettings& settings) {
+  return impl::LiteRtLmChatCompletion::make_internal(session, settings);
 }
 
 std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
-    const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmTextGeneration::make_internal(
-      model_id, settings);
+    const std::shared_ptr<::cortexkernel::core::runtime::InferenceSession>& session,
+    const AiSettings& settings) {
+  return impl::LiteRtLmTextGeneration::make_internal(session, settings);
 }
 
 std::shared_ptr<LiteRtLmEmbedding> LiteRtLmEmbedding::make(
-    const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmEmbedding::make_internal(model_id,
-                                                                    settings);
+    const std::shared_ptr<::cortexkernel::core::runtime::InferenceSession>& session,
+    const AiSettings& settings) {
+  return impl::LiteRtLmEmbedding::make_internal(session, settings);
 }
 
 }  // namespace cortexkernel::core::ai::litertlm
-
-#if defined(__clang__)
-#pragma clang diagnostic pop
-#elif defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
-

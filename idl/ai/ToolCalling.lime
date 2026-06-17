@@ -1,0 +1,13 @@
+# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+
+package cortexkernel.core.ai
+
+// Helpers for multi-turn tool calling. Prefer submitToolResult on the connector
+// for turn 2; use assistantMessageFromToolCall only when building full history.
+interface ToolCalling {
+    // ASSISTANT turn after TOOL_CALL: copies litertWireMessage from result metadata.
+    static fun assistantMessageFromToolCall(result: InferenceResult): ChatMessage
+
+    // TOOL turn from an executed ToolResult (used by submitToolResult internally).
+    static fun toolResultMessage(result: ToolResult): ChatMessage
+}

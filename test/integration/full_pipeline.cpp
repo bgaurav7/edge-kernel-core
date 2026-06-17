@@ -9,6 +9,7 @@
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatCompletion.h"
 #include "testutil/ConnectorTestFixture.h"
+#include "testutil/RuntimeTestBootstrap.h"
 #endif
 
 #include <cstdlib>
@@ -43,12 +44,13 @@ TEST_CASE("Full pipeline: AiSettings → factory → completion") {
     MESSAGE("LITERT_MODEL_PATH unset — skipping full pipeline test");
     return;
   }
+  TestUtil::ensureRuntimeBootstrapped();
 
   ai::AiSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = ai::AiAccelerator::CPU;
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
-      TestUtil::testModelId(), settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
+  REQUIRE(cc != nullptr);
 
   ai::ChatMessage userMsg;
   userMsg.role = ai::ChatRole::USER;

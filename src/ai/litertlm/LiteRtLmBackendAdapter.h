@@ -2,47 +2,38 @@
 
 #include <memory>
 #include <string>
+
+#include "LiteRtLmEnginePool.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
-#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
-#include "ai/runtime/orchestration/BackendCapabilities.h"
 
 namespace cortexkernel::litertlm {
 
-#ifdef CK_WITH_LITERTLM
 class LiteRtLmEngine;
 
-namespace runtime = ::cortexkernel::ai::runtime;
-
-class LiteRtLmBackendModel : public runtime::IBackendModel {
- public:
-  explicit LiteRtLmBackendModel(std::shared_ptr<LiteRtLmEngine> engine);
-  ~LiteRtLmBackendModel() override;
-  
-  std::string modelId() const override;
-  size_t memoryUsageBytes() const override;
-  
-  std::shared_ptr<LiteRtLmEngine> engine() const { return engine_; }
-
- private:
-  std::shared_ptr<LiteRtLmEngine> engine_;
-};
-
-class LiteRtLmBackendAdapter : public runtime::IBackendAdapter {
+// Single-backend adapter for LiteRT-LM.
+// Owns the engine pool; all model loading and session creation goes through here.
+class LiteRtLmBackendAdapter : public cortexkernel::ai::runtime::IBackendAdapter {
  public:
   LiteRtLmBackendAdapter();
   ~LiteRtLmBackendAdapter() override = default;
 
   std::string backendId() const override { return "litertlm"; }
-  const runtime::BackendCapabilities& capabilities() const override { return caps_; }
-  
-  std::shared_ptr<runtime::IBackendModel> loadModel(
-      const std::string& modelPath, const runtime::RuntimeRequest& request) override;
-  std::shared_ptr<runtime::IBackendSession> createSession(
-      std::shared_ptr<runtime::IBackendModel> model) override;
+
+  // Acquires a cached engine (or loads one) and returns an IBackendSession.
+  std::shared_ptr<cortexkernel::ai::runtime::IBackendSession> createSession(
+      const std::string& modelPath,
+      const cortexkernel::ai::runtime::RuntimeRequest& request) override;
+
+  size_t loadedModelCount() const override;
+
+  void setIdleTimeoutHint(const std::string& modelPath, int seconds) override;
 
  private:
-  runtime::BackendCapabilities caps_;
+  static std::shared_ptr<LiteRtLmEngine> loadEngine(
+      const std::string& modelPath,
+      const cortexkernel::ai::runtime::RuntimeRequest& request);
+
+  LiteRtLmEnginePool pool_;
 };
-#endif
 
 }  // namespace cortexkernel::litertlm

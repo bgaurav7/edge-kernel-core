@@ -60,6 +60,8 @@ class LiteRtLmStreamingContext {
   // on_wait_complete), so it must be thread-safe.
   void set_pre_terminate_fn(std::function<void()> fn);
 
+  friend class LiteRtLmChatSession;
+
  private:
   void emit_chunk(ai::StreamingChunk chunk);
   void fire_complete();

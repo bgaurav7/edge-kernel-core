@@ -30,6 +30,10 @@ class LiteRtLmChatSession
  public:
   explicit LiteRtLmChatSession(std::shared_ptr<LiteRtLmEngine> engine);
 
+  // Apply AiSettings-derived fields that are not part of the pooled engine load
+  // (history budget policy, modality enable flags).
+  void applyConnectorConfig(const EngineConfig& config);
+
   std::shared_ptr<LiteRtLmEngine> engine() const { return engine_; }
 
   LiteRtLmChatSession(const LiteRtLmChatSession&) = delete;
@@ -62,6 +66,20 @@ class LiteRtLmChatSession
   ai::InferenceResult run_completion(
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings);
+
+  // LiteRT-specific preprocessing before inference.
+  // Strips modalities the engine does not support and applies KV budget policy.
+  // Returns an error result if the request cannot proceed, nullopt otherwise.
+  // Mutates effective_history in place and populates meta with diagnostic keys.
+  std::optional<ai::InferenceResult> preprocessRequest(
+      std::vector<ai::ChatMessage>& effective_history,
+      std::unordered_map<std::string, std::string>& meta) const;
+
+  std::optional<ai::InferenceResult> applyBudgetPolicy(
+      std::vector<ai::ChatMessage>& history,
+      std::unordered_map<std::string, std::string>& meta) const;
+
+  EngineConfig effectiveConfig() const;
 
   ::litert::lm::SessionConfig buildSessionConfig(
       const ai::ExecutionSettings& settings, ai::AiModelFamily family) const;
@@ -105,11 +123,12 @@ class LiteRtLmChatSession
   };
 
   std::shared_ptr<LiteRtLmEngine> engine_;
+  std::optional<EngineConfig> connector_config_;
   std::mutex mutex_;
   std::unique_ptr<::litert::lm::Conversation> conv_;
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
+  bool pending_tool_result_ = false;
   
-  // Type fixed for Phase 4
   std::unique_ptr<runtime::HistoryPrefixTracker> tracker_;
   size_t tracked_kv_bytes_ = 0;
   

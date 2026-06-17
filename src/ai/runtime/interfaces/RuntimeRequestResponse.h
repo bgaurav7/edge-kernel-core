@@ -14,15 +14,22 @@ namespace cortexkernel::ai::runtime {
 namespace ai_core = ::cortexkernel::core::ai;
 
 /**
- * InferenceQoS: Controls scheduler priority tier for a request.
- * Values are ordered lowest-value = highest priority so a simple integer
- * comparison is sufficient for bucket indexing.
+ * SchedulerPriorityTier: Internal scheduler priority bucket for a request.
+ *
+ * Values are ordered lowest-value = highest priority for direct bucket indexing.
+ * These names deliberately mirror the public ExecutionPriority enum to eliminate
+ * the INTERACTIVE/NORMAL naming collision that existed in the original design.
+ *
+ * Public → internal mapping (RuntimeFacade.cpp):
+ *   ExecutionPriority::REALTIME     → SchedulerPriorityTier::REALTIME
+ *   ExecutionPriority::INTERACTIVE  → SchedulerPriorityTier::NORMAL
+ *   ExecutionPriority::BACKGROUND   → SchedulerPriorityTier::BACKGROUND
  */
-enum class InferenceQoS {
-  INTERACTIVE = 0,  // User-facing; minimize latency above all else
-  NORMAL      = 1,  // Default; balanced latency/throughput
+enum class SchedulerPriorityTier {
+  REALTIME    = 0,  // User-blocking; minimize latency above all else
+  NORMAL      = 1,  // Default interactive; balanced latency/throughput
   BACKGROUND  = 2,  // Non-urgent; yields to higher-priority requests
-  BATCH       = 3   // Bulk processing; lowest priority
+  BATCH       = 3   // Bulk processing; lowest priority (future use)
 };
 
 // Encapsulates a runtime inference request independent of public API or backend.
@@ -34,7 +41,7 @@ struct RuntimeRequest {
   std::shared_ptr<ai_core::StreamingCallback> listener;
 
   // Scheduler priority for this request.
-  InferenceQoS qos = InferenceQoS::NORMAL;
+  SchedulerPriorityTier qos = SchedulerPriorityTier::NORMAL;
 
   // Backend-specific config json (e.g. serialized EngineConfig for LiteRT).
   std::string backend_config_json;

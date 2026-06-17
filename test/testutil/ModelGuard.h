@@ -6,6 +6,10 @@
 #include <cstdlib>
 #include <filesystem>
 
+#ifdef CK_WITH_LITERTLM
+#include "testutil/RuntimeTestBootstrap.h"
+#endif
+
 inline const char* getLiteRtModelPath() {
   return std::getenv("LITERT_MODEL_PATH");
 }
@@ -36,6 +40,7 @@ inline const char* getEdgeMMEvalDatasetDir() {
       MESSAGE("LITERT_MODEL_PATH unset or file absent — skipping");    \
       return;                                                          \
     }                                                                  \
+    TestUtil::ensureRuntimeBootstrapped();                             \
   } while (false)
 
 #define SKIP_IF_NO_MODEL_B()                                           \

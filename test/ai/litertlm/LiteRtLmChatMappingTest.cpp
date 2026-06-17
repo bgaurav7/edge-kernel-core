@@ -205,6 +205,8 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
     REQUIRE(json[JsonKeys::CONTENT].is_array());
     REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_TOOL_RESPONSE);
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
     REQUIRE(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE].is_object());
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] == "72");
@@ -243,6 +245,8 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
     REQUIRE(json[JsonKeys::CONTENT].is_array());
     REQUIRE(json[JsonKeys::CONTENT].size() == 2);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_TOOL_RESPONSE);
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temp"] == "72");
     CHECK(json[JsonKeys::CONTENT][1][JsonKeys::NAME] == "get_time");
@@ -290,6 +294,8 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleTool);
     REQUIRE(json[JsonKeys::CONTENT].is_array());
     REQUIRE(json[JsonKeys::CONTENT].size() == 1);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_TOOL_RESPONSE);
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE][JsonKeys::IS_ERROR] ==
           true);

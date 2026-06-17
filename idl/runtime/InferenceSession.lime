@@ -1,0 +1,22 @@
+package cortexkernel.core.runtime
+
+// Represents a logical conversation or execution context owned by the caller.
+// Sessions are backend-agnostic — they work across LiteRT, llama.cpp, ONNX,
+// and future cloud or hybrid backends without exposing backend assumptions.
+//
+// Lifecycle:
+//   1. Create via InferenceRuntime.createSession(modelPath, options)
+//   2. Pass to a connector factory (e.g. LiteRtLm.makeChatCompletion)
+//   3. Call close() when done to release KV cache and model residency
+interface InferenceSession {
+    property id: String { get }
+    property metadata: SessionMetadata { get }
+
+    // Cancels all in-flight requests for this session.
+    // The session remains open and can accept new requests after cancellation.
+    fun cancel()
+
+    // Explicit destruction — drops KV cache, evicts from the model pool when idle.
+    // Idempotent: safe to call multiple times.
+    fun close()
+}

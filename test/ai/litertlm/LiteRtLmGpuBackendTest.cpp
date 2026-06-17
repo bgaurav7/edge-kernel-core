@@ -42,7 +42,7 @@ TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {
   settings.accelerator = ai::AiAccelerator::GPU;
   settings.allow_fallback = false;
 
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("gpu-smoke", settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
 
   ai::ChatMessage userMsg;
   userMsg.role = ai::ChatRole::USER;

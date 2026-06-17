@@ -12,6 +12,7 @@
 #include "LiteRtLmEngine.h"
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
+#include "cortexkernel/core/runtime/InferenceSession.h"
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
@@ -34,22 +35,9 @@ class LiteRtLmTextGeneration final
   };
 
   static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
-      const std::string& model_id, const ai::AiSettings& settings);
+      std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session, 
+      const ai::AiSettings& settings);
 
-  // Deprecated: Use LiteRtLm::make_text_generation() instead.
-  // Direct construction bypasses factory backend validation.
-  [[deprecated("Use LiteRtLm::make_text_generation(). "
-               "Direct construction bypasses backend validation.")]]
-  explicit LiteRtLmTextGeneration(const Config& config);
-
-  [[deprecated("Use LiteRtLm::make_text_generation(). "
-               "Direct construction bypasses backend validation.")]]
-  LiteRtLmTextGeneration(const Config& config, const runtime::RuntimeRequest& request);
-
-#ifdef CK_WITH_LITERTLM
-  LiteRtLmTextGeneration(const Config& config,
-                         std::shared_ptr<LiteRtLmEngine> engine);
-#endif
   ~LiteRtLmTextGeneration() override;
 
   std::string fetch_model_id() override;
@@ -63,6 +51,9 @@ class LiteRtLmTextGeneration final
   ai::ModelInfo fetch_model_info() override;
   void cancel() override;
 
+  runtime::ConnectorRuntimeSession* session_ctx() const { return session_ctx_.get(); }
+
+  // True when a backend session was successfully attached at construction time.
   bool has_backend() const {
     if (!session_ctx_) return false;
     auto logical = session_ctx_->logical();
@@ -70,17 +61,13 @@ class LiteRtLmTextGeneration final
   }
 
  private:
+  LiteRtLmTextGeneration(const Config& config,
+                         std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session);
+
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
-  // RAII session management (Phase 3 extraction).
   std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
-
-#ifdef CK_WITH_LITERTLM
-  std::weak_ptr<LiteRtLmStreamingContext> active_context_;
-  std::shared_ptr<::litert::lm::Engine::Session> active_session_;
-  std::mutex active_context_mutex_;
-#endif
 };
 
 }  // namespace cortexkernel::litertlm

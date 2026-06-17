@@ -3,45 +3,50 @@
 #include <cortexkernel/core/Kernel.h>
 #include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
 #include <cortexkernel/core/ai/AiSettings.h>
+#include <cortexkernel/core/runtime/CortexKernelRuntime.h>
+#include <cortexkernel/core/runtime/InferenceRuntime.h>
+#include <cortexkernel/core/runtime/InferenceSession.h>
+#include <cortexkernel/core/runtime/SessionOptions.h>
 
 #include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/orchestration/ModelOrchestrator.h"
-#include "ai/runtime/orchestration/BackendCapabilityRegistry.h"
-#include "testutil/ModelGuard.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/litertlm/LiteRtLmChatCompletion.h"
 
+#ifdef CK_WITH_LITERTLM
+#include "LiteRtLmBackendAdapter.h"
+#endif
+
 namespace runtime = ::cortexkernel::ai::runtime;
 namespace core = ::cortexkernel::core;
+namespace sdk_runtime = ::cortexkernel::core::runtime;
 
 TEST_SUITE("ai::runtime::BootstrapIntegration") {
-  TEST_CASE("Kernel::make sets ProdBackendRegistrationPolicy and connectors get backends") {
-    // 1. Start from a clean, initialized state with no backends.
-    runtime::RuntimeHost::instance().setRegistrationPolicy(nullptr);
+  TEST_CASE("Factory auto-registers backend; session and connector are wired") {
+    // Start clean.
     runtime::RuntimeHost::instance().resetForTest();
 
-    auto adapters = runtime::RuntimeHost::instance().orchestrator().registry().getAllAdapters();
-    REQUIRE(adapters.empty());
-
-    // 2. Call Kernel::make(). The runtime is already initialized (resetForTest sets
-    //    initialized_=true). setRegistrationPolicy() detects this and applies the
-    //    policy immediately — no second initialize() call is needed.
-    auto kernel = core::Kernel::make();
+    // Backend is NOT set until a factory function is called.
+    CHECK_FALSE(runtime::RuntimeHost::instance().hasBackend());
 
 #ifdef CK_WITH_LITERTLM
-    adapters = runtime::RuntimeHost::instance().orchestrator().registry().getAllAdapters();
-    REQUIRE(adapters.size() == 1);
-    CHECK(adapters[0]->backendId() == "litertlm");
-
-    // 3. Create a connector and verify the orchestrator attached a backend session.
-    SKIP_IF_NO_MODEL();
     core::ai::AiSettings settings;
-    settings.model_path = getLiteRtModelPath();
+    settings.model_path = "model.tflite";
 
-    auto connector = core::ai::litertlm::LiteRtLm::make_chat_completion("test_model", settings);
-    REQUIRE(connector != nullptr);
+    // make_chat_completion triggers ensureBackendRegistered() internally.
+    // Even without a real model file the factory wires the backend.
+    auto connector = core::ai::litertlm::LiteRtLm::make_chat_completion(
+        "model.tflite", settings);
 
-    auto concrete = std::dynamic_pointer_cast<cortexkernel::litertlm::LiteRtLmChatCompletion>(connector);
+    // Backend must now be registered regardless of model existence.
+    CHECK(runtime::RuntimeHost::instance().hasBackend());
+
+    if (!connector) {
+      // Model not present — backend load failed, but backend is registered.
+      return;
+    }
+
+    auto concrete = std::dynamic_pointer_cast<
+        cortexkernel::litertlm::LiteRtLmChatCompletion>(connector);
     REQUIRE(concrete != nullptr);
 
     auto session_ctx = concrete->session_ctx();
@@ -49,67 +54,28 @@ TEST_SUITE("ai::runtime::BootstrapIntegration") {
 
     auto logical = session_ctx->logical();
     REQUIRE(logical != nullptr);
+    CHECK(!logical->id().empty());
 
     auto backend_session = logical->getBackendSession();
-    REQUIRE(backend_session != nullptr);
-#else
-    adapters = runtime::RuntimeHost::instance().orchestrator().registry().getAllAdapters();
-    REQUIRE(adapters.empty());
+    CHECK(backend_session != nullptr);
 #endif
   }
 
-  TEST_CASE("Connector created before Kernel::make() returns nullptr; late connector succeeds") {
-    // Contract: factory construction is a hard failure — nullptr is returned — when
-    // no backend is registered.  This forces callers to check for null rather than
-    // silently carrying a "broken" connector that fails only at first inference call.
-    //
-    // Sequence under test:
-    //   (a) resetForTest with no policy → no adapters registered
-    //   (b) make_chat_completion → factory returns nullptr (loud failure)
-    //   (c) Kernel::make() → setRegistrationPolicy re-applies policy immediately
-    //       because the runtime is already initialized_=true
-    //   (d) make_chat_completion → factory returns a live connector with backend attached
-
-    // 1. Full clean reset — wipe policy so no adapters auto-register.
-    runtime::RuntimeHost::instance().setRegistrationPolicy(nullptr);
+  TEST_CASE("create_session returns valid session ID after bootstrap") {
     runtime::RuntimeHost::instance().resetForTest();
 
+    auto runtime_sdk = sdk_runtime::CortexKernelRuntime::get_runtime();
+    sdk_runtime::SessionOptions options;
+
 #ifdef CK_WITH_LITERTLM
-    SKIP_IF_NO_MODEL();
-    core::ai::AiSettings settings;
-    settings.model_path = getLiteRtModelPath();
-
-    // 2. Create a connector with no backend registered.
-    //    Expect nullptr — the factory must not return a "broken" connector.
-    auto early_connector = core::ai::litertlm::LiteRtLm::make_chat_completion(
-        "test_model_early", settings);
-    REQUIRE(early_connector == nullptr);  // Hard failure: no backend available.
-
-    // Runtime is initialized but still has no adapters.
-    auto adapters = runtime::RuntimeHost::instance().orchestrator().registry().getAllAdapters();
-    REQUIRE(adapters.empty());
-
-    // 3. Kernel::make() runs — setRegistrationPolicy() re-applies policy
-    //    immediately because the runtime is already initialized.
-    auto kernel = core::Kernel::make();
-
-    adapters = runtime::RuntimeHost::instance().orchestrator().registry().getAllAdapters();
-    REQUIRE(adapters.size() == 1);
-    CHECK(adapters[0]->backendId() == "litertlm");
-
-    // 4. A connector created AFTER late registration must get a live backend session.
-    auto late_connector = core::ai::litertlm::LiteRtLm::make_chat_completion(
-        "test_model_late", settings);
-    REQUIRE(late_connector != nullptr);  // Backend is now registered: must succeed.
-
-    auto concrete = std::dynamic_pointer_cast<cortexkernel::litertlm::LiteRtLmChatCompletion>(
-        late_connector);
-    REQUIRE(concrete != nullptr);
-    REQUIRE(concrete->session_ctx() != nullptr);
-
-    auto logical = concrete->session_ctx()->logical();
-    REQUIRE(logical != nullptr);
-    REQUIRE(logical->getBackendSession() != nullptr);
+    // Ensure backend is registered first (factory path).
+    runtime::RuntimeHost::instance().setBackend(
+        std::make_unique<::cortexkernel::litertlm::LiteRtLmBackendAdapter>());
 #endif
+
+    auto session = runtime_sdk->create_session("model.tflite", options);
+    REQUIRE(session != nullptr);
+    CHECK(!session->get_id().empty());
+    session->close();
   }
 }

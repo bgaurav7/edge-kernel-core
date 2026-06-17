@@ -35,7 +35,4 @@ struct GpuHealthState {
   void recordInferenceGpuFailure(const std::string& message) noexcept;
 };
 
-// Global singleton access
-GpuHealthState& processGpuHealthState() noexcept;
-
 }  // namespace cortexkernel::ai::runtime

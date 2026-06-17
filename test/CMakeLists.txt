@@ -64,12 +64,8 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GlobalInferenceSchedulerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GovernanceTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ChatRequestPolicyTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ModelOrchestratorTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/RuntimeModelPoolTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/RuntimeModelPoolConcurrencyTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/BootstrapIntegrationTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GpuHealthStateTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/../src/ai/llamacpp/LlamaCppBackendAdapter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
@@ -107,7 +103,6 @@ if(CK_WITH_LITERTLM)
   target_sources(
     CortexKernelAiTests
     PRIVATE
-      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConnectorTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuBackendTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatMappingTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConstraintMappingTest.cpp

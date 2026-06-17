@@ -39,6 +39,10 @@ class MemoryBudgetManager {
 
   MemoryPressure getPressureState() const;
 
+  // Pressure from KV cache, multimodal buffers, and scratch only. Model weights
+  // are treated as sunk cost once loaded — they must not block new inference.
+  MemoryPressure getOperationalPressureState() const;
+
   std::string get_snapshot_string() const {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string s = "total=" + std::to_string(total_usage_) + " ";
@@ -48,7 +52,6 @@ class MemoryBudgetManager {
     return s;
   }
 
-  // Phase 3: Setup limits based on device constraints.
   void setLimit(size_t limit_bytes);
 
  private:

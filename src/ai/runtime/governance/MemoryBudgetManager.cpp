@@ -35,13 +35,32 @@ size_t MemoryBudgetManager::getUsage(MemoryCategory category) const {
   return 0;
 }
 
-MemoryPressure MemoryBudgetManager::getPressureState() const {
-  std::lock_guard<std::mutex> lock(mutex_);
-  double ratio = static_cast<double>(total_usage_) / limit_;
+namespace {
+
+MemoryPressure pressureFromRatio(double ratio) {
   if (ratio > 0.9) return MemoryPressure::CRITICAL;
   if (ratio > 0.7) return MemoryPressure::HIGH;
   if (ratio > 0.5) return MemoryPressure::MODERATE;
   return MemoryPressure::NORMAL;
+}
+
+}  // namespace
+
+MemoryPressure MemoryBudgetManager::getPressureState() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return pressureFromRatio(static_cast<double>(total_usage_) / limit_);
+}
+
+MemoryPressure MemoryBudgetManager::getOperationalPressureState() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  size_t operational = total_usage_;
+  const auto it = usage_.find(MemoryCategory::MODEL_WEIGHTS);
+  if (it != usage_.end() && operational >= it->second) {
+    operational -= it->second;
+  } else if (it != usage_.end()) {
+    operational = 0;
+  }
+  return pressureFromRatio(static_cast<double>(operational) / limit_);
 }
 
 void MemoryBudgetManager::setLimit(size_t limit_bytes) {

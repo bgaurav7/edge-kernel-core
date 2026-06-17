@@ -18,11 +18,12 @@ struct DeviceConstraints {
   };
 
   // Total bytes the runtime may use for model weights + KV cache.
-  // 0 = keep the MemoryBudgetManager's built-in default (1 GB).
+  // 0 = keep the MemoryBudgetManager's built-in default (1 GB) or the
+  // device-class default set by configureDeviceConstraints().
   size_t memory_budget_bytes = 0;
 
   // Maximum number of requests allowed to wait in the scheduler queue.
-  // 0 = keep AdmissionController's built-in default (10).
+  // 0 = keep ResourceGovernor's built-in default (10).
   int max_queue_depth = 0;
 
   DeviceClass device_class = DeviceClass::MID_RANGE;

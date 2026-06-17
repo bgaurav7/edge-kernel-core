@@ -4,12 +4,11 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 
-#include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/sessions/SessionCoordinator.h"
+#include "absl/status/statusor.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
-#include "ai/runtime/orchestration/ModelOrchestrator.h"
-#include "absl/log/check.h"
-#include "absl/log/log.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include <cortexkernel/core/runtime/InferenceSession.h>
 
 namespace runtime = ::cortexkernel::ai::runtime;
 
@@ -19,57 +18,14 @@ namespace ai = ::cortexkernel::core::ai;
 using ai::MetadataKeys;
 using ai::MetadataValues;
 
-LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config, const runtime::RuntimeRequest& request)
+LiteRtLmEmbedding::LiteRtLmEmbedding(
+    const Config& config, std::shared_ptr<::cortexkernel::core::runtime::InferenceSession> session)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
-          config.modelId, config.agent_scope)) {
-#ifdef CK_WITH_LITERTLM
-  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
-      config_.sessionConfig.modelPath, request);
-
-  if (session_res.ok()) {
-    if (auto logical = session_ctx_->logical()) {
-      logical->attachBackendSession(session_res.value());
-      backend_available_ = true;
-    }
-  } else {
-    // Routing failed — most likely cause: no registered backend declares
-    // supports_embeddings=true.  LiteRtLmBackendAdapter intentionally sets
-    // supports_embeddings=false because LiteRT-LM does not expose a dedicated
-    // embedding API.  generate_embedding() will return empty vectors until a
-    // capable backend is registered.
-    LOG(ERROR) << "[LiteRtLmEmbedding] No embedding-capable backend available for '"
-               << config_.sessionConfig.modelPath
-               << "'. Routing error: " << session_res.status().message()
-               << ". Register a backend with supports_embeddings=true before creating "
-                  "embedding connectors.";
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(session->get_id(), false /* owns_session */)) {
+  auto logical = session_ctx_->logical();
+  if (logical && logical->getBackendSession() != nullptr) {
+    backend_available_ = true;
   }
-#endif
-}
-
-LiteRtLmEmbedding::LiteRtLmEmbedding(const Config& config)
-    : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
-          config.modelId, config.agent_scope)) {
-#ifdef CK_WITH_LITERTLM
-  runtime::RuntimeRequest req;
-  req.metadata["task_type"] = "embedding";
-  auto session_res = runtime::RuntimeHost::instance().orchestrator().createSession(
-      config_.sessionConfig.modelPath, req);
-
-  if (session_res.ok()) {
-    if (auto logical = session_ctx_->logical()) {
-      logical->attachBackendSession(session_res.value());
-      backend_available_ = true;
-    }
-  } else {
-    LOG(ERROR) << "[LiteRtLmEmbedding] No embedding-capable backend available for '"
-               << config_.sessionConfig.modelPath
-               << "'. Routing error: " << session_res.status().message()
-               << ". Register a backend with supports_embeddings=true before creating "
-                  "embedding connectors.";
-  }
-#endif
 }
 
 LiteRtLmEmbedding::~LiteRtLmEmbedding() = default;
@@ -121,22 +77,6 @@ std::vector<float> LiteRtLmEmbedding::l2normalize(std::vector<float> values) {
 }
 
 std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
-  if (!backend_available_) {
-    // In debug builds, crash immediately so the developer sees the root cause.
-    // Reaching here means the instance was created via direct construction (not
-    // the factory), which bypassed the backend-validation check that returns
-    // nullptr. Use LiteRtLm::make_embedding() to prevent this.
-    DCHECK(backend_available_)
-        << "[LiteRtLmEmbedding] generate_embedding() called on a broken "
-           "instance (no backend session). "
-           "Use LiteRtLm::make_embedding() — its factory returns nullptr when "
-           "no embedding-capable backend is registered.";
-    LOG(ERROR) << "[LiteRtLmEmbedding] generate_embedding() called but no "
-                  "backend is available. See construction-time error for the "
-                  "root cause. Use LiteRtLm::make_embedding().";
-    return {};
-  }
-
   auto logical = session_ctx_->logical();
   if (!logical) return {};
 
@@ -152,15 +92,41 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   msg.parts = {part};
   req.history = {msg};
   req.sessionId = logical->id();
-  req.metadata["task_type"] = "embedding";
+  req.qos = logical->executionPriority();
 
-  auto res = backend->executeEmbedding(req);
-  if (!res.ok()) {
-    LOG(ERROR) << "[LiteRtLmEmbedding] Embedding generation failed: "
-               << res.status().message();
+  absl::StatusOr<std::vector<float>> result{absl::UnknownError("not executed")};
+
+  // Route through the scheduler for uniform admission control — same governance
+  // contract as sync chat/text-gen paths.
+  struct EmbeddingJob final : public runtime::IInferenceJob {
+    std::shared_ptr<runtime::IBackendSession> session;
+    runtime::RuntimeRequest request;
+    absl::StatusOr<std::vector<float>>* out;
+
+    void execute() override {
+      *out = session->executeEmbedding(request);
+      setState(runtime::RequestState::COMPLETED);
+    }
+    void cancel() override { setState(runtime::RequestState::CANCELLED); }
+  };
+
+  auto job = std::make_shared<EmbeddingJob>();
+  job->session  = backend;
+  job->request  = req;
+  job->out      = &result;
+  job->setQoS(req.qos);
+  job->setCancellation(logical->cancellation().shared_from_this());
+
+  if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
+    std::cerr << "[LiteRtLmEmbedding] Request rejected by governor\n";
     return {};
   }
-  return res.value();
+
+  if (!result.ok()) {
+    std::cerr << "Embedding generation failed: " << result.status().message() << "\n";
+    return {};
+  }
+  return result.value();
 }
 
 }  // namespace cortexkernel::litertlm

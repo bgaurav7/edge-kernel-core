@@ -1,0 +1,35 @@
+package cortexkernel.core.runtime
+
+// Public entry point for Tier-2 advanced runtime capabilities.
+// Obtain via CortexKernelRuntime.getRuntime().
+//
+// This is NOT RuntimeHost. Internal runtime infrastructure is never exposed
+// through this interface. InferenceRuntime expresses logical runtime semantics.
+interface InferenceRuntime {
+
+    // Session Management
+    // Creates a logical session bound to the specified model path.
+    // The caller owns the returned session and must call close() to release
+    // KV cache residency and evict the model from the pool when idle.
+    fun createSession(modelPath: String, options: SessionOptions): InferenceSession
+
+    // Agent-level cancellation — cancels all sessions and in-flight requests
+    // belonging to the given agentScopeTag atomically.  No-op if the tag is
+    // unknown or has already been cancelled.
+    fun cancelAgentScope(scopeTag: String)
+
+    // Observability
+    // Returns the number of currently open logical sessions across all callers.
+    fun getActiveSessionCount(): Int
+
+    // True if the runtime has been initialized and is ready to accept sessions.
+    property initialized: Boolean { get }
+
+    // Diagnostics & Observability (Tier 3)
+    property diagnostics: RuntimeDiagnostics { get }
+}
+
+// Static accessor for the process-global InferenceRuntime instance.
+class CortexKernelRuntime {
+    static fun getRuntime(): InferenceRuntime
+}

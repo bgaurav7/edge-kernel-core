@@ -19,6 +19,7 @@
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngineConfig.h"
+#include "testutil/ConnectorTestFixture.h"
 #include "testutil/MediaContentParts.h"
 #include "testutil/ModelGuard.h"
 
@@ -40,18 +41,16 @@ static std::string audioPath() { return envOrEmpty("LITERT_AUDIO_PATH"); }
 
 static std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeConnector(
     bool vision, bool audio) {
-  litertlm::EngineConfig cfg;
-  cfg.modelPath = modelPath();
-  cfg.accelerator = lm_idl::AiAccelerator::CPU;
-  cfg.enableVision = vision;
-  cfg.enableAudio = audio;
-  cfg.visionAccelerator = lm_idl::AiAccelerator::GPU;
-  cfg.audioAccelerator = lm_idl::AiAccelerator::CPU;
-  cfg.allowFallback = true;
-  litertlm::LiteRtLmChatCompletion::Config connCfg;
-  connCfg.modelId = cfg.modelPath;
-  connCfg.engineConfig = cfg;
-  return std::make_shared<litertlm::LiteRtLmChatCompletion>(connCfg);
+  ai::AiSettings settings;
+  settings.model_path = modelPath();
+  settings.accelerator = ai::AiAccelerator::CPU;
+  settings.enable_vision = vision;
+  settings.enable_audio = audio;
+  settings.vision_accelerator = ai::AiAccelerator::GPU;
+  settings.audio_accelerator = ai::AiAccelerator::CPU;
+  settings.allow_fallback = true;
+  return TestUtil::makeChatConnector(TestUtil::testModelId(), modelPath(),
+                                     settings);
 }
 
 static ai::ChatMessage makeUserMsgWithImagePath(const std::string& prompt,

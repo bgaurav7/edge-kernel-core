@@ -1,19 +1,19 @@
 if(ANDROID)
-  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp 
-                                      kernel/ProdBackendRegistrationPolicy.cpp
+  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp
                                       ai/Base64.cpp
-                                      ai/ContentPartBuilder.cpp)
+                                      ai/ContentPartBuilder.cpp
+                                      ai/ToolCalling.cpp)
   target_link_options(CortexKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp 
-                                      kernel/ProdBackendRegistrationPolicy.cpp
+  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp
                                       ai/Base64.cpp
-                                      ai/ContentPartBuilder.cpp)
+                                      ai/ContentPartBuilder.cpp
+                                      ai/ToolCalling.cpp)
 else()
-  add_library(CortexKernelCore STATIC kernel/CortexKernelImpl.cpp 
-                                      kernel/ProdBackendRegistrationPolicy.cpp
+  add_library(CortexKernelCore STATIC kernel/CortexKernelImpl.cpp
                                       ai/Base64.cpp
-                                      ai/ContentPartBuilder.cpp)
+                                      ai/ContentPartBuilder.cpp
+                                      ai/ToolCalling.cpp)
 endif()
 
 set_target_properties(
@@ -41,6 +41,7 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/TextGenerationConnector.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/EmbeddingGenerationConnector.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/ContentPartBuilder.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/ToolCalling.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/MetadataKeys.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/MetadataValues.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/JsonKeys.lime"
@@ -62,7 +63,11 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolCallTokens.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ThinkingTokens.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/AiSettings.lime"
-  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/memory/MemoryRecord.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/memory/MemoryRecord.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/runtime/RuntimeTypes.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/InferenceSession.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/RuntimeDiagnostics.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/InferenceRuntime.lime")
 
 target_include_directories(
   CortexKernelCore
@@ -78,3 +83,8 @@ endif()
 
 target_compile_options(
   CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+
+# Link-only: RuntimeFacade.cpp (compiled in CortexKernelAiRuntime) implements
+# the Gluecodium InferenceRuntime JNI bridge symbols. Core SHARED absorbs them
+# at link time; Core source files do NOT include AiRuntime headers.
+target_link_libraries(CortexKernelCore PRIVATE CortexKernelAiRuntime)

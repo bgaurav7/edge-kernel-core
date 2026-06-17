@@ -69,11 +69,7 @@ class LatchListener final : public ai::StreamingCallback {
 // ── Factory helper ─────────────────────────────────────────────────────────
 
 static std::shared_ptr<litertlm::LiteRtLmTextGeneration> makeTextGen() {
-  litertlm::LiteRtLmTextGeneration::Config cfg;
-  cfg.modelId = TestUtil::testModelId();
-  cfg.engineConfig.modelPath = getLiteRtModelPath();
-  cfg.engineConfig.accelerator = ai::AiAccelerator::CPU;
-  return std::make_shared<litertlm::LiteRtLmTextGeneration>(cfg);
+  return TestUtil::makeTextConnector();
 }
 
 }  // namespace
@@ -107,17 +103,16 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
 
     const std::string prompt = "The sky is";
 
-    // Blocking result — first instance.
-    auto tg1 = makeTextGen();
-    const auto blocking = tg1->run_generation(prompt, exec);
+    // Blocking then streaming on the same connector — the engine pool shares one
+    // vendor engine per model path, so two connectors cannot each hold a session.
+    auto tg = makeTextGen();
+    const auto blocking = tg->run_generation(prompt, exec);
     REQUIRE(!blocking.text.empty());
     CHECK(blocking.finish_reason == ai::FinishReason::STOP);
 
-    // Streaming result — second instance (fresh engine, same determinism).
-    auto tg2 = makeTextGen();
     StreamResult r;
-    tg2->run_generation_streaming(prompt, exec,
-                                  std::make_shared<LatchListener>(r));
+    tg->run_generation_streaming(prompt, exec,
+                               std::make_shared<LatchListener>(r));
 
     std::unique_lock<std::mutex> lock(r.mtx);
     bool signalled =

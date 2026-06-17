@@ -94,7 +94,9 @@ if(CK_LITERTLM_IOS_METAL_GPU)
 endif()
 
 set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbedding.cpp LiteRtLmFactories.cpp
-                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp)
+                   LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp
+                   LiteRtLmEnginePool.cpp
+                   LiteRtLmBackendAdapter.cpp)
 if(CK_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
        LiteRtLmEngine.cpp
@@ -105,9 +107,9 @@ if(CK_WITH_LITERTLM)
        LiteRtLmStreamingContext.cpp
        LiteRtLmChatSession.cpp
        LiteRtLmModelFamily.cpp
+       LiteRtLmModalityStripping.cpp
        LiteRtLmModelDefaults.cpp
-       LiteRtLmResponsePostProcessor.cpp
-       LiteRtLmBackendAdapter.cpp)
+       LiteRtLmResponsePostProcessor.cpp)
 
 endif()
 
@@ -143,9 +145,11 @@ if(CK_WITH_LITERTLM)
   target_include_directories(CortexKernelAiLiteRtLm SYSTEM PRIVATE "${LITERT_LM_DIR}")
 endif()
 
-# PUBLIC: propagate CortexKernelAiRuntime include dirs (src, src/ai, src/ai/runtime).
-target_link_libraries(CortexKernelAiLiteRtLm PUBLIC CortexKernelCore
-                                                   CortexKernelAiRuntime)
+# CortexKernelCore is PUBLIC (consumers need generated Gluecodium headers).
+# CortexKernelAiRuntime is PRIVATE: internal runtime headers must NOT propagate
+# to SDK or app consumers — they depend only on core::runtime public contracts.
+target_link_libraries(CortexKernelAiLiteRtLm PUBLIC  CortexKernelCore
+                                             PRIVATE CortexKernelAiRuntime)
 
 if(TARGET nlohmann_json::nlohmann_json)
   get_target_property(_ck_json_include_dirs nlohmann_json::nlohmann_json

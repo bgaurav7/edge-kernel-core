@@ -7,7 +7,6 @@
 #include "../governance/MemoryBudgetManager.h"
 #include "../telemetry/TelemetryManager.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
-#include "../telemetry/RuntimeTelemetryIds.h"
 
 namespace cortexkernel::ai::runtime {
 
@@ -37,16 +36,6 @@ class RuntimeMemoryReporter {
     }
   }
 
-  static void trackMultimodalBuffers(size_t bytes, bool allocation) {
-    if (allocation) {
-      RuntimeHost::instance().governor().memory().trackAllocation(
-          MemoryCategory::MULTIMODAL_BUFFERS, bytes);
-    } else {
-      RuntimeHost::instance().governor().memory().trackDeallocation(
-          MemoryCategory::MULTIMODAL_BUFFERS, bytes);
-    }
-  }
-
   static void recordModelReuse(bool hit) {
     if (hit) {
       RuntimeHost::instance().telemetry().record_counter(
@@ -57,11 +46,6 @@ class RuntimeMemoryReporter {
     }
   }
 
-  static void recordModelResidency(std::chrono::milliseconds ms) {
-    RuntimeHost::instance().telemetry().record_gauge(
-        telemetry::metric::kModelResidencyMs,
-        static_cast<double>(ms.count()));
-  }
 };
 
 }  // namespace cortexkernel::ai::runtime

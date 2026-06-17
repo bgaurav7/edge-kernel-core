@@ -80,29 +80,30 @@ std::size_t HistoryPrefixTracker::fingerprintDumpedMessage(
   return std::hash<std::string>{}(dumpedMsg);
 }
 
-void HistoryPrefixTracker::syncFromLiteRtHistory(
-    const std::vector<std::string>& dumpedMsgs) {
+void HistoryPrefixTracker::syncFromSerializedHistory(
+    const std::vector<std::string>& serializedMsgs) {
   fingerprints_.clear();
-  fingerprints_.reserve(dumpedMsgs.size());
-  for (const auto& dumpedMsg : dumpedMsgs) {
-    fingerprints_.push_back(fingerprintDumpedMessage(dumpedMsg));
+  fingerprints_.reserve(serializedMsgs.size());
+  for (const auto& msg : serializedMsgs) {
+    fingerprints_.push_back(fingerprintDumpedMessage(msg));
   }
   backend_history_boundary_ = fingerprints_.size();
 }
 
-PrefixDiffResult HistoryPrefixTracker::diffWithLiteRtConversion(
+PrefixDiffResult HistoryPrefixTracker::diffWithSerializedHistory(
     const std::vector<ai::ChatMessage>& incoming,
-    const std::vector<std::string>& incomingDumped) const {
+    const std::vector<std::string>& serializedIncoming) const {
   if (backend_history_boundary_ == 0 && fingerprints_.empty()) {
     return {PrefixDiffKind::FIRST_CALL, {}};
   }
 
-  if (incoming.size() <= backend_history_boundary_ || incomingDumped.size() < backend_history_boundary_) {
+  if (incoming.size() <= backend_history_boundary_ ||
+      serializedIncoming.size() < backend_history_boundary_) {
     return {PrefixDiffKind::RECREATION, {}};
   }
 
   for (std::size_t i = 0; i < backend_history_boundary_; ++i) {
-    if (fingerprintDumpedMessage(incomingDumped[i]) != fingerprints_[i]) {
+    if (fingerprintDumpedMessage(serializedIncoming[i]) != fingerprints_[i]) {
       return {PrefixDiffKind::RECREATION, {}};
     }
   }

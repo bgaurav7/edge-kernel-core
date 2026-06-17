@@ -8,12 +8,6 @@
 
 namespace cortexkernel::ai::runtime {
 
-enum class MetricType {
-  counter,
-  gauge,
-  histogram
-};
-
 /**
  * TelemetryManager: Canonical runtime telemetry infrastructure.
  * Low-overhead metrics aggregation for mobile AI workloads.
@@ -30,7 +24,6 @@ class TelemetryManager {
   void record_ttft(std::chrono::milliseconds ms);
   void record_tps(double tokens_per_second);
 
-  // Phase 3: Export snapshot of current metrics
   std::unordered_map<std::string, double> get_snapshot() const;
 
  private:

@@ -15,8 +15,6 @@ void TelemetryManager::record_gauge(const std::string& name, double value) {
 
 void TelemetryManager::record_latency(const std::string& name,
                                       std::chrono::milliseconds ms) {
-  // Simple latency tracking as a gauge for now; 
-  // Phase 4 will introduce proper histograms.
   record_gauge(name, static_cast<double>(ms.count()));
 }
 

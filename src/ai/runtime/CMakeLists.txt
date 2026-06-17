@@ -1,23 +1,20 @@
 add_library(CortexKernelAiRuntime STATIC
+    # RuntimeFacade implements the Gluecodium InferenceRuntime public API.
+    # Lives under runtime/facade/ — owned by AiRuntime, not Core.
+    facade/RuntimeFacade.cpp
     host/RuntimeHost.cpp
-    events/RuntimeEventBus.cpp
     sessions/SessionCoordinator.cpp
     kv/HistoryPrefixTracker.cpp
     kv/TokenBudgetEstimator.cpp
     kv/HistoryTruncator.cpp
     scheduler/GlobalInferenceScheduler.cpp
-    state/RuntimeRequestLifecycle.cpp
     cancellation/CancellationScope.cpp
-    governance/AdmissionController.cpp
     governance/MemoryBudgetManager.cpp
     governance/ThermalGovernor.cpp
     governance/ResourceGovernor.cpp
     governance/GpuHealthState.cpp
-    governance/ThermalPlatformApi.cpp
     governance/ThermalPlatformMonitor.cpp
     governance/ThermalPlatformMonitor_android.cpp
-    orchestration/BackendCapabilityRegistry.cpp
-    orchestration/RuntimeModelPool.cpp
     orchestration/ModelOrchestrator.cpp
     telemetry/TelemetryManager.cpp
     telemetry/DiagnosticsProvider.cpp
@@ -48,7 +45,6 @@ target_link_libraries(CortexKernelAiRuntime PUBLIC CortexKernelCore)
 
 if(ANDROID)
   target_link_libraries(CortexKernelAiRuntime PUBLIC log android)
-  target_sources(CortexKernelAiRuntime PRIVATE governance/ThermalPlatformApi_jni.cpp)
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
@@ -57,6 +53,3 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
     target_link_libraries(CortexKernelAiRuntime PUBLIC "-framework UIKit")
   endif()
 endif()
-
-# Platform monitors live in runtime; Core (and LiteRtLm) link runtime.
-target_link_libraries(CortexKernelCore PRIVATE CortexKernelAiRuntime)

@@ -27,20 +27,6 @@ struct EngineConfig {
   // without breaking ABI.  Despite the generic name, it only affects the text
   // backend chain — NOT modality tier progression.
   bool allowFallback = true;
-  // Alias for allowFallback. Prefer this name in new code: it clarifies scope
-  // (text-backend chain only). allowFallback is kept for ABI compatibility.
-  [[deprecated(
-      "Use allowTextBackendFallback in new code; allowFallback is identical "
-      "but misleadingly named")]]
-  bool& allowTextBackendFallback() {
-    return allowFallback;
-  }
-  [[deprecated(
-      "Use allowTextBackendFallback in new code; allowFallback is identical "
-      "but misleadingly named")]]
-  bool allowTextBackendFallback() const {
-    return allowFallback;
-  }
   bool enableVision = false;
   bool enableAudio = false;
   ai::AiAccelerator visionAccelerator = ai::AiAccelerator::GPU;

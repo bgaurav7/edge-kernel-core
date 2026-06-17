@@ -44,14 +44,16 @@ class HistoryPrefixTracker {
 
   std::size_t backend_history_boundary() const { return backend_history_boundary_; }
 
-  // Sync tracker state from LiteRT-LM's authoritative internal history.
-  // Uses dumped JSON strings instead of LiteRT-LM message structs to avoid coupling.
-  void syncFromLiteRtHistory(const std::vector<std::string>& dumpedMsgs);
+  // Sync tracker state from the backend's authoritative internal history.
+  // Accepts serialized (JSON-dumped) message strings; backend-agnostic.
+  void syncFromSerializedHistory(const std::vector<std::string>& serializedMsgs);
 
-  // Diff using LiteRT-LM's internal history size as the cache boundary.
-  PrefixDiffResult diffWithLiteRtConversion(
+  // Diff using the backend's internal history size as the cache boundary.
+  // serializedIncoming must be the same messages as incoming, serialized to
+  // strings in the same format used by syncFromSerializedHistory.
+  PrefixDiffResult diffWithSerializedHistory(
       const std::vector<ai::ChatMessage>& incoming,
-      const std::vector<std::string>& incomingDumped) const;
+      const std::vector<std::string>& serializedIncoming) const;
 
  private:
   static std::size_t fingerprint(const ai::ChatMessage& msg);
