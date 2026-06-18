@@ -2,23 +2,25 @@
 
 ## Project Summary
 
-CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Current modules include `Kernel`, `Memory`, and LiteRT-LM connectors (`LiteRtLmChatCompletion`, `LiteRtLmTextGeneration`, `LiteRtLmEmbedding`) with a still-evolving runtime surface; the roadmap targets a fuller AgentRuntime + LiteRT on-device inference pipeline.
+CortexKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Native modules: `CortexKernelCore` (contracts + Gluecodium COMMON runtime), `CortexKernelMemory`, `CortexKernelAiRuntime` (sessions, scheduler, governance, orchestration — merged into Core on mobile), and `CortexKernelAiLiteRtLm` (LiteRT-LM backend). The orchestration SDK (`cortexkernel` sibling repo) wraps connectors with agents and Tier-2 runtime helpers.
 
 ---
 
 ## Repository Map
 
 ```
-cortexkernel/
+cortexkernel-core/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
 │   ├── core/Kernel.lime
 │   ├── memory/Memory.lime, MemoryStore.lime
+│   ├── runtime/                # InferenceRuntime, InferenceSession, RuntimeDiagnostics
 │   ├── ai/*.lime (connectors), ai/litertlm/LiteRtLm.lime
-│   └── types/ai/, types/memory/
-├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
-│   ├── core/kernel/            # CortexKernel library: CortexKernelImpl.cpp
-│   ├── memory/inmemory/        # CortexKernelMemory library: MemoryImpl.cpp (uses fmt)
-│   └── ai/litertlm/            # CortexKernelAiLiteRtLm library: chat/generate/embed connector implementations
+│   └── types/ai/, types/memory/, types/runtime/
+├── src/                        # Hand-written C++ implementations
+│   ├── core/kernel/            # CortexKernelCore: CortexKernelImpl.cpp
+│   ├── memory/inmemory/        # CortexKernelMemory: MemoryImpl.cpp (uses fmt)
+│   ├── ai/runtime/             # CortexKernelAiRuntime: sessions, scheduler, governance, orchestration
+│   └── ai/litertlm/            # CortexKernelAiLiteRtLm: LiteRT-LM backend adapter
 ├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
 │   ├── ios/                    # CMake builds xcframeworks; CortexKernel*/Package.swift SPM wrappers
@@ -68,9 +70,23 @@ otherwise passes creation but fails in `top_p_cpu_sampler`). Apps keep using
 `AUTO`; no sample-level backend guards required.
 
 ### Known incompatible chipsets
-Samsung Exynos with ANGLE-CL (e.g. Xclipse 960) fails at GPU kernel
-compilation. If Exynos devices are in scope, add a chipset denylist in
-EngineHolder.kt before attempting GPU init.
+Samsung Exynos with ANGLE-CL (e.g. Xclipse 960) can fail at GPU kernel compilation.
+`GpuHealthState::recordInferenceGpuFailure` poisons GPU after such failures; with
+`allowFallback = true` the backend chain retries on CPU. Do not add sample-level
+backend guards — handle in native runtime.
+
+### Public runtime API (Tier 1 vs Tier 2)
+
+Declared in `idl/runtime/` and `idl/ai/litertlm/LiteRtLm.lime`:
+
+| Tier | Entry points | Session ownership |
+|------|--------------|-------------------|
+| **Tier 1** | `LiteRtLm.makeChatCompletion(modelPath, settings)` (+ text/embed) | Runtime / connector — no `InferenceSession` in app code |
+| **Tier 2** | `CortexKernelRuntime.getRuntime()` → `createSession(modelPath, options)` → `LiteRtLm.makeChatCompletion(session, settings)` | Caller — must `close()` the session |
+
+Tier 3 (`RuntimeDiagnostics`, snapshots, metrics) is read-only observability via `InferenceRuntime.diagnostics`. Internal types (`SessionCoordinator`, `ModelOrchestrator`, `GpuHealthState`) stay in `src/ai/runtime/` and are not Lime-exported.
+
+Orchestration SDK (`cortexkernel` repo) adds Kotlin/Swift helpers (`withSession`, `SessionHandle`) on top of Tier 2; samples in this repo call factories directly.
 
 ### C++ namespace aliases (litertlm)
 At the start of `namespace cortexkernel::litertlm {` (or the test’s namespace block), declare `namespace ai = ::cortexkernel::core::ai;` and use `ai::` for Gluecodium AI types. For internal impl headers, also `namespace litertlm = ::cortexkernel::litertlm;`. Do not spell out `cortexkernel::core::ai::` in new litertlm code. Factory entry points remain `ai::litertlm::LiteRtLm::…` (nested Gluecodium namespace).
@@ -85,6 +101,7 @@ At the start of `namespace cortexkernel::litertlm {` (or the test’s namespace 
 |---|---|
 | Kernel C++ impl | `src/core/kernel/CortexKernelImpl.cpp` |
 | Memory C++ impl | `src/memory/inmemory/MemoryImpl.cpp` |
+| Runtime facade (Gluecodium bridge) | `src/ai/runtime/facade/RuntimeFacade.cpp` |
 | LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
 | iOS SwiftUI demo | `samples/ios/CortexKernelBench/CortexKernelApp.swift` |
@@ -105,9 +122,11 @@ At the start of `namespace cortexkernel::litertlm {` (or the test’s namespace 
 
 **4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `cortexkernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `src/`.
 
-**5. Module dependency chain** — `CortexKernelCore` is the base module and owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` link `CortexKernelCore` PRIVATE. Always build and link in this order: `CortexKernelCore` → `CortexKernelMemory` → `CortexKernelAiLiteRtLm`.
+**5. Module dependency chain** — `CortexKernelCore` owns the Gluecodium COMMON runtime and (on mobile) absorbs `CortexKernelAiRuntime` object code. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` link `CortexKernelCore`. On desktop, `CortexKernelAiLiteRtLm` also links `CortexKernelAiRuntime` PRIVATE. Build order: `CortexKernelCore` → `CortexKernelMemory` / `CortexKernelAiRuntime` → `CortexKernelAiLiteRtLm`.
 
-**6. Contract strings (metadata vs wire JSON)** — shared map/JSON keys are declared in Lime under `idl/types/ai/` and generated into every binding. Do not use string literals for these in production code.
+**6. Mobile Runtime linking** — On Android/iOS, `CortexKernelAiRuntime` is an **OBJECT** library (not STATIC) to break the Core↔Runtime CMake cycle. Runtime `.o` files link only into `libCortexKernelCore.so` / `CortexKernelCore.framework`. `CortexKernelAiLiteRtLm` uses include + codegen dependencies on mobile, not a second link of Runtime objects (avoids duplicate singletons).
+
+**7. Contract strings (metadata vs wire JSON)** — shared map/JSON keys are declared in Lime under `idl/types/ai/` and generated into every binding. Do not use string literals for these in production code.
 
 | Constant struct | Lime file | Use for |
 |---|---|---|
@@ -232,10 +251,11 @@ a **Model** dropdown automatically — any model pushed via `m=` appears without
 
 ```bash
 ctest --test-dir build/test --output-on-failure
-# or run a single binary (ADR 002 — AI tests do not link Memory):
+# or run per-module binaries (AI tests do not link Memory):
 ./build/test/CortexKernelAiTests
 ./build/test/CortexKernelMemoryTests
 ./build/test/CortexKernelCoreTests
+./build/test/CortexKernelAiIntegrationTests
 ```
 
 ### Format checks
@@ -296,19 +316,21 @@ make format f       # apply fixes
 
 2. **`MAIN_ONLY` modules lack the COMMON runtime** — `CortexKernelMemory` and `CortexKernelAiLiteRtLm` do not bundle the Gluecodium runtime. Using them without `CortexKernelCore` linked first causes missing-symbol errors.
 
-3. **SPM product name ≠ Swift `import` (iOS)** — Link `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`. Use `import CortexKernelCore` for Core types (no `CortexKernelCoreKit` module). Use `import CortexKernelAiLiteRtLmKit` / `import CortexKernelMemoryKit` for connector factories; Gluecodium types may use `import CortexKernelMemory` / `import CortexKernelAiLiteRtLm` when the Kit product is linked. See `CONVENTIONS.md` §7.
+3. **Runtime symbols on mobile** — `CortexKernelAiRuntime` ships inside Core on Android/iOS. Do not link Runtime into both Core and LiteRtLm on mobile; LiteRtLm gets runtime headers via CMake include wiring only.
 
-4. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
+4. **SPM product name ≠ Swift `import` (iOS)** — Link `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`. Use `import CortexKernelCore` for Core types (no `CortexKernelCoreKit` module). Use `import CortexKernelAiLiteRtLmKit` / `import CortexKernelMemoryKit` for connector factories; Gluecodium types may use `import CortexKernelMemory` / `import CortexKernelAiLiteRtLm` when the Kit product is linked. See `CONVENTIONS.md` §7.
 
-5. **Android 16 KB page size** — all `.so` targets set `-z,max-page-size=16384`. Required for Android 15+. Do not remove this linker flag.
+5. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
 
-6. **Version lives in four places** — `CMakeLists.txt`, `platforms/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
+6. **Android 16 KB page size** — all `.so` targets set `-z,max-page-size=16384`. Required for Android 15+. Do not remove this linker flag.
 
-7. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
+7. **Version lives in four places** — `CMakeLists.txt`, `platforms/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
 
-8. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `CK_WITH_LITERTLM=ON` builds.
+8. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 
-9. **Android LiteRT-LM requires `ANDROID_NDK_HOME`** — the Bazel bridge validates NDK location/version and fails early if unset or invalid.
+9. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `CK_WITH_LITERTLM=ON` builds.
+
+10. **Android LiteRT-LM requires `ANDROID_NDK_HOME`** — the Bazel bridge validates NDK location/version and fails early if unset or invalid.
 
 ---
 

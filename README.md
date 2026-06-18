@@ -9,13 +9,16 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 ```
 cortexkernel-core/
 ├── idl/                       # LimeIDL — versioned public API contract
-│   ├── core/kernel/Kernel.lime
+│   ├── core/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
+│   ├── runtime/               # InferenceRuntime, InferenceSession, RuntimeDiagnostics
+│   ├── ai/                    # Connectors, ToolCalling, AiSettings, …
 │   └── ai/litertlm/LiteRtLm.lime
 ├── src/                       # Hand-written C++ implementations
 │   ├── core/kernel/
-│   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
-│   └── ai/litertlm/           # CortexKernelAiLiteRtLm (LiteRtLmChatCompletion.cpp)
+│   ├── memory/inmemory/       # CortexKernelMemory
+│   ├── ai/runtime/            # CortexKernelAiRuntime (merged into Core on mobile)
+│   └── ai/litertlm/           # CortexKernelAiLiteRtLm
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
 │   ├── ios/                   # CMake builds xcframeworks; CortexKernel*/Package.swift SPM wrappers
@@ -263,12 +266,25 @@ make dev i m=gemma-3-1b
 `platforms/ios/CMakeLists.txt` currently invokes `bazel build` directly for
 LiteRT-LM prebuild targets.
 
+**Runtime is a separate native module, merged into Core on mobile.** `CortexKernelAiRuntime`
+implements sessions, scheduling, governance, and model orchestration. `RuntimeFacade.cpp`
+bridges Gluecodium `InferenceRuntime` into Core. On Android/iOS the runtime compiles as
+an OBJECT library linked only into `CortexKernelCore` (avoids a CMake link cycle). LiteRT-LM
+(`CortexKernelAiLiteRtLm`) is the default backend adapter.
+
+**Tiered connector access** (see `idl/ai/litertlm/LiteRtLm.lime`):
+
+- **Tier 1** — `LiteRtLm.makeChatCompletion(modelPath, settings)`; session lifecycle is internal.
+- **Tier 2** — `CortexKernelRuntime.getRuntime().createSession(...)` then `LiteRtLm.makeChatCompletion(session, settings)`; caller owns `close()`.
+
+The sibling [`cortexkernel`](../cortexkernel) repo provides agents, plugins, and SDK ergonomics on top of these factories.
+
 ---
 
 ## Key Concepts
 
-- **Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. Gluecodium requires this for cross-language object lifetime management. All three current modules follow it.
-- **Module dependency chain** — `CortexKernelCore` owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` are `MAIN_ONLY` and link `CortexKernelCore` privately. Build and link in this order.
+- **Factory pattern** — Lime classes expose `static make(...)` or static factories (`LiteRtLm.makeChatCompletion`). Gluecodium requires `shared_ptr` for cross-language lifetime on connector types.
+- **Module dependency chain** — `CortexKernelCore` (COMMON runtime + mobile-absorbed `CortexKernelAiRuntime`) → `CortexKernelMemory` / `CortexKernelAiLiteRtLm`. Desktop: LiteRtLm also links AiRuntime PRIVATE. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
 - **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`hello_world`, `greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
 - **SPM Kit suffix** — Link `CortexKernelCoreKit`, `CortexKernelMemoryKit`, and `CortexKernelAiLiteRtLmKit` in Xcode (not the bare xcframework names). In Swift: `import CortexKernelCore` for Core types; `import CortexKernelMemoryKit` / `import CortexKernelAiLiteRtLmKit` for connector factories; `import CortexKernelMemory` / `import CortexKernelAiLiteRtLm` for Gluecodium types only when not using factories. `CortexKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
@@ -277,14 +293,15 @@ LiteRT-LM prebuild targets.
 
 ## Current API Surface vs Roadmap
 
-**In `idl/` today:** `Kernel` (`helloWorld()`), in-memory `Memory`
-(`greet(LanguageCode)`), core AI connector interfaces
-(`ChatCompletionConnector`, `TextGenerationConnector`, `EmbeddingConnector`,
-plus streaming/model metadata types), and LiteRT-LM implementations
-(`LiteRtLmChatCompletion`, `LiteRtLmTextGeneration`, `LiteRtLmEmbedding`) configured
-via `LiteRtLmSettings`.
+**In `idl/` today:**
 
-**Roadmap (not yet in this tree):** `AgentRuntime`, `SkillRegistry`, `ModelProvider`, and the full LiteRT inference pipeline. Architecture references to these should be read as directional until matching `.lime` files exist under `idl/`.
+- **Kernel** — `helloWorld()` smoke API.
+- **Memory** — in-memory `Memory` (`greet(LanguageCode)`).
+- **Runtime (Tier 2/3)** — `InferenceRuntime`, `InferenceSession`, `SessionOptions`, `ExecutionPriority`, `RuntimeDiagnostics` (`idl/runtime/`).
+- **AI connectors** — `ChatCompletionConnector`, `TextGenerationConnector`, `EmbeddingGenerationConnector` (streaming, tools, constrained decoding, `submitToolResult`).
+- **LiteRT-LM** — `LiteRtLm.makeChatCompletion` / `makeTextGeneration` / `makeEmbedding` (Tier 1 by `modelPath`, Tier 2 by `InferenceSession`); concrete `LiteRtLmChatCompletion` etc. configured via `AiSettings`.
+
+**Roadmap (not yet in this tree):** higher-level `AgentRuntime`, `SkillRegistry`, and additional non-LiteRT backends. Architecture references to those should be read as directional until matching `.lime` files land.
 
 ---
 

@@ -143,10 +143,20 @@ if(CK_WITH_LITERTLM)
 endif()
 
 # CortexKernelCore is PUBLIC (consumers need generated Gluecodium headers).
-# CortexKernelAiRuntime is PRIVATE: internal runtime headers must NOT propagate
-# to SDK or app consumers — they depend only on core::runtime public contracts.
-target_link_libraries(CortexKernelAiLiteRtLm PUBLIC CortexKernelCore
-                                             PRIVATE CortexKernelAiRuntime)
+# CortexKernelAiRuntime is PRIVATE on desktop: internal runtime headers must NOT
+# propagate to SDK or app consumers. On mobile, Runtime compiles as OBJECT code
+# linked only into Core — LiteRtLm uses include + dependency wiring here.
+target_link_libraries(CortexKernelAiLiteRtLm PUBLIC CortexKernelCore)
+if(CK_RUNTIME_IS_MOBILE)
+  target_include_directories(
+    CortexKernelAiLiteRtLm
+    PRIVATE $<TARGET_PROPERTY:CortexKernelAiRuntime,INTERFACE_INCLUDE_DIRECTORIES>
+            $<TARGET_PROPERTY:CortexKernelAiRuntime,INCLUDE_DIRECTORIES>)
+  add_dependencies(CortexKernelAiLiteRtLm CortexKernelAiRuntime
+                   CortexKernelCore.gluecodium.generate)
+else()
+  target_link_libraries(CortexKernelAiLiteRtLm PRIVATE CortexKernelAiRuntime)
+endif()
 
 if(TARGET nlohmann_json::nlohmann_json)
   get_target_property(_ck_json_include_dirs nlohmann_json::nlohmann_json

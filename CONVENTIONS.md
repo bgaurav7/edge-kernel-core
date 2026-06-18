@@ -94,7 +94,8 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 - **Compiler flags on library targets:** use `PRIVATE` for implementation-only flags (e.g. MSVC `/permissive-`) unless consumers must see them.
 - **Test-only propagation:** warning flags in `test/CMakeLists.txt` use `PUBLIC` on statically linked library targets so the same strictness applies when tests link them. If adding new consumers of those targets, reconsider propagation vs `PRIVATE`.
 - **Dependency management:** use **CPM.cmake** with pinned versions. Do not add `FetchContent` or git submodules. All CPM calls go in the relevant `CMakeLists.txt` with an explicit `VERSION` or `GIT_TAG`.
-- **Module dependency order:** `CortexKernelCore` (full Gluecodium, owns COMMON runtime) → `CortexKernelMemory` (MAIN_ONLY) → `CortexKernelAiLiteRtLm` (MAIN_ONLY). Maintain this order when adding new modules.
+- **Module dependency order:** `CortexKernelCore` (full Gluecodium, owns COMMON runtime; absorbs `CortexKernelAiRuntime` on mobile) → `CortexKernelMemory` (MAIN_ONLY) and `CortexKernelAiLiteRtLm` (MAIN_ONLY). On desktop, `CortexKernelAiLiteRtLm` links `CortexKernelAiRuntime` PRIVATE; on Android/iOS, LiteRtLm uses runtime **headers only** (runtime object code lives in Core). Maintain this order when adding modules.
+- **Mobile `CortexKernelAiRuntime`:** OBJECT library on Android/iOS (`src/ai/runtime/CMakeLists.txt`); STATIC on desktop/standalone. Linked into Core only on mobile — do not `target_link_libraries` Runtime into LiteRtLm on mobile.
 - **Adding a source file:** add it to `target_sources(LibraryName PRIVATE new_file.cpp)` in the module's `CMakeLists.txt`. CMake does not discover sources automatically.
 - **Adding a dependency:** add via CPM in the correct `CMakeLists.txt` with a pinned version; link `PRIVATE` unless consumers need it.
 
@@ -105,10 +106,11 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | File type | Location |
 |---|---|
 | Public API contract | `idl/<domain>/<area>/<ClassName>.lime` |
+| Runtime public API | `idl/runtime/*.lime`, `idl/types/runtime/RuntimeTypes.lime` |
 | Metadata / wire string constants | `idl/types/ai/MetadataKeys.lime`, `MetadataValues.lime`, `JsonKeys.lime` |
 | LiteRT wire roles & extra_context (C++ internal) | `src/ai/litertlm/LiteRtLmWire.h` |
-| C++ implementation | `src/core/<module>/<ClassName>Impl.cpp`, `src/memory/<name>/<ClassName>Impl.cpp`, or `src/ai/<name>/<ClassName>.cpp` |
-| Module CMake build file | `src/core/CMakeLists.txt`, `src/memory/<name>/CMakeLists.txt`, `src/ai/<name>/CMakeLists.txt` |
+| C++ implementation | `src/core/<module>/<ClassName>Impl.cpp`, `src/memory/<name>/<ClassName>Impl.cpp`, `src/ai/runtime/**/*.cpp`, or `src/ai/<name>/<ClassName>.cpp` |
+| Module CMake build file | `src/core/CMakeLists.txt`, `src/memory/<name>/CMakeLists.txt`, `src/ai/runtime/CMakeLists.txt`, `src/ai/<name>/CMakeLists.txt` |
 | C++ unit tests | `test/<domain>/<name>/<module>.cpp` |
 | Standalone CLI source | `platforms/standalone/src/` |
 | Android library module | `platforms/android/CortexKernel<ModuleName>/` |
@@ -162,7 +164,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 
 - Framework: **doctest** 2.5.2.
 - Test names: describe **behavior**, not ticket numbers (e.g. `"CortexKernel hello world"`, `"CortexKernelMemory greet"`).
-- Link order mirrors production: `CortexKernelCore` → `CortexKernelMemory` → `CortexKernelAiLiteRtLm`.
+- Link order mirrors production: `CortexKernelCore` → `CortexKernelMemory` / `CortexKernelAiRuntime` → `CortexKernelAiLiteRtLm`. Use per-module test binaries (`CortexKernelAiTests` does not link Memory; see `test/CMakeLists.txt`).
 - Version test (`test/memory/inmemory/memory.cpp`): verifies `CORTEXKERNELMEMORY_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
 - Run locally:
   ```bash
@@ -244,7 +246,23 @@ Lime identifiers are `SCREAMING_SNAKE`; generated Kotlin/Swift use camelCase mem
 
 ---
 
-## 14. What Not To Do
+## 14. Public runtime API tiers
+
+Progressive disclosure is enforced in Lime, not in sample apps:
+
+| Tier | Lime / factory entry | Who owns the session |
+|------|----------------------|----------------------|
+| **1 — Simple** | `LiteRtLm.makeChatCompletion(modelPath, settings)` | Runtime (via connector-internal session) |
+| **2 — Advanced** | `InferenceRuntime.createSession` + `LiteRtLm.makeChatCompletion(session, settings)` | Caller (`session.close()` required) |
+| **3 — Observability** | `InferenceRuntime.diagnostics` → snapshots, metrics, event ring buffer | N/A (read-only) |
+
+Internal runtime implementation (`SessionCoordinator`, `ModelOrchestrator`, `GpuHealthState`, …) lives under `src/ai/runtime/` and is **not** exported in Lime. Backend selection and CPU fallback (`allowFallback`, `GpuHealthState`) are native concerns — do not hardcode emulator or chipset guards in samples.
+
+Gluecodium Kotlin `SessionOptions` uses a no-arg constructor; set fields after construction or use helpers in the `cortexkernel` SDK (`sessionOptions()`, `SessionOptionsDefaults`).
+
+---
+
+## 15. What Not To Do
 
 - Do not add `using namespace` in headers.
 - Do not commit build artifacts, generated Gluecodium output, or `compile_commands.json`.

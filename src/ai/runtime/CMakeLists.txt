@@ -66,3 +66,5 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
     target_link_libraries(CortexKernelAiRuntime PUBLIC "-framework UIKit")
   endif()
 endif()
+
+set(CK_RUNTIME_IS_MOBILE ${_CK_RUNTIME_MOBILE} PARENT_SCOPE)

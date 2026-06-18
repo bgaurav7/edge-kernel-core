@@ -78,10 +78,8 @@ target_include_directories(
 target_compile_options(
   CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
-# Link-only: RuntimeFacade.cpp (compiled in CortexKernelAiRuntime) implements
-# the Gluecodium InferenceRuntime bridge symbols. Core SHARED absorbs them at
-# link time. iOS Xcode: force-load the static archive without target_link_libraries
-# (avoids SHARED↔STATIC CMake cycle with Runtime→Core).
-# Mobile: Runtime is OBJECT and linked into Core.framework / libCortexKernelCore.so.
-# Desktop: static Runtime archive linked privately into Core.
+# RuntimeFacade.cpp (in CortexKernelAiRuntime) implements Gluecodium InferenceRuntime
+# bridge symbols. Mobile: Runtime is OBJECT and merged into Core.framework /
+# libCortexKernelCore.so (avoids SHARED↔STATIC CMake cycle). Desktop: static
+# Runtime archive linked privately into Core.
 target_link_libraries(CortexKernelCore PRIVATE CortexKernelAiRuntime)
