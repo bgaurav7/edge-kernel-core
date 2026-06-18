@@ -8,6 +8,7 @@
 #include <cortexkernel/core/ai/ToolDefinition.h>
 #include <cortexkernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
 
 #include "LiteRtLmChatMapping.h"
 #include "runtime/conversation/io_types.h"
@@ -191,6 +192,40 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     const auto& call = result.tool_calls[0];
     CHECK(call.arguments.at("location") == "Mumbai");
     CHECK(call.arguments.at("unit") == "celsius");
+  }
+
+  TEST_CASE(
+      "toInferenceResult — LITERT_WIRE_MESSAGE metadata is sanitized JSON") {
+    ::litert::lm::Message response = ::litert::lm::Message{
+        {JsonKeys::ROLE, litertlm::kWireRoleModel},
+        {JsonKeys::CONTENT, ""},
+        {JsonKeys::TOOL_CALLS,
+         ::litert::lm::Message::array({::litert::lm::Message{
+             {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+             {JsonKeys::FUNCTION,
+              {{JsonKeys::NAME, "get_weather"},
+               {JsonKeys::ARGUMENTS, {{"city", "<|\"|>Delhi<|\"|>"}}}}}}})}};
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
+    REQUIRE(result.metadata.count(ai::MetadataKeys::LITERT_WIRE_MESSAGE) > 0);
+    const auto& wire =
+        result.metadata.at(ai::MetadataKeys::LITERT_WIRE_MESSAGE);
+    CHECK(wire.find("<|\"|>") == std::string::npos);
+    const auto parsed_wire = nlohmann::json::parse(wire);
+    CHECK(parsed_wire.is_object());
+    CHECK(wire.find("Delhi") != std::string::npos);
+  }
+
+  TEST_CASE("ToLiteRtLmMessage — EdgeMMEval pre-pop wire JSON round-trip") {
+    const std::string wire =
+        R"({"role":"model","content":"","tool_calls":[{"id":"call_get_weather_0","type":"function","function":{"name":"get_weather","arguments":{"city":"Delhi"}}}]})";
+    ai::ChatMessage msg;
+    msg.role = ai::ChatRole::ASSISTANT;
+    msg.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE] = wire;
+    const auto parsed = litertlm::ToLiteRtLmMessage(msg);
+    CHECK(parsed[JsonKeys::ROLE] == litertlm::kWireRoleModel);
+    REQUIRE(parsed.contains(JsonKeys::TOOL_CALLS));
+    CHECK(parsed[JsonKeys::TOOL_CALLS][0][JsonKeys::FUNCTION][JsonKeys::NAME] ==
+          "get_weather");
   }
 
   TEST_CASE("TOOL role — single JSON result → array with name+response") {

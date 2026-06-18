@@ -139,6 +139,39 @@ static std::string textForJson(const std::string& text) {
   return sanitizeUtf8(text);
 }
 
+static const std::string kGemmaQuoteToken = "<|\"|>";
+
+static void stripGemmaQuoteTokens(std::string& text) {
+  size_t pos;
+  while ((pos = text.find(kGemmaQuoteToken)) != std::string::npos) {
+    text.erase(pos, kGemmaQuoteToken.length());
+  }
+}
+
+static std::string buildWireJsonFromToolCalls(
+    const std::vector<ToolCall>& toolCalls) {
+  nlohmann::ordered_json root;
+  root[JsonKeys::ROLE] = kWireRoleModel;
+  root[JsonKeys::CONTENT] = "";
+  nlohmann::ordered_json arr = nlohmann::ordered_json::array();
+  for (const auto& tc : toolCalls) {
+    nlohmann::ordered_json args = nlohmann::ordered_json::object();
+    for (const auto& kv : tc.arguments) {
+      args[kv.first] = kv.second;
+    }
+    nlohmann::ordered_json fn;
+    fn[JsonKeys::NAME] = tc.name;
+    fn[JsonKeys::ARGUMENTS] = std::move(args);
+    nlohmann::ordered_json entry;
+    entry[JsonKeys::ID] = tc.id;
+    entry[JsonKeys::TYPE] = JsonKeys::TYPE_VALUE_FUNCTION;
+    entry[JsonKeys::FUNCTION] = std::move(fn);
+    arr.push_back(std::move(entry));
+  }
+  root[JsonKeys::TOOL_CALLS] = std::move(arr);
+  return root.dump();
+}
+
 static const char* toolParameterTypeJson(ToolParameterType type) {
   switch (type) {
     case ToolParameterType::STRING:
@@ -313,7 +346,9 @@ std::vector<ai::ToolCall> extractToolCallsFromWireMessage(
   if (Msg.role == ChatRole::ASSISTANT) {
     if (auto wire_it = Msg.metadata.find(MetadataKeys::LITERT_WIRE_MESSAGE);
         wire_it != Msg.metadata.end() && !wire_it->second.empty()) {
-      return ::litert::lm::Message::parse(wire_it->second);
+      std::string wire = wire_it->second;
+      stripGemmaQuoteTokens(wire);
+      return ::litert::lm::Message::parse(wire);
     }
   }
 
@@ -384,7 +419,8 @@ ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Msg) {
   if (Msg.contains(JsonKeys::TOOL_CALLS) &&
       !Msg[JsonKeys::TOOL_CALLS].empty()) {
     Result.tool_calls = extractToolCallsFromWireMessage(Msg);
-    Result.metadata[MetadataKeys::LITERT_WIRE_MESSAGE] = Msg.dump();
+    Result.metadata[MetadataKeys::LITERT_WIRE_MESSAGE] =
+        buildWireJsonFromToolCalls(Result.tool_calls);
     Result.finish_reason = FinishReason::TOOL_CALL;
     return Result;
   }

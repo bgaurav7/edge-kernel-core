@@ -638,7 +638,7 @@ class EdgeMMEvalRunner {
             wireJson += "\"" + kv.first + "\":\"" + kv.second + "\"";
             firstArg = false;
           }
-          wireJson += "}}]}";
+          wireJson += "}}}]}";  // close arguments, function, tool_call, array, root
           assistMsg.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()] =
               wireJson;
           history.push_back(assistMsg);
