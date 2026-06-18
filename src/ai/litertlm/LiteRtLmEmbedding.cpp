@@ -4,7 +4,6 @@
 #include <cortexkernel/core/ai/MetadataKeys.h>
 #include <cortexkernel/core/ai/MetadataValues.h>
 
-#include "absl/status/statusor.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
@@ -94,14 +93,15 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   req.sessionId = logical->id();
   req.qos = logical->executionPriority();
 
-  absl::StatusOr<std::vector<float>> result{absl::UnknownError("not executed")};
+  runtime::EmbeddingResult result =
+      runtime::EmbeddingResult::failure("not executed");
 
   // Route through the scheduler for uniform admission control — same governance
   // contract as sync chat/text-gen paths.
   struct EmbeddingJob final : public runtime::IInferenceJob {
     std::shared_ptr<runtime::IBackendSession> session;
     runtime::RuntimeRequest request;
-    absl::StatusOr<std::vector<float>>* out;
+    runtime::EmbeddingResult* out;
 
     void execute() override {
       *out = session->executeEmbedding(request);
@@ -123,10 +123,10 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   }
 
   if (!result.ok()) {
-    std::cerr << "Embedding generation failed: " << result.status().message() << "\n";
+    std::cerr << "Embedding generation failed: " << result.error << "\n";
     return {};
   }
-  return result.value();
+  return std::move(*result.value);
 }
 
 }  // namespace cortexkernel::litertlm

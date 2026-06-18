@@ -1,6 +1,4 @@
-add_library(CortexKernelAiRuntime STATIC
-    # RuntimeFacade implements the Gluecodium InferenceRuntime public API.
-    # Lives under runtime/facade/ — owned by AiRuntime, not Core.
+set(_CK_RUNTIME_SOURCES
     facade/RuntimeFacade.cpp
     host/RuntimeHost.cpp
     sessions/SessionCoordinator.cpp
@@ -18,8 +16,22 @@ add_library(CortexKernelAiRuntime STATIC
     orchestration/ModelOrchestrator.cpp
     telemetry/TelemetryManager.cpp
     telemetry/DiagnosticsProvider.cpp
-    connector/InferenceSubmission.cpp
-)
+    connector/InferenceSubmission.cpp)
+
+set(_CK_RUNTIME_MOBILE OFF)
+if(ANDROID)
+  set(_CK_RUNTIME_MOBILE ON)
+elseif(CMAKE_GENERATOR STREQUAL "Xcode" AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  set(_CK_RUNTIME_MOBILE ON)
+endif()
+
+if(_CK_RUNTIME_MOBILE)
+  add_library(CortexKernelAiRuntime OBJECT ${_CK_RUNTIME_SOURCES})
+  set_target_properties(CortexKernelAiRuntime PROPERTIES POSITION_INDEPENDENT_CODE
+                                                                  ON)
+else()
+  add_library(CortexKernelAiRuntime STATIC ${_CK_RUNTIME_SOURCES})
+endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   target_sources(CortexKernelAiRuntime PRIVATE
@@ -31,17 +43,18 @@ set_target_properties(CortexKernelAiRuntime PROPERTIES CXX_STANDARD ${CK_CXX_STA
 target_include_directories(CortexKernelAiRuntime PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../..>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
-)
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>)
 
-# Use find_package to ensure abseil is found correctly when building tests
-find_package(absl CONFIG)
-if(absl_FOUND)
-  # PUBLIC: propagate includes to LiteRT-LM and other consumers.
-  target_link_libraries(CortexKernelAiRuntime PUBLIC absl::statusor absl::status)
+if(_CK_RUNTIME_MOBILE)
+  # Compile against Core + Gluecodium headers without a CMake link cycle.
+  target_include_directories(
+    CortexKernelAiRuntime
+    PUBLIC $<TARGET_PROPERTY:CortexKernelCore,INTERFACE_INCLUDE_DIRECTORIES>
+           $<TARGET_PROPERTY:CortexKernelCore,INCLUDE_DIRECTORIES>)
+  add_dependencies(CortexKernelAiRuntime CortexKernelCore.gluecodium.generate)
+else()
+  target_link_libraries(CortexKernelAiRuntime PUBLIC CortexKernelCore)
 endif()
-
-target_link_libraries(CortexKernelAiRuntime PUBLIC CortexKernelCore)
 
 if(ANDROID)
   target_link_libraries(CortexKernelAiRuntime PUBLIC log android)

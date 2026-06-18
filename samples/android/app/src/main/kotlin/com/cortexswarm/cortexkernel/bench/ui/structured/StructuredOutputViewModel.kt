@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLm
 import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
 import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
 import com.cortexswarm.cortexkernel.core.ai.AiSettings
@@ -354,10 +355,9 @@ class StructuredOutputViewModel(application: Application) : AndroidViewModel(app
         val cached = connectorRef.get()
         if (cached != null && modelPathRef.get() == modelPath) return cached
         val settings = AiSettings(modelPath)
-        settings.accelerator = AiAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
         settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
-        val created = LiteRtLmChatCompletion(modelPath, settings)
+        val created = LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion
         modelPathRef.set(modelPath)
         connectorRef.set(created)
         return created

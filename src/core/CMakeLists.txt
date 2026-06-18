@@ -75,16 +75,13 @@ target_include_directories(
   PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
 )
 
-# Use find_package to ensure abseil is found correctly when building tests
-find_package(absl CONFIG)
-if(absl_FOUND)
-  target_link_libraries(CortexKernelCore PUBLIC absl::statusor absl::status)
-endif()
-
 target_compile_options(
   CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
 # Link-only: RuntimeFacade.cpp (compiled in CortexKernelAiRuntime) implements
-# the Gluecodium InferenceRuntime JNI bridge symbols. Core SHARED absorbs them
-# at link time; Core source files do NOT include AiRuntime headers.
+# the Gluecodium InferenceRuntime bridge symbols. Core SHARED absorbs them at
+# link time. iOS Xcode: force-load the static archive without target_link_libraries
+# (avoids SHARED↔STATIC CMake cycle with Runtime→Core).
+# Mobile: Runtime is OBJECT and linked into Core.framework / libCortexKernelCore.so.
+# Desktop: static Runtime archive linked privately into Core.
 target_link_libraries(CortexKernelCore PRIVATE CortexKernelAiRuntime)

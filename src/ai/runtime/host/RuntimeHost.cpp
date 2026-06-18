@@ -57,6 +57,7 @@ void RuntimeHost::initialize() {
   if constexpr (kEnablePlatformThermalMonitor) {
     thermal_platform_monitor_ensure_started();
   }
+  gpu_health_->probePlatformGpuEnvironment();
   initialized_ = true;
 }
 

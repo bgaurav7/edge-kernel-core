@@ -16,13 +16,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace cortexkernel::ai::runtime {
-namespace {
-
 #if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_WATCH
-
-std::once_flag g_start_once;
-std::atomic<bool> g_stopped{false};
 
 @interface CKThermalPlatformObserver : NSObject
 @end
@@ -70,48 +64,59 @@ std::atomic<bool> g_stopped{false};
   int mapped = 0;
   switch (state) {
     case NSProcessInfoThermalStateNominal:
-      mapped = static_cast<int>(ThermalState::NOMINAL);
+      mapped = static_cast<int>(cortexkernel::ai::runtime::ThermalState::NOMINAL);
       break;
     case NSProcessInfoThermalStateFair:
-      mapped = static_cast<int>(ThermalState::FAIR);
+      mapped = static_cast<int>(cortexkernel::ai::runtime::ThermalState::FAIR);
       break;
     case NSProcessInfoThermalStateSerious:
-      mapped = static_cast<int>(ThermalState::SERIOUS);
+      mapped = static_cast<int>(cortexkernel::ai::runtime::ThermalState::SERIOUS);
       break;
     case NSProcessInfoThermalStateCritical:
-      mapped = static_cast<int>(ThermalState::CRITICAL);
+      mapped = static_cast<int>(cortexkernel::ai::runtime::ThermalState::CRITICAL);
       break;
     default:
-      mapped = static_cast<int>(ThermalState::NOMINAL);
+      mapped = static_cast<int>(cortexkernel::ai::runtime::ThermalState::NOMINAL);
       break;
   }
-  thermal_platform_apply_thermal(mapped, 0.f, false);
+  cortexkernel::ai::runtime::thermal_platform_apply_thermal(mapped, 0.f, false);
 }
 
 #if TARGET_OS_IOS
 - (void)batteryStateChanged {
   const float level = [UIDevice currentDevice].batteryLevel;
-  BatteryLevel mapped = BatteryLevel::normal;
+  cortexkernel::ai::runtime::BatteryLevel mapped =
+      cortexkernel::ai::runtime::BatteryLevel::normal;
   if (level < 0.f) {
-    mapped = BatteryLevel::unknown;
+    mapped = cortexkernel::ai::runtime::BatteryLevel::unknown;
   } else if (level <= 0.05f) {
-    mapped = BatteryLevel::critical;
+    mapped = cortexkernel::ai::runtime::BatteryLevel::critical;
   } else if (level <= 0.15f) {
-    mapped = BatteryLevel::low;
+    mapped = cortexkernel::ai::runtime::BatteryLevel::low;
   }
-  thermal_platform_apply_battery(mapped);
+  cortexkernel::ai::runtime::thermal_platform_apply_battery(mapped);
 }
 
 - (void)appDidEnterBackground {
-  thermal_platform_apply_background(true);
+  cortexkernel::ai::runtime::thermal_platform_apply_background(true);
 }
 
 - (void)appWillEnterForeground {
-  thermal_platform_apply_background(false);
+  cortexkernel::ai::runtime::thermal_platform_apply_background(false);
 }
 #endif
 
 @end
+
+#endif  // TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_WATCH
+
+namespace cortexkernel::ai::runtime {
+namespace {
+
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_WATCH
+
+std::once_flag g_start_once;
+std::atomic<bool> g_stopped{false};
 
 static CKThermalPlatformObserver* g_observer = nil;
 static std::mutex g_observer_mutex;

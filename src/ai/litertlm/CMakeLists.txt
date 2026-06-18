@@ -51,9 +51,6 @@ if(CK_WITH_LITERTLM)
   endif()
 
   setup_litert_lm("${CK_LITERTLM_PLATFORM}")
-  # Abseil objects come from the LiteRT-LM Bazel link surface (lts_20260107), not a second CMake package.
-  set(absl_FOUND TRUE)
-  set(ABSL_FOUND TRUE)
 endif()
 
 if(CK_LITERTLM_MACOS_METAL_GPU)
@@ -148,7 +145,7 @@ endif()
 # CortexKernelCore is PUBLIC (consumers need generated Gluecodium headers).
 # CortexKernelAiRuntime is PRIVATE: internal runtime headers must NOT propagate
 # to SDK or app consumers — they depend only on core::runtime public contracts.
-target_link_libraries(CortexKernelAiLiteRtLm PUBLIC  CortexKernelCore
+target_link_libraries(CortexKernelAiLiteRtLm PUBLIC CortexKernelCore
                                              PRIVATE CortexKernelAiRuntime)
 
 if(TARGET nlohmann_json::nlohmann_json)

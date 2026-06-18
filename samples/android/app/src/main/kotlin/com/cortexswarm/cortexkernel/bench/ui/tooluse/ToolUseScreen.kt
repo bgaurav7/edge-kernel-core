@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLm
 import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
 import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
 import com.cortexswarm.cortexkernel.core.ai.AiSettings
@@ -84,10 +85,9 @@ fun ToolUseScreen(config: ResolvedConfig) {
         val existing = engineRef
         if (existing != null) return existing
         val settings = AiSettings(modelPath)
-        settings.accelerator = AiAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
         settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-        val engine = LiteRtLmChatCompletion(modelPath, settings)
+        val engine = LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion
         engineRef = engine
         return engine
     }

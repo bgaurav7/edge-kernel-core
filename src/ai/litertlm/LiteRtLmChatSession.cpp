@@ -801,9 +801,9 @@ runtime::RuntimeResponse LiteRtLmChatSession::execute(
   return res;
 }
 
-absl::StatusOr<std::vector<float>> LiteRtLmChatSession::executeEmbedding(
+runtime::EmbeddingResult LiteRtLmChatSession::executeEmbedding(
     const runtime::RuntimeRequest& /*request*/) {
-  return absl::UnimplementedError(
+  return runtime::EmbeddingResult::failure(
       "[LiteRtLmSession] executeEmbedding called on ChatSession. "
       "LiteRT backend does not support embeddings. Ensure adapter reports supports_embeddings=false.");
 }

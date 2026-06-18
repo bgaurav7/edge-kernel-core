@@ -3,6 +3,7 @@ package com.cortexswarm.cortexkernel.ai.litertlm
 import com.cortexswarm.cortexkernel.core.ai.AiAccelerator
 import com.cortexswarm.cortexkernel.core.ai.AiHistoryOverflowPolicy
 import com.cortexswarm.cortexkernel.core.ai.AiSettings
+import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLm
 import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmChatCompletion
 import com.cortexswarm.cortexkernel.core.ai.litertlm.LiteRtLmEmbedding
 import com.cortexswarm.cortexkernel.ai.litertlm.internal.LiteRtLmNativeLibraryLoader
@@ -26,7 +27,7 @@ object LiteRtLmConnectorFactory {
         settings: AiSettings = defaultSettings(modelPath),
     ): LiteRtLmChatCompletion {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
-        return LiteRtLmChatCompletion(modelPath, settings)
+        return LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion
     }
 
     /**
@@ -37,7 +38,7 @@ object LiteRtLmConnectorFactory {
         settings: AiSettings = defaultSettings(modelPath),
     ): LiteRtLmEmbedding {
         LiteRtLmNativeLibraryLoader.ensureLoaded()
-        return LiteRtLmEmbedding(modelPath, settings)
+        return LiteRtLm.makeEmbedding(modelPath, settings) as LiteRtLmEmbedding
     }
 
     private fun defaultSettings(modelPath: String): AiSettings {

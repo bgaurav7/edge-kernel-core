@@ -71,7 +71,7 @@ final class PerfBenchViewModel: ObservableObject, @unchecked Sendable {
                 normalizeEmbeddings:   true,
                 historyOverflowPolicy: .stop
             )
-            let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
+            let engine = LiteRtLm.makeChatCompletion(modelPath: path, settings: settings) as! LiteRtLmChatCompletion
 
             let exec = ExecutionSettings(
                 temperature:         Float(1.0),

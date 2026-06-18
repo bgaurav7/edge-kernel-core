@@ -14,7 +14,7 @@ public enum LiteRtLmConnectorFactory {
         settings: AiSettings? = nil
     ) -> LiteRtLmChatCompletion {
         let resolvedSettings = settings ?? defaultSettings(modelPath: modelPath)
-        return LiteRtLmChatCompletion(modelId: modelPath, settings: resolvedSettings)
+        return LiteRtLm.makeChatCompletion(modelPath: modelPath, settings: resolvedSettings) as! LiteRtLmChatCompletion
     }
 
     /// Returns a new embedding connector for `modelPath`.
@@ -23,7 +23,7 @@ public enum LiteRtLmConnectorFactory {
         settings: AiSettings? = nil
     ) -> LiteRtLmEmbedding {
         let resolvedSettings = settings ?? defaultSettings(modelPath: modelPath)
-        return LiteRtLmEmbedding(modelId: modelPath, settings: resolvedSettings)
+        return LiteRtLm.makeEmbedding(modelPath: modelPath, settings: resolvedSettings) as! LiteRtLmEmbedding
     }
 
     private static func defaultSettings(modelPath: String) -> AiSettings {

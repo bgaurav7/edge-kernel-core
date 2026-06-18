@@ -32,6 +32,10 @@ struct GpuHealthState {
     androidGpuPoisoned.store(false, std::memory_order_release);
   }
 
+  // Marks androidGpuPoisoned when the device cannot run GPU inference reliably
+  // (e.g. AVD/emulator). Called once during RuntimeHost::initialize().
+  void probePlatformGpuEnvironment() noexcept;
+
   void recordInferenceGpuFailure(const std::string& message) noexcept;
 };
 

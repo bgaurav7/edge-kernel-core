@@ -390,7 +390,7 @@ final class ChatViewModel: ObservableObject, @unchecked Sendable {
                 normalizeEmbeddings: true,
                 historyOverflowPolicy: .rollingWindow
             )
-            cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+            cachedConnector = LiteRtLm.makeChatCompletion(modelPath: modelPath, settings: settings) as! LiteRtLmChatCompletion
         }
         let connector = cachedConnector!
         let tools: [ToolDefinition] = toolsEnabled ? [weatherTool] : []

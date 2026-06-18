@@ -5,7 +5,9 @@
 #include "../host/RuntimeHost.h"
 
 #include <android/api-level.h>
+#if __ANDROID_API__ >= __ANDROID_API_R__
 #include <android/thermal.h>
+#endif
 #include <jni.h>
 
 #include <atomic>
@@ -14,7 +16,12 @@
 #include <mutex>
 #include <thread>
 
+namespace gluecodium::jni {
+JavaVM* get_java_vm() noexcept;
+}
+
 namespace cortexkernel::ai::runtime {
+
 namespace {
 
 constexpr auto kHeadroomPollInterval = std::chrono::seconds(10);
@@ -25,10 +32,16 @@ std::thread g_poll_thread;
 std::mutex g_thread_mutex;
 
 std::mutex g_thermal_mutex;
+#if __ANDROID_API__ >= __ANDROID_API_R__
 AThermalManager* g_thermal_manager = nullptr;
+#endif
 float g_last_headroom = 0.f;
 std::atomic<bool> g_headroom_valid{false};
 std::atomic<bool> g_thermal_api_supported{false};
+
+void poll_thermal_headroom();
+
+#if __ANDROID_API__ >= __ANDROID_API_R__
 
 ThermalState map_athermal_status(AThermalStatus status) {
   switch (status) {
@@ -125,6 +138,8 @@ void poll_thermal_headroom() {
   apply_thermal_sample(status, headroom, headroom_valid);
 }
 
+#endif  // __ANDROID_API__ >= __ANDROID_API_R__
+
 // --- Battery / background still require Java APIs (no NDK equivalent) ---
 
 BatteryLevel map_battery_percent(float pct) {
@@ -169,12 +184,7 @@ struct JniEnv {
 };
 
 JavaVM* resolve_java_vm() {
-  JavaVM* vms[1] = {nullptr};
-  jsize count = 0;
-  if (JNI_GetCreatedJavaVMs(vms, 1, &count) != JNI_OK || count < 1) {
-    return nullptr;
-  }
-  return vms[0];
+  return ::gluecodium::jni::get_java_vm();
 }
 
 jobject get_application_context(JNIEnv* env) {
@@ -301,6 +311,7 @@ void poll_platform_signals() {
 }
 
 void release_thermal_manager() {
+#if __ANDROID_API__ >= __ANDROID_API_R__
   std::lock_guard<std::mutex> lock(g_thermal_mutex);
   if (g_thermal_manager) {
     AThermal_unregisterThermalStatusListener(g_thermal_manager,
@@ -308,11 +319,13 @@ void release_thermal_manager() {
     AThermal_releaseManager(g_thermal_manager);
     g_thermal_manager = nullptr;
   }
+#endif
   g_headroom_valid.store(false);
   g_thermal_api_supported.store(false);
 }
 
 bool acquire_thermal_manager() {
+#if __ANDROID_API__ >= __ANDROID_API_R__
   if (android_get_device_api_level() < __ANDROID_API_R__) {
     return false;
   }
@@ -333,7 +346,14 @@ bool acquire_thermal_manager() {
   g_thermal_manager = manager;
   poll_thermal_headroom();
   return true;
+#else
+  return false;
+#endif
 }
+
+#if __ANDROID_API__ < __ANDROID_API_R__
+void poll_thermal_headroom() {}
+#endif
 
 void start_monitor() {
   std::lock_guard<std::mutex> lock(g_thread_mutex);

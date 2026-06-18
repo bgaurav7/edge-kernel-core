@@ -101,7 +101,7 @@ final class VisionViewModel: ObservableObject {
                 maxBatchSize: 1,
                 normalizeEmbeddings: true,
                 historyOverflowPolicy: .stop)
-            cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+            cachedConnector = LiteRtLm.makeChatCompletion(modelPath: modelPath, settings: settings) as! LiteRtLmChatCompletion
         }
         guard let connector = cachedConnector else {
             return .error("Failed to create connector")

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RuntimeRequestResponse.h"
-#include "absl/status/statusor.h"
+#include "RuntimeResult.h"
 #include <chrono>
 #include <memory>
 #include <string>
@@ -71,7 +71,7 @@ class IBackendSession {
   virtual RuntimeResponse execute(const RuntimeRequest& request) = 0;
   virtual std::shared_ptr<IInferenceJob> executeStreaming(
       const RuntimeRequest& request) = 0;
-  virtual absl::StatusOr<std::vector<float>> executeEmbedding(
+  virtual EmbeddingResult executeEmbedding(
       const RuntimeRequest& request) = 0;
   virtual void reset() = 0;
   virtual void cancel() = 0;

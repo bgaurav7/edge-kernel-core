@@ -45,7 +45,7 @@ class LiteRtLmChatSession
   std::shared_ptr<runtime::IInferenceJob> executeStreaming(
       const runtime::RuntimeRequest& request) override;
 
-  absl::StatusOr<std::vector<float>> executeEmbedding(
+  runtime::EmbeddingResult executeEmbedding(
       const runtime::RuntimeRequest& request) override;
 
   void reset() override;

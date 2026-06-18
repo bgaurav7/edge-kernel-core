@@ -101,7 +101,7 @@ final class AccuracyViewModel: ObservableObject, @unchecked Sendable {
                 normalizeEmbeddings:   true,
                 historyOverflowPolicy: .stop
             )
-            let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
+            let engine = LiteRtLm.makeChatCompletion(modelPath: path, settings: settings) as! LiteRtLmChatCompletion
 
             let exec = ExecutionSettings(
                 temperature:         0.0,

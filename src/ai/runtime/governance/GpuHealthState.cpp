@@ -1,7 +1,11 @@
 #include "GpuHealthState.h"
 
-#include <string_view>
 #include <array>
+#include <string_view>
+
+#if defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
 
 namespace cortexkernel::ai::runtime {
 
@@ -28,8 +32,11 @@ constexpr std::array kAndroidPatterns = {
     std::string_view{"Vulkan"},
     std::string_view{"EGL"},
     std::string_view{"GLES"},
-    std::string_view{"GPU"},       // generic GPU keyword; checked last so
-                                   // platform-specific terms take precedence
+    std::string_view{"top_p_cpu_sampler"},
+    std::string_view{"litert_tensor_buffer"},
+    std::string_view{"tensor_buffer"},
+    std::string_view{"GPU"},  // generic GPU keyword; checked last so
+                              // platform-specific terms take precedence
 };
 
 template <std::size_t N>
@@ -41,7 +48,41 @@ bool containsAny(const std::string& message,
   return false;
 }
 
+#if defined(__ANDROID__)
+bool androidGpuEnvironmentIncompatible() noexcept {
+  char value[PROP_VALUE_MAX] = {};
+
+  if (__system_property_get("ro.kernel.qemu", value) > 0 && value[0] == '1') {
+    return true;
+  }
+
+  if (__system_property_get("ro.hardware", value) > 0) {
+    const std::string_view hardware(value);
+    if (hardware == "goldfish" || hardware == "ranchu") {
+      return true;
+    }
+  }
+
+  if (__system_property_get("ro.product.board", value) > 0) {
+    const std::string_view board(value);
+    if (board == "goldfish" || board == "ranchu") {
+      return true;
+    }
+  }
+
+  return false;
+}
+#endif
+
 }  // namespace
+
+void GpuHealthState::probePlatformGpuEnvironment() noexcept {
+#if defined(__ANDROID__)
+  if (androidGpuEnvironmentIncompatible()) {
+    androidGpuPoisoned.store(true, std::memory_order_release);
+  }
+#endif
+}
 
 void GpuHealthState::recordInferenceGpuFailure(const std::string& message) noexcept {
   if (containsAny(message, kIosPatterns)) {

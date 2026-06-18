@@ -7,7 +7,6 @@
 
 #include "LiteRtLmEngineConfig.h"
 #include "LiteRtLmModelCapabilities.h"
-#include "absl/status/statusor.h"
 #include "runtime/executor/executor_settings_base.h"
 
 namespace cortexkernel::litertlm {

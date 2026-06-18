@@ -38,7 +38,7 @@ final class EngineHolder: @unchecked Sendable {
             normalizeEmbeddings:   true,
             historyOverflowPolicy: .rollingWindow
         )
-        let engine = LiteRtLmChatCompletion(modelId: path, settings: settings)
+        let engine = LiteRtLm.makeChatCompletion(modelPath: path, settings: settings) as! LiteRtLmChatCompletion
 
         lock.lock()
         engines[key] = engine
@@ -78,14 +78,14 @@ final class EngineHolder: @unchecked Sendable {
             case "auto": accel = .auto
             default:     accel = .cpu
             }
-            return LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
+            return LiteRtLm.makeChatCompletion(modelPath: path, settings: AiSettings(
                 modelPath: path, accelerator: accel, numThreads: 4,
                 enableVision: vision, enableAudio: audio,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: backend.lowercased() == "auto",
                 waitTimeoutSeconds: 120, maxBatchSize: 1,
                 normalizeEmbeddings: true,
-                historyOverflowPolicy: .rollingWindow))
+                historyOverflowPolicy: .rollingWindow)) as! LiteRtLmChatCompletion
         }
     }
 
@@ -98,37 +98,37 @@ final class EngineHolder: @unchecked Sendable {
 
     func loadForVision(path: String) -> LiteRtLmChatCompletion {
         cacheEngine(key: "\(path):vision") {
-            LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
+            LiteRtLm.makeChatCompletion(modelPath: path, settings: AiSettings(
                 modelPath: path, accelerator: .auto, numThreads: 4,
                 enableVision: true, enableAudio: false,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
                 maxBatchSize: 1, normalizeEmbeddings: true,
-                historyOverflowPolicy: .rollingWindow))
+                historyOverflowPolicy: .rollingWindow)) as! LiteRtLmChatCompletion
         }
     }
 
     func loadForAudio(path: String) -> LiteRtLmChatCompletion {
         cacheEngine(key: "\(path):audio") {
-            LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
+            LiteRtLm.makeChatCompletion(modelPath: path, settings: AiSettings(
                 modelPath: path, accelerator: .auto, numThreads: 4,
                 enableVision: false, enableAudio: true,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
                 maxBatchSize: 1, normalizeEmbeddings: true,
-                historyOverflowPolicy: .rollingWindow))
+                historyOverflowPolicy: .rollingWindow)) as! LiteRtLmChatCompletion
         }
     }
 
     func loadForVisionAndAudio(path: String) -> LiteRtLmChatCompletion {
         cacheEngine(key: "\(path):vision+audio") {
-            LiteRtLmChatCompletion(modelId: path, settings: AiSettings(
+            LiteRtLm.makeChatCompletion(modelPath: path, settings: AiSettings(
                 modelPath: path, accelerator: .auto, numThreads: 4,
                 enableVision: true, enableAudio: true,
                 visionAccelerator: .gpu, audioAccelerator: .cpu,
                 allowFallback: true, waitTimeoutSeconds: 120,
                 maxBatchSize: 1, normalizeEmbeddings: true,
-                historyOverflowPolicy: .rollingWindow))
+                historyOverflowPolicy: .rollingWindow)) as! LiteRtLmChatCompletion
         }
     }
 

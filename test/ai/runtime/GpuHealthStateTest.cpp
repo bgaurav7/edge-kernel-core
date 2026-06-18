@@ -26,6 +26,14 @@ TEST_SUITE("ai::runtime::GpuHealthState") {
     CHECK_FALSE(health.isGpuPoisoned());
   }
 
+  TEST_CASE("recordInferenceGpuFailure poisons on tensor buffer decode errors") {
+    runtime::GpuHealthState health;
+    health.resetForTest();
+    health.recordInferenceGpuFailure(
+        "ERROR: [runtime/components/top_p_cpu_sampler.cc:128]");
+    CHECK(health.isGpuPoisoned());
+  }
+
   TEST_CASE("resetForTest clears flags") {
     runtime::GpuHealthState health;
     health.androidGpuPoisoned.store(true, std::memory_order_release);
