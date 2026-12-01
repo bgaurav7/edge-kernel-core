@@ -8,6 +8,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      CPM_SOURCE_CACHE: /home/runner/.cache/CPM
     steps:
       - uses: actions/checkout@v4
 
@@ -17,6 +19,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Downloads have failed CI before (GitHub timeouts, Maven Central 429).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/CPM
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: deps-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', 'cmake/**') }}
+          restore-keys: deps-${{ runner.os }}-
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -25,11 +38,26 @@ jobs:
       # LiteRT-LM needs a long Bazel build, so CI covers the build without it.
       - name: Configure
         run: |
-          cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DLITEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          configure() {
+            cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DLITEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          }
+          for attempt in 1 2 3; do
+            configure && exit 0
+            rm -rf build/test
+            sleep $((attempt * 30))
+          done
+          exit 1
 
+      # With CPM_SOURCE_CACHE set, Gluecodium is in the cache, not under build/.
       - name: Publish Gluecodium to Maven Local
-        run: make gluecodium-maven-local-test
+        run: |
+          cd "$(find "$CPM_SOURCE_CACHE/gluecodium" -mindepth 1 -maxdepth 1 -type d | head -1)"
+          for attempt in 1 2 3; do
+            ./gradlew publishToMavenLocal && exit 0
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Build
         run: cmake --build build/test
