@@ -43,6 +43,11 @@ function(setup_litert_lm PLATFORM)
       --compilation_mode=opt
       --strip=always
       --announce_rc)
+  # Newer macOS refuses to load stripped Rust proc-macro dylibs ("mis-aligned
+  # LINKEDIT string pool"), so do not strip host-side Rust builds.
+  set(_litekernel_exec_rust_flag
+      "--@rules_rust//rust/settings:extra_exec_rustc_flag=-Cstrip=none")
+  list(APPEND _bazel_args ${_litekernel_exec_rust_flag})
 
   # Risk 4: Validate Android NDK path/layout/version before any Bazel invocation.
   if(PLATFORM STREQUAL "ANDROID")
@@ -181,6 +186,7 @@ function(setup_litert_lm PLATFORM)
   set(_litert_lm_aquery_json
       "${CMAKE_CURRENT_BINARY_DIR}/LitertLmAquery_${PLATFORM}.json")
   set(_litert_lm_aquery_extra_args)
+  list(APPEND _litert_lm_aquery_extra_args ${_litekernel_exec_rust_flag})
   if(PLATFORM STREQUAL "ANDROID")
     list(APPEND _litert_lm_aquery_extra_args --config=${_litekernel_android_bazel_config})
     list(APPEND _litert_lm_aquery_extra_args --copt=--target=${_litekernel_android_target_triple})

@@ -21,11 +21,15 @@ set(LITEKERNEL_LITERTLM_PREBUILT_SIM_DIR "${LITEKERNEL_LITERTLM_SRC_DIR}/prebuil
 option(LITEKERNEL_LITERTLM_IOS_METAL_GPU
        "Build Metal GPU delegate for iOS via Bazel and stage into prebuilt dirs" OFF)
 
+# Stripped host-side Rust proc-macros do not load on newer macOS.
+set(_litekernel_exec_rust_flag
+    "--@rules_rust//rust/settings:extra_exec_rustc_flag=-Cstrip=none")
+
 add_custom_target(
   build_litertlm
-  COMMAND bazel build --compilation_mode=opt --strip=always --config=ios_sim_arm64
+  COMMAND bazel build --compilation_mode=opt --strip=always ${_litekernel_exec_rust_flag} --config=ios_sim_arm64
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
-  COMMAND bazel build --compilation_mode=opt --strip=always --config=ios_arm64
+  COMMAND bazel build --compilation_mode=opt --strip=always ${_litekernel_exec_rust_flag} --config=ios_arm64
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
   WORKING_DIRECTORY "${LITEKERNEL_LITERTLM_SRC_DIR}")
 
