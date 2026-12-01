@@ -33,6 +33,10 @@ function(litekernel_test_apply_lib_warnings libs)
                -Werror
                -Wno-unused-parameter
                -Wno-sign-compare)
+      # GCC reports a false free-nonheap-object when it inlines vector copies.
+      if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(${_lib} PUBLIC -Wno-error=free-nonheap-object)
+      endif()
     endforeach()
   elseif(MSVC)
     foreach(_lib IN LISTS libs)
