@@ -1,4 +1,6 @@
 #include "InferenceSubmission.h"
+#include <atomic>
+#include <cstdint>
 #include "../host/RuntimeHost.h"
 #include "../sessions/SessionCoordinator.h"
 #include "../cancellation/CancellationScope.h"

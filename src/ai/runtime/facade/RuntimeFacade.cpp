@@ -1,4 +1,8 @@
 #include <litekernel/core/runtime/LiteKernelRuntime.h>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
 #include <litekernel/core/runtime/InferenceRuntime.h>
 #include <litekernel/core/runtime/InferenceSession.h>
 #include <litekernel/core/runtime/RuntimeDiagnostics.h>

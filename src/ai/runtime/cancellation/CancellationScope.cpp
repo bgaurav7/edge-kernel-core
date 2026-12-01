@@ -1,4 +1,5 @@
 #include "CancellationScope.h"
+#include <string>
 
 namespace litekernel::ai::runtime {
 

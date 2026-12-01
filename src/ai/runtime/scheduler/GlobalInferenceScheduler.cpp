@@ -1,4 +1,6 @@
 #include "GlobalInferenceScheduler.h"
+#include <chrono>
+#include <string>
 #include "../host/RuntimeHost.h"
 #include "../governance/ResourceGovernor.h"
 #include "../cancellation/CancellationScope.h"

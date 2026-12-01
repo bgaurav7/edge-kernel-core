@@ -1,4 +1,7 @@
 #include <doctest/doctest.h>
+#include <functional>
+#include <memory>
+#include <mutex>
 #include <chrono>
 #include <thread>
 #include <vector>

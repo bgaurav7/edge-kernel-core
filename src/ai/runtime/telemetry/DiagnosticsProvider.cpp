@@ -1,4 +1,5 @@
 #include "DiagnosticsProvider.h"
+#include <cstdint>
 #include <chrono>
 #include <cstdlib>
 
