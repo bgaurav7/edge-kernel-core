@@ -26,7 +26,6 @@ class LiteRtLmBackendAdapter : public litekernel::ai::runtime::IBackendAdapter {
 
   size_t loadedModelCount() const override;
 
-  void setIdleTimeoutHint(const std::string& modelPath, int seconds) override;
 
  private:
   static std::shared_ptr<LiteRtLmEngine> loadEngine(

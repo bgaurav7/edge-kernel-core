@@ -1,6 +1,8 @@
 #include "LiteRtLmEnginePool.h"
 
+#include <exception>
 #include <future>
+#include <iostream>
 
 #include "LiteRtLmUtils.h"
 #include "ai/runtime/governance/RuntimeMemoryReporter.h"
@@ -19,39 +21,9 @@ std::string poolKey(const std::string& modelPath,
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// LiteRtLmEngineLease
-// ---------------------------------------------------------------------------
-
-LiteRtLmEngineLease::LiteRtLmEngineLease(std::shared_ptr<LiteRtLmEngine> engine,
-                                         LiteRtLmEnginePool* pool)
-    : engine_(std::move(engine)), pool_(pool) {}
-
-LiteRtLmEngineLease::~LiteRtLmEngineLease() {
-  if (pool_ && engine_) {
-    pool_->releaseEngine(engine_);
-  }
-}
-
-LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineLease&& o) noexcept
-    : engine_(std::move(o.engine_)), pool_(o.pool_) {
-  o.pool_ = nullptr;
-}
-
-LiteRtLmEngineLease& LiteRtLmEngineLease::operator=(
-    LiteRtLmEngineLease&& o) noexcept {
-  if (this != &o) {
-    if (pool_ && engine_) pool_->releaseEngine(engine_);
-    engine_ = std::move(o.engine_);
-    pool_ = o.pool_;
-    o.pool_ = nullptr;
-  }
-  return *this;
-}
-
-// ---------------------------------------------------------------------------
-// LiteRtLmEnginePool
-// ---------------------------------------------------------------------------
+// A caller holds an engine for as long as it keeps the shared_ptr. An entry is
+// idle when the pool owns the only reference, so there is nothing to release by
+// hand and nothing to forget.
 
 LiteRtLmEnginePool::LiteRtLmEnginePool(EngineLoader loader,
                                        LiteRtLmEnginePoolConfig config)
@@ -60,9 +32,9 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(EngineLoader loader,
 std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
     const std::string& modelPath,
     const litekernel::ai::runtime::RuntimeRequest& request) {
-  std::shared_future<std::shared_ptr<LiteRtLmEngine>> future;
-  std::shared_ptr<std::promise<std::shared_ptr<LiteRtLmEngine>>> promise;
-  bool is_loader = false;
+  std::promise<std::shared_ptr<LiteRtLmEngine>> promise;
+  std::shared_future<std::shared_ptr<LiteRtLmEngine>> pending;
+  std::shared_ptr<LiteRtLmEngine> evicted;
 
   const std::string key = poolKey(modelPath, request);
 
@@ -70,124 +42,89 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = entries_.find(key);
     if (it != entries_.end()) {
-      auto& entry = *it->second;
+      auto& entry = it->second;
       if (entry.engine) {
-        entry.ref_count++;
         entry.last_used = std::chrono::steady_clock::now();
         litekernel::ai::runtime::RuntimeMemoryReporter::recordModelReuse(true);
         return entry.engine;
       }
-      future = entry.load_future;
+      pending = entry.load_future;
     } else {
-      auto entry = std::make_unique<EngineEntry>();
-      promise = std::make_shared<std::promise<std::shared_ptr<LiteRtLmEngine>>>();
-      future = promise->get_future().share();
-      entry->load_future = future;
-      entries_[key] = std::move(entry);
-      is_loader = true;
-    }
-  }
-
-  if (!is_loader) {
-    auto engine = future.get();
-    if (!engine) return nullptr;
-    std::lock_guard<std::mutex> lock(mutex_);
-    for (auto& [key, entry] : entries_) {
-      if (entry->engine == engine) {
-        entry->ref_count++;
-        entry->last_used = std::chrono::steady_clock::now();
-        return engine;
+      // Entries still loading count against the limit, so that concurrent
+      // loads of different models cannot exceed it.
+      if (entries_.size() >=
+          static_cast<size_t>(config_.max_loaded_engines)) {
+        evicted = evictLruIdleLocked();
+        if (!evicted) return nullptr;
       }
+      auto& entry = entries_[key];
+      entry.model_path = modelPath;
+      entry.load_future = promise.get_future().share();
     }
-    return nullptr;
   }
 
+  // Another caller is loading this engine.
+  if (pending.valid()) return pending.get();
+
+  // Free the old model before loading the new one.
+  evicted.reset();
   litekernel::ai::runtime::RuntimeMemoryReporter::recordModelReuse(false);
 
-  auto engine = loader_(modelPath, request);
-
-  if (!engine) {
-    promise->set_value(nullptr);
-    std::lock_guard<std::mutex> lock(mutex_);
-    entries_.erase(key);
-    return nullptr;
+  std::shared_ptr<LiteRtLmEngine> engine;
+  try {
+    engine = loader_(modelPath, request);
+  } catch (const std::exception& e) {
+    std::cerr << "[LiteRtLmEnginePool] engine load failed: " << e.what()
+              << "\n";
+  } catch (...) {
+    std::cerr << "[LiteRtLmEnginePool] engine load failed\n";
   }
 
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    evictLruIfAtCapacityLocked();
-    auto it = entries_.find(key);
-    if (it != entries_.end()) {
-      auto& entry = *it->second;
+    if (!engine) {
+      entries_.erase(key);
+    } else {
+      auto& entry = entries_[key];
       entry.engine = engine;
-      entry.ref_count = 1;
+      entry.size_bytes = getModelFileSize(modelPath);
       entry.last_used = std::chrono::steady_clock::now();
       entry.load_future = {};
+      litekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
+          modelPath, entry.size_bytes, true);
     }
-    litekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
-        modelPath, getModelFileSize(modelPath), true);
   }
 
-  promise->set_value(engine);
+  promise.set_value(engine);
   return engine;
-}
-
-void LiteRtLmEnginePool::releaseEngine(std::shared_ptr<LiteRtLmEngine> engine) {
-  if (!engine) return;
-  std::lock_guard<std::mutex> lock(mutex_);
-  for (auto& [path, entry] : entries_) {
-    if (entry->engine == engine) {
-      if (entry->ref_count > 0) {
-        entry->ref_count--;
-        entry->last_used = std::chrono::steady_clock::now();
-      }
-      return;
-    }
-  }
-}
-
-void LiteRtLmEnginePool::setIdleTimeoutHint(const std::string& modelPath,
-                                            int seconds) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  auto it = entries_.find(modelPath);
-  if (it != entries_.end()) {
-    it->second->idle_timeout_seconds = seconds;
-  }
 }
 
 size_t LiteRtLmEnginePool::loadedEngineCount() const {
   std::lock_guard<std::mutex> lock(mutex_);
   size_t count = 0;
-  for (const auto& [path, entry] : entries_) {
-    if (entry->engine) ++count;
+  for (const auto& [key, entry] : entries_) {
+    if (entry.engine) ++count;
   }
   return count;
 }
 
-void LiteRtLmEnginePool::evictLruIfAtCapacityLocked() {
-  size_t loaded = 0;
-  for (const auto& [path, entry] : entries_) {
-    if (entry->engine) ++loaded;
-  }
-  if (loaded < static_cast<size_t>(config_.max_loaded_engines)) return;
-
-  std::string lru_path;
-  auto oldest = std::chrono::steady_clock::now();
-  std::shared_ptr<LiteRtLmEngine> lru_engine;
-
-  for (const auto& [path, entry] : entries_) {
-    if (entry->engine && entry->ref_count == 0 && entry->last_used < oldest) {
-      oldest = entry->last_used;
-      lru_path = path;
-      lru_engine = entry->engine;
+std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::evictLruIdleLocked() {
+  auto lru = entries_.end();
+  for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+    // Only the pool can hand out new references, and it holds mutex_, so a
+    // count of one cannot rise while we look.
+    if (!it->second.engine || it->second.engine.use_count() > 1) continue;
+    if (lru == entries_.end() || it->second.last_used < lru->second.last_used) {
+      lru = it;
     }
   }
+  if (lru == entries_.end()) return nullptr;
 
-  if (!lru_path.empty()) {
-    litekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
-        lru_path, getModelFileSize(lru_path), false);
-    entries_.erase(lru_path);
-  }
+  auto engine = std::move(lru->second.engine);
+  litekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
+      lru->second.model_path, lru->second.size_bytes, false);
+  entries_.erase(lru);
+  return engine;
 }
 
 }  // namespace litekernel::litertlm

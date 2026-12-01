@@ -17,7 +17,7 @@ namespace ai = ::litekernel::core::ai;
 
 /**
  * LiteRtLmEngine: Core inference engine resource for LiteRT-LM.
- * Managed by LiteRtLmEnginePool via reference-counted leases.
+ * Shared with callers by LiteRtLmEnginePool; evicted only when no caller holds it.
  */
 class LiteRtLmEngine {
  public:

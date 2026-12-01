@@ -124,11 +124,6 @@ size_t LiteRtLmBackendAdapter::loadedModelCount() const {
   return pool_.loadedEngineCount();
 }
 
-void LiteRtLmBackendAdapter::setIdleTimeoutHint(const std::string& modelPath,
-                                                int seconds) {
-  pool_.setIdleTimeoutHint(modelPath, seconds);
-}
-
 }  // namespace litekernel::litertlm
 
 #else  // !LITEKERNEL_WITH_LITERTLM
@@ -153,8 +148,6 @@ LiteRtLmBackendAdapter::createSession(
 }
 
 size_t LiteRtLmBackendAdapter::loadedModelCount() const { return 0; }
-
-void LiteRtLmBackendAdapter::setIdleTimeoutHint(const std::string&, int) {}
 
 }  // namespace litekernel::litertlm
 
