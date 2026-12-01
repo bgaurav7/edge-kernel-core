@@ -56,19 +56,9 @@ add_executable(
   ${PROJECT_NAME}
   ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConnectorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuBackendTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEnginePoolTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuHealthStateTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConstraintMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmStreamingContextTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmMultimodalMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmBackendCompatibilityTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTextGenerationTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatSessionCancelTest.cpp
@@ -116,6 +106,16 @@ if(CK_WITH_LITERTLM)
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModelFamilyTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmModelDefaultsTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmResponsePostProcessorTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatMappingTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConnectorTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConstraintMappingTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEnginePoolTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmStreamingContextTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmToolMappingTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
   )
 endif()
 

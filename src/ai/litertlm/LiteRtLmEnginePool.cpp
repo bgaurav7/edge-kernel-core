@@ -1133,7 +1133,13 @@ void LiteRtLmEnginePool::evictEngine(const LiteRtLmEngineKey& key) {
     }
   }
 
-  if (loadFuture.valid()) loadFuture.get();
+  if (loadFuture.valid()) {
+    const absl::Status status = loadFuture.get();
+    if (!status.ok()) {
+      ABSL_LOG(WARNING) << "[CortexKernel] engine load failed during eviction: "
+                        << status.message();
+    }
+  }
 }
 
 void LiteRtLmEnginePool::evictAllIdle() {

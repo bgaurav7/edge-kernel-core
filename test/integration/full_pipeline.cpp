@@ -9,6 +9,7 @@
 #ifdef CK_WITH_LITERTLM
 #include "LiteRtLmChatCompletion.h"
 #include "testutil/ConnectorTestFixture.h"
+#include "testutil/ModelGuard.h"
 #endif
 
 #include <cstdlib>
@@ -38,14 +39,10 @@ TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
 
 #ifdef CK_WITH_LITERTLM
 TEST_CASE("Full pipeline: AiSettings → factory → completion") {
-  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
-  if (modelPath == nullptr) {
-    MESSAGE("LITERT_MODEL_PATH unset — skipping full pipeline test");
-    return;
-  }
+  SKIP_IF_NO_MODEL();
 
   ai::AiSettings settings;
-  settings.model_path = modelPath;
+  settings.model_path = std::getenv("LITERT_MODEL_PATH");
   settings.accelerator = ai::AiAccelerator::CPU;
   auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
       TestUtil::testModelId(), settings);

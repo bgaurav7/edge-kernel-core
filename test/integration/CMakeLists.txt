@@ -9,15 +9,21 @@ add_executable(
   memory_ai_flow.cpp
   full_pipeline.cpp
   gluecodium_boundary.cpp
-  litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
-  litertlm/ChatCompletionIntegrationTest.cpp
-  litertlm/StreamingIntegrationTest.cpp
-  litertlm/ToolCallingIntegrationTest.cpp
   litertlm/MultimodalIntegrationTest.cpp
-  litertlm/SessionReuseTest.cpp
-  litertlm/TextGenerationIntegrationTest.cpp
-  litertlm/EngineCreationFallbackTest.cpp
-  litertlm/BudgetGuardIntegrationTest.cpp)
+  litertlm/EngineCreationFallbackTest.cpp)
+
+# These use LiteRT-LM types that only exist when CK_WITH_LITERTLM is ON.
+if(CK_WITH_LITERTLM)
+  target_sources(
+    ${PROJECT_NAME}
+    PRIVATE litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
+            litertlm/ChatCompletionIntegrationTest.cpp
+            litertlm/StreamingIntegrationTest.cpp
+            litertlm/ToolCallingIntegrationTest.cpp
+            litertlm/SessionReuseTest.cpp
+            litertlm/TextGenerationIntegrationTest.cpp
+            litertlm/BudgetGuardIntegrationTest.cpp)
+endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
 
