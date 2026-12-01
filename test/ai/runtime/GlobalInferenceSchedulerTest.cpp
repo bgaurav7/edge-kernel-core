@@ -148,6 +148,13 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     CHECK(admission.queuedCount() == 1);
 
     hold_worker = false;
+    // The held job reads hold_worker: let it finish before this frame goes away.
+    for (int i = 0; i < 500 &&
+                    (admission.activeCount() != 0 || admission.queuedCount() != 0);
+         ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(admission.activeCount() == 0);
     admission.setMaxQueueDepth(10); // Reset
   }
 

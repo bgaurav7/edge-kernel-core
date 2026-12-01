@@ -227,10 +227,13 @@ TEST_SUITE("ai::runtime cancellation") {
     };
     host.scheduler().submit(gate);
     auto job = std::make_shared<ProbeJob>();
-    bool lock_free = false;
-    job->on_cancel = [&] {
-      lock_free = completesElsewhere(
-          [&] { host.sessions().activeSessionCount(); });
+    // cancel() also runs later on the worker, after this test body has
+    // returned, so the result must outlive the stack frame.
+    auto lock_free = std::make_shared<std::atomic<bool>>(false);
+    job->on_cancel = [lock_free, &host] {
+      if (completesElsewhere([&host] { host.sessions().activeSessionCount(); })) {
+        *lock_free = true;
+      }
     };
     runtime::InferenceSubmission::submitStreaming(job, id, nullptr);
 
@@ -238,7 +241,7 @@ TEST_SUITE("ai::runtime cancellation") {
     release.set_value();
 
     CHECK(job->cancels.load() > 0);
-    CHECK(lock_free);
+    CHECK(lock_free->load());
   }
 
   TEST_CASE("a job cancelled before submit is told outside the scheduler lock") {
@@ -246,10 +249,10 @@ TEST_SUITE("ai::runtime cancellation") {
     auto scope = runtime::CancellationScope::create("done");
     scope->cancel();
     auto job = std::make_shared<ProbeJob>();
-    std::atomic<bool> locked_out{false};
-    job->on_cancel = [&] {
-      if (!completesElsewhere([&] { host.scheduler().totalQueued(); })) {
-        locked_out = true;
+    auto locked_out = std::make_shared<std::atomic<bool>>(false);
+    job->on_cancel = [locked_out, &host] {
+      if (!completesElsewhere([&host] { host.scheduler().totalQueued(); })) {
+        *locked_out = true;
       }
     };
     job->setCancellation(scope);
@@ -260,6 +263,6 @@ TEST_SUITE("ai::runtime cancellation") {
     }
 
     CHECK(job->cancels.load() > 0);
-    CHECK_FALSE(locked_out.load());
+    CHECK_FALSE(locked_out->load());
   }
 }
