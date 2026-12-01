@@ -9,7 +9,7 @@ project(
   LANGUAGES CXX)
 
 # Main line: CMake project name is LiteKernel; primary library target is
-# LiteKernelCore (core/kernel/, full Gluecodium COMMON + Kernel Lime).
+# LiteKernelCore (core/, full Gluecodium COMMON).
 # LiteKernelMemory and LiteKernelAI are MAIN_ONLY and link
 # LiteKernelCore. Non-Xcode: three PackageProject installs in that dependency
 # order (find_package / LiteKernel::* imported targets).

@@ -11,11 +11,9 @@ A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/ed
 ```
 litekernel-core/
 ├── idl/                       # LimeIDL — versioned public API contract
-│   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
 │   └── ai/litertlm/LiteRtLm.lime
 ├── src/                       # Hand-written C++ implementations
-│   ├── core/kernel/
 │   ├── memory/inmemory/       # LiteKernelMemory (MemoryImpl.cpp)
 │   └── ai/litertlm/           # LiteKernelAI (LiteRtLmChatCompletion.cpp)
 ├── platforms/
@@ -272,7 +270,7 @@ LiteRT-LM prebuild targets.
 - **Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. Gluecodium requires this for cross-language object lifetime management. All three current modules follow it.
 - **Module dependency chain** — `LiteKernelCore` owns the Gluecodium COMMON runtime. `LiteKernelMemory` and `LiteKernelAI` are `MAIN_ONLY` and link `LiteKernelCore` privately. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
-- **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`hello_world`, `greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
+- **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
 - **SPM Kit suffix** — Link `LiteKernelCoreKit`, `LiteKernelMemoryKit`, and `LiteKernelAIKit` in Xcode (not the bare xcframework names). In Swift: `import LiteKernelCore` for Core types; `import LiteKernelMemoryKit` / `import LiteKernelAIKit` for connector factories; `import LiteKernelMemory` / `import LiteKernelAI` for Gluecodium types only when not using factories. `LiteKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
 
 ---

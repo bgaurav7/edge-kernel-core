@@ -23,7 +23,7 @@ Gluecodium generates C++ names and patterns. Treat generated conventions as **au
 
 | Topic | Google default | This repo |
 |---|---|---|
-| Function/method names | `PascalCase` | **`snake_case`** for generated and overriding methods (`hello_world`, `greet`, `make`) |
+| Function/method names | `PascalCase` | **`snake_case`** for generated and overriding methods (`greet`, `make`) |
 | Factory entry points | — | **`static make(...)`** returning **`std::shared_ptr<T>`** for all Lime classes. Do not switch to `unique_ptr` without an IDL and binding update. |
 | Generated headers | Include guards | Gluecodium's scheme applies; **no hand-written public headers** live next to `src/` — includes are `<litekernel/...>` from the build/install tree |
 | File extension | `.cc` / `.hh` | **`.cpp`** for implementations (CMake glob and tooling assume this) |
@@ -161,7 +161,7 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 ## 9. Tests (`test/`)
 
 - Framework: **doctest** 2.5.2.
-- Test names: describe **behavior**, not ticket numbers (e.g. `"LiteKernel hello world"`, `"LiteKernelMemory greet"`).
+- Test names: describe **behavior**, not ticket numbers (e.g. `"LiteKernelMemory greet"`).
 - Link order mirrors production: `LiteKernelCore` → `LiteKernelMemory` → `LiteKernelAI`.
 - Version test (`test/memory/inmemory/memory.cpp`): verifies `LITEKERNELMEMORY_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
 - Run locally:
