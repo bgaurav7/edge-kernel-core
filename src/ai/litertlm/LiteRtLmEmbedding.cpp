@@ -1,5 +1,7 @@
-#include <iostream>
 #include "LiteRtLmEmbedding.h"
+
+#include <cmath>
+#include <iostream>
 
 #include <litekernel/core/ai/MetadataKeys.h>
 #include <litekernel/core/ai/MetadataValues.h>
