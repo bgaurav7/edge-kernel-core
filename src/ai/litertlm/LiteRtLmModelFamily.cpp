@@ -1,16 +1,16 @@
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/ThinkingTokens.h>
+#include <litekernel/core/ai/ThinkingTokens.h>
 
 #include <algorithm>
 #include <cctype>
 #include <string>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using ai::ThinkingTokens;
 namespace {
 
@@ -176,6 +176,6 @@ bool familyUsesThinkingTemplateVar(ai::AiModelFamily family) {
   return family == ai::AiModelFamily::QWEN3;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

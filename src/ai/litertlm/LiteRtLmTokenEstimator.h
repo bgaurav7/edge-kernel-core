@@ -25,15 +25,15 @@
 // Reference: CMB-007 (60-rep text + image SIGSEGV), fixed by reducing to 20
 // reps.
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
 
 #include <string>
 #include <vector>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 class LiteRtLmTokenEstimator {
  public:
   // Image token cost — CONFIRMED EXACT (see file header).
@@ -79,4 +79,4 @@ class LiteRtLmTokenEstimator {
   static int effectiveBudget(int override_budget, int context_window_tokens);
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

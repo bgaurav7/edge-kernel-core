@@ -26,7 +26,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCK_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            -DLITEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
       - name: Publish Gluecodium to Maven Local
         run: make gluecodium-maven-local-test
@@ -52,7 +52,6 @@ jobs:
         run: |
           set -euo pipefail
           run_tidy() { clang-tidy -p build/test --quiet "$@"; }
-          run_tidy src/core/kernel/CortexKernelImpl.cpp
           run_tidy src/memory/inmemory/MemoryImpl.cpp
-          run_tidy test/memory/inmemory/memory.cpp test/core/kernel/kernel.cpp test/main.cpp
+          run_tidy test/memory/inmemory/memory.cpp test/main.cpp
           run_tidy platforms/standalone/src/main.cpp

@@ -1,9 +1,9 @@
 #include "LiteRtLmEngineLease.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmEnginePool.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 LiteRtLmEngineLease::LiteRtLmEngineLease(LiteRtLmEngineEntry* entry,
                                          LiteRtLmEnginePool* pool)
@@ -43,6 +43,6 @@ bool LiteRtLmEngineLease::valid() const {
   return entry_ != nullptr && entry_->engine != nullptr;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

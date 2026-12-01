@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include <nlohmann/json.hpp>
 #endif
 
@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
-#ifdef CK_WITH_LITERTLM
+namespace ai = ::litekernel::core::ai;
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 // IMAGE/AUDIO ContentPart → LiteRT-LM content array items (type + blob/path).
 class LiteRtLmMultimodalMapping {
@@ -48,6 +48,6 @@ class LiteRtLmMultimodalMapping {
       const std::vector<ai::ChatMessage>& history);
 };
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

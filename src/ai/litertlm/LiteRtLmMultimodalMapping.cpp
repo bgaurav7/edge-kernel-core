@@ -1,17 +1,17 @@
 #include "LiteRtLmMultimodalMapping.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include <ai/Base64.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
 
 #include <algorithm>
 #include <cstring>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 namespace {
 
 using ai::ContentPart;
@@ -135,6 +135,6 @@ bool LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
   return false;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

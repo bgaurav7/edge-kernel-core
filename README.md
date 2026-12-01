@@ -1,24 +1,24 @@
-# CortexKernel
+# LiteKernel
 
-A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/edge/litert), designed with the philosophy of [Semantic Kernel](https://github.com/microsoft/semantic-kernel). CortexKernel runs LLM-powered agents entirely on-device, exposing native interfaces to Android (Kotlin) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets. The core is written once in C++; LimeIDL is the API contract; no manual glue code exists between languages.
+An on-device agent kernel for LiteRT-LM. Not affiliated with Google.
+
+A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/edge/litert), designed with the philosophy of [Semantic Kernel](https://github.com/microsoft/semantic-kernel). LiteKernel runs LLM-powered agents entirely on-device, exposing native interfaces to Android (Kotlin) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets. The core is written once in C++; LimeIDL is the API contract; no manual glue code exists between languages.
 
 ---
 
 ## Repository Structure
 
 ```
-cortexkernel-core/
+litekernel-core/
 ├── idl/                       # LimeIDL — versioned public API contract
-│   ├── core/kernel/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
 │   └── ai/litertlm/LiteRtLm.lime
 ├── src/                       # Hand-written C++ implementations
-│   ├── core/kernel/
-│   ├── memory/inmemory/       # CortexKernelMemory (MemoryImpl.cpp)
-│   └── ai/litertlm/           # CortexKernelAiLiteRtLm (LiteRtLmChatCompletion.cpp)
+│   ├── memory/inmemory/       # LiteKernelMemory (MemoryImpl.cpp)
+│   └── ai/litertlm/           # LiteKernelAI (LiteRtLmChatCompletion.cpp)
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
-│   ├── ios/                   # CMake builds xcframeworks; CortexKernel*/Package.swift SPM wrappers
+│   ├── ios/                   # CMake builds xcframeworks; LiteKernel*/Package.swift SPM wrappers
 │   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
 ├── test/                      # doctest suite — CMake subproject
 ├── samples/
@@ -58,7 +58,7 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 - Bazel toolchain on `PATH` (**Bazelisk preferred**) — LiteRT-LM is built via Bazel
   and iOS xcframework packaging invokes `bazel` directly, so ensure a `bazel`
   command exists (native Bazel install or Bazelisk shim/symlink)
-- `rustc` on `PATH` — required when `CK_WITH_LITERTLM=ON` (default)
+- `rustc` on `PATH` — required when `LITEKERNEL_WITH_LITERTLM=ON` (default)
 - `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` / `scripts/download-model.sh`
 - Doxygen (for `make docs`) and clang-tidy (for `make tidy`) must be installed
   and available on `PATH` (macOS/Homebrew example: `brew install doxygen llvm`)
@@ -117,7 +117,7 @@ Or configure/build manually:
 ```bash
 cmake -S platforms/standalone -B build/standalone
 cmake --build build/standalone
-./build/standalone/CortexKernel --help
+./build/standalone/LiteKernel --help
 ```
 
 ### iOS (xcframeworks)
@@ -137,13 +137,13 @@ cmake --build build/ios --target build_xcframeworks
 Produces `platforms/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
 
 Swift Package Manager exposes each xcframework as its own local package:
-`platforms/ios/CortexKernelCore`, `CortexKernelMemory`, and `CortexKernelAiLiteRtLm`
-(products: `CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`). Link those `Kit` products in Xcode; see [SPM Kit suffix](#key-concepts) for which `import` to use in Swift.
+`platforms/ios/LiteKernelCore`, `LiteKernelMemory`, and `LiteKernelAI`
+(products: `LiteKernelCoreKit`, `LiteKernelMemoryKit`, `LiteKernelAIKit`). Link those `Kit` products in Xcode; see [SPM Kit suffix](#key-concepts) for which `import` to use in Swift.
 
 ### Android (AAR → Maven Local)
 
 `make platform a` builds release AARs and publishes them to the local Maven
-repository (`~/.m2/repository`) so downstream projects (e.g. `cortexkernel`) can
+repository (`~/.m2/repository`) so downstream projects (e.g. `litekernel`) can
 resolve them via `mavenLocal()`:
 
 ```bash
@@ -158,11 +158,11 @@ cd platforms/android && ./gradlew publishToMavenLocal
 ```
 
 Published coordinates (version from `platforms/android/gradle.properties`,
-`cortexKernelVersion`):
+`liteKernelVersion`):
 
-- `com.cortexswarm.cortexkernel:CortexKernelCore`
-- `com.cortexswarm.cortexkernel:CortexKernelMemory`
-- `com.cortexswarm.cortexkernel:CortexKernelAiLiteRtLm`
+- `io.github.bgaurav7.litekernel:litekernel-core`
+- `io.github.bgaurav7.litekernel:litekernel-memory`
+- `io.github.bgaurav7.litekernel:litekernel-ai`
 
 To build AAR files under `build/outputs/aar/` without publishing:
 
@@ -172,7 +172,7 @@ cd platforms/android && ./gradlew assembleRelease
 
 Build **both** mobile stacks: `make platform` (xcframeworks + Maven Local AARs).
 
-Published Android JNI libraries are linked with **`c++_static`** (LLVM libc++ inside each `libCortexKernel*.so`), so they do **not** ship `libc++_shared.so`. Use an NDK compatible with the version pinned in `platforms/android/gradle/libs.versions.toml` (`ndk = …`) when rebuilding or integrating other native code.
+Published Android JNI libraries are linked with **`c++_static`** (LLVM libc++ inside each `libLiteKernel*.so`), so they do **not** ship `libc++_shared.so`. Use an NDK compatible with the version pinned in `platforms/android/gradle/libs.versions.toml` (`ndk = …`) when rebuilding or integrating other native code.
 
 ### Format checks
 
@@ -208,7 +208,7 @@ make dev
    ```
    This runs `make platform i`, builds the sample with `xcodebuild`, then installs on a **connected iPhone/iPad** if `xcodebuild -showdestinations` lists one **and** a development team is available (`DEVELOPMENT_TEAM` / `IOS_DEVELOPMENT_TEAM`, or Team set in Xcode and saved into the project); otherwise it uses the **Simulator**. It launches the app and streams **logs in the same terminal** (stop with Ctrl+C). Use `IOS_USE_SIMULATOR=1` to force the Simulator, or `IOS_DEVICE_UDID=…` to pick a specific device.
 
-3. Alternatively, open `samples/ios/CortexKernelBench.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
+3. Alternatively, open `samples/ios/LiteKernelBench.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
 
 ### Android Sample (emulator/device, CLI)
 
@@ -221,7 +221,7 @@ make dev
    ```
    This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
 
-3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. Publish core AARs to Maven Local first (`make platform a`); the sample resolves them via `mavenLocal()` like `cortexkernel`.
+3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. Publish core AARs to Maven Local first (`make platform a`); the sample resolves them via `mavenLocal()` like `litekernel`.
 
 ### Working with Models
 
@@ -268,10 +268,10 @@ LiteRT-LM prebuild targets.
 ## Key Concepts
 
 - **Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. Gluecodium requires this for cross-language object lifetime management. All three current modules follow it.
-- **Module dependency chain** — `CortexKernelCore` owns the Gluecodium COMMON runtime. `CortexKernelMemory` and `CortexKernelAiLiteRtLm` are `MAIN_ONLY` and link `CortexKernelCore` privately. Build and link in this order.
+- **Module dependency chain** — `LiteKernelCore` owns the Gluecodium COMMON runtime. `LiteKernelMemory` and `LiteKernelAI` are `MAIN_ONLY` and link `LiteKernelCore` privately. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
-- **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`hello_world`, `greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
-- **SPM Kit suffix** — Link `CortexKernelCoreKit`, `CortexKernelMemoryKit`, and `CortexKernelAiLiteRtLmKit` in Xcode (not the bare xcframework names). In Swift: `import CortexKernelCore` for Core types; `import CortexKernelMemoryKit` / `import CortexKernelAiLiteRtLmKit` for connector factories; `import CortexKernelMemory` / `import CortexKernelAiLiteRtLm` for Gluecodium types only when not using factories. `CortexKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
+- **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
+- **SPM Kit suffix** — Link `LiteKernelCoreKit`, `LiteKernelMemoryKit`, and `LiteKernelAIKit` in Xcode (not the bare xcframework names). In Swift: `import LiteKernelCore` for Core types; `import LiteKernelMemoryKit` / `import LiteKernelAIKit` for connector factories; `import LiteKernelMemory` / `import LiteKernelAI` for Gluecodium types only when not using factories. `LiteKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
 
 ---
 
@@ -325,7 +325,7 @@ Requires `doxygen` on `PATH` (e.g. `brew install doxygen`). Python dependencies 
 ## Thanks
 
 Special thanks to [Semantic Kernel](https://github.com/microsoft/semantic-kernel)
-for the philosophy that influenced CortexKernel's design direction.
+for the philosophy that influenced LiteKernel's design direction.
 
 Also thanks to the projects this repository builds on directly:
 - [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)

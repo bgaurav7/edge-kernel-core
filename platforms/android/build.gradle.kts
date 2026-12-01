@@ -4,7 +4,7 @@
 //   ./gradlew publishToMavenLocal
 //   make platform a   (from repo root; same task via ANDROID_GRADLE_TASK)
 //
-// Artifacts: com.cortexswarm.cortexkernel:{CortexKernelCore,CortexKernelMemory,CortexKernelAiLiteRtLm}:<version>
+// Artifacts: io.github.bgaurav7.litekernel:{LiteKernelCore,LiteKernelMemory,LiteKernelAI}:<version>
 plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.android) apply false
@@ -13,10 +13,10 @@ plugins {
 tasks.register("publishAllToMavenLocal") {
     group = "publishing"
     description =
-        "Publishes CortexKernelCore, CortexKernelMemory, and CortexKernelAiLiteRtLm to Maven Local"
+        "Publishes LiteKernelCore, LiteKernelMemory, and LiteKernelAI to Maven Local"
     dependsOn(
-        ":CortexKernelCore:publishToMavenLocal",
-        ":CortexKernelMemory:publishToMavenLocal",
-        ":CortexKernelAiLiteRtLm:publishToMavenLocal",
+        ":LiteKernelCore:publishToMavenLocal",
+        ":LiteKernelMemory:publishToMavenLocal",
+        ":LiteKernelAI:publishToMavenLocal",
     )
 }

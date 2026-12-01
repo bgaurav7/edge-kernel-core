@@ -1,17 +1,17 @@
 #include "LiteRtLmResponsePostProcessor.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmWire.h"
 
-#include <cortexkernel/core/ai/ThinkingTokens.h>
-#include <cortexkernel/core/ai/ToolCallTokens.h>
+#include <litekernel/core/ai/ThinkingTokens.h>
+#include <litekernel/core/ai/ToolCallTokens.h>
 
 #include <cstring>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using ai::ThinkingTokens;
 using ai::ToolCallTokens;
 
@@ -254,6 +254,6 @@ ProcessedResponse LiteRtLmResponsePostProcessor::processRaw(
   return out;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

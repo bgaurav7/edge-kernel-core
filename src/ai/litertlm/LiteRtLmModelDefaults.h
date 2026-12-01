@@ -1,12 +1,12 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 // Per-family sampler defaults applied when the caller passes zero (meaning
 // "no preference"). A value of 0.0 means "don't override" — the model
 // metadata defaults remain active. Non-zero values are applied only when the
@@ -21,6 +21,6 @@ struct ModelDefaults {
 ModelDefaults defaultsForFamily(ai::AiModelFamily family,
                                 bool thinkingEnabled = false);
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

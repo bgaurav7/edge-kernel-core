@@ -1,22 +1,22 @@
 #pragma once
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "runtime/engine/engine_settings.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 std::string urlToPath(const std::string& url);
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 ::litert::lm::Backend toBackend(ai::AiAccelerator accelerator);
 #endif
 
@@ -27,4 +27,4 @@ inline void mixHash(std::size_t& h, std::size_t v) noexcept {
   h ^= v + kPhi + (h << 6) + (h >> 2);
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

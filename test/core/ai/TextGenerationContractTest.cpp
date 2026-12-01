@@ -1,7 +1,7 @@
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
-#include <cortexkernel/core/ai/StreamingChunk.h>
-#include <cortexkernel/core/ai/TextGenerationConnector.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/TextGenerationConnector.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -13,7 +13,7 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 struct StreamState {
   std::string text;

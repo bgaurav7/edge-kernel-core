@@ -1,6 +1,6 @@
 #include "LiteRtLmGpuHealthState.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "absl/log/absl_log.h"
 #if defined(__ANDROID__)
 #include <android/log.h>
@@ -10,11 +10,11 @@
 #include <mutex>
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 namespace {
 
-#if defined(CK_WITH_LITERTLM) && defined(__ANDROID__)
+#if defined(LITEKERNEL_WITH_LITERTLM) && defined(__ANDROID__)
 bool detectAndroidGpuIncompatibleEnvironment() {
   auto propertyContains = [](const char* name, const char* needle) {
     char value[PROP_VALUE_MAX] = {};
@@ -47,7 +47,7 @@ GpuHealthState& processGpuHealthState() noexcept {
 
 void GpuHealthState::recordInferenceGpuFailure(
     const std::string& message) noexcept {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #if defined(__ANDROID__)
   if (androidGpuPoisoned.load(std::memory_order_acquire)) return;
   const bool samplerTensorFailure =
@@ -55,7 +55,7 @@ void GpuHealthState::recordInferenceGpuFailure(
       message.find("litert_tensor_buffer") != std::string::npos;
   if (!samplerTensorFailure) return;
   androidGpuPoisoned.store(true, std::memory_order_release);
-  ABSL_LOG(WARNING) << "[CortexKernel] GPU inference failed during sampling "
+  ABSL_LOG(WARNING) << "[LiteKernel] GPU inference failed during sampling "
                        "(tensor buffer / top-p). GPU/NPU disabled for this "
                        "process — recreate the engine connector to use CPU.";
 #else
@@ -67,7 +67,7 @@ void GpuHealthState::recordInferenceGpuFailure(
 }
 
 bool isAndroidGpuIncompatibleEnvironment() noexcept {
-#if defined(CK_WITH_LITERTLM) && defined(__ANDROID__)
+#if defined(LITEKERNEL_WITH_LITERTLM) && defined(__ANDROID__)
   return detectAndroidGpuIncompatibleEnvironment();
 #else
   return false;
@@ -75,16 +75,16 @@ bool isAndroidGpuIncompatibleEnvironment() noexcept {
 }
 
 void ensureAndroidGpuEnvironmentCheckRan(GpuHealthState& health) {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #if defined(__ANDROID__)
   static std::once_flag sOnce;
   std::call_once(sOnce, [&health] {
     if (!detectAndroidGpuIncompatibleEnvironment()) return;
     health.androidGpuPoisoned.store(true, std::memory_order_release);
-    ABSL_LOG(WARNING) << "[CortexKernel] Android emulator or GPU-incompatible "
+    ABSL_LOG(WARNING) << "[LiteKernel] Android emulator or GPU-incompatible "
                          "environment detected — GPU/NPU backends disabled for "
                          "this process; using CPU text-only (no vision/MTP).";
-    __android_log_print(ANDROID_LOG_WARN, "CortexKernel",
+    __android_log_print(ANDROID_LOG_WARN, "LiteKernel",
                         "Emulator/GPU-incompatible environment: CPU text-only");
   });
 #else
@@ -95,4 +95,4 @@ void ensureAndroidGpuEnvironmentCheckRan(GpuHealthState& health) {
 #endif
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

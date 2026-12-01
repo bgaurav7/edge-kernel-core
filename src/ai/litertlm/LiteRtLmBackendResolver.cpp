@@ -1,6 +1,6 @@
 #include "LiteRtLmBackendResolver.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmUtils.h"
 #include "absl/log/log.h"
@@ -12,9 +12,9 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 // ─── detectModelCapabilities ─────────────────────────────────────────────────
 //
 // Uses EngineSettings::CreateDefault (settings construction only — no engine
@@ -64,7 +64,7 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
       ABSL_LOG(WARNING)
-          << "[CortexKernel] detectModelCapabilities: cannot open model file: "
+          << "[LiteKernel] detectModelCapabilities: cannot open model file: "
           << assets.status().message();
       return caps;
     }
@@ -199,7 +199,7 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
       // Model lacks kTfLiteAux — skip NPU to avoid a known-failing
       // CreateDefault.
       ABSL_LOG(INFO)
-          << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
+          << "[LiteKernel] NPU skipped: model has no kTfLiteAux section.";
       r.textChain.push_back(Backend::GPU);
       if (config.allowFallback) r.textChain.push_back(Backend::CPU);
     }
@@ -236,14 +236,14 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
     // NPU (Qualcomm QNN, MediaTek NeuroPilot) only on Android.
     if (primary == Backend::NPU) {
       ABSL_LOG(INFO)
-          << "[CortexKernel] NPU not supported on this platform — using GPU.";
+          << "[LiteKernel] NPU not supported on this platform — using GPU.";
       primary = Backend::GPU;
     }
 #else
     // Android: also skip NPU when model lacks the compiled section.
     if (primary == Backend::NPU && !caps.hasNpuSections) {
       ABSL_LOG(INFO)
-          << "[CortexKernel] NPU skipped: model has no kTfLiteAux section.";
+          << "[LiteKernel] NPU skipped: model has no kTfLiteAux section.";
       primary = Backend::GPU;
     }
 #endif
@@ -274,6 +274,6 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
   return r;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

@@ -12,8 +12,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using Accel = ai::AiAccelerator;
 using Tier = litertlm::EngineCreationTier;
 
@@ -58,7 +58,7 @@ litertlm::LiteRtLmEnginePool::EngineCreator makeFailCreator() {
 
 litertlm::EngineConfig textOnlyConfig() {
   litertlm::EngineConfig cfg;
-  cfg.modelPath = "/fake/model.::cortexkernel::litertlm";
+  cfg.modelPath = "/fake/model.::litekernel::litertlm";
   cfg.accelerator = Accel::CPU;
   cfg.enableVision = false;
   cfg.enableAudio = false;
@@ -201,7 +201,7 @@ TEST_SUITE("Audio accelerator — EngineConfig defaults") {
     litertlm::LiteRtLmEnginePool pool({.maxLoadedModels = 1},
                                       makeSuccessCreator());
     litertlm::EngineConfig cfg;
-    cfg.modelPath = "/fake/model.::cortexkernel::litertlm";
+    cfg.modelPath = "/fake/model.::litekernel::litertlm";
     cfg.enableAudio = true;
     cfg.enableVision = false;
     cfg.audioAccelerator = Accel::CPU;

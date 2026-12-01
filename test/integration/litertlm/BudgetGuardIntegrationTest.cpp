@@ -1,11 +1,11 @@
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ErrorMessages.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ErrorMessages.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
 #include <doctest/doctest.h>
 
 #include <memory>
@@ -19,8 +19,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 
 static ai::ChatMessage makeUser(const std::string& text) {
   ai::ContentPart part;

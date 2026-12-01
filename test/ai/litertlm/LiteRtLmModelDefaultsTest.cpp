@@ -1,15 +1,15 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include "LiteRtLmModelDefaults.h"
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using MF = ai::AiModelFamily;
 }  // namespace
 
@@ -69,4 +69,4 @@ TEST_SUITE("LiteRtLmModelDefaults") {
   }
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

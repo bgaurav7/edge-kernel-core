@@ -1,10 +1,10 @@
 #include "Base64.h"
 
-#include <cortexkernel/core/ai/ContentPartBuilder.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ContentPartType.h>
+#include <litekernel/core/ai/ContentPartBuilder.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ContentPartType.h>
 
-namespace cortexkernel::core::ai {
+namespace litekernel::core::ai {
 
 namespace {
 
@@ -56,4 +56,4 @@ ContentPart ContentPartBuilder::from_audio_bytes(const std::vector<int8_t>& byte
   return partWithEncodedPayload(ContentPartType::AUDIO, bytes, mime_type);
 }
 
-}  // namespace cortexkernel::core::ai
+}  // namespace litekernel::core::ai

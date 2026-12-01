@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
 """Verify idl/**/*.lime files match gluecodium_target_lime_sources in CMake."""
 
 from __future__ import annotations
@@ -54,24 +54,24 @@ def main() -> int:
         extra = sorted(core_cmake - expected_core)
         if missing:
             errors.append(
-                "CortexKernelCore CMake missing .lime files:\n  "
+                "LiteKernelCore CMake missing .lime files:\n  "
                 + "\n  ".join(missing)
             )
         if extra:
             errors.append(
-                "CortexKernelCore CMake lists unknown/extra .lime paths:\n  "
+                "LiteKernelCore CMake lists unknown/extra .lime paths:\n  "
                 + "\n  ".join(extra)
             )
 
     if memory_cmake != MEMORY_ONLY:
         errors.append(
-            f"CortexKernelMemory CMake expected {sorted(MEMORY_ONLY)}, "
+            f"LiteKernelMemory CMake expected {sorted(MEMORY_ONLY)}, "
             f"got {sorted(memory_cmake)}"
         )
 
     if litertlm_cmake != LITERTLM_ONLY:
         errors.append(
-            f"CortexKernelAiLiteRtLm CMake expected {sorted(LITERTLM_ONLY)}, "
+            f"LiteKernelAI CMake expected {sorted(LITERTLM_ONLY)}, "
             f"got {sorted(litertlm_cmake)}"
         )
 

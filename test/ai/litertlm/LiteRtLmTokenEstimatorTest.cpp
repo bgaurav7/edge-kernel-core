@@ -1,6 +1,6 @@
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/MetadataKeys.h>
 #include <doctest/doctest.h>
 
 #include <string>
@@ -8,11 +8,11 @@
 
 #include "LiteRtLmTokenEstimator.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace litertlm = ::litekernel::litertlm;
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 ai::ChatMessage makeText(ai::ChatRole role, const std::string& text) {
   ai::ContentPart part;

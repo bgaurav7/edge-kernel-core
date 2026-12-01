@@ -1,9 +1,9 @@
-# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core.ai
+package litekernel.core.ai
 
-import cortexkernel.core.ai.StreamingChunk
-import cortexkernel.core.ai.TokenUsage
+import litekernel.core.ai.StreamingChunk
+import litekernel.core.ai.TokenUsage
 
 // Callbacks for streaming generation. C++ connector must call exactly one of onComplete or onError.
 @Swift(Weak)

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cortexkernel/core/ai/ChatCompletionConnector.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <litekernel/core/ai/ChatCompletionConnector.h>
+#include <litekernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
 
 #include <memory>
 #include <optional>
@@ -10,10 +10,10 @@
 
 #include "LiteRtLmEngine.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
-#ifdef CK_WITH_LITERTLM
+namespace ai = ::litekernel::core::ai;
+#ifdef LITEKERNEL_WITH_LITERTLM
 class LiteRtLmChatSession;
 
 // Internal result of validateAndStripModalities — not IDL-exposed.
@@ -49,7 +49,7 @@ class LiteRtLmChatCompletion final
       const std::string& model_id, const ai::AiSettings& settings);
 
   explicit LiteRtLmChatCompletion(const Config& config);
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   LiteRtLmChatCompletion(const Config& config,
                          std::shared_ptr<LiteRtLmEngine> engine);
 #endif
@@ -72,7 +72,7 @@ class LiteRtLmChatCompletion final
 
   Config config_;
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   // Applies the configured historyOverflowPolicy to history.
   // On STOP: returns an error InferenceResult (caller must return it
   // immediately). On TRUNCATE_MIDDLE/ROLLING_WINDOW: modifies history in-place
@@ -88,4 +88,4 @@ class LiteRtLmChatCompletion final
 #endif
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

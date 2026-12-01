@@ -6,11 +6,11 @@
 //
 // RUN UNDER: make test (no model needed for offline cases)
 
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatCompletionConnector.h>
-#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
-#include <cortexkernel/core/ai/TextGenerationConnector.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatCompletionConnector.h>
+#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <litekernel/core/ai/TextGenerationConnector.h>
+#include <litekernel/core/ai/litertlm/LiteRtLm.h>
 #include <doctest/doctest.h>
 
 #include <memory>
@@ -18,7 +18,7 @@
 
 #include "testutil/ModelGuard.h"
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Offline factory tests — ChatCompletion

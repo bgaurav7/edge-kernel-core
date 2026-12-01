@@ -1,8 +1,8 @@
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLmEmbedding.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/litertlm/LiteRtLm.h>
+#include <litekernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <litekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
+#include <litekernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEmbedding.h"
@@ -12,9 +12,9 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 namespace {
 // Metal prebuilt packaging on iOS has the wrong architecture, so probe always
 // fails. Disable it by default on iOS; users can re-enable if needed.
@@ -27,9 +27,9 @@ bool resolveProbeMultimodal(bool requested) {
 #endif
 }
 
-::cortexkernel::litertlm::EngineConfig toEngineConfig(
+::litekernel::litertlm::EngineConfig toEngineConfig(
     const ai::AiSettings& settings) {
-  return ::cortexkernel::litertlm::EngineConfig{
+  return ::litekernel::litertlm::EngineConfig{
       settings.model_path,
       settings.accelerator,
       settings.allow_fallback,
@@ -49,57 +49,57 @@ bool resolveProbeMultimodal(bool requested) {
 
 }  // namespace
 
-std::shared_ptr<::cortexkernel::litertlm::LiteRtLmChatCompletion>
+std::shared_ptr<::litekernel::litertlm::LiteRtLmChatCompletion>
 LiteRtLmChatCompletion::make_internal(const std::string& model_id,
                                       const ai::AiSettings& settings) {
-  ::cortexkernel::litertlm::LiteRtLmChatCompletion::Config config{
+  ::litekernel::litertlm::LiteRtLmChatCompletion::Config config{
       model_id, toEngineConfig(settings)};
-  return std::make_shared<::cortexkernel::litertlm::LiteRtLmChatCompletion>(
+  return std::make_shared<::litekernel::litertlm::LiteRtLmChatCompletion>(
       config);
 }
 
-std::shared_ptr<::cortexkernel::litertlm::LiteRtLmTextGeneration>
+std::shared_ptr<::litekernel::litertlm::LiteRtLmTextGeneration>
 LiteRtLmTextGeneration::make_internal(const std::string& model_id,
                                       const ai::AiSettings& settings) {
-  ::cortexkernel::litertlm::LiteRtLmTextGeneration::Config config{
+  ::litekernel::litertlm::LiteRtLmTextGeneration::Config config{
       model_id, toEngineConfig(settings)};
-  return std::make_shared<::cortexkernel::litertlm::LiteRtLmTextGeneration>(
+  return std::make_shared<::litekernel::litertlm::LiteRtLmTextGeneration>(
       config);
 }
 
-std::shared_ptr<::cortexkernel::litertlm::LiteRtLmEmbedding>
+std::shared_ptr<::litekernel::litertlm::LiteRtLmEmbedding>
 LiteRtLmEmbedding::make_internal(const std::string& model_id,
                                  const ai::AiSettings& settings) {
-  ::cortexkernel::litertlm::LiteRtLmEmbedding::Config config{
+  ::litekernel::litertlm::LiteRtLmEmbedding::Config config{
       model_id,
-      ::cortexkernel::litertlm::EmbeddingSessionConfig{settings.model_path, 0,
+      ::litekernel::litertlm::EmbeddingSessionConfig{settings.model_path, 0,
                                                        settings.accelerator,
                                                        settings.allow_fallback},
       settings.normalize_embeddings};
-  return std::make_shared<::cortexkernel::litertlm::LiteRtLmEmbedding>(config);
+  return std::make_shared<::litekernel::litertlm::LiteRtLmEmbedding>(config);
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
 // --- Proxy implementation for Gluecodium-generated LiteRtLm class ---
 
-namespace cortexkernel::core::ai::litertlm {
+namespace litekernel::core::ai::litertlm {
 
 std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
     const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmChatCompletion::make_internal(
+  return ::litekernel::litertlm::LiteRtLmChatCompletion::make_internal(
       model_id, settings);
 }
 
 std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
     const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmTextGeneration::make_internal(
+  return ::litekernel::litertlm::LiteRtLmTextGeneration::make_internal(
       model_id, settings);
 }
 
 std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
     const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmEmbedding::make_internal(model_id,
+  return ::litekernel::litertlm::LiteRtLmEmbedding::make_internal(model_id,
                                                                     settings);
 }
 
@@ -107,20 +107,20 @@ std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
 
 std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
     const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmChatCompletion::make_internal(
+  return ::litekernel::litertlm::LiteRtLmChatCompletion::make_internal(
       model_id, settings);
 }
 
 std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
     const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmTextGeneration::make_internal(
+  return ::litekernel::litertlm::LiteRtLmTextGeneration::make_internal(
       model_id, settings);
 }
 
 std::shared_ptr<LiteRtLmEmbedding> LiteRtLmEmbedding::make(
     const std::string& model_id, const AiSettings& settings) {
-  return ::cortexkernel::litertlm::LiteRtLmEmbedding::make_internal(model_id,
+  return ::litekernel::litertlm::LiteRtLmEmbedding::make_internal(model_id,
                                                                     settings);
 }
 
-}  // namespace cortexkernel::core::ai::litertlm
+}  // namespace litekernel::core::ai::litertlm

@@ -1,16 +1,16 @@
 #include "LiteRtLmChatCompletion.h"
 
-#include <cortexkernel/core/ai/ErrorMessages.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/ErrorMessages.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
+#include <litekernel/core/ai/StreamingCallback.h>
 
 #include "LiteRtLmWire.h"
-#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/StreamingChunk.h>
 
 #include <iostream>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmGpuHealthState.h"
 #include "LiteRtLmHistoryTruncator.h"
@@ -20,14 +20,14 @@
 #include "absl/log/log.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 namespace {
 using ai::ErrorMessages;
 using ai::MetadataKeys;
 using ai::MetadataValues;
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 struct TruncateHistoryResult {
   bool truncated = false;
   std::optional<ai::InferenceResult> error;
@@ -69,13 +69,13 @@ TruncateHistoryResult truncateHistory(std::vector<ai::ChatMessage>& history,
 
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(const Config& config)
     : config_(config) {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
   session_ = std::make_shared<LiteRtLmChatSession>(engine_);
 #endif
 }
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
     : config_(config), engine_(std::move(engine)) {
@@ -87,7 +87,7 @@ std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string>
 LiteRtLmChatCompletion::fetch_attributes() {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   const bool vision = engine_->visionAvailable();
   const bool audio = engine_->audioAvailable();
   return {
@@ -118,7 +118,7 @@ LiteRtLmChatCompletion::fetch_attributes() {
 ai::InferenceResult LiteRtLmChatCompletion::run_completion(
     const std::vector<ai::ChatMessage>& history,
     const ai::ExecutionSettings& settings) {
-#ifndef CK_WITH_LITERTLM
+#ifndef LITEKERNEL_WITH_LITERTLM
   return errorResult("LiteRT-LM not compiled in");
 #else
   if (history.empty()) {
@@ -178,7 +178,7 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     const std::vector<ai::ChatMessage>& history,
     const ai::ExecutionSettings& settings,
     const std::shared_ptr<ai::StreamingCallback>& listener) {
-#ifndef CK_WITH_LITERTLM
+#ifndef LITEKERNEL_WITH_LITERTLM
   listener->on_error("LiteRT-LM not compiled in");
 #else
   if (history.empty()) {
@@ -246,7 +246,7 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   info.model_id = config_.modelId;
   info.display_name = "LiteRT-LM Model";
   info.attributes = fetch_attributes();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   const bool vision = engine_->visionAvailable();
   const bool audio = engine_->audioAvailable();
   std::string tier;
@@ -317,7 +317,7 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
 }
 
 void LiteRtLmChatCompletion::cancel() {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   session_->cancel_active_stream();
 #endif
 }
@@ -331,7 +331,7 @@ ai::InferenceResult LiteRtLmChatCompletion::errorResult(
   return result;
 }
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 MultimodalValidationResult stripUnavailableModalities(
     const std::vector<ai::ChatMessage>& history, bool vision_ok,
@@ -419,6 +419,6 @@ std::optional<ai::InferenceResult> LiteRtLmChatCompletion::applyBudgetPolicy(
   return std::nullopt;
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

@@ -1,6 +1,6 @@
-# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core.memory
+package litekernel.core.memory
 
 
 // Vector-capable key-value memory; method names use two-word verbs to avoid reserved words.

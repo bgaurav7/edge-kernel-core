@@ -1,13 +1,13 @@
 #pragma once
 
-#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLmEmbedding.h>
+#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <litekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
 
 #include "LiteRtLmEmbeddingSession.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
  public:
   struct Config {
@@ -38,4 +38,4 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   std::shared_ptr<LiteRtLmEmbeddingSession> session_;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

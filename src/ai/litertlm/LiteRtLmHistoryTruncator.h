@@ -1,15 +1,15 @@
 #pragma once
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
 
 #include <vector>
 
 #include "LiteRtLmTokenEstimator.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 struct TruncationResult {
   std::vector<ai::ChatMessage> history;
   int droppedTurns = 0;
@@ -33,4 +33,4 @@ class LiteRtLmHistoryTruncator {
   static bool containsImage(const ai::ChatMessage& msg);
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

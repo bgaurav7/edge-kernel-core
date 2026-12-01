@@ -1,11 +1,11 @@
 #include "LiteRtLmStreamingContext.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/StreamingChunk.h>
-#include <cortexkernel/core/ai/ToolCallChunk.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/ToolCallChunk.h>
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmGpuHealthState.h"
@@ -15,9 +15,9 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 namespace {
 
@@ -188,6 +188,6 @@ void LiteRtLmStreamingContext::fire_error(const std::string& message) {
   }
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

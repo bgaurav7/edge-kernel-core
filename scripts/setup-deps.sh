@@ -9,7 +9,7 @@ THIRD_PARTY_DIR="third_party"
 DOWNLOAD_DIR="${THIRD_PARTY_DIR}/.downloads"
 LITERT_LM_EXTRACT_DIR="${THIRD_PARTY_DIR}/litert_lm/LiteRT-LM-${LITERT_LM_VERSION}"
 LITERT_CC_SDK_DIR="${THIRD_PARTY_DIR}/litert_cc_sdk"
-LITERT_CC_SDK_STAMP="${LITERT_CC_SDK_DIR}/.cortexkernel-extract-stamp"
+LITERT_CC_SDK_STAMP="${LITERT_CC_SDK_DIR}/.litekernel-extract-stamp"
 
 download_file() {
   local url="$1"

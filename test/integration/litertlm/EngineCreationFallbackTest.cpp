@@ -2,14 +2,14 @@
 
 #include "testutil/ModelGuard.h"
 
-#ifdef CK_WITH_LITERTLM
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
+#ifdef LITEKERNEL_WITH_LITERTLM
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
 
 #include <string>
 #include <vector>
@@ -21,8 +21,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using Accel = ai::AiAccelerator;
 using Tier = litertlm::EngineCreationTier;
 
@@ -64,12 +64,12 @@ static litertlm::LiteRtLmChatCompletion::Config makeConfig(
 
 }  // namespace
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM
 
 TEST_SUITE("Engine creation fallback [integration]") {
   TEST_CASE("text-only CPU engine always succeeds on any device") {
     SKIP_IF_NO_MODEL();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
     auto cfg = makeConfig(modelPath(), false, Accel::CPU, false, Accel::CPU);
     litertlm::LiteRtLmChatCompletion connector(cfg);
 
@@ -95,7 +95,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
   TEST_CASE("vision engine — creation succeeds and reports valid tier") {
     SKIP_IF_NO_MODEL();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
     // Request GPU vision — may fall back on devices without OpenCL/Metal GPU.
     auto cfg = makeConfig(modelPath(), true, Accel::GPU, false, Accel::CPU);
     litertlm::LiteRtLmChatCompletion connector(cfg);
@@ -122,7 +122,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
   TEST_CASE("image in history rejected when vision unavailable") {
     SKIP_IF_NO_MODEL();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
     // Request GPU vision; only run this assertion when engine falls to
     // text-only.
     auto cfg = makeConfig(modelPath(), true, Accel::GPU, false, Accel::CPU);
@@ -155,7 +155,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
   TEST_CASE("audio CPU engine — creation succeeds and text inference works") {
     SKIP_IF_NO_MODEL();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
     auto cfg = makeConfig(modelPath(), false, Accel::CPU, true, Accel::CPU);
     litertlm::LiteRtLmChatCompletion connector(cfg);
 
@@ -179,7 +179,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
   TEST_CASE(
       "audio GPU accelerator overridden to CPU — no crash, warning logged") {
     SKIP_IF_NO_MODEL();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
     // GPU is wrong for audio but must be silently corrected, not crash.
     auto cfg = makeConfig(modelPath(), false, Accel::CPU, true, Accel::GPU);
     litertlm::LiteRtLmChatCompletion connector(cfg);
@@ -195,7 +195,7 @@ TEST_SUITE("Engine creation fallback [integration]") {
 
   TEST_CASE("fetch_attributes reflects actual post-fallback availability") {
     SKIP_IF_NO_MODEL();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
     auto cfg = makeConfig(modelPath(), true, Accel::GPU, false, Accel::CPU);
     litertlm::LiteRtLmChatCompletion connector(cfg);
 

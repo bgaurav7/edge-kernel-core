@@ -1,5 +1,5 @@
 // LiteRtLm engine lifecycle tests.
-// Uses internal ::cortexkernel::litertlm API — cannot be expressed via public
+// Uses internal ::litekernel::litertlm API — cannot be expressed via public
 // Gluecodium API. All factory, model-id, attributes, embedding, and single-turn
 // tests have been migrated to test/core/ai/ConnectorFactoryTest.cpp.
 
@@ -7,7 +7,7 @@
 
 #include "testutil/ModelGuard.h"
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include <memory>
 #include <string>
@@ -15,11 +15,11 @@
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEngine.h"
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Runtime tests — require $LITERT_MODEL_PATH and a full CK_WITH_LITERTLM build.
+// Runtime tests — require $LITERT_MODEL_PATH and a full LITEKERNEL_WITH_LITERTLM build.
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("LiteRtLmEngine lifecycle") {

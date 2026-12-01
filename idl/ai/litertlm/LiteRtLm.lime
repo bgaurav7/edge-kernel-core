@@ -1,11 +1,11 @@
-# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core.ai.litertlm
+package litekernel.core.ai.litertlm
 
-import cortexkernel.core.ai.ChatCompletionConnector
-import cortexkernel.core.ai.TextGenerationConnector
-import cortexkernel.core.ai.EmbeddingGenerationConnector
-import cortexkernel.core.ai.AiSettings
+import litekernel.core.ai.ChatCompletionConnector
+import litekernel.core.ai.TextGenerationConnector
+import litekernel.core.ai.EmbeddingGenerationConnector
+import litekernel.core.ai.AiSettings
 
 // Factory entry points for LiteRT-LM specific connectors.
 class LiteRtLm {

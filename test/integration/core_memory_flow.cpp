@@ -1,16 +1,7 @@
-#include <cortexkernel/core/Kernel.h>
-#include <cortexkernel/core/memory/Memory.h>
+#include <litekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 
-namespace kernel_ns = cortexkernel::core;
-namespace memory_ns = cortexkernel::core::memory;
-
-TEST_CASE("Kernel and Memory coexist in the same scope") {
-  const auto kernel = kernel_ns::Kernel::make();
-  const auto memory = memory_ns::Memory::make("coexist-test");
-  CHECK(kernel->hello_world() == "Hello from CortexKernel");
-  CHECK(memory->greet(memory_ns::LanguageCode::EN) == "Hello, coexist-test!");
-}
+namespace memory_ns = litekernel::core::memory;
 
 TEST_CASE("Memory instances are independent") {
   SUBCASE("each instance retains its own name") {
@@ -27,9 +18,4 @@ TEST_CASE("Memory instances are independent") {
     CHECK(mem->greet(memory_ns::LanguageCode::ES) == "¡Hola World!");
     CHECK(mem->greet(memory_ns::LanguageCode::FR) == "Bonjour World!");
   }
-}
-
-TEST_CASE("Kernel response is stable across calls") {
-  const auto k = kernel_ns::Kernel::make();
-  CHECK(k->hello_world() == k->hello_world());
 }

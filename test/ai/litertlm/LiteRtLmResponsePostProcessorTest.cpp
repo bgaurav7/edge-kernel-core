@@ -1,11 +1,11 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmResponsePostProcessor.h"
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using MF = ai::AiModelFamily;
 
 // ── trimLeadingNewline
@@ -368,4 +368,4 @@ TEST_SUITE("LiteRtLmResponsePostProcessor — processRaw (Mode B)") {
   }
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

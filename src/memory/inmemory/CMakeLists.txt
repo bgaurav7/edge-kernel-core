@@ -1,51 +1,51 @@
 if(ANDROID)
-  add_library(CortexKernelMemory SHARED MemoryImpl.cpp)
-  # JNI: libCortexKernelMemory.so / System.loadLibrary("CortexKernelMemory")
-  set_target_properties(CortexKernelMemory PROPERTIES OUTPUT_NAME
-                                                      CortexKernelMemory)
+  add_library(LiteKernelMemory SHARED MemoryImpl.cpp)
+  # JNI: libLiteKernelMemory.so / System.loadLibrary("LiteKernelMemory")
+  set_target_properties(LiteKernelMemory PROPERTIES OUTPUT_NAME
+                                                      LiteKernelMemory)
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
   # Shared library + Swift generator produce a framework (Gluecodium calculator
   # pattern).
-  add_library(CortexKernelMemory SHARED MemoryImpl.cpp)
+  add_library(LiteKernelMemory SHARED MemoryImpl.cpp)
 else()
-  add_library(CortexKernelMemory STATIC MemoryImpl.cpp)
+  add_library(LiteKernelMemory STATIC MemoryImpl.cpp)
 endif()
 
-# Match CK_GLUECODIUM_VERSION / CPM; Gradle resolves
+# Match LITEKERNEL_GLUECODIUM_VERSION / CPM; Gradle resolves
 # `com.here.gluecodium:gluecodium` from mavenLocal (see README).
 set_target_properties(
-  CortexKernelMemory PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD}
-                                GLUECODIUM_VERSION "${CK_GLUECODIUM_VERSION}")
+  LiteKernelMemory PROPERTIES CXX_STANDARD ${LITEKERNEL_CXX_STANDARD}
+                                GLUECODIUM_VERSION "${LITEKERNEL_GLUECODIUM_VERSION}")
 
 if(ANDROID)
-  set_target_properties(CortexKernelMemory PROPERTIES GLUECODIUM_KOTLIN_PACKAGE
-                                                      "com.cortexswarm")
+  set_target_properties(LiteKernelMemory PROPERTIES GLUECODIUM_KOTLIN_PACKAGE
+                                                      "io.github.bgaurav7")
 endif()
 
-gluecodium_generate(CortexKernelMemory GENERATORS ${_gluecodium_generators}
+gluecodium_generate(LiteKernelMemory GENERATORS ${_gluecodium_generators}
                     MAIN_ONLY)
 
 gluecodium_target_lime_sources(
-  CortexKernelMemory PUBLIC
+  LiteKernelMemory PUBLIC
   "${CMAKE_CURRENT_LIST_DIR}/../../../idl/memory/Memory.lime")
 
 # being a cross-platform target, we enforce standards conformance on MSVC
 target_compile_options(
-  CortexKernelMemory PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  LiteKernelMemory PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
-target_link_libraries(CortexKernelMemory PRIVATE CortexKernelCore fmt::fmt)
+target_link_libraries(LiteKernelMemory PRIVATE LiteKernelCore fmt::fmt)
 
 # Swift MAIN_ONLY: common types (RefHolder, NativeBase, …) live in
-# CortexKernelCore’s generated Swift.
+# LiteKernelCore’s generated Swift.
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   gluecodium_target_link_frameworks(
-    CortexKernelMemory COMMON_FRAMEWORK CortexKernelCore FRAMEWORKS
-    CortexKernelCore)
+    LiteKernelMemory COMMON_FRAMEWORK LiteKernelCore FRAMEWORKS
+    LiteKernelCore)
 endif()
 
 # Android 15+ / 16 KB page-size devices (Play requirement): align ELF LOAD
 # segments. See https://developer.android.com/guide/practices/page-sizes
 if(ANDROID)
-  target_link_options(CortexKernelMemory PRIVATE
+  target_link_options(LiteKernelMemory PRIVATE
                       "LINKER:-z,max-page-size=16384")
 endif()

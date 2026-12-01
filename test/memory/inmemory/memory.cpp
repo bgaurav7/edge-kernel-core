@@ -1,17 +1,17 @@
-#include <cortexkernel/core/memory/Memory.h>
+#include <litekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 #include <memory/version.h>
 
 #include <string>
 #include <string_view>
 
-#ifndef CK_EXPECTED_VERSION
-#error CK_EXPECTED_VERSION must be defined by test/CMakeLists.txt
+#ifndef LITEKERNEL_EXPECTED_VERSION
+#error LITEKERNEL_EXPECTED_VERSION must be defined by test/CMakeLists.txt
 #endif
 
-TEST_CASE("CortexKernelMemory greet") {
-  using cortexkernel::core::memory::LanguageCode;
-  using cortexkernel::core::memory::Memory;
+TEST_CASE("LiteKernelMemory greet") {
+  using litekernel::core::memory::LanguageCode;
+  using litekernel::core::memory::Memory;
 
   const auto memory = Memory::make("Tests");
 
@@ -21,10 +21,10 @@ TEST_CASE("CortexKernelMemory greet") {
   CHECK(memory->greet(LanguageCode::FR) == "Bonjour Tests!");
 }
 
-TEST_CASE("CortexKernelMemory version") {
-  // memory/version.h: macros from PackageProject (NAME CortexKernelMemory).
-  static_assert(std::string_view(CORTEXKERNELMEMORY_VERSION) ==
-                std::string_view(CK_EXPECTED_VERSION));
-  CHECK(std::string(CORTEXKERNELMEMORY_VERSION) ==
-        std::string(CK_EXPECTED_VERSION));
+TEST_CASE("LiteKernelMemory version") {
+  // memory/version.h: macros from PackageProject (NAME LiteKernelMemory).
+  static_assert(std::string_view(LITEKERNELMEMORY_VERSION) ==
+                std::string_view(LITEKERNEL_EXPECTED_VERSION));
+  CHECK(std::string(LITEKERNELMEMORY_VERSION) ==
+        std::string(LITEKERNEL_EXPECTED_VERSION));
 }

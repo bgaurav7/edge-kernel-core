@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cortexkernel/core/ai/TextGenerationConnector.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <litekernel/core/ai/TextGenerationConnector.h>
+#include <litekernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #include <memory>
 #include <mutex>
@@ -11,14 +11,14 @@
 
 #include "LiteRtLmEngine.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
 #include "runtime/engine/engine.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 class LiteRtLmTextGeneration final
     : public ai::litertlm::LiteRtLmTextGeneration,
       public std::enable_shared_from_this<LiteRtLmTextGeneration> {
@@ -32,7 +32,7 @@ class LiteRtLmTextGeneration final
       const std::string& model_id, const ai::AiSettings& settings);
 
   explicit LiteRtLmTextGeneration(const Config& config);
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   LiteRtLmTextGeneration(const Config& config,
                          std::shared_ptr<LiteRtLmEngine> engine);
 #endif
@@ -54,7 +54,7 @@ class LiteRtLmTextGeneration final
 
   Config config_;
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
   std::shared_ptr<::litert::lm::Engine::Session> active_session_;
@@ -62,4 +62,4 @@ class LiteRtLmTextGeneration final
 #endif
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

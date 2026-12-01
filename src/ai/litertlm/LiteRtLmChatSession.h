@@ -1,12 +1,12 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/InferenceResult.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/InferenceResult.h>
+#include <litekernel/core/ai/StreamingCallback.h>
 
 #include <atomic>
 #include <memory>
@@ -24,9 +24,9 @@
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 // Owns a single Conversation across multiple calls to reuse its KV-cache.
 // diffWithLiteRtConversion() in LiteRtLmHistoryTracker decides whether to
 // extend the current Conversation (EXTENSION) or recreate from scratch
@@ -142,6 +142,6 @@ class LiteRtLmChatSession
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

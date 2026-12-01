@@ -1,16 +1,16 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ErrorMessages.h>
-#include <cortexkernel/core/ai/ConstrainedDecoding.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
-#include <cortexkernel/core/ai/StreamingChunk.h>
-#include <cortexkernel/core/ai/TokenUsage.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ErrorMessages.h>
+#include <litekernel/core/ai/ConstrainedDecoding.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/TokenUsage.h>
 
 #include <atomic>
 #include <memory>
@@ -30,8 +30,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using Accel = ai::AiAccelerator;
 
 // Minimal Engine stub — abort if inference methods are reached.
@@ -325,4 +325,4 @@ TEST_SUITE("LiteRtLmChatCompletion component") {
 
 }  // TEST_SUITE
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

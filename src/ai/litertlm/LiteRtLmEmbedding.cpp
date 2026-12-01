@@ -1,14 +1,14 @@
 #include "LiteRtLmEmbedding.h"
 
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
 
 #include <cmath>
 #include <iostream>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using ai::MetadataKeys;
 using ai::MetadataValues;
 
@@ -90,4 +90,4 @@ std::vector<float> LiteRtLmEmbedding::l2normalize(std::vector<float> values) {
   return values;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

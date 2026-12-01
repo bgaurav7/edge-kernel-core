@@ -1,12 +1,12 @@
 #include <doctest/doctest.h>
 
 #include <ai/Base64.h>
-#include <cortexkernel/core/ai/ContentPartBuilder.h>
-#include <cortexkernel/core/ai/ContentPartType.h>
+#include <litekernel/core/ai/ContentPartBuilder.h>
+#include <litekernel/core/ai/ContentPartType.h>
 
 #include <vector>
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 TEST_CASE("ContentPartBuilder — fromText sets text part") {
   const auto part = ai::ContentPartBuilder::from_text("hello");

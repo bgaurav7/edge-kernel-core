@@ -1,20 +1,20 @@
 #pragma once
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/InferenceResult.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/InferenceResult.h>
 
 #include <vector>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "runtime/conversation/conversation.h"
 #include "runtime/conversation/io_types.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
-#ifdef CK_WITH_LITERTLM
+namespace ai = ::litekernel::core::ai;
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 // Put History[0..prefaceCount-1] into Preface.messages so multi-turn Jinja
 // templates see the full prior context. Pass 0 for a single-turn call (no
@@ -33,4 +33,4 @@ std::string extractTextContent(const ::litert::lm::Message& content);
 
 #endif
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

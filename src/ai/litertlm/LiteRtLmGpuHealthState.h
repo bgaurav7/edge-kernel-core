@@ -3,7 +3,7 @@
 #include <atomic>
 #include <string>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 // Injectable GPU health state.  Production code uses processGpuHealthState()
 // which returns a process-wide singleton.  Test code creates local instances
@@ -13,7 +13,7 @@ namespace cortexkernel::litertlm {
 // Thread safety: all fields are std::atomic and safe to read/write from any
 // thread without holding the pool mutex.
 //
-// Always compiled (including CK_WITH_LITERTLM=OFF stubs) so shared sources such
+// Always compiled (including LITEKERNEL_WITH_LITERTLM=OFF stubs) so shared sources such
 // as LiteRtLmTextGeneration::errorResult can record failures without #ifdefs.
 struct GpuHealthState {
   // iOS: set when SIGSEGV/SIGBUS recovery leaves the Metal GPU context dirty.
@@ -64,4 +64,4 @@ void ensureAndroidGpuEnvironmentCheckRan(GpuHealthState& health);
 // True on AVD/QEMU/generic fingerprint devices (testable on host via mocks).
 bool isAndroidGpuIncompatibleEnvironment() noexcept;
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
