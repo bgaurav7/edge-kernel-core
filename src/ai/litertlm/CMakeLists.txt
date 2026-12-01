@@ -93,7 +93,7 @@ endif()
 set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbedding.cpp LiteRtLmFactories.cpp
                    LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp
                    LiteRtLmEnginePool.cpp
-                   LiteRtLmBackendAdapter.cpp)
+                   LiteRtLmBackendAdapter.cpp LiteRtLmEngineFallback.cpp)
 if(LITEKERNEL_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
        LiteRtLmEngine.cpp

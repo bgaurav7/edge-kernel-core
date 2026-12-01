@@ -56,6 +56,10 @@ set(_LITEKERNEL_ALL_PRODUCTION_LIBS ${_LITEKERNEL_CROSS_TEST_LIBS})
 
 litekernel_test_apply_lib_warnings("${_LITEKERNEL_ALL_PRODUCTION_LIBS}")
 
+# A test that returns early prints "— skip..."; CTest then reports it as
+# skipped instead of passed.
+set(LITEKERNEL_TEST_SKIP_REGEX "— skip")
+
 # ---- LiteKernelAiTests (no Memory) ----
 
 add_executable(
@@ -107,6 +111,7 @@ if(LITEKERNEL_WITH_LITERTLM)
     PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEnginePoolTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmStreamCancelTest.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineFallbackTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuBackendTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmChatMappingTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmConstraintMappingTest.cpp
@@ -150,8 +155,10 @@ enable_testing()
 
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(LiteKernelAiTests)
-  doctest_discover_tests(LiteKernelMemoryTests)
+  doctest_discover_tests(LiteKernelAiTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${LITEKERNEL_TEST_SKIP_REGEX}")
+  doctest_discover_tests(LiteKernelMemoryTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${LITEKERNEL_TEST_SKIP_REGEX}")
 endif()
 
 litekernel_test_apply_sanitizers(LiteKernelAiTests "${_LITEKERNEL_AI_TEST_LIBS}")

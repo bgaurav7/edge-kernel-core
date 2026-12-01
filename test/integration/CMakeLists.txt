@@ -43,7 +43,8 @@ if(LITEKERNEL_WITH_LITERTLM)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(LiteKernelCrossModuleIntegrationTests)
+  doctest_discover_tests(LiteKernelCrossModuleIntegrationTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${LITEKERNEL_TEST_SKIP_REGEX}")
 endif()
 
 litekernel_test_apply_sanitizers(LiteKernelCrossModuleIntegrationTests
@@ -94,7 +95,8 @@ if(LITEKERNEL_WITH_LITERTLM)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(LiteKernelAiIntegrationTests)
+  doctest_discover_tests(LiteKernelAiIntegrationTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${LITEKERNEL_TEST_SKIP_REGEX}")
 endif()
 
 litekernel_test_apply_sanitizers(LiteKernelAiIntegrationTests "${_LITEKERNEL_AI_TEST_LIBS}")

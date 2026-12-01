@@ -41,6 +41,7 @@ TEST_SUITE("ai::runtime::BootstrapIntegration") {
 
     if (!connector) {
       // Model not present — backend load failed, but backend is registered.
+      MESSAGE("model absent: wiring not checked — skipping");
       return;
     }
 

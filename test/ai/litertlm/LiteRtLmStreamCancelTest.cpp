@@ -87,4 +87,16 @@ TEST_SUITE("LiteRtLmChatSession stream cancel") {
 
     CHECK(response.result.finish_reason == ai::FinishReason::CANCELLED);
   }
+
+  TEST_CASE("cancel on an idle session leaves it usable") {
+    auto session = fakeSession();
+
+    session->cancel();
+    session->cancel();
+    auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
+    auto job = queueStream(*session, listener);
+
+    CHECK(job != nullptr);
+    CHECK(listener->error_count == 0);
+  }
 }
