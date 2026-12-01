@@ -55,7 +55,6 @@ set(_LITEKERNEL_TEST_LIBS LiteKernelCore LiteKernelMemory LiteKernelAI)
 add_executable(
   ${PROJECT_NAME}
   ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/core/kernel/kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuBackendTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmGpuHealthStateTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmMultimodalMappingTest.cpp

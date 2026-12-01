@@ -11,12 +11,10 @@ LiteKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JN
 ```
 litekernel/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
-│   ├── core/Kernel.lime
 │   ├── memory/Memory.lime, MemoryStore.lime
 │   ├── ai/*.lime (connectors), ai/litertlm/LiteRtLm.lime
 │   └── types/ai/, types/memory/
 ├── src/                        # Hand-written C++ implementations; one *Impl.cpp per library.
-│   ├── core/kernel/            # LiteKernel library: LiteKernelImpl.cpp
 │   ├── memory/inmemory/        # LiteKernelMemory library: MemoryImpl.cpp (uses fmt)
 │   └── ai/litertlm/            # LiteKernelAI library: chat/generate/embed connector implementations
 ├── platforms/
@@ -83,7 +81,6 @@ At the start of `namespace litekernel::litertlm {` (or the test’s namespace bl
 
 | Platform | File |
 |---|---|
-| Kernel C++ impl | `src/core/kernel/LiteKernelImpl.cpp` |
 | Memory C++ impl | `src/memory/inmemory/MemoryImpl.cpp` |
 | LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
@@ -93,7 +90,7 @@ At the start of `namespace litekernel::litertlm {` (or the test’s namespace bl
 | Android test registry | `samples/android/.../ui/TestRegistry.kt` |
 | iOS test registry | `samples/ios/LiteKernelBench/UI/TestRegistry.swift` |
 | Model path resolution (both platforms) | `samples/android/.../harness/ModelPathResolver.kt`, `samples/ios/.../Harness/ModelPathResolver.swift` |
-| C++ unit tests | `test/core/kernel/kernel.cpp`, `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
+| C++ unit tests | `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
 
 ### Key Abstractions
 

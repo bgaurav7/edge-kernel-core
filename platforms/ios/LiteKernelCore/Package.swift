@@ -6,9 +6,14 @@ let package = Package(
     name: "LiteKernelCore",
     platforms: [.iOS(.v15)],
     products: [
-        .library(name: "LiteKernelCoreKit", targets: ["LiteKernelCoreXC"]),
+        .library(name: "LiteKernelCoreKit", targets: ["LiteKernelCoreKit"]),
     ],
     targets: [
+        .target(
+            name: "LiteKernelCoreKit",
+            dependencies: ["LiteKernelCoreXC"],
+            path: "Sources/LiteKernelCoreKit"
+        ),
         .binaryTarget(
             name: "LiteKernelCoreXC",
             path: "../XCFrameworks/LiteKernelCore.xcframework"

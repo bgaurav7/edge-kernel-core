@@ -1,13 +1,10 @@
 if(ANDROID)
-  add_library(LiteKernelCore SHARED kernel/LiteKernelImpl.cpp ai/Base64.cpp
-                                      ai/ContentPartBuilder.cpp)
+  add_library(LiteKernelCore SHARED ai/Base64.cpp ai/ContentPartBuilder.cpp)
   target_link_options(LiteKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(LiteKernelCore SHARED kernel/LiteKernelImpl.cpp ai/Base64.cpp
-                                      ai/ContentPartBuilder.cpp)
+  add_library(LiteKernelCore SHARED ai/Base64.cpp ai/ContentPartBuilder.cpp)
 else()
-  add_library(LiteKernelCore STATIC kernel/LiteKernelImpl.cpp ai/Base64.cpp
-                                      ai/ContentPartBuilder.cpp)
+  add_library(LiteKernelCore STATIC ai/Base64.cpp ai/ContentPartBuilder.cpp)
 endif()
 
 set_target_properties(
@@ -27,7 +24,6 @@ gluecodium_generate(LiteKernelCore GENERATORS ${_gluecodium_generators})
 gluecodium_target_lime_sources(
   LiteKernelCore
   PUBLIC
-  "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/Kernel.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/memory/MemoryStore.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/StreamingCallback.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/AiConnector.lime"

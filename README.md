@@ -1,5 +1,7 @@
 # LiteKernel
 
+An on-device agent kernel for LiteRT-LM. Not affiliated with Google.
+
 A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/edge/litert), designed with the philosophy of [Semantic Kernel](https://github.com/microsoft/semantic-kernel). LiteKernel runs LLM-powered agents entirely on-device, exposing native interfaces to Android (Kotlin) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets. The core is written once in C++; LimeIDL is the API contract; no manual glue code exists between languages.
 
 ---
