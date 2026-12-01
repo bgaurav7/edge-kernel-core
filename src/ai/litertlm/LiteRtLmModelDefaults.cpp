@@ -1,10 +1,10 @@
 #include "LiteRtLmModelDefaults.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 ModelDefaults defaultsForFamily(ai::AiModelFamily family,
                                 bool thinkingEnabled) {
   using MF = ai::AiModelFamily;
@@ -50,6 +50,6 @@ ModelDefaults defaultsForFamily(ai::AiModelFamily family,
   }
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

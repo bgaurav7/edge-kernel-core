@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cortexkernel/core/ai/ContentPartBuilder.h>
+#include <litekernel/core/ai/ContentPartBuilder.h>
 
 #include <cstdint>
 #include <fstream>
@@ -9,7 +9,7 @@
 
 namespace TestUtil {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 inline std::vector<int8_t> readFileBytes(const std::string& path) {
   std::ifstream f(path, std::ios::binary);

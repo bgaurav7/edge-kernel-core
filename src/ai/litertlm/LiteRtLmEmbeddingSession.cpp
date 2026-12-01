@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 struct LiteRtLmEmbeddingSession::Impl {};
 
@@ -29,4 +29,4 @@ int LiteRtLmEmbeddingSession::outputSize() const {
   return config_.embeddingDimension;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

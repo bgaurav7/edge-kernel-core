@@ -1,12 +1,12 @@
 #include "LiteRtLmHistoryTruncator.h"
 
-#include <cortexkernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ContentPart.h>
 
 #include "LiteRtLmMultimodalMapping.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 TruncationResult LiteRtLmHistoryTruncator::truncateMiddle(
     const std::vector<ai::ChatMessage>& history, int budget) {
@@ -77,4 +77,4 @@ bool LiteRtLmHistoryTruncator::containsImage(const ai::ChatMessage& msg) {
   return LiteRtLmMultimodalMapping::containsImage(msg.parts);
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

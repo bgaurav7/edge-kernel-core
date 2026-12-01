@@ -1,4 +1,4 @@
-# CortexKernel — Engineering Conventions
+# LiteKernel — Engineering Conventions
 
 This document defines how code is written and built in this repository. It aligns with the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) except where **Gluecodium**, CMake, or cross-language bindings require otherwise.
 
@@ -8,12 +8,12 @@ This document defines how code is written and built in this repository. It align
 
 | Layer | Standard | Enforced via |
 |---|---|---|
-| C++ | **C++17** (`CK_CXX_STANDARD = 17`) | `target_properties(CXX_STANDARD 17)` on every CMake target |
+| C++ | **C++17** (`LITEKERNEL_CXX_STANDARD = 17`) | `target_properties(CXX_STANDARD 17)` on every CMake target |
 | Kotlin | **Kotlin 2.0.21** | `libs.versions.toml` in `platforms/android/gradle/` |
 | Swift | **Swift 6.0 toolchain minimum** (Swift tools version in `Package.swift`) | `swift-tools-version: 6.0` |
-| iOS deployment target | **iOS 15** | `platforms/ios/CortexKernel*/Package.swift` |
+| iOS deployment target | **iOS 15** | `platforms/ios/LiteKernel*/Package.swift` |
 
-Do not use C++20-only features unless `CK_CXX_STANDARD` is bumped project-wide.
+Do not use C++20-only features unless `LITEKERNEL_CXX_STANDARD` is bumped project-wide.
 
 ---
 
@@ -25,7 +25,7 @@ Gluecodium generates C++ names and patterns. Treat generated conventions as **au
 |---|---|---|
 | Function/method names | `PascalCase` | **`snake_case`** for generated and overriding methods (`hello_world`, `greet`, `make`) |
 | Factory entry points | — | **`static make(...)`** returning **`std::shared_ptr<T>`** for all Lime classes. Do not switch to `unique_ptr` without an IDL and binding update. |
-| Generated headers | Include guards | Gluecodium's scheme applies; **no hand-written public headers** live next to `src/` — includes are `<cortexkernel/...>` from the build/install tree |
+| Generated headers | Include guards | Gluecodium's scheme applies; **no hand-written public headers** live next to `src/` — includes are `<litekernel/...>` from the build/install tree |
 | File extension | `.cc` / `.hh` | **`.cpp`** for implementations (CMake glob and tooling assume this) |
 
 When Google style and Gluecodium conflict, **follow Gluecodium for the generated surface** and match existing hand-written code style in `src/` for implementation internals.
@@ -55,15 +55,15 @@ Never `using namespace std` or any other namespace at **file scope** in headers.
 **Namespace aliases (LiteRT-LM / AI tests):** In `src/ai/litertlm/**` and LiteRT-related tests, declare once per namespace block:
 
 ```cpp
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;  // when using internal connector impl headers
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;  // when using internal connector impl headers
 ```
 
-Prefer `ai::ChatMessage` over `cortexkernel::core::ai::ChatMessage`. Gluecodium factory types under the nested `ai::litertlm` namespace (e.g. `ai::litertlm::LiteRtLm::make_chat_completion`) stay as-is — that is not the implementation namespace `::cortexkernel::litertlm`. Use a function-local alias only when a translation unit has no shared outer namespace block.
+Prefer `ai::ChatMessage` over `litekernel::core::ai::ChatMessage`. Gluecodium factory types under the nested `ai::litertlm` namespace (e.g. `ai::litertlm::LiteRtLm::make_chat_completion`) stay as-is — that is not the implementation namespace `::litekernel::litertlm`. Use a function-local alias only when a translation unit has no shared outer namespace block.
 
 ### Classes and Memory
 
-- Implement Lime classes with a **`final` private implementation class in an anonymous namespace**; the factory (`make()`) in the `cortexkernel::` namespace returns `std::make_shared<ImplType>(...)`.
+- Implement Lime classes with a **`final` private implementation class in an anonymous namespace**; the factory (`make()`) in the `litekernel::` namespace returns `std::make_shared<ImplType>(...)`.
 - **No raw owning `new`/`delete`** — use smart pointers and RAII.
 - Output parameters: use **non-const pointer** so call sites show `&` explicitly (Google convention).
 - Rule of five: if you add non-trivial ownership, follow the rule-of-five/zero.
@@ -88,13 +88,13 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 ## 4. CMake Conventions
 
 - **No in-source builds** — enforced by `FATAL_ERROR` in root `CMakeLists.txt`. Always configure with `-B build/<subdir>`.
-- **Feature flag prefix:** use `CK_*` for project feature toggles (for example `CK_WITH_LITERTLM`).
-- **LiteRT-LM toolchain expectations:** with `CK_WITH_LITERTLM=ON` (default), builds require `rustc` plus Bazel tooling (`bazelisk` preferred) on `PATH`; ensure a `bazel` command is available because iOS packaging currently invokes `bazel` directly.
+- **Feature flag prefix:** use `LITEKERNEL_*` for project feature toggles (for example `LITEKERNEL_WITH_LITERTLM`).
+- **LiteRT-LM toolchain expectations:** with `LITEKERNEL_WITH_LITERTLM=ON` (default), builds require `rustc` plus Bazel tooling (`bazelisk` preferred) on `PATH`; ensure a `bazel` command is available because iOS packaging currently invokes `bazel` directly.
 - **LiteRT-LM dependency bootstrap:** run `make setup-deps ai litertlm` before LiteRT-enabled builds; this repo expects pinned LiteRT-LM sources under `third_party/litert_lm/`.
 - **Compiler flags on library targets:** use `PRIVATE` for implementation-only flags (e.g. MSVC `/permissive-`) unless consumers must see them.
 - **Test-only propagation:** warning flags in `test/CMakeLists.txt` use `PUBLIC` on statically linked library targets so the same strictness applies when tests link them. If adding new consumers of those targets, reconsider propagation vs `PRIVATE`.
 - **Dependency management:** use **CPM.cmake** with pinned versions. Do not add `FetchContent` or git submodules. All CPM calls go in the relevant `CMakeLists.txt` with an explicit `VERSION` or `GIT_TAG`.
-- **Module dependency order:** `CortexKernelCore` (full Gluecodium, owns COMMON runtime) → `CortexKernelMemory` (MAIN_ONLY) → `CortexKernelAiLiteRtLm` (MAIN_ONLY). Maintain this order when adding new modules.
+- **Module dependency order:** `LiteKernelCore` (full Gluecodium, owns COMMON runtime) → `LiteKernelMemory` (MAIN_ONLY) → `LiteKernelAI` (MAIN_ONLY). Maintain this order when adding new modules.
 - **Adding a source file:** add it to `target_sources(LibraryName PRIVATE new_file.cpp)` in the module's `CMakeLists.txt`. CMake does not discover sources automatically.
 - **Adding a dependency:** add via CPM in the correct `CMakeLists.txt` with a pinned version; link `PRIVATE` unless consumers need it.
 
@@ -111,7 +111,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 | Module CMake build file | `src/core/CMakeLists.txt`, `src/memory/<name>/CMakeLists.txt`, `src/ai/<name>/CMakeLists.txt` |
 | C++ unit tests | `test/<domain>/<name>/<module>.cpp` |
 | Standalone CLI source | `platforms/standalone/src/` |
-| Android library module | `platforms/android/CortexKernel<ModuleName>/` |
+| Android library module | `platforms/android/LiteKernel<ModuleName>/` |
 | iOS xcframework output | `platforms/ios/XCFrameworks/` (gitignored; built by `make platform i` or `make ios`) |
 | Python tooling | `requirements.txt` + `.venv/` (gitignored) |
 | CMake helper modules | `cmake/` |
@@ -135,35 +135,35 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 - All Kotlin/Swift bindings are **generated by Gluecodium** — do not write hand-coded Swift wrappers around the generated classes.
 - Handwritten **orchestration** in SPM `Sources/` or Android `src/main/kotlin/` is allowed for connector factories and native loaders (e.g. `LiteRtLmConnectorFactory`, `MemoryConnectorFactory`, `NativeLibraryLoader`). Do not reimplement or fork Gluecodium types beyond that layer.
 - **SPM product vs Swift `import` (canonical):**
-  - **Link** in Xcode / `Package.swift`: always the `Kit` library products (`CortexKernelCoreKit`, `CortexKernelMemoryKit`, `CortexKernelAiLiteRtLmKit`). The suffix avoids SPM product names shadowing xcframework Swift module names.
-  - **`import CortexKernelCore`:** Gluecodium Core types after linking `CortexKernelCoreKit`. Core’s Kit target is binary-only — there is no `import CortexKernelCoreKit` module.
-  - **`import CortexKernelMemory` / `import CortexKernelAiLiteRtLm`:** Gluecodium connector types (e.g. direct `LiteRtLmChatCompletion(...)` in harness code). Requires the matching `Kit` product linked.
-  - **`import CortexKernelMemoryKit` / `import CortexKernelAiLiteRtLmKit`:** `MemoryConnectorFactory` / `LiteRtLmConnectorFactory`. Kit targets re-export the xcframework modules via `@_exported import`.
-  - **`CortexKernel`:** SPM product and Swift module are both `CortexKernel` (pure Swift; no `Kit`).
-- When adding a new native library for iOS: add `add_library` + `gluecodium_generate` (MAIN_ONLY) with `OUTPUT_NAME CortexKernel<Name>` in root `CMakeLists.txt`; extend `build_xcframeworks` in `platforms/ios/CMakeLists.txt`; add `platforms/ios/CortexKernel<Name>/Package.swift` with a `.binaryTarget` and a `.library` product (with `Kit` suffix). The Swift module name is the framework `OUTPUT_NAME`. Optional: add a source `Kit` target for factories/loaders that `@_exported import` the xcframework module.
+  - **Link** in Xcode / `Package.swift`: always the `Kit` library products (`LiteKernelCoreKit`, `LiteKernelMemoryKit`, `LiteKernelAIKit`). The suffix avoids SPM product names shadowing xcframework Swift module names.
+  - **`import LiteKernelCore`:** Gluecodium Core types after linking `LiteKernelCoreKit`. Core’s Kit target is binary-only — there is no `import LiteKernelCoreKit` module.
+  - **`import LiteKernelMemory` / `import LiteKernelAI`:** Gluecodium connector types (e.g. direct `LiteRtLmChatCompletion(...)` in harness code). Requires the matching `Kit` product linked.
+  - **`import LiteKernelMemoryKit` / `import LiteKernelAIKit`:** `MemoryConnectorFactory` / `LiteRtLmConnectorFactory`. Kit targets re-export the xcframework modules via `@_exported import`.
+  - **`LiteKernel`:** SPM product and Swift module are both `LiteKernel` (pure Swift; no `Kit`).
+- When adding a new native library for iOS: add `add_library` + `gluecodium_generate` (MAIN_ONLY) with `OUTPUT_NAME LiteKernel<Name>` in root `CMakeLists.txt`; extend `build_xcframeworks` in `platforms/ios/CMakeLists.txt`; add `platforms/ios/LiteKernel<Name>/Package.swift` with a `.binaryTarget` and a `.library` product (with `Kit` suffix). The Swift module name is the framework `OUTPUT_NAME`. Optional: add a source `Kit` target for factories/loaders that `@_exported import` the xcframework module.
 - `platforms/ios/XCFrameworks/` is gitignored. CI or release pipelines must run `make platform i` (or `make ios`) before publishing the Swift package.
 
 ---
 
 ## 8. Android Layer (`platforms/android/`, `samples/android/`)
 
-- Each native library corresponds to one Gradle module under `platforms/android/` (e.g. `CortexKernelCore`, `CortexKernelMemory`, `CortexKernelAiLiteRtLm`). Optional modules expose `MemoryConnectorFactory` / `LiteRtLmConnectorFactory` for native load + client creation; apps must not call `System.loadLibrary` directly.
-- Kotlin package root: **`com.cortexswarm`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `cortexkernel.memory.inmemory`) adds further sub-package nesting. Lime `package` lines must **not** include `com.cortexswarm` when `GLUECODIUM_KOTLIN_PACKAGE` is set; use paths like `cortexkernel.core` only.
-- JNI `.so` names: `libCortexKernelCore.so`, `libCortexKernelMemory.so`, `libCortexKernelAiLiteRtLm.so`.
-- **C++ STL on Android:** Gradle passes `-DANDROID_STL=c++_static` into CMake for all three library modules. Release AARs therefore do **not** contain `libc++_shared.so` from CortexKernel’s own build; the runtime is linked into each `libCortexKernel*.so`. LiteRT **prebuilt** `.so` files shipped in `CortexKernelAiLiteRtLm` were checked with `llvm-readobj --needed-libs` (pinned LiteRT-LM 0.11.0): they list only `libc` / `libm` / `libdl` / `liblog` (plus EGL/GLES where applicable), not `libc++_shared.so`.
+- Each native library corresponds to one Gradle module under `platforms/android/` (e.g. `LiteKernelCore`, `LiteKernelMemory`, `LiteKernelAI`). Optional modules expose `MemoryConnectorFactory` / `LiteRtLmConnectorFactory` for native load + client creation; apps must not call `System.loadLibrary` directly.
+- Kotlin package root: **`io.github.bgaurav7`** (`GLUECODIUM_KOTLIN_PACKAGE` on all targets). The Lime package path (e.g. `litekernel.memory.inmemory`) adds further sub-package nesting. Lime `package` lines must **not** include `io.github.bgaurav7` when `GLUECODIUM_KOTLIN_PACKAGE` is set; use paths like `litekernel.core` only.
+- JNI `.so` names: `libLiteKernelCore.so`, `libLiteKernelMemory.so`, `libLiteKernelAI.so`.
+- **C++ STL on Android:** Gradle passes `-DANDROID_STL=c++_static` into CMake for all three library modules. Release AARs therefore do **not** contain `libc++_shared.so` from LiteKernel’s own build; the runtime is linked into each `libLiteKernel*.so`. LiteRT **prebuilt** `.so` files shipped in `LiteKernelAI` were checked with `llvm-readobj --needed-libs` (pinned LiteRT-LM 0.11.0): they list only `libc` / `libm` / `libdl` / `liblog` (plus EGL/GLES where applicable), not `libc++_shared.so`.
 - All `.so` targets set `-z,max-page-size=16384` (Android 15+/16 requirement). Do not remove.
 - LiteRT-LM Android Bazel builds require `ANDROID_NDK_HOME` pointing to a valid NDK root (r28b+ expected by current integration checks).
 - The sample app resolves **Maven Local AARs** (`mavenLocal()` in `samples/android/settings.gradle.kts`). Run `make platform a` (or `./gradlew publishToMavenLocal` in `platforms/android`) before building the sample.
-- `cortexKernelVersion` in both `platforms/android/gradle.properties` and `samples/android/gradle.properties` must be kept in sync with `project(VERSION ...)` in root `CMakeLists.txt`. Use `make set-version` to update all four locations atomically.
+- `liteKernelVersion` in both `platforms/android/gradle.properties` and `samples/android/gradle.properties` must be kept in sync with `project(VERSION ...)` in root `CMakeLists.txt`. Use `make set-version` to update all four locations atomically.
 
 ---
 
 ## 9. Tests (`test/`)
 
 - Framework: **doctest** 2.5.2.
-- Test names: describe **behavior**, not ticket numbers (e.g. `"CortexKernel hello world"`, `"CortexKernelMemory greet"`).
-- Link order mirrors production: `CortexKernelCore` → `CortexKernelMemory` → `CortexKernelAiLiteRtLm`.
-- Version test (`test/memory/inmemory/memory.cpp`): verifies `CORTEXKERNELMEMORY_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
+- Test names: describe **behavior**, not ticket numbers (e.g. `"LiteKernel hello world"`, `"LiteKernelMemory greet"`).
+- Link order mirrors production: `LiteKernelCore` → `LiteKernelMemory` → `LiteKernelAI`.
+- Version test (`test/memory/inmemory/memory.cpp`): verifies `LITEKERNELMEMORY_VERSION` matches the version parsed from root `CMakeLists.txt` at configure time. If you bump the version with `make set-version`, re-run tests.
 - Run locally:
   ```bash
   cmake -S test -B build/test
@@ -178,9 +178,9 @@ Generated C++ headers, Kotlin sources, and Swift modules produced by Gluecodium 
 
 The authoritative version is `project(VERSION x.y.z)` in root `CMakeLists.txt`. It is mirrored in three additional locations:
 
-1. `platforms/android/gradle.properties` — `cortexKernelVersion`
-2. `samples/android/gradle.properties` — `cortexKernelVersion`
-3. `samples/ios/CortexKernelBench.xcodeproj/project.pbxproj` — `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
+1. `platforms/android/gradle.properties` — `liteKernelVersion`
+2. `samples/android/gradle.properties` — `liteKernelVersion`
+3. `samples/ios/LiteKernelBench.xcodeproj/project.pbxproj` — `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
 
 Always bump with:
 ```bash

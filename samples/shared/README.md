@@ -98,9 +98,9 @@ If the flow needs a new step type, implement the step and register it in
 
 ### Android
 
-The sample app depends on `CortexKernelCore`, `CortexKernelMemory`, and
-`CortexKernelAiLiteRtLm` from **Maven Local** (`make platform a` in the repo root).
-Version is read from `samples/android/gradle.properties` (`cortexKernelVersion`).
+The sample app depends on `LiteKernelCore`, `LiteKernelMemory`, and
+`LiteKernelAI` from **Maven Local** (`make platform a` in the repo root).
+Version is read from `samples/android/gradle.properties` (`liteKernelVersion`).
 
 `build.gradle.kts` registers two pre-build copy tasks:
 

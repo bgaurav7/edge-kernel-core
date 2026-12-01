@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 struct EmbeddingSessionConfig {
   std::string modelPath;
   int embeddingDimension = 0;
@@ -31,4 +31,4 @@ class LiteRtLmEmbeddingSession {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

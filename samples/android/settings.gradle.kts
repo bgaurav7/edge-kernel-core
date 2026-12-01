@@ -15,12 +15,12 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // CortexKernel AARs from platforms/android (make platform a → publishToMavenLocal).
+        // LiteKernel AARs from platforms/android (make platform a → publishToMavenLocal).
         mavenLocal()
         google()
         mavenCentral()
     }
 }
 
-rootProject.name = "CortexKernelBench"
+rootProject.name = "LiteKernelBench"
 include(":app")

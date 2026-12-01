@@ -1,31 +1,31 @@
 if(ANDROID)
-  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp ai/Base64.cpp
+  add_library(LiteKernelCore SHARED kernel/LiteKernelImpl.cpp ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp)
-  target_link_options(CortexKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
+  target_link_options(LiteKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(CortexKernelCore SHARED kernel/CortexKernelImpl.cpp ai/Base64.cpp
+  add_library(LiteKernelCore SHARED kernel/LiteKernelImpl.cpp ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp)
 else()
-  add_library(CortexKernelCore STATIC kernel/CortexKernelImpl.cpp ai/Base64.cpp
+  add_library(LiteKernelCore STATIC kernel/LiteKernelImpl.cpp ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp)
 endif()
 
 set_target_properties(
-  CortexKernelCore PROPERTIES CXX_STANDARD ${CK_CXX_STANDARD}
-                              GLUECODIUM_VERSION "${CK_GLUECODIUM_VERSION}")
+  LiteKernelCore PROPERTIES CXX_STANDARD ${LITEKERNEL_CXX_STANDARD}
+                              GLUECODIUM_VERSION "${LITEKERNEL_GLUECODIUM_VERSION}")
 
 if(ANDROID)
   set_target_properties(
-    CortexKernelCore PROPERTIES OUTPUT_NAME CortexKernelCore
-                                GLUECODIUM_KOTLIN_PACKAGE "com.cortexswarm")
+    LiteKernelCore PROPERTIES OUTPUT_NAME LiteKernelCore
+                                GLUECODIUM_KOTLIN_PACKAGE "io.github.bgaurav7")
 endif()
 
-# Full generation: Gluecodium COMMON + Kernel Lime. CortexKernelMemory /
+# Full generation: Gluecodium COMMON + Kernel Lime. LiteKernelMemory /
 # AILiteRT use MAIN_ONLY and link this target.
-gluecodium_generate(CortexKernelCore GENERATORS ${_gluecodium_generators})
+gluecodium_generate(LiteKernelCore GENERATORS ${_gluecodium_generators})
 
 gluecodium_target_lime_sources(
-  CortexKernelCore
+  LiteKernelCore
   PUBLIC
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/core/Kernel.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/memory/MemoryStore.lime"
@@ -59,8 +59,8 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/memory/MemoryRecord.lime")
 
 target_include_directories(
-  CortexKernelCore
+  LiteKernelCore
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>)
 
 target_compile_options(
-  CortexKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  LiteKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include <string>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 struct EngineConfig {
   std::string modelPath;
   ai::AiAccelerator accelerator = ai::AiAccelerator::AUTO;
@@ -71,4 +71,4 @@ struct EngineConfig {
   ai::AiModelFamily modelFamily = ai::AiModelFamily::AUTO;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

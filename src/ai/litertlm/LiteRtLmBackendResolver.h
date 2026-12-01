@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include <optional>
 #include <vector>
@@ -10,7 +10,7 @@
 #include "absl/status/statusor.h"
 #include "runtime/executor/executor_settings_base.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 // Ordered text-backend fallback chain and the resolved vision/audio backends.
 // visionBackend == nullopt means: don't load a vision executor (model has no
@@ -36,6 +36,6 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath);
 ResolvedBackends resolveBackends(const EngineConfig& config,
                                  const ModelCapabilities& caps);
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

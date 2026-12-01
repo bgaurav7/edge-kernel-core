@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CortexKernel"
-include(":CortexKernelCore")
-include(":CortexKernelMemory")
-include(":CortexKernelAiLiteRtLm")
+rootProject.name = "LiteKernel"
+include(":LiteKernelCore")
+include(":LiteKernelMemory")
+include(":LiteKernelAI")

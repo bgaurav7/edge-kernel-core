@@ -1,16 +1,16 @@
 #include "LiteRtLmEnginePool.h"
 
-#include <cortexkernel/core/ai/ErrorMessages.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/ErrorMessages.h>
+#include <litekernel/core/ai/JsonKeys.h>
 #include "LiteRtLmWire.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmProbeImage.h"
 #include "LiteRtLmTokenEstimator.h"
 #include "LiteRtLmUtils.h"
 
-#ifdef CK_LITERTLM_SHARED
+#ifdef LITEKERNEL_LITERTLM_SHARED
 #include "runtime/util/logging.h"
 #if defined(__ANDROID__)
 #include <jni.h>
@@ -58,9 +58,9 @@
 #include <excpt.h>
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 // ─── normalizeAccelerator
 // ───────────────────────────────────────────────────── Maps AUTO →
 // platform-best backend; reads GpuHealthState poison flags to substitute CPU
@@ -210,7 +210,7 @@ static void ensureMacosArchCheckRan(GpuHealthState& health) {
     auto s = preCheckGpuDylibArch();
     if (!s.ok()) {
       health.macosArchPoisoned.store(true, std::memory_order_release);
-      ABSL_LOG(WARNING) << "[CortexKernel] " << s.message()
+      ABSL_LOG(WARNING) << "[LiteKernel] " << s.message()
                         << " GPU vision permanently disabled for this process.";
     }
   });
@@ -420,7 +420,7 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
   // child.
   pid_t pid = ::fork();
   if (pid < 0) {
-    ABSL_LOG(WARNING) << "[CortexKernel] vision probe: fork() failed ("
+    ABSL_LOG(WARNING) << "[LiteKernel] vision probe: fork() failed ("
                       << ::strerror(errno)
                       << "); running probe inline — GPU driver SIGSEGV here "
                          "kills the process.";
@@ -458,7 +458,7 @@ static absl::Status probeVisionExecutor(::litert::lm::Engine& engine,
     ::nanosleep(&ts, nullptr);
   }
   ABSL_LOG(WARNING)
-      << "[CortexKernel] vision probe: subprocess timed out after "
+      << "[LiteKernel] vision probe: subprocess timed out after "
       << kTimeoutMs << " ms — GPU driver may be deadlocked.";
   ::kill(pid, SIGKILL);
   ::waitpid(pid, nullptr, 0);
@@ -539,7 +539,7 @@ static std::optional<EngineCreationResult> attemptTier1(
                       resolved.audioBackend, std::nullopt, lastSuccessfulOut);
   if (!eng.ok()) {
     ABSL_LOG(WARNING)
-        << "[CortexKernel] Engine creation with requested modality backends "
+        << "[LiteKernel] Engine creation with requested modality backends "
         << "failed: " << eng.status().message();
     return std::nullopt;
   }
@@ -573,7 +573,7 @@ static std::optional<EngineCreationResult> attemptTier1(
     auto probe = probeVisionExecutor(**eng, health, probeImg);
     if (!probe.ok()) {
       probed.vision = ProbeResult::kFailed;
-      ABSL_LOG(WARNING) << "[CortexKernel] Vision probe failed ("
+      ABSL_LOG(WARNING) << "[LiteKernel] Vision probe failed ("
                         << probe.message() << "). Falling back to CPU vision.";
       return std::nullopt;  // fall through to Tier 2
     }
@@ -594,7 +594,7 @@ static std::optional<EngineCreationResult> attemptTier1(
     auto audio_probe = probeAudioExecutor(**eng);
     if (!audio_probe.ok()) {
       probed.audio = ProbeResult::kFailed;
-      ABSL_LOG(WARNING) << "[CortexKernel] Audio probe failed: "
+      ABSL_LOG(WARNING) << "[LiteKernel] Audio probe failed: "
                         << audio_probe.message()
                         << " — audio will be unavailable.";
       mutableResolved.audioBackend = std::nullopt;
@@ -602,7 +602,7 @@ static std::optional<EngineCreationResult> attemptTier1(
   }
 
   ABSL_LOG(INFO)
-      << "[CortexKernel] Engine created at Tier 1 (requested backends).";
+      << "[LiteKernel] Engine created at Tier 1 (requested backends).";
   return EngineCreationResult{
       std::move(*eng),
       EngineRuntimeFacts{EngineCreationTier::REQUESTED,
@@ -624,13 +624,13 @@ static std::optional<EngineCreationResult> attemptTier2(
       cfg, caps, resolved.textChain, std::optional<Backend>{Backend::CPU},
       resolved.audioBackend, *lastSuccessfulOut, lastSuccessfulOut);
   if (!eng.ok()) {
-    ABSL_LOG(WARNING) << "[CortexKernel] CPU vision also failed: "
+    ABSL_LOG(WARNING) << "[LiteKernel] CPU vision also failed: "
                       << eng.status().message();
     return std::nullopt;
   }
 
   ABSL_LOG(WARNING)
-      << "[CortexKernel] GPU vision unavailable; using CPU vision (Tier 2). "
+      << "[LiteKernel] GPU vision unavailable; using CPU vision (Tier 2). "
       << "Vision inference may be significantly slower.";
   return EngineCreationResult{
       std::move(*eng),
@@ -650,13 +650,13 @@ static std::optional<EngineCreationResult> attemptTier3(
       tryCreateEngine(cfg, caps, resolved.textChain, std::nullopt, std::nullopt,
                       *lastSuccessfulOut, lastSuccessfulOut);
   if (!eng.ok()) {
-    ABSL_LOG(ERROR) << "[CortexKernel] Tier 3 (text-only) failed: "
+    ABSL_LOG(ERROR) << "[LiteKernel] Tier 3 (text-only) failed: "
                     << eng.status().message() << " — "
                     << ai::ErrorMessages::MODEL_FILE_CORRUPT_OR_INCOMPATIBLE;
     return std::nullopt;
   }
 
-  ABSL_LOG(WARNING) << "[CortexKernel] All modality backends failed; running "
+  ABSL_LOG(WARNING) << "[LiteKernel] All modality backends failed; running "
                        "text-only (Tier 3).";
   return EngineCreationResult{
       std::move(*eng),
@@ -696,16 +696,16 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
 
   if (caps.contextWindowTokens == 0) {
     ABSL_LOG(ERROR)
-        << "[CortexKernel] Model metadata field max_num_tokens is absent or "
+        << "[LiteKernel] Model metadata field max_num_tokens is absent or "
            "zero. Token budget uses conservative estimates — KV cache "
            "overflow is possible with long conversations.";
   }
   if (cfg.enableAudio && caps.hasAudio && cfg.audioAccelerator != Accel::CPU)
-    ABSL_LOG(WARNING) << "[CortexKernel] audioAccelerator is not CPU, but the "
+    ABSL_LOG(WARNING) << "[LiteKernel] audioAccelerator is not CPU, but the "
                          "LiteRT-LM audio executor "
                       << "always runs on CPU. Overriding to CPU.";
   if (cfg.enableSpeculativeDecoding && !caps.hasMtpDrafter)
-    ABSL_LOG(INFO) << "[CortexKernel] Speculative decoding disabled: model has "
+    ABSL_LOG(INFO) << "[LiteKernel] Speculative decoding disabled: model has "
                       "no drafter.";
 
   // Step 2: Apply platform poison downgrades, capability gating, and KV budget
@@ -713,19 +713,19 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
   EngineConfig effectiveCfg = cfg;
 
   if (effectiveCfg.enableVision && !caps.hasVision) {
-    ABSL_LOG(WARNING) << "[CortexKernel] enable_vision requested but model "
+    ABSL_LOG(WARNING) << "[LiteKernel] enable_vision requested but model "
                          "has no vision subgraph — disabling automatically.";
     effectiveCfg.enableVision = false;
   }
   if (effectiveCfg.enableAudio && !caps.hasAudio) {
-    ABSL_LOG(WARNING) << "[CortexKernel] enable_audio requested but model "
+    ABSL_LOG(WARNING) << "[LiteKernel] enable_audio requested but model "
                          "has no audio subgraph — disabling automatically.";
     effectiveCfg.enableAudio = false;
   }
   if (caps.contextWindowTokens > 0 && effectiveCfg.maxHistoryTokens == 0) {
     effectiveCfg.maxHistoryTokens = std::max(
         1, caps.contextWindowTokens - LiteRtLmTokenEstimator::kDecodeReserve);
-    ABSL_LOG(INFO) << "[CortexKernel] Derived max_history_tokens="
+    ABSL_LOG(INFO) << "[LiteKernel] Derived max_history_tokens="
                    << effectiveCfg.maxHistoryTokens
                    << " from model context window " << caps.contextWindowTokens;
   }
@@ -762,7 +762,7 @@ static absl::StatusOr<EngineCreationResult> defaultCreator(
         tryCreateEngine(effectiveCfg, caps, resolved.textChain, std::nullopt,
                         std::nullopt, std::nullopt, &lastSuccessful);
     if (!eng.ok()) return eng.status();
-    ABSL_LOG(INFO) << "[CortexKernel] Text-only engine created.";
+    ABSL_LOG(INFO) << "[LiteKernel] Text-only engine created.";
     return EngineCreationResult{
         std::move(*eng),
         EngineRuntimeFacts{EngineCreationTier::REQUESTED, false, false,
@@ -797,7 +797,7 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
                                        GpuHealthState* healthState)
     : config_(config),
       healthState_(healthState ? healthState : &processGpuHealthState()) {
-#ifdef CK_LITERTLM_SHARED
+#ifdef LITEKERNEL_LITERTLM_SHARED
   litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
 #endif
   // Fix 5: trigger the macOS arch check eagerly in the constructor so that
@@ -816,7 +816,7 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(LiteRtLmEnginePoolConfig config,
                                        GpuHealthState* healthState)
     : config_(config),
       healthState_(healthState ? healthState : &processGpuHealthState()) {
-#ifdef CK_LITERTLM_SHARED
+#ifdef LITEKERNEL_LITERTLM_SHARED
   litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
 #endif
   ensureMacosArchCheckRan(*healthState_);
@@ -1136,7 +1136,7 @@ void LiteRtLmEnginePool::evictEngine(const LiteRtLmEngineKey& key) {
   if (loadFuture.valid()) {
     const absl::Status status = loadFuture.get();
     if (!status.ok()) {
-      ABSL_LOG(WARNING) << "[CortexKernel] engine load failed during eviction: "
+      ABSL_LOG(WARNING) << "[LiteKernel] engine load failed during eviction: "
                         << status.message();
     }
   }
@@ -1277,10 +1277,10 @@ bool LiteRtLmEnginePool::visionDegraded(const LiteRtLmEngineKey& key) const {
   return it->second->facts.visionDegraded;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
 // ─── Shared-library log level initialisation ─────────────────────────────────
-#ifdef CK_LITERTLM_SHARED
+#ifdef LITEKERNEL_LITERTLM_SHARED
 #if defined(__ANDROID__)
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
   litert::lm::SetMinLogSeverity(litert::lm::LogSeverity::kError);
@@ -1289,4 +1289,4 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
 #endif
 #endif
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

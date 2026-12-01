@@ -1,21 +1,21 @@
-#include <cortexkernel/ai/litertlm/LiteRtLmSettings.h>
-#include <cortexkernel/core/ChatRole.h>
-#include <cortexkernel/core/ConstrainedDecoding.h>
-#include <cortexkernel/core/ConstraintType.h>
-#include <cortexkernel/core/ContentPart.h>
-#include <cortexkernel/core/ContentPartType.h>
-#include <cortexkernel/core/FinishReason.h>
-#include <cortexkernel/core/StreamChunk.h>
-#include <cortexkernel/core/StreamingListener.h>
-#include <cortexkernel/core/TokenUsage.h>
-#include <cortexkernel/core/ToolChoice.h>
-#include <cortexkernel/core/ToolChoiceMode.h>
-#include <cortexkernel/core/ToolDefinition.h>
-#include <cortexkernel/core/ToolParameter.h>
-#include <cortexkernel/core/ToolParameterType.h>
-#include <cortexkernel/core/ToolResult.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
+#include <litekernel/ai/litertlm/LiteRtLmSettings.h>
+#include <litekernel/core/ChatRole.h>
+#include <litekernel/core/ConstrainedDecoding.h>
+#include <litekernel/core/ConstraintType.h>
+#include <litekernel/core/ContentPart.h>
+#include <litekernel/core/ContentPartType.h>
+#include <litekernel/core/FinishReason.h>
+#include <litekernel/core/StreamChunk.h>
+#include <litekernel/core/StreamingListener.h>
+#include <litekernel/core/TokenUsage.h>
+#include <litekernel/core/ToolChoice.h>
+#include <litekernel/core/ToolChoiceMode.h>
+#include <litekernel/core/ToolDefinition.h>
+#include <litekernel/core/ToolParameter.h>
+#include <litekernel/core/ToolParameterType.h>
+#include <litekernel/core/ToolResult.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
 #include <memory/version.h>
 
 #include <condition_variable>
@@ -36,9 +36,9 @@
 
 namespace {
 
-cortexkernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
+litekernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
     const std::string& s) {
-  using cortexkernel::ai::litertlm::LiteRtLmAccelerator;
+  using litekernel::ai::litertlm::LiteRtLmAccelerator;
   if (s == "gpu") {
     return LiteRtLmAccelerator::GPU;
   }
@@ -54,7 +54,7 @@ cortexkernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  cxxopts::Options options(*argv, "CortexKernel LiteRtLm smoke utility");
+  cxxopts::Options options(*argv, "LiteKernel LiteRtLm smoke utility");
   std::string mode = "chat";
   std::string modelPath =
       "third_party/models/gemma-4-e2b/gemma-4-E2B-it.litertlm";
@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
   }
 
   if (result["version"].as<bool>()) {
-    std::cout << "CortexKernel, version " << CORTEXKERNELMEMORY_VERSION
+    std::cout << "LiteKernel, version " << LITEKERNELMEMORY_VERSION
               << std::endl;
     return 0;
   }
@@ -96,14 +96,14 @@ int main(int argc, char* argv[]) {
   const auto acc = parseAccelerator(accelerator);
 
   if (mode == "chat") {
-    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector =
-        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
-    namespace core = cortexkernel::core;
+    namespace core = litekernel::core;
 
     auto makeUserMsg = [](const std::string& text) {
       core::ChatMessage msg;
@@ -175,13 +175,13 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "generate") {
-    cortexkernel::litertlm::LiteRtLmTextGeneration::Config cfg;
+    litekernel::litertlm::LiteRtLmTextGeneration::Config cfg;
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector =
-        std::make_shared<cortexkernel::litertlm::LiteRtLmTextGeneration>(cfg);
-    cortexkernel::core::ExecutionSettings settings;
+        std::make_shared<litekernel::litertlm::LiteRtLmTextGeneration>(cfg);
+    litekernel::core::ExecutionSettings settings;
     const auto result = connector->run_generation(prompt, settings);
     if (result.text.empty()) {
       std::cerr << "FAIL: empty response\n";
@@ -192,13 +192,13 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "embed") {
-    cortexkernel::litertlm::LiteRtLmEmbedding::Config cfg;
+    litekernel::litertlm::LiteRtLmEmbedding::Config cfg;
 
     cfg.sessionConfig.modelPath = modelPath;
     cfg.sessionConfig.accelerator = acc;
     cfg.sessionConfig.embeddingDimension = 256;
     auto connector =
-        std::make_shared<cortexkernel::litertlm::LiteRtLmEmbedding>(cfg);
+        std::make_shared<litekernel::litertlm::LiteRtLmEmbedding>(cfg);
     const auto vector = connector->generate_embedding(prompt);
     if (vector.empty()) {
       std::cerr << "FAIL: empty embedding\n";
@@ -209,8 +209,8 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "pool") {
-#ifndef CK_WITH_LITERTLM
-    std::cerr << "FAIL: pool mode requires CK_WITH_LITERTLM build\n";
+#ifndef LITEKERNEL_WITH_LITERTLM
+    std::cerr << "FAIL: pool mode requires LITEKERNEL_WITH_LITERTLM build\n";
     return 1;
 #else
     if (modelBPath.empty()) {
@@ -218,7 +218,7 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    namespace ck = cortexkernel::litertlm;
+    namespace ck = litekernel::litertlm;
 
     ck::LiteRtLmEnginePoolConfig poolCfg;
     poolCfg.maxLoadedModels = 2;
@@ -295,18 +295,18 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "stream") {
-#ifndef CK_WITH_LITERTLM
-    std::cerr << "FAIL: stream mode requires CK_WITH_LITERTLM build\n";
+#ifndef LITEKERNEL_WITH_LITERTLM
+    std::cerr << "FAIL: stream mode requires LITEKERNEL_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = cortexkernel::core;
+    namespace core = litekernel::core;
 
-    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector =
-        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     core::ChatMessage userMsg;
     userMsg.role = core::ChatRole::USER;
@@ -404,18 +404,18 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "tools") {
-#ifndef CK_WITH_LITERTLM
-    std::cerr << "FAIL: tools mode requires CK_WITH_LITERTLM build\n";
+#ifndef LITEKERNEL_WITH_LITERTLM
+    std::cerr << "FAIL: tools mode requires LITEKERNEL_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = cortexkernel::core;
+    namespace core = litekernel::core;
 
-    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector =
-        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     // Register a weather tool
     core::ToolParameter locParam;
@@ -477,9 +477,9 @@ int main(int argc, char* argv[]) {
     ap.type = core::ContentPartType::TEXT;
     ap.text = "";
     assistantMsg.parts = {ap};
-    if (r1.metadata.count(cortexkernel::core::ai::MetadataKeys::TOOL_CALLS)) {
-      assistantMsg.metadata[cortexkernel::core::ai::MetadataKeys::TOOL_CALLS] =
-          r1.metadata.at(cortexkernel::core::ai::MetadataKeys::TOOL_CALLS);
+    if (r1.metadata.count(litekernel::core::ai::MetadataKeys::TOOL_CALLS)) {
+      assistantMsg.metadata[litekernel::core::ai::MetadataKeys::TOOL_CALLS] =
+          r1.metadata.at(litekernel::core::ai::MetadataKeys::TOOL_CALLS);
     }
 
     core::ToolResult tr;
@@ -523,11 +523,11 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "constrained") {
-#ifndef CK_WITH_LITERTLM
-    std::cerr << "FAIL: constrained mode requires CK_WITH_LITERTLM build\n";
+#ifndef LITEKERNEL_WITH_LITERTLM
+    std::cerr << "FAIL: constrained mode requires LITEKERNEL_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = cortexkernel::core;
+    namespace core = litekernel::core;
 
     core::ConstraintType ct;
     if (constraintType == "regex") {
@@ -538,12 +538,12 @@ int main(int argc, char* argv[]) {
       ct = core::ConstraintType::JSON_SCHEMA;
     }
 
-    cortexkernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
 
     cfg.engineConfig.modelPath = modelPath;
     cfg.engineConfig.accelerator = acc;
     auto connector =
-        std::make_shared<cortexkernel::litertlm::LiteRtLmChatCompletion>(cfg);
+        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
 
     core::ChatMessage userMsg;
     userMsg.role = core::ChatRole::USER;
@@ -594,12 +594,12 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == "audio-verify") {
-#ifndef CK_WITH_LITERTLM
-    std::cerr << "FAIL: audio-verify mode requires CK_WITH_LITERTLM build\n";
+#ifndef LITEKERNEL_WITH_LITERTLM
+    std::cerr << "FAIL: audio-verify mode requires LITEKERNEL_WITH_LITERTLM build\n";
     return 1;
 #else
-    namespace core = cortexkernel::core;
-    namespace ck = cortexkernel::litertlm;
+    namespace core = litekernel::core;
+    namespace ck = litekernel::litertlm;
 
     std::cout << "[audio-verify] Creating engine with enableAudio=true, "
                  "audioAccelerator=CPU...\n";
@@ -617,17 +617,17 @@ int main(int argc, char* argv[]) {
 
     auto info = connector->fetch_model_info();
     std::cout << "[audio-verify] audioAvailable: "
-              << info.attributes.at(cortexkernel::core::ai::MetadataKeys::
+              << info.attributes.at(litekernel::core::ai::MetadataKeys::
                                        AUDIO_AVAILABLE)
               << "\n";
     std::cout << "[audio-verify] backendTier: "
               << info.attributes.at(
-                     cortexkernel::core::ai::MetadataKeys::BACKEND_TIER)
+                     litekernel::core::ai::MetadataKeys::BACKEND_TIER)
               << "\n";
 
-    if (info.attributes.at(cortexkernel::core::ai::MetadataKeys::
+    if (info.attributes.at(litekernel::core::ai::MetadataKeys::
                               AUDIO_AVAILABLE) !=
-        cortexkernel::core::ai::MetadataValues::VALUE_TRUE) {
+        litekernel::core::ai::MetadataValues::VALUE_TRUE) {
       std::cout << "[audio-verify] SKIP — audio not available on this engine "
                 << "(engine fell to Tier 3 text-only fallback). "
                 << "Model may not contain audio weights.\n";

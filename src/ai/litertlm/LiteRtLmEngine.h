@@ -2,7 +2,7 @@
 
 #include "LiteRtLmEngineConfig.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include <memory>
 
 #include "LiteRtLmEngineLease.h"
@@ -11,9 +11,9 @@
 #include "absl/status/statusor.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 // Thin wrapper around LiteRtLmEnginePool. Holds a key derived from EngineConfig
 // and delegates all lifecycle management to the pool.
 //
@@ -77,4 +77,4 @@ class LiteRtLmEngine {
 };
 #endif
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

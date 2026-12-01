@@ -1,17 +1,17 @@
 // Unit tests for tool message mapping — pure data transformation.
 // No engine, no pool, no model required.
-// RUN UNDER: make test (UBSan, CK_WITH_LITERTLM=ON)
+// RUN UNDER: make test (UBSan, LITEKERNEL_WITH_LITERTLM=ON)
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/ToolChoice.h>
-#include <cortexkernel/core/ai/ToolDefinition.h>
-#include <cortexkernel/core/ai/ToolParameterType.h>
-#include <cortexkernel/core/ai/ToolResult.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ToolChoice.h>
+#include <litekernel/core/ai/ToolDefinition.h>
+#include <litekernel/core/ai/ToolParameterType.h>
+#include <litekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <nlohmann/json.hpp>
@@ -19,11 +19,11 @@
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace litertlm = ::litekernel::litertlm;
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeTextMsg(ai::ChatRole role, const std::string& text) {

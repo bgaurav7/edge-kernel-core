@@ -1,9 +1,9 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "runtime/engine/engine.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 struct LiteRtLmEngineEntry;
 class LiteRtLmEnginePool;
@@ -30,6 +30,6 @@ class LiteRtLmEngineLease {
   LiteRtLmEnginePool* pool_ = nullptr;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

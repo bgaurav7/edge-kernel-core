@@ -21,9 +21,9 @@ tasks.named("preBuild") {
     dependsOn("copySharedFlows", "copySharedDatasets")
 }
 
-fun cortexKernelVersion(): String =
-    (rootProject.findProperty("cortexKernelVersion") as String?)
-        ?: error("Set cortexKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
+fun liteKernelVersion(): String =
+    (rootProject.findProperty("liteKernelVersion") as String?)
+        ?: error("Set liteKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 fun semverToAndroidVersionCode(semver: String): Int {
     val parts = semver.split(".").map { it.toIntOrNull() ?: 0 }
@@ -34,16 +34,16 @@ fun semverToAndroidVersionCode(semver: String): Int {
 }
 
 android {
-    namespace = "com.cortexswarm.cortexkernel.bench"
+    namespace = "io.github.bgaurav7.litekernel.bench"
     compileSdk = 36
 
     defaultConfig {
-        val cortexKernelVersion = cortexKernelVersion()
-        applicationId = "com.cortexswarm.cortexkernel.bench"
+        val liteKernelVersion = liteKernelVersion()
+        applicationId = "io.github.bgaurav7.litekernel.bench"
         minSdk = 26
         targetSdk = 36
-        versionCode = semverToAndroidVersionCode(cortexKernelVersion)
-        versionName = cortexKernelVersion
+        versionCode = semverToAndroidVersionCode(liteKernelVersion)
+        versionName = liteKernelVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,7 +70,7 @@ android {
     }
     packaging {
         jniLibs {
-            // CortexKernel AARs use c++_static (no packaged libc++_shared from our JNI).
+            // LiteKernel AARs use c++_static (no packaged libc++_shared from our JNI).
             // Keep pickFirst for other native SDKs that still ship libc++_shared.so.
             pickFirsts += "**/libc++_shared.so"
         }
@@ -78,11 +78,11 @@ android {
 }
 
 dependencies {
-    val cortexKernelVersion = cortexKernelVersion()
+    val liteKernelVersion = liteKernelVersion()
     // Resolved from mavenLocal() — publish first: make platform a
-    implementation("com.cortexswarm.cortexkernel:CortexKernelCore:$cortexKernelVersion")
-    implementation("com.cortexswarm.cortexkernel:CortexKernelMemory:$cortexKernelVersion")
-    implementation("com.cortexswarm.cortexkernel:CortexKernelAiLiteRtLm:$cortexKernelVersion")
+    implementation("io.github.bgaurav7.litekernel:litekernel-core:$liteKernelVersion")
+    implementation("io.github.bgaurav7.litekernel:litekernel-memory:$liteKernelVersion")
+    implementation("io.github.bgaurav7.litekernel:litekernel-ai:$liteKernelVersion")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

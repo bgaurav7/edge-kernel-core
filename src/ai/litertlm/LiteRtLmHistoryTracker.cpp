@@ -1,19 +1,19 @@
 #include "LiteRtLmHistoryTracker.h"
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
 
 #include <functional>
 
 #include "LiteRtLmUtils.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmChatMapping.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 std::size_t LiteRtLmHistoryTracker::fingerprint(const ai::ChatMessage& msg) {
   std::size_t h = std::hash<int>{}(static_cast<int>(msg.role));
@@ -79,7 +79,7 @@ void LiteRtLmHistoryTracker::reset() {
   litert_history_size_ = 0;
 }
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 std::size_t LiteRtLmHistoryTracker::fingerprintLiteRtMessage(
     const ::litert::lm::Message& msg) {
@@ -127,6 +127,6 @@ PrefixDiffResult LiteRtLmHistoryTracker::diffWithLiteRtConversion(
   return {PrefixDiffKind::EXTENSION, std::move(newMsgs)};
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

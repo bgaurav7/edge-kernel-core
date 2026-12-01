@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
-project(CortexKernelIntegrationTests LANGUAGES CXX)
+project(LiteKernelIntegrationTests LANGUAGES CXX)
 
 add_executable(
   ${PROJECT_NAME}
@@ -12,8 +12,8 @@ add_executable(
   litertlm/MultimodalIntegrationTest.cpp
   litertlm/EngineCreationFallbackTest.cpp)
 
-# These use LiteRT-LM types that only exist when CK_WITH_LITERTLM is ON.
-if(CK_WITH_LITERTLM)
+# These use LiteRT-LM types that only exist when LITEKERNEL_WITH_LITERTLM is ON.
+if(LITEKERNEL_WITH_LITERTLM)
   target_sources(
     ${PROJECT_NAME}
     PRIVATE litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
@@ -25,7 +25,7 @@ if(CK_WITH_LITERTLM)
             litertlm/BudgetGuardIntegrationTest.cpp)
 endif()
 
-target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_CK_TEST_LIBS})
+target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_LITEKERNEL_TEST_LIBS})
 
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
 
@@ -35,7 +35,7 @@ target_include_directories(
 
 target_compile_definitions(
   ${PROJECT_NAME}
-  PRIVATE "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\"")
+  PRIVATE "LITEKERNEL_EXPECTED_VERSION=\"${_LITEKERNEL_EXPECTED_REPO_VERSION}\"")
 
 if(NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES

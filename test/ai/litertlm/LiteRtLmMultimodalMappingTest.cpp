@@ -1,13 +1,13 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ContentPartBuilder.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/ToolResult.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ContentPartBuilder.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ToolResult.h>
 
 #include <nlohmann/json.hpp>
 
@@ -17,8 +17,8 @@
 
 namespace {
 
-namespace litertlm = ::cortexkernel::litertlm;
-namespace ai = ::cortexkernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::litekernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, std::vector<ai::ContentPart> parts) {

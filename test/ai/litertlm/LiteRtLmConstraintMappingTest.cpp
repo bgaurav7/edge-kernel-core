@@ -1,11 +1,11 @@
 #include <doctest/doctest.h>
 
-#include <cortexkernel/core/ai/ConstrainedDecoding.h>
+#include <litekernel/core/ai/ConstrainedDecoding.h>
 
 #include "LiteRtLmConstraintMapping.h"
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 
 TEST_SUITE("LiteRtLmConstraintMapping") {
   TEST_CASE("ToLiteRtLmConstraintType maps REGEX") {

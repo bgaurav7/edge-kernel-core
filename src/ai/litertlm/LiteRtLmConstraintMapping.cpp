@@ -1,10 +1,10 @@
 #include "LiteRtLmConstraintMapping.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 namespace {
 using ai::ConstraintType;
 }
@@ -30,6 +30,6 @@ std::optional<::litert::lm::ConstraintArg> ToLiteRtLmConstraintArg(
   return ::litert::lm::ConstraintArg{std::move(arg)};
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

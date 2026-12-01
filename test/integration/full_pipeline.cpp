@@ -1,12 +1,12 @@
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatCompletionConnector.h>
-#include <cortexkernel/core/ai/EmbeddingGenerationConnector.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/TextGenerationConnector.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatCompletionConnector.h>
+#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/TextGenerationConnector.h>
+#include <litekernel/core/ai/litertlm/LiteRtLm.h>
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmChatCompletion.h"
 #include "testutil/ConnectorTestFixture.h"
 #include "testutil/ModelGuard.h"
@@ -16,7 +16,7 @@
 #include <optional>
 #include <string>
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 TEST_CASE("AiSettings defaults match IDL contract") {
   ai::AiSettings s;
@@ -37,7 +37,7 @@ TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
   CHECK(s.enable_thinking == false);
 }
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 TEST_CASE("Full pipeline: AiSettings → factory → completion") {
   SKIP_IF_NO_MODEL();
 

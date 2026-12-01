@@ -5,7 +5,7 @@
 #include "LiteRtLmGpuHealthState.h"
 #include "LiteRtLmModelCapabilities.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include <chrono>
 #include <functional>
 #include <future>
@@ -20,9 +20,9 @@
 #include "absl/status/statusor.h"
 #include "runtime/engine/engine.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 // Lookup key for a pool entry. Two configs with the same model path,
 // accelerator, and modality flags share one Engine instance.
 struct LiteRtLmEngineKey {
@@ -186,6 +186,6 @@ class LiteRtLmEnginePool {
   friend class LiteRtLmEngineLease;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

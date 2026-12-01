@@ -1,8 +1,8 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmEngineConfig.h"
@@ -10,8 +10,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using Accel = ai::AiAccelerator;
 using Backend = ::litert::lm::Backend;
 
@@ -258,4 +258,4 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
   }
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

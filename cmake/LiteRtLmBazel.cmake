@@ -12,10 +12,10 @@ function(setup_litert_lm PLATFORM)
             "setup_litert_lm(PLATFORM): unsupported PLATFORM='${PLATFORM}'.")
   endif()
 
-  get_filename_component(_cortexkernel_root
+  get_filename_component(_litekernel_root
                          "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
   set(_litert_lm_src_dir
-      "${_cortexkernel_root}/third_party/litert_lm/LiteRT-LM-0.11.0")
+      "${_litekernel_root}/third_party/litert_lm/LiteRT-LM-0.11.0")
   if(NOT EXISTS "${_litert_lm_src_dir}/WORKSPACE")
     message(FATAL_ERROR
             "LiteRT-LM source not found at ${_litert_lm_src_dir}. Run: make setup-deps ai litertlm")
@@ -37,7 +37,7 @@ function(setup_litert_lm PLATFORM)
   endif()
 
   set(_bazel_targets "//runtime/engine:litert_lm_lib" "//runtime/engine:litert_lm_main")
-  option(CK_LITERTLM_DEBUG "Enable verbose LiteRT-LM Bazel bridge diagnostics" OFF)
+  option(LITEKERNEL_LITERTLM_DEBUG "Enable verbose LiteRT-LM Bazel bridge diagnostics" OFF)
   set(_bazel_args
       build
       --compilation_mode=opt
@@ -90,35 +90,35 @@ function(setup_litert_lm PLATFORM)
               "Set ANDROID_NDK_HOME correctly.")
     endif()
     if(DEFINED CMAKE_ANDROID_ARCH_ABI)
-      set(_ck_android_abi "${CMAKE_ANDROID_ARCH_ABI}")
+      set(_litekernel_android_abi "${CMAKE_ANDROID_ARCH_ABI}")
     else()
-      set(_ck_android_abi "arm64-v8a")
+      set(_litekernel_android_abi "arm64-v8a")
     endif()
-    if(_ck_android_abi STREQUAL "arm64-v8a")
-      set(_ck_android_bazel_config "android_arm64")
+    if(_litekernel_android_abi STREQUAL "arm64-v8a")
+      set(_litekernel_android_bazel_config "android_arm64")
       set(_bazel_out_prefix "bazel-out/arm64-v8a-opt/bin")
-      set(_ck_android_target_arch "aarch64")
-    elseif(_ck_android_abi STREQUAL "x86_64")
-      set(_ck_android_bazel_config "android_x86_64")
+      set(_litekernel_android_target_arch "aarch64")
+    elseif(_litekernel_android_abi STREQUAL "x86_64")
+      set(_litekernel_android_bazel_config "android_x86_64")
       set(_bazel_out_prefix "bazel-out/x86_64-opt/bin")
-      set(_ck_android_target_arch "x86_64")
+      set(_litekernel_android_target_arch "x86_64")
     else()
       message(FATAL_ERROR
-              "Unsupported CMAKE_ANDROID_ARCH_ABI='${_ck_android_abi}' for LiteRT-LM Bazel bridge.")
+              "Unsupported CMAKE_ANDROID_ARCH_ABI='${_litekernel_android_abi}' for LiteRT-LM Bazel bridge.")
     endif()
-    set(_ck_android_api_level "")
+    set(_litekernel_android_api_level "")
     if(DEFINED CMAKE_ANDROID_API AND CMAKE_ANDROID_API MATCHES "^[0-9]+$")
-      set(_ck_android_api_level "${CMAKE_ANDROID_API}")
+      set(_litekernel_android_api_level "${CMAKE_ANDROID_API}")
     elseif(DEFINED ANDROID_PLATFORM_LEVEL AND ANDROID_PLATFORM_LEVEL MATCHES "^[0-9]+$")
-      set(_ck_android_api_level "${ANDROID_PLATFORM_LEVEL}")
+      set(_litekernel_android_api_level "${ANDROID_PLATFORM_LEVEL}")
     else()
-      set(_ck_android_api_level "24")
+      set(_litekernel_android_api_level "24")
     endif()
-    set(_ck_android_target_triple "${_ck_android_target_arch}-linux-android${_ck_android_api_level}")
-    list(APPEND _bazel_args --config=${_ck_android_bazel_config})
-    list(APPEND _bazel_args --copt=--target=${_ck_android_target_triple})
-    list(APPEND _bazel_args --cxxopt=--target=${_ck_android_target_triple})
-    list(APPEND _bazel_args --linkopt=--target=${_ck_android_target_triple})
+    set(_litekernel_android_target_triple "${_litekernel_android_target_arch}-linux-android${_litekernel_android_api_level}")
+    list(APPEND _bazel_args --config=${_litekernel_android_bazel_config})
+    list(APPEND _bazel_args --copt=--target=${_litekernel_android_target_triple})
+    list(APPEND _bazel_args --cxxopt=--target=${_litekernel_android_target_triple})
+    list(APPEND _bazel_args --linkopt=--target=${_litekernel_android_target_triple})
     set(_bazel_env "${CMAKE_COMMAND}" -E env "ANDROID_NDK_HOME=${_android_ndk_home}")
   elseif(PLATFORM STREQUAL "IOS_DEVICE")
     list(APPEND _bazel_args --config=ios_arm64)
@@ -159,7 +159,7 @@ function(setup_litert_lm PLATFORM)
   # Risk 2: Move Bazel build from configure-time execute_process to build-time custom command/target.
   set(_litert_lm_archive
       "${_litert_lm_src_dir}/${_bazel_out_prefix}/runtime/engine/liblitert_lm_lib.a")
-  if(CK_LITERTLM_PREBUILT)
+  if(LITEKERNEL_LITERTLM_PREBUILT)
     if(NOT EXISTS "${_litert_lm_archive}")
       message(STATUS
         "LiteRT-LM: prebuilt archive not yet present at ${_litert_lm_archive} — "
@@ -182,16 +182,16 @@ function(setup_litert_lm PLATFORM)
       "${CMAKE_CURRENT_BINARY_DIR}/LitertLmAquery_${PLATFORM}.json")
   set(_litert_lm_aquery_extra_args)
   if(PLATFORM STREQUAL "ANDROID")
-    list(APPEND _litert_lm_aquery_extra_args --config=${_ck_android_bazel_config})
-    list(APPEND _litert_lm_aquery_extra_args --copt=--target=${_ck_android_target_triple})
-    list(APPEND _litert_lm_aquery_extra_args --cxxopt=--target=${_ck_android_target_triple})
-    list(APPEND _litert_lm_aquery_extra_args --linkopt=--target=${_ck_android_target_triple})
+    list(APPEND _litert_lm_aquery_extra_args --config=${_litekernel_android_bazel_config})
+    list(APPEND _litert_lm_aquery_extra_args --copt=--target=${_litekernel_android_target_triple})
+    list(APPEND _litert_lm_aquery_extra_args --cxxopt=--target=${_litekernel_android_target_triple})
+    list(APPEND _litert_lm_aquery_extra_args --linkopt=--target=${_litekernel_android_target_triple})
   elseif(PLATFORM STREQUAL "IOS_DEVICE")
     list(APPEND _litert_lm_aquery_extra_args --config=ios_arm64)
   elseif(PLATFORM STREQUAL "IOS_SIM")
     list(APPEND _litert_lm_aquery_extra_args --config=ios_sim_arm64)
   endif()
-  set(CK_LITERTLM_EXTRA_ARCHIVES
+  set(LITEKERNEL_LITERTLM_EXTRA_ARCHIVES
       ""
       CACHE STRING
             "Semicolon-separated additional LiteRT-LM static archives to link.")
@@ -396,7 +396,7 @@ def main() -> None:
             continue
         if arg.startswith("-Wl,-exported_symbol,") or arg.startswith("-Wl,-exported_symbols_list,"):
             # Do not propagate Bazel's export restrictions from litert_lm_main into
-            # CortexKernel frameworks; those flags hide Gluecodium Swift symbols and
+            # LiteKernel frameworks; those flags hide Gluecodium Swift symbols and
             # break downstream app linkage.
             i += 1
             continue
@@ -466,22 +466,22 @@ if __name__ == "__main__":
       FATAL_ERROR
         "LiteRT-LM: failed to extract Bazel link line for litert_lm_main.\n${_litert_lm_extract_err}")
   endif()
-  if(CK_LITERTLM_DEBUG)
+  if(LITEKERNEL_LITERTLM_DEBUG)
     message(STATUS "LiteRT-LM debug: aquery json => ${_litert_lm_aquery_json}")
     message(STATUS "LiteRT-LM debug: link fragment => ${_litert_lm_link_frag}")
   endif()
   include("${_litert_lm_link_frag}")
 
-  if(CK_LITERTLM_EXTRA_ARCHIVES)
-    foreach(_extra_archive IN LISTS CK_LITERTLM_EXTRA_ARCHIVES)
+  if(LITEKERNEL_LITERTLM_EXTRA_ARCHIVES)
+    foreach(_extra_archive IN LISTS LITEKERNEL_LITERTLM_EXTRA_ARCHIVES)
       if(NOT IS_ABSOLUTE "${_extra_archive}")
         message(FATAL_ERROR
-                "CK_LITERTLM_EXTRA_ARCHIVES entries must be absolute paths. Got: "
+                "LITEKERNEL_LITERTLM_EXTRA_ARCHIVES entries must be absolute paths. Got: "
                 "${_extra_archive}")
       endif()
       if(NOT EXISTS "${_extra_archive}")
         message(FATAL_ERROR
-                "CK_LITERTLM_EXTRA_ARCHIVES entry not found: ${_extra_archive}")
+                "LITEKERNEL_LITERTLM_EXTRA_ARCHIVES entry not found: ${_extra_archive}")
       endif()
       list(APPEND LITERT_LM_INTERFACE_LINK_ITEMS "${_extra_archive}")
     endforeach()
@@ -502,7 +502,7 @@ if __name__ == "__main__":
         continue()
       endif()
       # Bazel builds litert_lm with -z,max-page-size=4096 (4 KB). Strip it so our
-      # consumer target (CortexKernelAiLiteRtLm) can apply -z,max-page-size=16384 via
+      # consumer target (LiteKernelAI) can apply -z,max-page-size=16384 via
       # target_link_options without being overridden by this propagated flag.
       if(_litert_lm_item STREQUAL "-Wl,-z,max-page-size=4096")
         continue()
@@ -512,7 +512,7 @@ if __name__ == "__main__":
     set(LITERT_LM_INTERFACE_LINK_ITEMS "${_litert_lm_filtered_items}")
   endif()
 
-  if(NOT CK_LITERTLM_PREBUILT)
+  if(NOT LITEKERNEL_LITERTLM_PREBUILT)
     # Collect absolute .o/.a paths from the link surface as BYPRODUCTS so Ninja
     # knows the Bazel build command produces them and does not error with
     # "missing and no known rule to make it".
@@ -543,9 +543,9 @@ if __name__ == "__main__":
                  "INTERFACE_LINK_ITEMS (from Bazel aquery)")
 
   set(_litert_lm_bazel_bin_include "${_litert_lm_src_dir}/${_bazel_out_prefix}")
-  unset(CK_BAZEL_EXEC_ROOT CACHE)
+  unset(LITEKERNEL_BAZEL_EXEC_ROOT CACHE)
   if(IS_DIRECTORY "${_litert_lm_bazel_workspace}/external")
-    set(CK_BAZEL_EXEC_ROOT "${_litert_lm_bazel_workspace}" CACHE INTERNAL "Bazel execution_root")
+    set(LITEKERNEL_BAZEL_EXEC_ROOT "${_litert_lm_bazel_workspace}" CACHE INTERNAL "Bazel execution_root")
   endif()
 
   # INTERFACE_INCLUDE_DIRECTORIES is validated at CMake generation time; during

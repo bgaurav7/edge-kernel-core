@@ -1,14 +1,14 @@
-#include <cortexkernel/core/Kernel.h>
-#include <cortexkernel/core/memory/Memory.h>
+#include <litekernel/core/Kernel.h>
+#include <litekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 
-namespace kernel_ns = cortexkernel::core;
-namespace memory_ns = cortexkernel::core::memory;
+namespace kernel_ns = litekernel::core;
+namespace memory_ns = litekernel::core::memory;
 
 TEST_CASE("Kernel and Memory coexist in the same scope") {
   const auto kernel = kernel_ns::Kernel::make();
   const auto memory = memory_ns::Memory::make("coexist-test");
-  CHECK(kernel->hello_world() == "Hello from CortexKernel");
+  CHECK(kernel->hello_world() == "Hello from LiteKernel");
   CHECK(memory->greet(memory_ns::LanguageCode::EN) == "Hello, coexist-test!");
 }
 

@@ -1,7 +1,7 @@
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
-#include <cortexkernel/core/ai/StreamingChunk.h>
-#include <cortexkernel/core/ai/TokenUsage.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/TokenUsage.h>
 #include <doctest/doctest.h>
 
 #include <future>
@@ -14,11 +14,11 @@
 #include "LiteRtLmWire.h"
 #include "testutil/FakeStreamingCallback.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace litertlm = ::litekernel::litertlm;
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
 ::litert::lm::Message textChunk(const std::string& text) {

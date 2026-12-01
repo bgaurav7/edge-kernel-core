@@ -1,16 +1,16 @@
 #include "LiteRtLmTextGeneration.h"
 
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
-#include <cortexkernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
+#include <litekernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/StreamingChunk.h>
 
 #include <iostream>
 
 #include "LiteRtLmGpuHealthState.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 #include <thread>
 
 #include "LiteRtLmStreamingContext.h"
@@ -19,14 +19,14 @@
 #include "runtime/proto/sampler_params.pb.h"
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 namespace {
 using MetadataKeys = ai::MetadataKeys;
 using MetadataValues = ai::MetadataValues;
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 int resolveTopK(const ::litert::lm::Engine& engine) {
   const auto& meta = engine.GetEngineSettings().GetLlmMetadata();
   if (meta.has_value() && meta->has_sampler_params() &&
@@ -77,12 +77,12 @@ void forwardResponsesChunk(
 
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(const Config& config)
     : config_(config) {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   engine_ = std::make_shared<LiteRtLmEngine>(config.engineConfig);
 #endif
 }
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
     const Config& config, std::shared_ptr<LiteRtLmEngine> engine)
     : config_(config), engine_(std::move(engine)) {}
@@ -100,7 +100,7 @@ LiteRtLmTextGeneration::fetch_attributes() {
 
 ai::InferenceResult LiteRtLmTextGeneration::run_generation(
     const std::string& prompt, const ai::ExecutionSettings& settings) {
-#ifndef CK_WITH_LITERTLM
+#ifndef LITEKERNEL_WITH_LITERTLM
   (void)prompt;
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
@@ -140,7 +140,7 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
 void LiteRtLmTextGeneration::run_generation_streaming(
     const std::string& prompt, const ai::ExecutionSettings& settings,
     const std::shared_ptr<ai::StreamingCallback>& listener) {
-#ifndef CK_WITH_LITERTLM
+#ifndef LITEKERNEL_WITH_LITERTLM
   (void)prompt;
   (void)settings;
   listener->on_error("LiteRT-LM not compiled in");
@@ -228,7 +228,7 @@ ai::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
   ai::ModelInfo info;
   info.model_id = config_.modelId;
   info.attributes = fetch_attributes();
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   std::string tier;
   switch (engine_->creationTier()) {
     case EngineCreationTier::REQUESTED:
@@ -247,7 +247,7 @@ ai::ModelInfo LiteRtLmTextGeneration::fetch_model_info() {
 }
 
 void LiteRtLmTextGeneration::cancel() {
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
   std::shared_ptr<LiteRtLmStreamingContext> ctx;
   std::shared_ptr<::litert::lm::Engine::Session> session;
   {
@@ -274,4 +274,4 @@ ai::InferenceResult LiteRtLmTextGeneration::errorResult(
   return result;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

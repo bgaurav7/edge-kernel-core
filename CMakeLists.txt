@@ -4,19 +4,19 @@ cmake_minimum_required(VERSION 3.14...3.22)
 # Bump everywhere: make set-version VERSION=x.y.z
 
 project(
-  CortexKernel
+  LiteKernel
   VERSION 0.0.1
   LANGUAGES CXX)
 
-# Main line: CMake project name is CortexKernel; primary library target is
-# CortexKernelCore (core/kernel/, full Gluecodium COMMON + Kernel Lime).
-# CortexKernelMemory and CortexKernelAiLiteRtLm are MAIN_ONLY and link
-# CortexKernelCore. Non-Xcode: three PackageProject installs in that dependency
-# order (find_package / CortexKernel::* imported targets).
+# Main line: CMake project name is LiteKernel; primary library target is
+# LiteKernelCore (core/kernel/, full Gluecodium COMMON + Kernel Lime).
+# LiteKernelMemory and LiteKernelAI are MAIN_ONLY and link
+# LiteKernelCore. Non-Xcode: three PackageProject installs in that dependency
+# order (find_package / LiteKernel::* imported targets).
 
 # macOS-only LiteRT-LM GPU path (Metal-backed through LiteRT-LM/Bazel). Keep OFF
 # by default to preserve CPU-first behavior across all platforms.
-option(CK_LITERTLM_MACOS_METAL_GPU
+option(LITEKERNEL_LITERTLM_MACOS_METAL_GPU
        "Enable macOS LiteRT-LM GPU acceleration via Metal delegate" OFF)
 
 # ---- Include guards ----
@@ -35,7 +35,7 @@ endif()
 # Only enable Objective-C/Objective-C++ when explicitly opting into macOS
 # LiteRT-LM GPU support. This avoids expanding language/toolchain surfaces on
 # non-macOS and CPU-only builds.
-if(CK_LITERTLM_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+if(LITEKERNEL_LITERTLM_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
   enable_language(OBJC OBJCXX)
 endif()
 
@@ -59,8 +59,8 @@ cpmaddpackage(
 )
 
 # Single source of truth (also GLUECODIUM_VERSION on native targets).
-set(CK_GLUECODIUM_VERSION "14.1.1")
-set(CK_CXX_STANDARD 20)
+set(LITEKERNEL_GLUECODIUM_VERSION "14.1.1")
+set(LITEKERNEL_CXX_STANDARD 20)
 
 cpmaddpackage(
   NAME
@@ -68,7 +68,7 @@ cpmaddpackage(
   GITHUB_REPOSITORY
   heremaps/gluecodium
   GIT_TAG
-  ${CK_GLUECODIUM_VERSION}
+  ${LITEKERNEL_GLUECODIUM_VERSION}
   DOWNLOAD_ONLY
   YES)
 
@@ -89,148 +89,148 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   list(APPEND _gluecodium_generators swift)
 endif()
 
-# Kernel first: full Gluecodium generation; CortexKernelMemory and LiteRT use
-# MAIN_ONLY and link CortexKernelCore (Android DEX).
+# Kernel first: full Gluecodium generation; LiteKernelMemory and LiteRT use
+# MAIN_ONLY and link LiteKernelCore (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory/inmemory")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/litertlm")
 
 target_include_directories(
-  CortexKernelCore
+  LiteKernelCore
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
+         $<INSTALL_INTERFACE:include/litekernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  CortexKernelMemory
+  LiteKernelMemory
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
+         $<INSTALL_INTERFACE:include/litekernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  CortexKernelAiLiteRtLm
+  LiteKernelAI
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/cortexkernel-${PROJECT_VERSION}>)
+         $<INSTALL_INTERFACE:include/litekernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  # Framework order: CortexKernelCore → CortexKernelMemory →
-  # CortexKernelAiLiteRtLm. Plist + bundle ids align with platforms/android
+  # Framework order: LiteKernelCore → LiteKernelMemory →
+  # LiteKernelAI. Plist + bundle ids align with platforms/android
   # namespaces.
-  set(CK_PROJECT_VERSION "${PROJECT_VERSION}")
+  set(LITEKERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 
-  set(_CK_BUNDLE_KERNEL "com.cortexswarm.cortexkernel.core")
-  set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_KERNEL}")
+  set(_LITEKERNEL_BUNDLE_KERNEL "io.github.bgaurav7.litekernel.core")
+  set(LITEKERNEL_FRAMEWORK_BUNDLE_ID "${_LITEKERNEL_BUNDLE_KERNEL}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist" @ONLY)
-  # Swift module `CortexKernelCore` (Package.swift); Gluecodium
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LiteKernelFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/LiteKernelFrameworkInfo.plist" @ONLY)
+  # Swift module `LiteKernelCore` (Package.swift); Gluecodium
   # `-import-underlying-module`. MAIN_ONLY frameworks (Memory, AiLiteRtLm) need
   # Core's conversion glue public.
   set_target_properties(
-    CortexKernelCore
-    PROPERTIES OUTPUT_NAME CortexKernelCore
+    LiteKernelCore
+    PROPERTIES OUTPUT_NAME LiteKernelCore
                FRAMEWORK TRUE
                GLUECODIUM_SWIFT_EXPOSE_INTERNALS ON
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_KERNEL}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_LITEKERNEL_BUNDLE_KERNEL}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/CortexKernelFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/LiteKernelFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_MEMORY "com.cortexswarm.cortexkernel.memory.inmemory")
-  set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_MEMORY}")
+  set(_LITEKERNEL_BUNDLE_MEMORY "io.github.bgaurav7.litekernel.memory.inmemory")
+  set(LITEKERNEL_FRAMEWORK_BUNDLE_ID "${_LITEKERNEL_BUNDLE_MEMORY}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist" @ONLY)
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LiteKernelFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/LiteKernelMemoryFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    CortexKernelMemory
-    PROPERTIES OUTPUT_NAME CortexKernelMemory
+    LiteKernelMemory
+    PROPERTIES OUTPUT_NAME LiteKernelMemory
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_CK_BUNDLE_MEMORY}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_LITEKERNEL_BUNDLE_MEMORY}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/CortexKernelMemoryFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/LiteKernelMemoryFrameworkInfo.plist")
 
-  set(_CK_BUNDLE_LITERTLM "com.cortexswarm.cortexkernel.ai.litertlm")
-  set(CK_FRAMEWORK_BUNDLE_ID "${_CK_BUNDLE_LITERTLM}")
+  set(_LITEKERNEL_BUNDLE_LITERTLM "io.github.bgaurav7.litekernel.ai.litertlm")
+  set(LITEKERNEL_FRAMEWORK_BUNDLE_ID "${_LITEKERNEL_BUNDLE_LITERTLM}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CortexKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtLmFrameworkInfo.plist" @ONLY)
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LiteKernelFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/LiteKernelAIFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    CortexKernelAiLiteRtLm
-    PROPERTIES OUTPUT_NAME CortexKernelAiLiteRtLm
+    LiteKernelAI
+    PROPERTIES OUTPUT_NAME LiteKernelAI
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
                XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
-               "${_CK_BUNDLE_LITERTLM}"
+               "${_LITEKERNEL_BUNDLE_LITERTLM}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/CortexKernelAiLiteRtLmFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/LiteKernelAIFrameworkInfo.plist")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
-# Order: CortexKernelCore → CortexKernelMemory → CortexKernelAiLiteRtLm. Each
-# produces <Name>Config.cmake and CortexKernel::<Name> imported targets;
-# satellites declare a dependency on the CortexKernelCore package. Mach-O
+# Order: LiteKernelCore → LiteKernelMemory → LiteKernelAI. Each
+# produces <Name>Config.cmake and LiteKernel::<Name> imported targets;
+# satellites declare a dependency on the LiteKernelCore package. Mach-O
 # frameworks use the Xcode branch above instead.
 if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
   include(GNUInstallDirs)
 
   packageproject(
     NAME
-    CortexKernelCore
+    LiteKernelCore
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    CortexKernel
+    LiteKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION
-    include/cortexkernel-${PROJECT_VERSION}
+    include/litekernel-${PROJECT_VERSION}
     COMPATIBILITY
     SameMajorVersion)
 
   packageproject(
     NAME
-    CortexKernelMemory
+    LiteKernelMemory
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    CortexKernel
+    LiteKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION
-    include/cortexkernel-${PROJECT_VERSION}
+    include/litekernel-${PROJECT_VERSION}
     VERSION_HEADER
     "memory/version.h"
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
     "fmt 10.2.1"
-    "CortexKernelCore ${PROJECT_VERSION}")
+    "LiteKernelCore ${PROJECT_VERSION}")
 
   packageproject(
     NAME
-    CortexKernelAiLiteRtLm
+    LiteKernelAI
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    CortexKernel
+    LiteKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION
-    include/cortexkernel-${PROJECT_VERSION}
+    include/litekernel-${PROJECT_VERSION}
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "CortexKernelCore ${PROJECT_VERSION}")
+    "LiteKernelCore ${PROJECT_VERSION}")
 endif()
 
-# Unit tests (doctest): primary target CortexKernelCore; Memory and LiteRT
+# Unit tests (doctest): primary target LiteKernelCore; Memory and LiteRT
 # included in the same test binary. Configure with `cmake -S test -B
 # build/test`.

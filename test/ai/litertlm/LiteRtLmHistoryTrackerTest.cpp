@@ -1,7 +1,7 @@
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/ToolResult.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <string>
@@ -9,11 +9,11 @@
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmHistoryTracker.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace litertlm = ::litekernel::litertlm;
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, const std::string& text) {
   ai::ContentPart part;
@@ -212,7 +212,7 @@ TEST_SUITE("LiteRtLmHistoryTracker") {
 }  // TEST_SUITE
 
 // ---------------------------------------------------------------------------
-// Tests for CK_WITH_LITERTLM-gated APIs: syncFromLiteRtHistory,
+// Tests for LITEKERNEL_WITH_LITERTLM-gated APIs: syncFromLiteRtHistory,
 // diffWithLiteRtConversion, and litert_history_size.
 // ---------------------------------------------------------------------------
 

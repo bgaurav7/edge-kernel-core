@@ -1,13 +1,13 @@
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/ToolCall.h>
-#include <cortexkernel/core/ai/ToolChoice.h>
-#include <cortexkernel/core/ai/ToolDefinition.h>
-#include <cortexkernel/core/ai/ToolResult.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ToolCall.h>
+#include <litekernel/core/ai/ToolChoice.h>
+#include <litekernel/core/ai/ToolDefinition.h>
+#include <litekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <cstdlib>
@@ -19,8 +19,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 
 static std::string modelPath() {
   const char* p = std::getenv("LITERT_MODEL_PATH");

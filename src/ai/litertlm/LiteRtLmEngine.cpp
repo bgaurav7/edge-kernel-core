@@ -1,8 +1,8 @@
 #include "LiteRtLmEngine.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config)
     : config_(config),
@@ -57,6 +57,6 @@ ModelCapabilities LiteRtLmEngine::modelCapabilities() const {
   return pool_->modelCapabilities(key_);
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

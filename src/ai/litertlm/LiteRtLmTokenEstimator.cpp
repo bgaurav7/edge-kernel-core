@@ -1,10 +1,10 @@
 #include "LiteRtLmTokenEstimator.h"
 
-#include <cortexkernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ContentPart.h>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 int LiteRtLmTokenEstimator::estimatePrefill(
     const std::vector<ai::ChatMessage>& history) {
@@ -58,4 +58,4 @@ int LiteRtLmTokenEstimator::effectiveBudget(int override_budget,
   return kSafePrefillBudget;
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

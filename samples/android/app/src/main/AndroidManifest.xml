@@ -13,7 +13,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.CortexKernel">
+        android:theme="@style/Theme.LiteKernel">
         <uses-native-library
             android:name="libOpenCL.so"
             android:required="false" />
@@ -27,7 +27,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.CortexKernel.NoActionBar">
+            android:theme="@style/Theme.LiteKernel.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

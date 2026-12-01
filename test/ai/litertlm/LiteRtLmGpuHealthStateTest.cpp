@@ -1,10 +1,10 @@
 #include <doctest/doctest.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmGpuHealthState.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace litertlm = ::litekernel::litertlm;
 
 TEST_SUITE("LiteRtLmGpuHealthState") {
   TEST_CASE("isGpuPoisoned includes androidGpuPoisoned") {
@@ -42,4 +42,4 @@ TEST_SUITE("LiteRtLmGpuHealthState") {
   }
 }
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

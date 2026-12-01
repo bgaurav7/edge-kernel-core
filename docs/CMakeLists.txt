@@ -1,20 +1,20 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
-project(CortexKernelDocs)
+project(LiteKernelDocs)
 
 # Prefer repo .venv when CMake was not given -DPython3_EXECUTABLE=... so `make
 # all` / `cmake -S all` use the same interpreter as `make install-deps` / `make
 # docs` (jinja2 from requirements.txt).
 if(NOT Python3_EXECUTABLE)
   if(WIN32)
-    set(_CK_REPO_VENV_PYTHON
+    set(_LITEKERNEL_REPO_VENV_PYTHON
         "${CMAKE_CURRENT_LIST_DIR}/../.venv/Scripts/python.exe")
   else()
-    set(_CK_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/bin/python")
+    set(_LITEKERNEL_REPO_VENV_PYTHON "${CMAKE_CURRENT_LIST_DIR}/../.venv/bin/python")
   endif()
-  if(EXISTS "${_CK_REPO_VENV_PYTHON}")
+  if(EXISTS "${_LITEKERNEL_REPO_VENV_PYTHON}")
     set(Python3_EXECUTABLE
-        "${_CK_REPO_VENV_PYTHON}"
+        "${_LITEKERNEL_REPO_VENV_PYTHON}"
         CACHE FILEPATH "Python for documentation (repo .venv)")
   endif()
 endif()
@@ -24,9 +24,9 @@ endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" -c "import jinja2"
-  RESULT_VARIABLE _CK_JINJA_IMPORT
+  RESULT_VARIABLE _LITEKERNEL_JINJA_IMPORT
   ERROR_QUIET OUTPUT_QUIET)
-if(NOT _CK_JINJA_IMPORT EQUAL 0)
+if(NOT _LITEKERNEL_JINJA_IMPORT EQUAL 0)
   message(
     FATAL_ERROR
       "Python module 'jinja2' not found for:\n  ${Python3_EXECUTABLE}\n"
@@ -42,13 +42,13 @@ endif()
 include(../cmake/CPM.cmake)
 
 cpmaddpackage("gh:mosra/m.css#a0d292ec311b97fefd21e93cdefb60f88d19ede6")
-cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+cpmaddpackage(NAME LiteKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 
 # ---- Doxygen variables ----
 
 # set Doxyfile variables
-set(DOXYGEN_PROJECT_NAME CortexKernel)
-set(DOXYGEN_PROJECT_VERSION ${CortexKernel_VERSION})
+set(DOXYGEN_PROJECT_NAME LiteKernel)
+set(DOXYGEN_PROJECT_VERSION ${LiteKernel_VERSION})
 set(DOXYGEN_PROJECT_ROOT "${CMAKE_CURRENT_LIST_DIR}/..")
 set(DOXYGEN_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/doxygen")
 

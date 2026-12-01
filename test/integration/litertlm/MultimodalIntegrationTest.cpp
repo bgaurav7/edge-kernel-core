@@ -1,10 +1,10 @@
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPartBuilder.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
-#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPartBuilder.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
+#include <litekernel/core/ai/StreamingCallback.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -22,12 +22,12 @@
 #include "testutil/MediaContentParts.h"
 #include "testutil/ModelGuard.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
-namespace lm_idl = ::cortexkernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
+namespace lm_idl = ::litekernel::core::ai;
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 static std::string envOrEmpty(const char* name) {
   const char* p = std::getenv(name);

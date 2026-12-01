@@ -1,12 +1,12 @@
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/ToolChoice.h>
-#include <cortexkernel/core/ai/ToolDefinition.h>
-#include <cortexkernel/core/ai/ToolResult.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ToolChoice.h>
+#include <litekernel/core/ai/ToolDefinition.h>
+#include <litekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <nlohmann/json.hpp>
@@ -14,11 +14,11 @@
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"
 
-namespace litertlm = ::cortexkernel::litertlm;
+namespace litertlm = ::litekernel::litertlm;
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, const std::string& text) {

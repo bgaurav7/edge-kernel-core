@@ -6,9 +6,9 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 std::string urlToPath(const std::string& url) {
   constexpr const char* kPrefix = "file://";
@@ -18,7 +18,7 @@ std::string urlToPath(const std::string& url) {
   return url;
 }
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 ::litert::lm::Backend toBackend(ai::AiAccelerator accelerator) {
   using ai::AiAccelerator;
   switch (accelerator) {
@@ -56,4 +56,4 @@ std::string urlToPath(const std::string& url) {
 }
 #endif
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm

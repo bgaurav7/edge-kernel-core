@@ -1,7 +1,7 @@
-#include <cortexkernel/core/ai/ErrorMessages.h>
+#include <litekernel/core/ai/ErrorMessages.h>
 #include <doctest/doctest.h>
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 TEST_SUITE("ErrorMessages — stable codes") {
   TEST_CASE("constants match Lime-defined codes") {

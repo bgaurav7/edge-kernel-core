@@ -2,20 +2,20 @@
 
 #include "LiteRtLmModelFamily.h"
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/JsonKeys.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/MetadataValues.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/MetadataValues.h>
 
 #include "LiteRtLmWire.h"
-#include <cortexkernel/core/ai/StreamingChunk.h>
-#include <cortexkernel/core/ai/ToolChoice.h>
-#include <cortexkernel/core/ai/ToolChoiceMode.h>
-#include <cortexkernel/core/ai/ToolDefinition.h>
+#include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/ToolChoice.h>
+#include <litekernel/core/ai/ToolChoiceMode.h>
+#include <litekernel/core/ai/ToolDefinition.h>
 
 #include <functional>
 #include <iostream>
@@ -30,7 +30,7 @@
 #include "absl/log/log.h"
 #include "absl/time/time.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 namespace {
 using ai::MetadataKeys;
@@ -136,7 +136,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     ai::AiModelFamily family = cfg_engine.modelFamily;
     if (family == ai::AiModelFamily::AUTO) {
       family =
-          ::cortexkernel::litertlm::detectModelFamily(cfg_engine.modelPath);
+          ::litekernel::litertlm::detectModelFamily(cfg_engine.modelPath);
     }
     cached_family_ = family;
   }
@@ -146,7 +146,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
 
   const bool supportsThinking =
-      ::cortexkernel::litertlm::familySupportsThinking(family);
+      ::litekernel::litertlm::familySupportsThinking(family);
   if (settings.enable_thinking && !supportsThinking) {
     ABSL_LOG(WARNING) << "enable_thinking=true requested but model family "
                       << static_cast<int>(family)
@@ -159,7 +159,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   // Injecting "false" causes the template to emit an empty <think>\n\n</think>
   // block that suppresses reasoning output; omitting the key entirely leaves
   // the variable undefined and thinking stays on regardless of the setting.
-  if (::cortexkernel::litertlm::familyUsesThinkingTemplateVar(family)) {
+  if (::litekernel::litertlm::familyUsesThinkingTemplateVar(family)) {
     auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
     if (!jp) {
       return absl::InternalError(
@@ -190,9 +190,9 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   // <think>\n\n</think> prefix; the channel absorbs it silently.
   // When enable_thinking=true, reasoning is routed to the channel and
   // exposed via result.metadata[MetadataKeys::THINKING].
-  if (::cortexkernel::litertlm::familySupportsThinking(family)) {
+  if (::litekernel::litertlm::familySupportsThinking(family)) {
     std::string startToken, endToken;
-    ::cortexkernel::litertlm::thinkingTokens(family, startToken, endToken);
+    ::litekernel::litertlm::thinkingTokens(family, startToken, endToken);
     if (!startToken.empty()) {
       builder.SetChannels({::litert::lm::Channel{
           .channel_name = ai::JsonKeys::THOUGHT,
@@ -380,7 +380,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
   // fire (e.g. some GPU backends). Guard checks whether the channel already
   // populated thinking via MessageToInferenceResult.
   if (cached_family_.has_value() &&
-      ::cortexkernel::litertlm::familySupportsThinking(*cached_family_) &&
+      ::litekernel::litertlm::familySupportsThinking(*cached_family_) &&
       result.metadata.find(MetadataKeys::THINKING) == result.metadata.end()) {
     auto processed =
         LiteRtLmResponsePostProcessor::process(result.text, *cached_family_);
@@ -560,6 +560,6 @@ void LiteRtLmChatSession::cancel_active_stream() {
   }
 }
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

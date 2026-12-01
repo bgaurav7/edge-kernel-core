@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cortexkernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/StreamingCallback.h>
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
 #include <absl/status/status.h>
 #include <absl/status/statusor.h>
@@ -16,9 +16,9 @@
 
 #include "runtime/conversation/io_types.h"
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 // Manages the lifecycle of one streaming inference call.
 // Created per run_completion_streaming call; destroyed after on_complete or
 // on_error fires. Thread-safe: on_litert_chunk and cancel may be called
@@ -69,6 +69,6 @@ class LiteRtLmStreamingContext {
   std::mutex listener_mutex_;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

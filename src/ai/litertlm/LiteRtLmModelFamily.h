@@ -1,14 +1,14 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include <string>
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 using ai::AiModelFamily;
 
 // Detects the model family from the model file path by matching basename
@@ -33,6 +33,6 @@ void thinkingTokens(AiModelFamily family, std::string& startToken,
 // the Preface before creating the Conversation.
 bool familyUsesThinkingTemplateVar(AiModelFamily family);
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

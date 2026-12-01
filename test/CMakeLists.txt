@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
-project(CortexKernelTests LANGUAGES CXX)
+project(LiteKernelTests LANGUAGES CXX)
 
 # ---- Options ----
 
@@ -8,7 +8,7 @@ option(ENABLE_TEST_COVERAGE "Enable test coverage" OFF)
 option(ENABLE_SANITIZERS
        "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
-option(CK_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)"
+option(LITEKERNEL_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)"
        ON)
 
 # --- Import tools ----
@@ -25,30 +25,30 @@ cpmaddpackage("gh:TheLartians/Format.cmake@1.7.3")
 if(TEST_INSTALLED_VERSION)
   # Same install prefix for all three (cmake --install …). Order matches
   # dependency chain.
-  find_package(CortexKernelCore REQUIRED)
-  find_package(CortexKernelMemory REQUIRED)
-  find_package(CortexKernelAiLiteRtLm REQUIRED)
+  find_package(LiteKernelCore REQUIRED)
+  find_package(LiteKernelMemory REQUIRED)
+  find_package(LiteKernelAI REQUIRED)
 else()
-  # CortexKernelCore: full Gluecodium; CortexKernelMemory +
-  # CortexKernelAiLiteRtLm: MAIN_ONLY, link CortexKernelCore.
-  cpmaddpackage(NAME CortexKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+  # LiteKernelCore: full Gluecodium; LiteKernelMemory +
+  # LiteKernelAI: MAIN_ONLY, link LiteKernelCore.
+  cpmaddpackage(NAME LiteKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
 # Single source of truth for semver: root project(VERSION …) in
 # ../CMakeLists.txt (keep on one line as shown).
 file(READ "${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
-     _cortexkernel_root_cmakelists)
-if(NOT _cortexkernel_root_cmakelists MATCHES
+     _litekernel_root_cmakelists)
+if(NOT _litekernel_root_cmakelists MATCHES
    "VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)")
   message(
     FATAL_ERROR
       "Could not parse semantic VERSION from ${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
   )
 endif()
-set(_CK_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
+set(_LITEKERNEL_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
 # In-tree native targets (same order as link line: primary → Memory → LiteRT).
-set(_CK_TEST_LIBS CortexKernelCore CortexKernelMemory CortexKernelAiLiteRtLm)
+set(_LITEKERNEL_TEST_LIBS LiteKernelCore LiteKernelMemory LiteKernelAI)
 
 # ---- Create binary ----
 
@@ -72,12 +72,12 @@ add_executable(
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
     ${PROJECT_NAME}
-    PRIVATE doctest::doctest CortexKernel::CortexKernelCore
-            CortexKernel::CortexKernelMemory
-            CortexKernel::CortexKernelAiLiteRtLm)
+    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
+            LiteKernel::LiteKernelMemory
+            LiteKernel::LiteKernelAI)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest
-                                                ${_CK_TEST_LIBS})
+                                                ${_LITEKERNEL_TEST_LIBS})
 endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 target_include_directories(
@@ -87,15 +87,15 @@ target_include_directories(
 target_compile_definitions(
   ${PROJECT_NAME}
   PRIVATE
-    "CK_EXPECTED_VERSION=\"${_CK_EXPECTED_REPO_VERSION}\""
-    "CK_TEST_FIXTURES_DIR=\"${CMAKE_CURRENT_LIST_DIR}/../samples/shared/datasets/fixtures\""
+    "LITEKERNEL_EXPECTED_VERSION=\"${_LITEKERNEL_EXPECTED_REPO_VERSION}\""
+    "LITEKERNEL_TEST_FIXTURES_DIR=\"${CMAKE_CURRENT_LIST_DIR}/../samples/shared/datasets/fixtures\""
 )
 
-if(CK_WITH_LITERTLM)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE CK_WITH_LITERTLM=1)
+if(LITEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE LITEKERNEL_WITH_LITERTLM=1)
   target_link_libraries(${PROJECT_NAME} PRIVATE litert_lm)
   # LiteRtLmChatCompletionComponentTest uses litert::lm::Engine and LiteRT-LM
-  # internal types that only exist when CK_WITH_LITERTLM is ON.
+  # internal types that only exist when LITEKERNEL_WITH_LITERTLM is ON.
   target_sources(
     ${PROJECT_NAME}
     PRIVATE
@@ -123,7 +123,7 @@ endif()
 if(NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
                                               "GNU")
-    foreach(_lib IN LISTS _CK_TEST_LIBS)
+    foreach(_lib IN LISTS _LITEKERNEL_TEST_LIBS)
       target_compile_options(
         ${_lib}
         PUBLIC -Wall
@@ -148,7 +148,7 @@ if(NOT TEST_INSTALLED_VERSION)
                                 # int/size_t loop
     )
   elseif(MSVC)
-    foreach(_lib IN LISTS _CK_TEST_LIBS)
+    foreach(_lib IN LISTS _LITEKERNEL_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC /W4 /WX)
     endforeach()
     target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
@@ -157,7 +157,7 @@ if(NOT TEST_INSTALLED_VERSION)
   endif()
 endif()
 
-# ---- Add CortexKernelTests ----
+# ---- Add LiteKernelTests ----
 
 enable_testing()
 
@@ -177,7 +177,7 @@ if(ENABLE_SANITIZERS AND NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
                                               "GNU")
     set(_san_flags -fsanitize=undefined -fno-omit-frame-pointer -g)
-    foreach(_lib IN LISTS _CK_TEST_LIBS)
+    foreach(_lib IN LISTS _LITEKERNEL_TEST_LIBS)
       target_compile_options(${_lib} PUBLIC ${_san_flags})
       target_link_options(${_lib} PUBLIC -fsanitize=undefined)
     endforeach()
@@ -188,7 +188,7 @@ endif()
 
 # Code coverage: instrument libraries and the test driver.
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
-  foreach(_lib IN LISTS _CK_TEST_LIBS)
+  foreach(_lib IN LISTS _LITEKERNEL_TEST_LIBS)
     target_compile_options(${_lib} PUBLIC -O0 -g -fprofile-arcs -ftest-coverage)
     target_link_options(${_lib} PUBLIC -fprofile-arcs -ftest-coverage)
   endforeach()
@@ -201,57 +201,57 @@ endif()
 
 add_subdirectory(integration)
 
-if(CK_WITH_LITERTLM)
-  target_compile_definitions(CortexKernelIntegrationTests
-                             PRIVATE CK_WITH_LITERTLM=1)
+if(LITEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(LiteKernelIntegrationTests
+                             PRIVATE LITEKERNEL_WITH_LITERTLM=1)
   # Integration tests include LiteRT-LM internal headers directly; link
   # litert_lm so its INTERFACE_COMPILE_OPTIONS (-isystem paths) propagate to the
   # test binary.
-  target_link_libraries(CortexKernelIntegrationTests PRIVATE litert_lm)
+  target_link_libraries(LiteKernelIntegrationTests PRIVATE litert_lm)
 endif()
 
 if(ENABLE_SANITIZERS AND NOT TEST_INSTALLED_VERSION)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
                                               "GNU")
     target_compile_options(
-      CortexKernelIntegrationTests PRIVATE -fsanitize=undefined
+      LiteKernelIntegrationTests PRIVATE -fsanitize=undefined
                                            -fno-omit-frame-pointer -g)
-    target_link_options(CortexKernelIntegrationTests PRIVATE
+    target_link_options(LiteKernelIntegrationTests PRIVATE
                         -fsanitize=undefined)
   endif()
 endif()
 
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
-  target_compile_options(CortexKernelIntegrationTests
+  target_compile_options(LiteKernelIntegrationTests
                          PRIVATE -O0 -g -fprofile-arcs -ftest-coverage)
-  target_link_options(CortexKernelIntegrationTests PRIVATE -fprofile-arcs
+  target_link_options(LiteKernelIntegrationTests PRIVATE -fprofile-arcs
                       -ftest-coverage)
 endif()
 
 # ---- EdgeMMEval quality benchmark — separate from unit/integration tests ----
 # Run with: make test-edgemmeval
 
-if(CK_WITH_LITERTLM)
-  add_executable(CortexKernelEdgeMMEvalTests edgemmeval/main.cpp
+if(LITEKERNEL_WITH_LITERTLM)
+  add_executable(LiteKernelEdgeMMEvalTests edgemmeval/main.cpp
                                              edgemmeval/EdgeMMEvalTest.cpp)
 
   target_include_directories(
-    CortexKernelEdgeMMEvalTests
+    LiteKernelEdgeMMEvalTests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/testutil
             ${CMAKE_CURRENT_SOURCE_DIR}/edgemmeval)
 
-  target_link_libraries(CortexKernelEdgeMMEvalTests
-                        PRIVATE doctest::doctest ${_CK_TEST_LIBS} litert_lm)
+  target_link_libraries(LiteKernelEdgeMMEvalTests
+                        PRIVATE doctest::doctest ${_LITEKERNEL_TEST_LIBS} litert_lm)
 
-  target_compile_definitions(CortexKernelEdgeMMEvalTests
-                             PRIVATE CK_WITH_LITERTLM=1)
-  set_target_properties(CortexKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
+  target_compile_definitions(LiteKernelEdgeMMEvalTests
+                             PRIVATE LITEKERNEL_WITH_LITERTLM=1)
+  set_target_properties(LiteKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
 
   if(NOT TEST_INSTALLED_VERSION)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
                                                 "GNU")
       target_compile_options(
-        CortexKernelEdgeMMEvalTests
+        LiteKernelEdgeMMEvalTests
         PRIVATE -Wall
                 -Wpedantic
                 -Wextra
@@ -260,8 +260,8 @@ if(CK_WITH_LITERTLM)
                 -Wno-sign-compare
                 -Wno-old-style-cast)
     elseif(MSVC)
-      target_compile_options(CortexKernelEdgeMMEvalTests PRIVATE /W4 /WX)
-      target_compile_definitions(CortexKernelEdgeMMEvalTests
+      target_compile_options(LiteKernelEdgeMMEvalTests PRIVATE /W4 /WX)
+      target_compile_definitions(LiteKernelEdgeMMEvalTests
                                  PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
     endif()
   endif()
@@ -271,9 +271,9 @@ if(CK_WITH_LITERTLM)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
                                                 "GNU")
       target_compile_options(
-        CortexKernelEdgeMMEvalTests PRIVATE -fsanitize=undefined
+        LiteKernelEdgeMMEvalTests PRIVATE -fsanitize=undefined
                                             -fno-omit-frame-pointer -g)
-      target_link_options(CortexKernelEdgeMMEvalTests PRIVATE
+      target_link_options(LiteKernelEdgeMMEvalTests PRIVATE
                           -fsanitize=undefined)
     endif()
   endif()
@@ -281,7 +281,7 @@ if(CK_WITH_LITERTLM)
   if(NOT CMAKE_CROSSCOMPILING)
     add_test(
       NAME EdgeMMEvalTests
-      COMMAND CortexKernelEdgeMMEvalTests
+      COMMAND LiteKernelEdgeMMEvalTests
       WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
     set_tests_properties(EdgeMMEvalTests PROPERTIES LABELS "edgemmeval")
   endif()

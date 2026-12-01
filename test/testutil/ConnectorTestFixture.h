@@ -1,8 +1,8 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-#include <cortexkernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/AiSettings.h>
 
 #include <cstdlib>
 #include <memory>
@@ -28,8 +28,8 @@ inline std::string testModelId() {
 }
 }  // namespace detail
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 
 inline std::string testModelId() { return detail::testModelId(); }
 
@@ -53,4 +53,4 @@ inline std::shared_ptr<litertlm::LiteRtLmTextGeneration> makeTextConnector(
 
 }  // namespace TestUtil
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

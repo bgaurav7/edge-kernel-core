@@ -16,8 +16,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 
 // Minimal Engine stub for pool unit tests. Pool state-machine tests never call
 // inference methods, so GetEngineSettings / GetTokenizer intentionally abort.
@@ -235,10 +235,10 @@ TEST_SUITE("LiteRtLmEnginePool") {
   TEST_CASE("missing model — returns error, pool state remains clean") {
     litertlm::LiteRtLmEnginePool pool({.maxLoadedModels = 3},
                                       makeFailFactory());
-    auto key = cpuKey("/nonexistent/model.::cortexkernel::litertlm");
+    auto key = cpuKey("/nonexistent/model.::litekernel::litertlm");
 
     auto lease = pool.acquireEngine(
-        key, cpuConfig("/nonexistent/model.::cortexkernel::litertlm"));
+        key, cpuConfig("/nonexistent/model.::litekernel::litertlm"));
     CHECK(!lease.ok());
     CHECK(pool.engineState(key) == litertlm::LiteRtLmEngineState::UNLOADED);
     CHECK(pool.loadedEngineKeys().empty());

@@ -13,8 +13,8 @@
 
 namespace {
 
-namespace ai = ::cortexkernel::core::ai;
-namespace litertlm = ::cortexkernel::litertlm;
+namespace ai = ::litekernel::core::ai;
+namespace litertlm = ::litekernel::litertlm;
 using Accel = ai::AiAccelerator;
 
 class MinimalFakeEngine final : public ::litert::lm::Engine {

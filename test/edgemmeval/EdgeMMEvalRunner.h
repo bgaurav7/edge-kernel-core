@@ -1,17 +1,17 @@
 #pragma once
 
-#include <cortexkernel/core/ai/AiSettings.h>
-#include <cortexkernel/core/ai/ChatCompletionConnector.h>
-#include <cortexkernel/core/ai/ChatMessage.h>
-#include <cortexkernel/core/ai/ContentPart.h>
-#include <cortexkernel/core/ai/ExecutionSettings.h>
-#include <cortexkernel/core/ai/FinishReason.h>
-#include <cortexkernel/core/ai/InferenceResult.h>
-#include <cortexkernel/core/ai/MetadataKeys.h>
-#include <cortexkernel/core/ai/ToolCall.h>
-#include <cortexkernel/core/ai/ToolDefinition.h>
-#include <cortexkernel/core/ai/ToolResult.h>
-#include <cortexkernel/core/ai/litertlm/LiteRtLm.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/ChatCompletionConnector.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/InferenceResult.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+#include <litekernel/core/ai/ToolCall.h>
+#include <litekernel/core/ai/ToolDefinition.h>
+#include <litekernel/core/ai/ToolResult.h>
+#include <litekernel/core/ai/litertlm/LiteRtLm.h>
 
 #include "EdgeMMEvalScorer.h"
 #include "EdgeMMEvalTypes.h"
@@ -32,7 +32,7 @@
 
 namespace EdgeMMEval {
 
-namespace ai = ::cortexkernel::core::ai;
+namespace ai = ::litekernel::core::ai;
 
 // Accelerator selector for per-backend test cases
 enum class TestAccelerator { CPU, GPU, NPU, AUTO };

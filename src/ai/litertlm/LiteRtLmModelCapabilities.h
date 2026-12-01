@@ -1,8 +1,8 @@
 #pragma once
 
-#ifdef CK_WITH_LITERTLM
+#ifdef LITEKERNEL_WITH_LITERTLM
 
-namespace cortexkernel::litertlm {
+namespace litekernel::litertlm {
 
 // Static capabilities read from the model file before the engine is created.
 // Populated by detectModelCapabilities() in LiteRtLmBackendResolver.
@@ -22,6 +22,6 @@ struct ModelCapabilities {
   int contextWindowTokens = 0;
 };
 
-}  // namespace cortexkernel::litertlm
+}  // namespace litekernel::litertlm
 
-#endif  // CK_WITH_LITERTLM
+#endif  // LITEKERNEL_WITH_LITERTLM

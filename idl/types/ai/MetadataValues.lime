@@ -1,6 +1,6 @@
-# Copyright (C) 2026 CortexKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package cortexkernel.core.ai
+package litekernel.core.ai
 
 # Map values for ModelInfo.attributes and metadata fields keyed by MetadataKeys.
 # Lime identifiers use SCREAMING_SNAKE; wire strings use camelCase where multi-word.
