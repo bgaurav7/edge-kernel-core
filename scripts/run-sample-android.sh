@@ -275,7 +275,7 @@ require_litekernel_maven_local() {
   fi
   local m2_root="${M2_REPO:-${HOME}/.m2/repository}/io/github/bgaurav7/litekernel"
   local artifact aar
-  for artifact in LiteKernelCore LiteKernelMemory LiteKernelAI; do
+  for artifact in litekernel-core litekernel-memory litekernel-ai; do
     aar="${m2_root}/${artifact}/${version}/${artifact}-${version}.aar"
     if [[ ! -f "${aar}" ]]; then
       printf '%s\n' "Missing Maven Local artifact: ${aar}" >&2
