@@ -11,10 +11,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Gluecodium builds with Gradle 8.9, which cannot run on the newest JDKs.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang-format clang-tidy default-jdk-headless
+          sudo apt-get install -y cmake ninja-build clang-format clang-tidy
 
       # LiteRT-LM needs a long Bazel build, so CI covers the build without it.
       - name: Configure
