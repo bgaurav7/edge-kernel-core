@@ -25,8 +25,46 @@ TEST_SUITE("ai::runtime::SessionCoordinator") {
     REQUIRE(found != nullptr);
     CHECK(found->id() == id);
     CHECK(found->modelPath() == "model1");
-    
+
     coordinator.destroySession(id);
+    CHECK(coordinator.getSession(id) == nullptr);
+    CHECK(coordinator.activeSessionCount() == 0);
+  }
+
+  TEST_CASE("cancelAgentScope with an unknown tag is a no-op") {
+    runtime::RuntimeHost::instance().resetForTest();
+    runtime::SessionCoordinator coordinator;
+    const auto id = coordinator.createSession("model1");
+    const auto before = coordinator.activeSessionCount();
+
+    CHECK_NOTHROW(coordinator.cancelAgentScope("no-such-agent"));
+
+    CHECK(coordinator.activeSessionCount() == before);
+    CHECK(coordinator.getSession(id) != nullptr);
+  }
+
+  TEST_CASE("cancelSession with an unknown id is a no-op") {
+    runtime::RuntimeHost::instance().resetForTest();
+    runtime::SessionCoordinator coordinator;
+    const auto id = coordinator.createSession("model1");
+    const auto before = coordinator.activeSessionCount();
+
+    CHECK_NOTHROW(coordinator.cancelSession("sess_does_not_exist"));
+
+    CHECK(coordinator.activeSessionCount() == before);
+    CHECK(coordinator.getSession(id) != nullptr);
+  }
+
+  TEST_CASE("destroySession called twice is a no-op") {
+    runtime::RuntimeHost::instance().resetForTest();
+    runtime::SessionCoordinator coordinator;
+    const auto id = coordinator.createSession("model1");
+
+    CHECK_NOTHROW(coordinator.destroySession(id));
+    CHECK(coordinator.getSession(id) == nullptr);
+    CHECK(coordinator.activeSessionCount() == 0);
+
+    CHECK_NOTHROW(coordinator.destroySession(id));
     CHECK(coordinator.getSession(id) == nullptr);
     CHECK(coordinator.activeSessionCount() == 0);
   }

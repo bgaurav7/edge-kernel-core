@@ -44,14 +44,23 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
     scheduler.submit(make_job(2));
     scheduler.submit(make_job(3));
 
-    for (int i = 0; i < 20 && execution_order.size() < 3; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    for (int i = 0; i < 20; ++i) {
+      {
+        std::lock_guard<std::mutex> lock(m);
+        if (execution_order.size() >= 3) break;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 
-    REQUIRE(execution_order.size() == 3);
-    CHECK(execution_order[0] == 1);
-    CHECK(execution_order[1] == 2);
-    CHECK(execution_order[2] == 3);
+    std::vector<int> got;
+    {
+      std::lock_guard<std::mutex> lock(m);
+      got = execution_order;
+    }
+    REQUIRE(got.size() == 3);
+    CHECK(got[0] == 1);
+    CHECK(got[1] == 2);
+    CHECK(got[2] == 3);
   }
 
   TEST_CASE("INTERACTIVE jobs are prioritised over BACKGROUND jobs") {
@@ -90,13 +99,22 @@ TEST_SUITE("ai::runtime::GlobalInferenceScheduler") {
 
     hold_worker = false;
 
-    for (int i = 0; i < 40 && order.size() < 2; ++i) {
+    for (int i = 0; i < 40; ++i) {
+      {
+        std::lock_guard<std::mutex> lock(m);
+        if (order.size() >= 2) break;
+      }
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 
-    REQUIRE(order.size() == 2);
-    CHECK(order[0] == 20);  // REALTIME ran before BACKGROUND
-    CHECK(order[1] == 10);
+    std::vector<int> got;
+    {
+      std::lock_guard<std::mutex> lock(m);
+      got = order;
+    }
+    REQUIRE(got.size() == 2);
+    CHECK(got[0] == 20);  // REALTIME ran before BACKGROUND
+    CHECK(got[1] == 10);
   }
 
   TEST_CASE("Admission control limits queue depth") {

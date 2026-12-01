@@ -1,6 +1,7 @@
 #include "GlobalInferenceScheduler.h"
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <string>
 #include "../host/RuntimeHost.h"
 #include "../governance/ResourceGovernor.h"
@@ -10,6 +11,20 @@
 #include "../telemetry/RuntimeTelemetryIds.h"
 
 namespace litekernel::ai::runtime {
+
+namespace {
+
+// A job that throws must not end the process: mark it failed and let it tell
+// its own listener.
+void reportJobFailure(IInferenceJob& job, const char* what) {
+  job.setState(RequestState::FAILED);
+  RuntimeHost::instance().diagnostics().log_event(
+      telemetry::diagnostic::kSchedulerExecuteTerminal,
+      {{"state", "FAILED"}, {"error", what}});
+  job.cancel();
+}
+
+}  // namespace
 
 GlobalInferenceScheduler::GlobalInferenceScheduler() {
   worker_thread_ = std::thread(&GlobalInferenceScheduler::workerLoop, this);
@@ -111,7 +126,15 @@ bool GlobalInferenceScheduler::executeSync(std::shared_ptr<IInferenceJob> job) {
   }
 
   job->setState(RequestState::PREFILL);
-  job->execute();
+  try {
+    job->execute();
+  } catch (const std::exception& e) {
+    reportJobFailure(*job, e.what());
+    return true;
+  } catch (...) {
+    reportJobFailure(*job, "unknown error");
+    return true;
+  }
   if (scope && scope->isCancelled()) {
     job->setState(RequestState::CANCELLED);
   }
@@ -237,7 +260,13 @@ void GlobalInferenceScheduler::workerLoop() {
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    job->execute();
+    try {
+      job->execute();
+    } catch (const std::exception& e) {
+      reportJobFailure(*job, e.what());
+    } catch (...) {
+      reportJobFailure(*job, "unknown error");
+    }
 
     {
       std::lock_guard<std::mutex> lock(mutex_);

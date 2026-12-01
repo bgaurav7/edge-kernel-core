@@ -2,14 +2,22 @@
 
 #include <doctest/doctest.h>
 
+#include <atomic>
+#include <chrono>
 #include <memory>
+#include <thread>
 
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
 #include <litekernel/core/ai/FinishReason.h>
 
 #include "ai/runtime/cancellation/CancellationScope.h"
+#include "ai/runtime/connector/InferenceSubmission.h"
+#include "ai/runtime/governance/ResourceGovernor.h"
+#include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
 #include "testutil/FakeStreamingCallback.h"
 
 namespace llm = ::litekernel::litertlm;
@@ -95,8 +103,79 @@ TEST_SUITE("LiteRtLmChatSession stream cancel") {
     session->cancel();
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     auto job = queueStream(*session, listener);
+    REQUIRE(job != nullptr);
 
-    CHECK(job != nullptr);
-    CHECK(listener->error_count == 0);
+    job->cancel();
+
+    CHECK(listener->error_count == 1);
+    CHECK(listener->complete_count == 0);
+  }
+
+  TEST_CASE("cancelling a session cancels its queued streams through the scheduler") {
+    auto& host = runtime::RuntimeHost::instance();
+    host.resetForTest();
+
+    // Gate job: holds the single worker so both streams stay queued.
+    // Stream jobs use a null vendor engine and must never reach execute().
+    struct GateJob : runtime::IInferenceJob {
+      explicit GateJob(std::atomic<bool>& hold) : hold_(hold) {}
+      void execute() override {
+        while (hold_.load()) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+      }
+      void cancel() override {}
+      std::atomic<bool>& hold_;
+    };
+    std::atomic<bool> hold_worker{true};
+    auto gate = std::make_shared<GateJob>(hold_worker);
+    REQUIRE(host.scheduler().submit(gate));
+    for (int i = 0; i < 500 && host.governor().activeCount() == 0; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    REQUIRE(host.governor().activeCount() == 1);
+
+    auto& sessions = host.sessions();
+    const auto idA = sessions.createSession(
+        "model-a", runtime::SchedulerPriorityTier::NORMAL,
+        std::shared_ptr<runtime::CancellationScope>{});
+    const auto idB = sessions.createSession(
+        "model-b", runtime::SchedulerPriorityTier::NORMAL,
+        std::shared_ptr<runtime::CancellationScope>{});
+    auto sessionA = fakeSession();
+    auto sessionB = fakeSession();
+    sessions.getSession(idA)->attachBackendSession(sessionA);
+    sessions.getSession(idB)->attachBackendSession(sessionB);
+
+    auto listenerA = std::make_shared<TestUtil::CountingStreamingCallback>();
+    auto listenerB = std::make_shared<TestUtil::CountingStreamingCallback>();
+    auto jobA = queueStream(*sessionA, listenerA);
+    auto jobB = queueStream(*sessionB, listenerB);
+    REQUIRE(jobA != nullptr);
+    REQUIRE(jobB != nullptr);
+    CHECK(runtime::InferenceSubmission::submitStreaming(jobA, idA, listenerA));
+    CHECK(runtime::InferenceSubmission::submitStreaming(jobB, idB, listenerB));
+
+    sessions.cancelSession(idA);
+
+    for (int i = 0; i < 500 && listenerA->error_count.load() == 0; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(listenerA->error_count == 1);
+    CHECK(listenerB->error_count == 0);
+
+    // Cancel B's whole session so the worker skips it: a stream job with a null
+    // vendor engine must never execute.
+    sessions.cancelSession(idB);
+    hold_worker = false;
+
+    for (int i = 0;
+         i < 500 &&
+         (host.governor().activeCount() != 0 || host.governor().queuedCount() != 0);
+         ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(host.governor().activeCount() == 0);
+    CHECK(host.governor().queuedCount() == 0);
   }
 }

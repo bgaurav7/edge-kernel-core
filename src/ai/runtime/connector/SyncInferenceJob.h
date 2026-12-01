@@ -1,5 +1,10 @@
 #pragma once
 
+#include <exception>
+
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/MetadataKeys.h>
+
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
@@ -20,8 +25,16 @@ struct SyncInferenceJob final : public IInferenceJob {
 
   void execute() override {
     request.cancellation = cancellation();
-    response = session->execute(request);
-    setState(RequestState::COMPLETED);
+    try {
+      response = session->execute(request);
+      setState(RequestState::COMPLETED);
+    } catch (const std::exception& e) {
+      // Never let a backend exception reach the generated bindings.
+      response.sessionId = request.sessionId;
+      response.result.finish_reason = ::litekernel::core::ai::FinishReason::OTHER;
+      response.result.metadata[::litekernel::core::ai::MetadataKeys::ERROR] = e.what();
+      setState(RequestState::FAILED);
+    }
   }
 
   // The backend watches the scope and stops the model.

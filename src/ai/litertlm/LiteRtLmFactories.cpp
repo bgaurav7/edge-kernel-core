@@ -219,8 +219,8 @@ std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
     const std::string& model_path, const AiSettings& settings) {
   auto session = CKRuntime::get_runtime()->create_session(
       model_path,
-      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, std::nullopt,
-                     false, std::nullopt});
+      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, false,
+                     std::nullopt});
   if (!session) return nullptr;
 
   auto conn = impl::LiteRtLmChatCompletion::make_internal(session, settings);
@@ -237,8 +237,8 @@ std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
     const std::string& model_path, const AiSettings& settings) {
   auto session = CKRuntime::get_runtime()->create_session(
       model_path,
-      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, std::nullopt,
-                     false, std::nullopt});
+      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, false,
+                     std::nullopt});
   if (!session) return nullptr;
 
   auto conn = impl::LiteRtLmTextGeneration::make_internal(session, settings);
@@ -255,8 +255,8 @@ std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
     const std::string& model_path, const AiSettings& settings) {
   auto session = CKRuntime::get_runtime()->create_session(
       model_path,
-      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, std::nullopt,
-                     false, std::nullopt});
+      SessionOptions{ExecutionPriority::INTERACTIVE, std::nullopt, false,
+                     std::nullopt});
   if (!session) return nullptr;
 
   auto conn = impl::LiteRtLmEmbedding::make_internal(session, settings);

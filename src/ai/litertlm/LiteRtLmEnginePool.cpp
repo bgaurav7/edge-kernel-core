@@ -55,7 +55,12 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
       if (entries_.size() >=
           static_cast<size_t>(config_.max_loaded_engines)) {
         evicted = evictLruIdleLocked();
-        if (!evicted) return nullptr;
+        if (!evicted) {
+          std::cerr << "[LiteRtLmEnginePool] all engines in use, cannot load "
+                    << modelPath << " (max_loaded_engines="
+                    << config_.max_loaded_engines << ")\n";
+          return nullptr;
+        }
       }
       auto& entry = entries_[key];
       entry.model_path = modelPath;

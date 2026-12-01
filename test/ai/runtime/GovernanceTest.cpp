@@ -235,7 +235,51 @@ TEST_SUITE("ai::runtime::Governance") {
     
     scheduler.submit(job);
     scope->cancel();
-    
+
     CHECK(job->cancelled);
+  }
+
+  TEST_CASE("MemoryBudgetManager limit 0 means no limit") {
+    runtime::MemoryBudgetManager mgr;
+    mgr.setLimit(0);
+    mgr.trackAllocation(runtime::MemoryCategory::KV_CACHE, 1024 * 1024);
+    mgr.trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, 1024 * 1024);
+    CHECK(mgr.getPressureState() == runtime::MemoryPressure::NORMAL);
+    CHECK(mgr.getOperationalPressureState() == runtime::MemoryPressure::NORMAL);
+  }
+
+  TEST_CASE("ResourceGovernor scheduler pressure follows queue depth") {
+    // Default depth 10 -> threshold 5: queued 5 is normal, queued 6 is high.
+    {
+      auto mem = std::make_unique<runtime::MemoryBudgetManager>();
+      auto thermal = std::make_unique<runtime::ThermalGovernor>();
+      runtime::ResourceGovernor governor(std::move(mem), std::move(thermal));
+      for (int i = 0; i < 5; ++i) CHECK(governor.admitRequest());
+      CHECK(governor.get_pressure_state() == runtime::RuntimePressure::normal);
+      CHECK(governor.admitRequest());
+      CHECK(governor.get_pressure_state() == runtime::RuntimePressure::high);
+    }
+
+    // Depth 4 -> threshold 2: queued 2 is normal, queued 3 is high.
+    {
+      auto mem = std::make_unique<runtime::MemoryBudgetManager>();
+      auto thermal = std::make_unique<runtime::ThermalGovernor>();
+      runtime::ResourceGovernor governor(std::move(mem), std::move(thermal));
+      governor.setMaxQueueDepth(4);
+      for (int i = 0; i < 2; ++i) CHECK(governor.admitRequest());
+      CHECK(governor.get_pressure_state() == runtime::RuntimePressure::normal);
+      CHECK(governor.admitRequest());
+      CHECK(governor.get_pressure_state() == runtime::RuntimePressure::high);
+    }
+  }
+
+  TEST_CASE("ResourceGovernor setMaxQueueDepth clamps below 1 to 1") {
+    auto mem = std::make_unique<runtime::MemoryBudgetManager>();
+    auto thermal = std::make_unique<runtime::ThermalGovernor>();
+    runtime::ResourceGovernor governor(std::move(mem), std::move(thermal));
+
+    governor.setMaxQueueDepth(0);
+    CHECK(governor.admitRequest());
+    CHECK_FALSE(governor.admitRequest());
   }
 }

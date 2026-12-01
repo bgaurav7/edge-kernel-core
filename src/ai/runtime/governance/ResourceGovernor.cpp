@@ -24,7 +24,8 @@ RuntimePressure ResourceGovernor::get_pressure_state() const {
   bool high_scheduler_pressure = false;
   {
     std::lock_guard<std::mutex> lock(admission_mutex_);
-    if (queued_count_ > 5) high_scheduler_pressure = true;
+    const int threshold = std::max(1, max_queue_depth_ / 2);
+    if (queued_count_ > threshold) high_scheduler_pressure = true;
   }
 
   bool critical_headroom = false;
@@ -111,7 +112,7 @@ void ResourceGovernor::releaseRequest(bool was_executing) {
 
 void ResourceGovernor::setMaxQueueDepth(int depth) {
   std::lock_guard<std::mutex> lock(admission_mutex_);
-  max_queue_depth_ = depth;
+  max_queue_depth_ = std::max(1, depth);
 }
 
 int ResourceGovernor::queuedCount() const {

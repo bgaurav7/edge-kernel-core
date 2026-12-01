@@ -14,6 +14,7 @@
 
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
+#include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
@@ -102,6 +103,83 @@ TEST_SUITE("ai::runtime cancellation") {
     CHECK(runsInSession(id));
   }
 
+  TEST_CASE("cancelling one agent scope leaves another agent's jobs alone") {
+    auto& host = freshHost();
+    auto& sessions = host.sessions();
+    const auto idA = sessions.createSession(
+        "model", runtime::SchedulerPriorityTier::NORMAL,
+        sessions.getOrCreateAgentScope("a"));
+    const auto idB = sessions.createSession(
+        "model", runtime::SchedulerPriorityTier::NORMAL,
+        sessions.getOrCreateAgentScope("b"));
+
+    std::promise<void> release;
+    auto gate = std::make_shared<ProbeJob>();
+    gate->on_execute = [released = release.get_future().share()] {
+      released.wait();
+    };
+    REQUIRE(host.scheduler().submit(gate));
+    for (int i = 0; i < 500 && host.governor().activeCount() == 0; ++i) {
+      std::this_thread::sleep_for(10ms);
+    }
+    REQUIRE(host.governor().activeCount() == 1);
+
+    auto jobA = std::make_shared<ProbeJob>();
+    auto ranA = jobA->ran.get_future();
+    REQUIRE(runtime::InferenceSubmission::submitStreaming(jobA, idA, nullptr));
+    auto jobB = std::make_shared<ProbeJob>();
+    auto ranB = jobB->ran.get_future();
+    REQUIRE(runtime::InferenceSubmission::submitStreaming(jobB, idB, nullptr));
+    for (int i = 0; i < 500 && host.scheduler().totalQueued() != 2; ++i) {
+      std::this_thread::sleep_for(10ms);
+    }
+    REQUIRE(host.scheduler().totalQueued() == 2);
+
+    sessions.cancelAgentScope("a");
+
+    for (int i = 0; i < 500 && jobA->cancels.load() == 0; ++i) {
+      std::this_thread::sleep_for(10ms);
+    }
+    CHECK(jobA->cancels.load() >= 1);
+    CHECK(jobB->cancels.load() == 0);
+
+    release.set_value();
+    CHECK(ranB.wait_for(5s) == std::future_status::ready);
+    CHECK(ranA.wait_for(0s) == std::future_status::timeout);
+    CHECK(jobB->cancels.load() == 0);
+  }
+
+  TEST_CASE("cancelling unknown scopes and sessions leaves queued jobs alone") {
+    auto& host = freshHost();
+    auto& sessions = host.sessions();
+    const auto id = sessions.createSession("model");
+
+    std::promise<void> release;
+    auto gate = std::make_shared<ProbeJob>();
+    gate->on_execute = [released = release.get_future().share()] {
+      released.wait();
+    };
+    REQUIRE(host.scheduler().submit(gate));
+    for (int i = 0; i < 500 && host.governor().activeCount() == 0; ++i) {
+      std::this_thread::sleep_for(10ms);
+    }
+    REQUIRE(host.governor().activeCount() == 1);
+
+    auto job = std::make_shared<ProbeJob>();
+    auto ran = job->ran.get_future();
+    REQUIRE(runtime::InferenceSubmission::submitStreaming(job, id, nullptr));
+
+    sessions.cancelAgentScope("no-such-agent");
+    sessions.cancelSession("sess_does_not_exist");
+
+    CHECK(job->cancels.load() == 0);
+    CHECK(sessions.getSession(id) != nullptr);
+
+    release.set_value();
+    CHECK(ran.wait_for(5s) == std::future_status::ready);
+    CHECK(job->cancels.load() == 0);
+  }
+
   TEST_CASE("a scope created under a cancelled parent is cancelled") {
     auto parent = runtime::CancellationScope::create("parent");
     parent->cancel();
@@ -177,7 +255,9 @@ TEST_SUITE("ai::runtime cancellation") {
     job->setCancellation(scope);
 
     host.scheduler().submit(job);
-    std::this_thread::sleep_for(100ms);
+    for (int i = 0; i < 500 && job->cancels.load() == 0; ++i) {
+      std::this_thread::sleep_for(10ms);
+    }
 
     CHECK(job->cancels.load() > 0);
     CHECK_FALSE(locked_out.load());

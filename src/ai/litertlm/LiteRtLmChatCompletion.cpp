@@ -134,6 +134,9 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
   if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
     return errorResult("Request rejected: thermal or memory pressure too high");
   }
+  if (job->state() == runtime::RequestState::FAILED) {
+    return std::move(job->response.result);
+  }
   if (job->state() == runtime::RequestState::CANCELLED) {
     auto result = errorResult("inference cancelled");
     result.finish_reason = ai::FinishReason::CANCELLED;

@@ -2,6 +2,7 @@
 
 #include "RuntimeRequestResponse.h"
 #include "RuntimeResult.h"
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -43,8 +44,9 @@ class IInferenceJob {
   virtual void execute() = 0;
   virtual void cancel() = 0;
 
-  RequestState state() const { return state_; }
-  void setState(RequestState s) { state_ = s; }
+  // Read by the caller's thread while the worker or a canceller writes it.
+  RequestState state() const { return state_.load(); }
+  void setState(RequestState s) { state_.store(s); }
 
   std::shared_ptr<CancellationScope> cancellation() const { return cancellation_; }
   void setCancellation(std::shared_ptr<CancellationScope> scope) {
@@ -58,7 +60,7 @@ class IInferenceJob {
   void setQoS(SchedulerPriorityTier q) { qos_ = q; }
 
  private:
-  RequestState state_ = RequestState::CREATED;
+  std::atomic<RequestState> state_{RequestState::CREATED};
   std::shared_ptr<CancellationScope> cancellation_;
   std::chrono::steady_clock::time_point enqueue_time_;
   SchedulerPriorityTier qos_ = SchedulerPriorityTier::NORMAL;
@@ -92,9 +94,6 @@ class IBackendAdapter {
       const std::string& modelPath, const RuntimeRequest& request) = 0;
 
   virtual size_t loadedModelCount() const = 0;
-
-  virtual void setIdleTimeoutHint(const std::string& /*modelPath*/,
-                                  int /*seconds*/) {}
 };
 
 }  // namespace litekernel::ai::runtime

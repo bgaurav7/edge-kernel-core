@@ -2,7 +2,9 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <functional>
+#include <future>
 #include <memory>
 #include <stdexcept>
 
@@ -92,14 +94,60 @@ TEST_SUITE("ai::runtime sync inference") {
     CHECK(host.governor().queuedCount() == 0);
   }
 
-  TEST_CASE("a throwing request gives back its slot") {
+  TEST_CASE("a throwing request is reported as failed and gives back its slot") {
     auto& host = freshHost();
     auto job = jobWithScope();
     job->on_execute = [] { throw std::runtime_error("backend failed"); };
 
-    CHECK_THROWS(host.scheduler().executeSync(job));
+    CHECK_NOTHROW(host.scheduler().executeSync(job));
 
+    CHECK(static_cast<int>(job->state()) ==
+          static_cast<int>(runtime::RequestState::FAILED));
+    CHECK(job->cancels == 1);
     CHECK(host.governor().activeCount() == 0);
+  }
+
+  TEST_CASE("a SyncInferenceJob turns a backend exception into an error result") {
+    struct ThrowingSession : runtime::IBackendSession {
+      runtime::RuntimeResponse execute(const runtime::RuntimeRequest&) override {
+        throw std::runtime_error("vendor exploded");
+      }
+      std::shared_ptr<runtime::IInferenceJob> executeStreaming(
+          const runtime::RuntimeRequest&) override { return nullptr; }
+      runtime::EmbeddingResult executeEmbedding(
+          const runtime::RuntimeRequest&) override {
+        return runtime::EmbeddingResult::failure("unused");
+      }
+      void reset() override {}
+      void cancel() override {}
+    };
+    runtime::SyncInferenceJob job;
+    job.session = std::make_shared<ThrowingSession>();
+
+    CHECK_NOTHROW(job.execute());
+
+    CHECK(static_cast<int>(job.state()) ==
+          static_cast<int>(runtime::RequestState::FAILED));
+    CHECK(job.response.result.finish_reason ==
+          ::litekernel::core::ai::FinishReason::OTHER);
+  }
+
+  TEST_CASE("a throwing queued job does not end the worker") {
+    auto& host = freshHost();
+    auto bad = std::make_shared<BlockingJob>();
+    bad->on_execute = [] { throw std::runtime_error("job failed"); };
+    auto good = std::make_shared<BlockingJob>();
+    std::promise<void> ran;
+    auto ran_future = ran.get_future();
+    good->on_execute = [&ran] { ran.set_value(); };
+
+    host.scheduler().submit(bad);
+    host.scheduler().submit(good);
+
+    CHECK(ran_future.wait_for(std::chrono::seconds(5)) ==
+          std::future_status::ready);
+    CHECK(static_cast<int>(bad->state()) ==
+          static_cast<int>(runtime::RequestState::FAILED));
   }
 
   TEST_CASE("cancelling a SyncInferenceJob cancels its scope") {

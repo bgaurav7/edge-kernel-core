@@ -63,9 +63,6 @@ struct SessionMetadata {
 struct SessionOptions {
     priority: ExecutionPriority = ExecutionPriority.INTERACTIVE
 
-    // Optional idle eviction hint (overrides pool defaults)
-    keepAliveSeconds: Int? = null
-
     // Optional debug label attached to diagnostics events for this session
     tag: String? = null
 

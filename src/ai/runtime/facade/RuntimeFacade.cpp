@@ -230,12 +230,6 @@ public:
             host.governor().set_background_suppression(true);
         }
 
-        if (options.keep_alive_seconds.has_value() &&
-            *options.keep_alive_seconds > 0 && host.hasBackend()) {
-            host.backend().setIdleTimeoutHint(model_path,
-                                              *options.keep_alive_seconds);
-        }
-
         return std::make_shared<InferenceSessionImpl>(
             id, model_path, options.priority, is_background);
     }
