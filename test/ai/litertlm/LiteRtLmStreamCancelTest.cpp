@@ -6,6 +6,9 @@
 
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
+#include <litekernel/core/ai/FinishReason.h>
+
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 #include "testutil/FakeStreamingCallback.h"
 
@@ -65,5 +68,23 @@ TEST_SUITE("LiteRtLmChatSession stream cancel") {
     job->cancel();
 
     CHECK(listener->error_count == 1);
+  }
+
+  TEST_CASE("a cancelled blocking request is reported as cancelled") {
+    auto session = fakeSession();
+    ai::ContentPart part;
+    part.type = ai::ContentPartType::TEXT;
+    part.text = "hello";
+    ai::ChatMessage message;
+    message.role = ai::ChatRole::USER;
+    message.parts = {part};
+    runtime::RuntimeRequest request;
+    request.history = {message};
+    request.cancellation = runtime::CancellationScope::create("request");
+    request.cancellation->cancel();
+
+    const auto response = session->execute(request);
+
+    CHECK(response.result.finish_reason == ai::FinishReason::CANCELLED);
   }
 }

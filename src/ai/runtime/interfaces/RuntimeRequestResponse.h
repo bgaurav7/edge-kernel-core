@@ -13,6 +13,8 @@ namespace litekernel::ai::runtime {
 
 namespace ai_core = ::litekernel::core::ai;
 
+class CancellationScope;
+
 /**
  * SchedulerPriorityTier: Internal scheduler priority bucket for a request.
  *
@@ -39,6 +41,9 @@ struct RuntimeRequest {
   ai_core::ExecutionSettings settings;
   // Optional listener for streaming responses.
   std::shared_ptr<ai_core::StreamingCallback> listener;
+
+  // Cancelled when a blocking request should stop. Streaming uses its job.
+  std::shared_ptr<CancellationScope> cancellation;
 
   // Scheduler priority for this request.
   SchedulerPriorityTier qos = SchedulerPriorityTier::NORMAL;

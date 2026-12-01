@@ -1,4 +1,5 @@
 #include "GlobalInferenceScheduler.h"
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include "../host/RuntimeHost.h"
@@ -65,14 +66,55 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
 }
 
 bool GlobalInferenceScheduler::executeSync(std::shared_ptr<IInferenceJob> job) {
-  if (!RuntimeHost::instance().governor().admitRequest()) {
+  auto& governor = RuntimeHost::instance().governor();
+  if (!governor.admitRequest()) {
     return false;
   }
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (shutdown_) {
+      governor.rollbackAdmit();
+      return false;
+    }
+    sync_jobs_.push_back(job);
+  }
   // Immediately transition to executing (not queued).
-  RuntimeHost::instance().governor().onBeginExecute();
+  governor.onBeginExecute();
+
+  // Releases the slot even when execute() throws.
+  struct Slot {
+    GlobalInferenceScheduler& scheduler;
+    ResourceGovernor& governor;
+    const std::shared_ptr<IInferenceJob>& job;
+    ~Slot() {
+      {
+        std::lock_guard<std::mutex> lock(scheduler.mutex_);
+        auto& jobs = scheduler.sync_jobs_;
+        jobs.erase(std::remove(jobs.begin(), jobs.end(), job), jobs.end());
+      }
+      governor.releaseRequest(true);
+    }
+  } slot{*this, governor, job};
+
+  const auto scope = job->cancellation();
+  if (scope && scope->isCancelled()) {
+    job->setState(RequestState::CANCELLED);
+    return true;
+  }
+  if (scope) {
+    const std::weak_ptr<IInferenceJob> weak_job = job;
+    scope->onCancelled([weak_job]() {
+      if (auto shared_job = weak_job.lock()) {
+        shared_job->cancel();
+      }
+    });
+  }
+
   job->setState(RequestState::PREFILL);
   job->execute();
-  RuntimeHost::instance().governor().releaseRequest(true);
+  if (scope && scope->isCancelled()) {
+    job->setState(RequestState::CANCELLED);
+  }
   return true;
 }
 
@@ -107,14 +149,15 @@ void GlobalInferenceScheduler::cancelAll() {
     }
   }
 
-  std::shared_ptr<IInferenceJob> active;
+  std::vector<std::shared_ptr<IInferenceJob>> running;
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    active = active_job_;
+    running = sync_jobs_;
+    if (active_job_) running.push_back(active_job_);
   }
-  if (active) {
-    active->cancel();
-    active->setState(RequestState::CANCELLED);
+  for (auto& job : running) {
+    job->cancel();
+    job->setState(RequestState::CANCELLED);
   }
 }
 

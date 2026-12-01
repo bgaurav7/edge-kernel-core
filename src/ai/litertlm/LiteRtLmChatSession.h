@@ -13,6 +13,7 @@
 #include "runtime/conversation/conversation.h"
 #include "runtime/proto/sampler_params.pb.h"
 
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
 
@@ -52,7 +53,7 @@ class LiteRtLmChatSession
   void cancel() override;
   
   // Internal helpers for cancellation.
-  // Cancels the running stream and the most recently queued one.
+  // Cancels the running blocking call or stream and the last queued stream.
   void cancel_active_stream();
   // Cancels one stream, and stops the model only if that stream is running.
   void cancel_stream(const std::shared_ptr<LiteRtLmStreamingContext>& context);
@@ -66,6 +67,18 @@ class LiteRtLmChatSession
   void clearStreamingIfGeneration(uint64_t generation);
 
  private:
+  // Runs one blocking completion, stopping the model if the scope is
+  // cancelled. The scope may be null.
+  ai::InferenceResult run_cancellable_completion(
+      const std::vector<ai::ChatMessage>& history,
+      const ai::ExecutionSettings& settings,
+      std::shared_ptr<runtime::CancellationScope> scope);
+
+  // conv_->SendMessage, refused once the current request is cancelled.
+  absl::StatusOr<::litert::lm::Message> send_blocking(
+      const ::litert::lm::Message& message,
+      ::litert::lm::OptionalArgs args = {});
+
   ai::InferenceResult run_completion(
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings);
@@ -128,6 +141,8 @@ class LiteRtLmChatSession
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::optional<EngineConfig> connector_config_;
   std::mutex mutex_;
+  // One blocking call at a time, so each has its own sync_scope_.
+  std::mutex blocking_mutex_;
   // Shared so that a cancel can use it while the worker replaces it.
   std::shared_ptr<::litert::lm::Conversation> conv_;
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
@@ -145,6 +160,10 @@ class LiteRtLmChatSession
   std::mutex active_context_mutex_;
   // The context the model is generating for. Guarded by active_context_mutex_.
   std::weak_ptr<LiteRtLmStreamingContext> running_context_;
+  // The blocking call in progress. Guarded by active_context_mutex_, because
+  // run_completion holds mutex_ while the model generates.
+  std::weak_ptr<runtime::CancellationScope> sync_scope_;
+  std::shared_ptr<::litert::lm::Conversation> sync_conv_;
 };
 
 }  // namespace litekernel::litertlm

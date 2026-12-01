@@ -1,3 +1,4 @@
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "LiteRtLmChatCompletion.h"
 
 #include <litekernel/core/ai/ErrorMessages.h>
@@ -127,8 +128,16 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
                   ? logical_session_for_qos->executionPriority()
                   : runtime::SchedulerPriorityTier::NORMAL);
 
+  job->setCancellation(runtime::CancellationScope::create(
+      "inference", logical_session->cancellation()));
+
   if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
     return errorResult("Request rejected: thermal or memory pressure too high");
+  }
+  if (job->state() == runtime::RequestState::CANCELLED) {
+    auto result = errorResult("inference cancelled");
+    result.finish_reason = ai::FinishReason::CANCELLED;
+    return result;
   }
   return std::move(job->response.result);
 #endif

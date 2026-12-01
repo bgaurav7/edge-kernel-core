@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
@@ -18,12 +19,14 @@ struct SyncInferenceJob final : public IInferenceJob {
   RuntimeResponse response;
 
   void execute() override {
+    request.cancellation = cancellation();
     response = session->execute(request);
     setState(RequestState::COMPLETED);
   }
 
+  // The backend watches the scope and stops the model.
   void cancel() override {
-    setState(RequestState::CANCELLED);
+    if (auto scope = cancellation()) scope->cancel();
   }
 };
 

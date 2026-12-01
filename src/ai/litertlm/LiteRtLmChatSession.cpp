@@ -323,6 +323,70 @@ void LiteRtLmChatSession::reset() {
   tracker_.reset();
 }
 
+absl::StatusOr<::litert::lm::Message> LiteRtLmChatSession::send_blocking(
+    const ::litert::lm::Message& message, ::litert::lm::OptionalArgs args) {
+  std::shared_ptr<runtime::CancellationScope> scope;
+  {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    scope = sync_scope_.lock();
+    sync_conv_ = conv_;
+  }
+  if (scope && scope->isCancelled()) {
+    return absl::CancelledError("inference cancelled");
+  }
+  return conv_->SendMessage(message, std::move(args));
+}
+
+ai::InferenceResult LiteRtLmChatSession::run_cancellable_completion(
+    const std::vector<ai::ChatMessage>& history,
+    const ai::ExecutionSettings& settings,
+    std::shared_ptr<runtime::CancellationScope> scope) {
+  if (!scope) scope = runtime::CancellationScope::create("blocking");
+
+  const auto cancelledResult = [] {
+    ai::InferenceResult result;
+    result.finish_reason = ai::FinishReason::CANCELLED;
+    result.metadata[MetadataKeys::ERROR] = "inference cancelled";
+    return result;
+  };
+  if (scope->isCancelled()) return cancelledResult();
+
+  std::unique_lock<std::mutex> turn(blocking_mutex_);
+  {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    sync_scope_ = scope;
+  }
+  scope->onCancelled([weak = weak_from_this()]() {
+    auto self = weak.lock();
+    if (!self) return;
+    std::shared_ptr<::litert::lm::Conversation> conv;
+    {
+      std::lock_guard<std::mutex> lock(self->active_context_mutex_);
+      conv = self->sync_conv_;
+    }
+    if (conv) conv->CancelProcess();
+  });
+
+  auto result = run_completion(history, settings);
+
+  {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    sync_scope_.reset();
+    sync_conv_.reset();
+  }
+  if (!scope->isCancelled()) return result;
+
+  // A stopped generation leaves a partial turn: start the next one clean.
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!isStreamingActive()) {
+    conv_.reset();
+    tracker_.reset();
+    pre_tool_snapshot_.reset();
+    pending_tool_result_ = false;
+  }
+  return cancelledResult();
+}
+
 ai::InferenceResult LiteRtLmChatSession::run_completion(
     const std::vector<ai::ChatMessage>& history,
     const ai::ExecutionSettings& settings) {
@@ -349,7 +413,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
     ::litert::lm::OptionalArgs toolArgs;
     toolArgs.decoding_constraint =
         ToLiteRtLmConstraintArg(settings.constrained_decoding);
-    auto response = conv_->SendMessage(tool_wire, std::move(toolArgs));
+    auto response = send_blocking(tool_wire, std::move(toolArgs));
     if (!response.ok()) {
       conv_.reset();
       tracker_.reset();
@@ -397,7 +461,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
 
   if (!needRecreate) {
     for (std::size_t i = 0; i + 1 < diff.newMessages.size(); ++i) {
-      auto r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
+      auto r = send_blocking(ToLiteRtLmMessage(diff.newMessages[i]));
       if (!r.ok()) {
         const std::string err(r.status().message());
         const bool is_template_err =
@@ -409,7 +473,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
               [this](const std::vector<::litert::lm::Message>& msgs) {
                 syncTrackerFromLiteRtHistory(ensureTracker(tracker_), msgs);
               });
-          r = conv_->SendMessage(ToLiteRtLmMessage(diff.newMessages[i]));
+          r = send_blocking(ToLiteRtLmMessage(diff.newMessages[i]));
         }
         if (!r.ok()) {
           needRecreate = true;
@@ -437,7 +501,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
   ::litert::lm::OptionalArgs sendArgs;
   sendArgs.decoding_constraint =
       ToLiteRtLmConstraintArg(settings.constrained_decoding);
-  auto response = conv_->SendMessage(ToLiteRtLmMessage(history.back()),
+  auto response = send_blocking(ToLiteRtLmMessage(history.back()),
                                      std::move(sendArgs));
 
   if (!response.ok()) {
@@ -454,7 +518,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
       ::litert::lm::OptionalArgs retryArgs;
       retryArgs.decoding_constraint =
           ToLiteRtLmConstraintArg(settings.constrained_decoding);
-      response = conv_->SendMessage(ToLiteRtLmMessage(history.back()),
+      response = send_blocking(ToLiteRtLmMessage(history.back()),
                                     std::move(retryArgs));
     }
     if (!response.ok()) {
@@ -792,7 +856,8 @@ runtime::RuntimeResponse LiteRtLmChatSession::execute(
     }
   }
 
-  auto result = run_completion(effective_history, req_with_qos.settings);
+  auto result = run_cancellable_completion(
+      effective_history, req_with_qos.settings, req_with_qos.cancellation);
   for (const auto& kv : combined_meta) {
     result.metadata[kv.first] = kv.second;
   }
@@ -816,11 +881,14 @@ void LiteRtLmChatSession::cancel() {
 void LiteRtLmChatSession::cancel_active_stream() {
   std::shared_ptr<LiteRtLmStreamingContext> running;
   std::shared_ptr<LiteRtLmStreamingContext> latest;
+  std::shared_ptr<runtime::CancellationScope> blocking;
   {
     std::lock_guard<std::mutex> lock(active_context_mutex_);
+    blocking = sync_scope_.lock();
     running = running_context_.lock();
     latest = active_context_.lock();
   }
+  if (blocking) blocking->cancel();
   if (running) cancel_stream(running);
   if (latest && latest != running) cancel_stream(latest);
 }

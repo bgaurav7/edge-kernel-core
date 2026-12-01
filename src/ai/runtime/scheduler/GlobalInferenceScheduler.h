@@ -6,6 +6,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
@@ -34,8 +35,10 @@ class GlobalInferenceScheduler {
   bool submit(std::shared_ptr<IInferenceJob> job);
 
   // Execute a job synchronously on the caller's thread with admission control.
+  // It runs beside the worker. A cancelled job ends in CANCELLED state and,
+  // if cancelled before the start, does not run.
   // Intended for INTERACTIVE-priority sync connectors (chat/text-gen sync paths).
-  // Returns false if admission is rejected by the governor.
+  // Returns false if admission is rejected or the scheduler is shut down.
   bool executeSync(std::shared_ptr<IInferenceJob> job);
 
   void shutdown();
@@ -55,6 +58,8 @@ class GlobalInferenceScheduler {
   std::array<std::deque<std::shared_ptr<IInferenceJob>>, kQoSLevels> queues_;
   size_t total_queued_ = 0;
   std::shared_ptr<IInferenceJob> active_job_;
+  // Jobs running in executeSync, so cancelAll() reaches them.
+  std::vector<std::shared_ptr<IInferenceJob>> sync_jobs_;
   bool shutdown_ = false;
 
   std::thread worker_thread_;

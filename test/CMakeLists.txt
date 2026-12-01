@@ -63,6 +63,7 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/SessionCoordinatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GlobalInferenceSchedulerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/CancellationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/SyncInferenceTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GovernanceTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ChatRequestPolicyTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/BootstrapIntegrationTest.cpp

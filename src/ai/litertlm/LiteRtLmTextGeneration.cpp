@@ -1,3 +1,4 @@
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "LiteRtLmTextGeneration.h"
 
 #include <iostream>
@@ -73,8 +74,16 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
                   ? logical_session_for_qos->executionPriority()
                   : runtime::SchedulerPriorityTier::NORMAL);
 
+  job->setCancellation(runtime::CancellationScope::create(
+      "inference", logical->cancellation()));
+
   if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
     return errorResult("Request rejected: thermal or memory pressure too high");
+  }
+  if (job->state() == runtime::RequestState::CANCELLED) {
+    auto result = errorResult("inference cancelled");
+    result.finish_reason = ai::FinishReason::CANCELLED;
+    return result;
   }
   return std::move(job->response.result);
 #endif

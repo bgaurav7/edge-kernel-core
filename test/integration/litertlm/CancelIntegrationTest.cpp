@@ -252,3 +252,34 @@ TEST_SUITE("CancelIntegration — text generation") {
     CHECK(r2.error_count.load() == 0);
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Blocking-call cancel tests
+// ─────────────────────────────────────────────────────────────────────────────
+
+TEST_SUITE("CancelIntegration — blocking") {
+  TEST_CASE("cancel() from another thread ends a blocking generation") {
+    SKIP_IF_NO_MODEL();
+    auto connector = TestUtil::makeTextConnector();
+    std::atomic<bool> returned{false};
+    std::thread canceller([&] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+      while (!returned) {
+        connector->cancel();
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
+    });
+
+    const auto result = connector->run_generation(
+        "Count from 1 to 1000, one number per line.", ai::ExecutionSettings{});
+    returned = true;
+    canceller.join();
+
+    CHECK(result.finish_reason == ai::FinishReason::CANCELLED);
+
+    const auto next =
+        connector->run_generation("Say hi.", ai::ExecutionSettings{});
+    CHECK(next.finish_reason != ai::FinishReason::CANCELLED);
+    CHECK_FALSE(next.text.empty());
+  }
+}
