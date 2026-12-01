@@ -117,7 +117,7 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   job->request  = req;
   job->out      = &result;
   job->setQoS(req.qos);
-  job->setCancellation(logical->cancellation().shared_from_this());
+  job->setCancellation(logical->cancellation());
 
   if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
     std::cerr << "[LiteRtLmEmbedding] Request rejected by governor\n";

@@ -14,8 +14,8 @@ interface InferenceRuntime {
     fun createSession(modelPath: String, options: SessionOptions): InferenceSession
 
     // Agent-level cancellation — cancels all sessions and in-flight requests
-    // belonging to the given agentScopeTag atomically.  No-op if the tag is
-    // unknown or has already been cancelled.
+    // belonging to the given agentScopeTag atomically.  The sessions stay open
+    // and accept new requests.  No-op if the tag is unknown.
     fun cancelAgentScope(scopeTag: String)
 
     // Observability

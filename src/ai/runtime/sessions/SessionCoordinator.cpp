@@ -1,16 +1,27 @@
 #include "SessionCoordinator.h"
 #include <chrono>
+#include <vector>
 #include "../cancellation/CancellationScope.h"
 
 namespace litekernel::ai::runtime {
 
 LogicalSession::LogicalSession(SessionId id, std::string model_path,
-                               std::shared_ptr<CancellationScope> scope,
+                               std::shared_ptr<CancellationScope> parent,
                                SchedulerPriorityTier priority)
     : id_(std::move(id)),
       model_path_(std::move(model_path)),
-      scope_(std::move(scope)),
+      parent_(std::move(parent)),
+      scope_(CancellationScope::create("session:" + id_, parent_)),
       priority_(priority) {}
+
+std::shared_ptr<CancellationScope> LogicalSession::renewScope(
+    std::shared_ptr<CancellationScope> parent) {
+  auto fresh = CancellationScope::create("session:" + id_, parent);
+  std::lock_guard<std::mutex> lock(mutex_);
+  parent_ = std::move(parent);
+  scope_.swap(fresh);
+  return fresh;
+}
 
 SessionId SessionCoordinator::createSession(
     const std::string& model_path,
@@ -23,8 +34,8 @@ SessionId SessionCoordinator::createSession(
                                     .count()) +
                  "_" + std::to_string(next_id_++);
 
-  auto scope = CancellationScope::create("session:" + id, std::move(parent_scope));
-  sessions_[id] = std::make_shared<LogicalSession>(id, model_path, std::move(scope), priority);
+  sessions_[id] = std::make_shared<LogicalSession>(
+      id, model_path, std::move(parent_scope), priority);
   return id;
 }
 
@@ -44,13 +55,29 @@ std::shared_ptr<LogicalSession> SessionCoordinator::getSession(
   return nullptr;
 }
 
+// Cancel handlers reach listener code, so no method cancels under mutex_.
+
 void SessionCoordinator::destroySession(const SessionId& id) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  auto it = sessions_.find(id);
-  if (it != sessions_.end()) {
-    it->second->cancellation().cancel();
+  std::shared_ptr<LogicalSession> session;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = sessions_.find(id);
+    if (it == sessions_.end()) return;
+    session = std::move(it->second);
     sessions_.erase(it);
   }
+  session->cancellation()->cancel();
+}
+
+void SessionCoordinator::cancelSession(const SessionId& id) {
+  std::shared_ptr<CancellationScope> old;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = sessions_.find(id);
+    if (it == sessions_.end()) return;
+    old = it->second->renewScope(it->second->parentScope());
+  }
+  old->cancel();
 }
 
 std::shared_ptr<CancellationScope> SessionCoordinator::getOrCreateAgentScope(
@@ -65,14 +92,26 @@ std::shared_ptr<CancellationScope> SessionCoordinator::getOrCreateAgentScope(
 
 void SessionCoordinator::cancelAgentScope(const std::string& tag) {
   std::shared_ptr<CancellationScope> scope;
+  // Session scopes stay alive here until the cancel below has reached them.
+  std::vector<std::shared_ptr<CancellationScope>> old;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = agent_scopes_.find(tag);
     if (it == agent_scopes_.end()) return;
     scope = it->second;
-    agent_scopes_.erase(it);
+    auto fresh = CancellationScope::create("agent:" + tag);
+    for (auto& [id, session] : sessions_) {
+      if (session->parentScope() == scope) {
+        old.push_back(session->renewScope(fresh));
+      }
+    }
+    if (old.empty()) {
+      agent_scopes_.erase(it);
+    } else {
+      it->second = fresh;
+    }
   }
-  if (scope) scope->cancel();
+  scope->cancel();
 }
 
 }  // namespace litekernel::ai::runtime

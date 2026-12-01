@@ -30,7 +30,7 @@ bool InferenceSubmission::submitStreaming(
     auto logical = RuntimeHost::instance().sessions().getSession(session_id);
     if (logical) {
       auto job_scope = CancellationScope::create(
-          "inference", logical->cancellation().shared_from_this());
+          "inference", logical->cancellation());
       job->setCancellation(std::move(job_scope));
     }
   }

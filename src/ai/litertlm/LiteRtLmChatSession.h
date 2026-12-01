@@ -51,8 +51,11 @@ class LiteRtLmChatSession
   void reset() override;
   void cancel() override;
   
-  // Internal helper for cancellation
+  // Internal helpers for cancellation.
+  // Cancels the running stream and the most recently queued one.
   void cancel_active_stream();
+  // Cancels one stream, and stops the model only if that stream is running.
+  void cancel_stream(const std::shared_ptr<LiteRtLmStreamingContext>& context);
 
   friend class LiteRtLmStreamingContext;
   friend class StreamingInferenceJob;
@@ -125,7 +128,8 @@ class LiteRtLmChatSession
   std::shared_ptr<LiteRtLmEngine> engine_;
   std::optional<EngineConfig> connector_config_;
   std::mutex mutex_;
-  std::unique_ptr<::litert::lm::Conversation> conv_;
+  // Shared so that a cancel can use it while the worker replaces it.
+  std::shared_ptr<::litert::lm::Conversation> conv_;
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
   bool pending_tool_result_ = false;
   
@@ -139,6 +143,8 @@ class LiteRtLmChatSession
   
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
   std::mutex active_context_mutex_;
+  // The context the model is generating for. Guarded by active_context_mutex_.
+  std::weak_ptr<LiteRtLmStreamingContext> running_context_;
 };
 
 }  // namespace litekernel::litertlm

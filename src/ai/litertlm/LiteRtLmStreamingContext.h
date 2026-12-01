@@ -64,6 +64,7 @@ class LiteRtLmStreamingContext {
 
  private:
   void emit_chunk(ai::StreamingChunk chunk);
+  void run_pre_terminate();
   void fire_complete();
   void fire_cancelled();
   void fire_error(const std::string& message);

@@ -172,9 +172,8 @@ public:
 
     void cancel() override {
         if (closed_) return;
-        auto logical = ::litekernel::ai::runtime::RuntimeHost::instance()
-                           .sessions().getSession(id_);
-        if (logical) logical->cancellation().cancel();
+        ::litekernel::ai::runtime::RuntimeHost::instance()
+            .sessions().cancelSession(id_);
     }
 
     void close() override {

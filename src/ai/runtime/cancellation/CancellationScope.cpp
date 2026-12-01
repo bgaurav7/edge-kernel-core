@@ -1,4 +1,5 @@
 #include "CancellationScope.h"
+#include <algorithm>
 #include <string>
 
 namespace litekernel::ai::runtime {
@@ -9,26 +10,21 @@ std::shared_ptr<CancellationScope> CancellationScope::create(
   auto scope = std::shared_ptr<CancellationScope>(new CancellationScope(name, parent));
   if (parent) {
     std::lock_guard<std::mutex> lock(parent->mutex_);
-    parent->children_.push_back(scope);
+    auto& siblings = parent->children_;
+    siblings.erase(std::remove_if(siblings.begin(), siblings.end(),
+                                  [](const auto& c) { return c.expired(); }),
+                   siblings.end());
+    siblings.push_back(scope);
+    // cancel() will not visit this child if it has already run.
+    if (parent->cancelled_.load(std::memory_order_relaxed)) {
+      scope->cancelled_.store(true, std::memory_order_release);
+    }
   }
   return scope;
 }
 
 CancellationScope::CancellationScope(std::string name, std::shared_ptr<CancellationScope> parent)
     : name_(std::move(name)), parent_(parent) {}
-
-CancellationScope::~CancellationScope() {
-  std::shared_ptr<CancellationScope> p = parent_.lock();
-  if (p) {
-    std::lock_guard<std::mutex> lock(p->mutex_);
-    for (auto it = p->children_.begin(); it != p->children_.end(); ++it) {
-      if (it->get() == this) {
-        p->children_.erase(it);
-        break;
-      }
-    }
-  }
-}
 
 bool CancellationScope::isCancelled() const {
   if (cancelled_.load(std::memory_order_acquire)) return true;
@@ -39,7 +35,7 @@ bool CancellationScope::isCancelled() const {
 
 void CancellationScope::cancel() {
   std::vector<std::function<void()>> to_call;
-  std::vector<std::shared_ptr<CancellationScope>> snapshot;
+  std::vector<std::weak_ptr<CancellationScope>> snapshot;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (cancelled_.load(std::memory_order_relaxed)) return;
@@ -55,18 +51,22 @@ void CancellationScope::cancel() {
   }
 
   // Propagate down to children
-  for (auto& child : snapshot) {
-    child->cancel();
+  for (auto& weak_child : snapshot) {
+    if (auto child = weak_child.lock()) child->cancel();
   }
 }
 
 void CancellationScope::onCancelled(std::function<void()> callback) {
-  if (isCancelled()) {
-    callback();
-    return;
+  {
+    // The flag is checked under the same lock cancel() takes the callbacks
+    // under, so a callback is either stored in time or run here.
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!cancelled_.load(std::memory_order_relaxed)) {
+      callbacks_.push_back(std::move(callback));
+      return;
+    }
   }
-  std::lock_guard<std::mutex> lock(mutex_);
-  callbacks_.push_back(std::move(callback));
+  callback();
 }
 
 }  // namespace litekernel::ai::runtime

@@ -27,6 +27,8 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
   if (!RuntimeHost::instance().governor().admitRequest()) {
     return false;
   }
+  const auto scope = job->cancellation();
+  const std::weak_ptr<IInferenceJob> weak_job = job;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (shutdown_) {
@@ -35,15 +37,6 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
     }
     job->setEnqueueTime(std::chrono::steady_clock::now());
     job->setState(RequestState::QUEUED);
-
-    if (job->cancellation()) {
-      std::weak_ptr<IInferenceJob> weak_job = job;
-      job->cancellation()->onCancelled([weak_job]() {
-        if (auto shared_job = weak_job.lock()) {
-          shared_job->cancel();
-        }
-      });
-    }
 
     const int bucket = static_cast<int>(job->qos());
     queues_[bucket].push_back(std::move(job));
@@ -59,6 +52,15 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
     }
   }
   cv_.notify_one();
+  // Registered outside mutex_: it runs at once if the scope is already
+  // cancelled, and cancel() reaches the caller's listener.
+  if (scope) {
+    scope->onCancelled([weak_job]() {
+      if (auto shared_job = weak_job.lock()) {
+        shared_job->cancel();
+      }
+    });
+  }
   return true;
 }
 
@@ -131,6 +133,7 @@ std::shared_ptr<IInferenceJob> GlobalInferenceScheduler::dequeueNextLocked() {
 void GlobalInferenceScheduler::workerLoop() {
   while (true) {
     std::shared_ptr<IInferenceJob> job;
+    bool skip = false;
     {
       std::unique_lock<std::mutex> lock(mutex_);
       cv_.wait(lock, [this] { return shutdown_ || total_queued_ > 0; });
@@ -158,16 +161,22 @@ void GlobalInferenceScheduler::workerLoop() {
              {"qos", std::to_string(static_cast<int>(job->qos()))}});
       }
 
-      if (job->cancellation() && job->cancellation()->isCancelled()) {
-        job->setState(RequestState::CANCELLED);
-        RuntimeHost::instance().diagnostics().log_event(
-            telemetry::diagnostic::kSchedulerSkipCancelled);
-        RuntimeHost::instance().governor().releaseRequest(false);
-        continue;
+      skip = job->cancellation() && job->cancellation()->isCancelled();
+      if (!skip) {
+        job->setState(RequestState::PREFILL);
+        active_job_ = job;
       }
+    }
 
-      job->setState(RequestState::PREFILL);
-      active_job_ = job;
+    if (skip) {
+      // The job will never run, so it must be told here even if the cancel
+      // callback has not been registered yet.
+      job->cancel();
+      job->setState(RequestState::CANCELLED);
+      RuntimeHost::instance().diagnostics().log_event(
+          telemetry::diagnostic::kSchedulerSkipCancelled);
+      RuntimeHost::instance().governor().releaseRequest(false);
+      continue;
     }
 
     // Cache pressure state once per iteration to avoid double evaluation.

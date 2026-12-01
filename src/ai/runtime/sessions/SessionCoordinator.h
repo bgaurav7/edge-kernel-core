@@ -22,13 +22,27 @@ class CancellationScope;
 class LogicalSession {
  public:
   explicit LogicalSession(SessionId id, std::string model_path,
-                          std::shared_ptr<CancellationScope> scope,
+                          std::shared_ptr<CancellationScope> parent,
                           SchedulerPriorityTier priority = SchedulerPriorityTier::NORMAL);
   ~LogicalSession() = default;
 
   SessionId id() const { return id_; }
   std::string modelPath() const { return model_path_; }
-  CancellationScope& cancellation() const { return *scope_; }
+  // The scope for requests submitted from now on.
+  std::shared_ptr<CancellationScope> cancellation() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return scope_;
+  }
+
+  std::shared_ptr<CancellationScope> parentScope() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return parent_;
+  }
+
+  // Moves later requests to a new scope under `parent` and returns the old one
+  // for the caller to cancel. A cancelled scope is never reused.
+  std::shared_ptr<CancellationScope> renewScope(
+      std::shared_ptr<CancellationScope> parent);
   SchedulerPriorityTier executionPriority() const { return priority_; }
 
   void attachBackendSession(std::shared_ptr<IBackendSession> backend_session) {
@@ -49,9 +63,10 @@ class LogicalSession {
  private:
   SessionId id_;
   std::string model_path_;
+  std::shared_ptr<CancellationScope> parent_;
   std::shared_ptr<CancellationScope> scope_;
   SchedulerPriorityTier priority_;
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   std::shared_ptr<IBackendSession> backend_session_;
 };
 
@@ -70,6 +85,8 @@ class SessionCoordinator {
 
   std::shared_ptr<LogicalSession> getSession(const SessionId& id);
   void destroySession(const SessionId& id);
+  // Cancels the session's requests. The session stays open.
+  void cancelSession(const SessionId& id);
 
   size_t activeSessionCount() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -81,7 +98,7 @@ class SessionCoordinator {
   // Returns or creates the named agent scope. Thread-safe.
   std::shared_ptr<CancellationScope> getOrCreateAgentScope(const std::string& tag);
 
-  // Cancels all sessions sharing the given agent scope tag.
+  // Cancels the requests of all sessions sharing the tag. They stay open.
   void cancelAgentScope(const std::string& tag);
 
   // Background session ref-counting; used to clear governor suppression

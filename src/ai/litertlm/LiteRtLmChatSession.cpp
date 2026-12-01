@@ -529,6 +529,7 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
           std::lock_guard<std::mutex> active_lock(
               session->active_context_mutex_);
           session->active_context_ = context;
+          session->running_context_ = context;
         }
         context->set_pre_terminate_fn([s = session, my_gen]() {
           std::lock_guard<std::mutex> lock(s->mutex_);
@@ -625,7 +626,7 @@ class StreamingInferenceJob : public runtime::IInferenceJob {
   }
 
   void cancel() override {
-    session->cancel_active_stream();
+    session->cancel_stream(context);
   }
 
  private:
@@ -813,27 +814,39 @@ void LiteRtLmChatSession::cancel() {
 }
 
 void LiteRtLmChatSession::cancel_active_stream() {
-  std::shared_ptr<LiteRtLmStreamingContext> ctx;
-  ::litert::lm::Conversation* conv_raw = nullptr;
+  std::shared_ptr<LiteRtLmStreamingContext> running;
+  std::shared_ptr<LiteRtLmStreamingContext> latest;
   {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    running = running_context_.lock();
+    latest = active_context_.lock();
+  }
+  if (running) cancel_stream(running);
+  if (latest && latest != running) cancel_stream(latest);
+}
+
+void LiteRtLmChatSession::cancel_stream(
+    const std::shared_ptr<LiteRtLmStreamingContext>& context) {
+  if (!context || context->is_terminated()) return;
+
+  // Read before cancel(): ending the stream lets the next one start.
+  bool is_running = false;
+  {
+    std::lock_guard<std::mutex> lock(active_context_mutex_);
+    is_running = running_context_.lock() == context;
+  }
+  std::shared_ptr<::litert::lm::Conversation> conv;
+  if (is_running) {
     std::lock_guard<std::mutex> lock(mutex_);
-    {
-      std::lock_guard<std::mutex> active_lock(active_context_mutex_);
-      ctx = active_context_.lock();
-    }
-    if (ctx) {
-      conv_raw = conv_.get();
-    }
+    conv = conv_;
   }
 
-  if (ctx) {
-    runtime::RuntimeHost::instance().diagnostics().log_event(
-        "session.stream_cancelled", {{"source", "LiteRtLmChatSession"}});
-    ctx->cancel();
-  }
+  runtime::RuntimeHost::instance().diagnostics().log_event(
+      "session.stream_cancelled", {{"source", "LiteRtLmChatSession"}});
+  context->cancel();
 
-  if (conv_raw) {
-    conv_raw->CancelProcess();
+  if (conv) {
+    conv->CancelProcess();
   }
 }
 

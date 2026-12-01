@@ -117,15 +117,8 @@ void LiteRtLmStreamingContext::on_litert_chunk(
 }
 
 void LiteRtLmStreamingContext::on_wait_complete(absl::Status wait_status) {
-  auto invoke_pre_terminate = [this]() {
-    if (pre_terminate_fn_) {
-      pre_terminate_fn_();
-      pre_terminate_fn_ = nullptr;
-    }
-  };
-
   if (terminated_.load()) {
-    invoke_pre_terminate();
+    run_pre_terminate();
     return;
   }
 
@@ -158,7 +151,17 @@ bool LiteRtLmStreamingContext::is_terminated() const noexcept {
 }
 
 void LiteRtLmStreamingContext::set_pre_terminate_fn(std::function<void()> fn) {
+  std::lock_guard<std::mutex> lock(listener_mutex_);
   pre_terminate_fn_ = std::move(fn);
+}
+
+void LiteRtLmStreamingContext::run_pre_terminate() {
+  std::function<void()> fn;
+  {
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    fn.swap(pre_terminate_fn_);
+  }
+  if (fn) fn();
 }
 
 void LiteRtLmStreamingContext::fire_complete() {
@@ -175,9 +178,7 @@ void LiteRtLmStreamingContext::fire_complete() {
     }
   }
 
-  if (pre_terminate_fn_) {
-    pre_terminate_fn_();
-  }
+  run_pre_terminate();
   std::shared_ptr<ai::StreamingCallback> listener;
   {
     std::lock_guard<std::mutex> lock(listener_mutex_);
@@ -189,9 +190,7 @@ void LiteRtLmStreamingContext::fire_complete() {
 }
 
 void LiteRtLmStreamingContext::fire_cancelled() {
-  if (pre_terminate_fn_) {
-    pre_terminate_fn_();
-  }
+  run_pre_terminate();
 
   std::shared_ptr<ai::StreamingCallback> listener;
   ai::StreamingChunk terminal;
@@ -214,9 +213,7 @@ void LiteRtLmStreamingContext::fire_error(const std::string& message) {
 
   runtime::RuntimeHost::instance().gpuHealth().recordInferenceGpuFailure(message);
 
-  if (pre_terminate_fn_) {
-    pre_terminate_fn_();
-  }
+  run_pre_terminate();
 
   std::shared_ptr<ai::StreamingCallback> listener;
   {
