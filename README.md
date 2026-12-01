@@ -338,3 +338,13 @@ Also thanks to the projects this repository builds on directly:
 
 - Engineering rules → `CONVENTIONS.md`
 - Agent/AI assistant guide → `AGENTS.md`
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+## Maintainer
+
+Gaurav Bansal ([@bgaurav7](https://github.com/bgaurav7))
