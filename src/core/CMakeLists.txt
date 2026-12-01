@@ -1,10 +1,16 @@
 if(ANDROID)
-  add_library(LiteKernelCore SHARED ai/Base64.cpp ai/ContentPartBuilder.cpp)
+  add_library(LiteKernelCore SHARED ai/Base64.cpp
+                                      ai/ContentPartBuilder.cpp
+                                      ai/ToolCalling.cpp)
   target_link_options(LiteKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(LiteKernelCore SHARED ai/Base64.cpp ai/ContentPartBuilder.cpp)
+  add_library(LiteKernelCore SHARED ai/Base64.cpp
+                                      ai/ContentPartBuilder.cpp
+                                      ai/ToolCalling.cpp)
 else()
-  add_library(LiteKernelCore STATIC ai/Base64.cpp ai/ContentPartBuilder.cpp)
+  add_library(LiteKernelCore STATIC ai/Base64.cpp
+                                      ai/ContentPartBuilder.cpp
+                                      ai/ToolCalling.cpp)
 endif()
 
 set_target_properties(
@@ -31,6 +37,7 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/TextGenerationConnector.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/EmbeddingGenerationConnector.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/ContentPartBuilder.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/ToolCalling.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/MetadataKeys.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/MetadataValues.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/JsonKeys.lime"
@@ -52,11 +59,23 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ToolCallTokens.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/ThinkingTokens.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/ai/AiSettings.lime"
-  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/memory/MemoryRecord.lime")
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/memory/MemoryRecord.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/types/runtime/RuntimeTypes.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/InferenceSession.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/RuntimeDiagnostics.lime"
+  "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/InferenceRuntime.lime")
 
 target_include_directories(
   LiteKernelCore
-  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>)
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
+  PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
+)
 
 target_compile_options(
   LiteKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+
+# RuntimeFacade.cpp (in LiteKernelAiRuntime) implements Gluecodium InferenceRuntime
+# bridge symbols. Mobile: Runtime is OBJECT and merged into Core.framework /
+# libLiteKernelCore.so (avoids SHARED↔STATIC CMake cycle). Desktop: static
+# Runtime archive linked privately into Core.
+target_link_libraries(LiteKernelCore PRIVATE LiteKernelAiRuntime)

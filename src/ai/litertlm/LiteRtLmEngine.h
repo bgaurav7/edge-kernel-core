@@ -1,80 +1,72 @@
 #pragma once
 
 #include "LiteRtLmEngineConfig.h"
+#include "LiteRtLmModelCapabilities.h"
 
 #ifdef LITEKERNEL_WITH_LITERTLM
 #include <memory>
-
-#include "LiteRtLmEngineLease.h"
-#include "LiteRtLmEnginePool.h"
-#include "LiteRtLmModelCapabilities.h"
+#include <mutex>
+#include <string>
+#include <utility>
 #include "absl/status/statusor.h"
-#endif
+#include "runtime/engine/engine.h"
 
 namespace litekernel::litertlm {
 
-#ifdef LITEKERNEL_WITH_LITERTLM
-// Thin wrapper around LiteRtLmEnginePool. Holds a key derived from EngineConfig
-// and delegates all lifecycle management to the pool.
-//
-// Multiple LiteRtLmEngine instances may share one LiteRtLmEnginePool (same model,
-// different callers). When each caller constructs its own LiteRtLmEngine with the
-// default constructor, each gets a private pool of maxLoadedModels=1.
+namespace ai = ::litekernel::core::ai;
+
+/**
+ * LiteRtLmEngine: Core inference engine resource for LiteRT-LM.
+ * Managed by LiteRtLmEnginePool via reference-counted leases.
+ */
 class LiteRtLmEngine {
  public:
-  // Default: private pool with capacity 1.
-  explicit LiteRtLmEngine(const EngineConfig& config);
+  // Constructor for pre-created vendor engine (used by adapter).
+  LiteRtLmEngine(const EngineConfig& config,
+                 std::unique_ptr<::litert::lm::Engine> engine,
+                 ModelCapabilities model_capabilities,
+                 bool vision_available, bool audio_available,
+                 EngineCreationTier tier);
 
+  ~LiteRtLmEngine();
+
+  // Non-copyable
   LiteRtLmEngine(const LiteRtLmEngine&) = delete;
   LiteRtLmEngine& operator=(const LiteRtLmEngine&) = delete;
 
-  // Shared pool: use when multiple callers should compete for the same capacity.
-  LiteRtLmEngine(const EngineConfig& config, std::shared_ptr<LiteRtLmEnginePool> pool);
+  // Access to internal vendor engine
+  ::litert::lm::Engine& vendorEngine() { return *engine_; }
 
-  // Acquire a lease for inference. Loads the engine on first call; blocks if
-  // currently loading; returns error if pool exhausted or load fails.
-  absl::StatusOr<LiteRtLmEngineLease> acquireLease();
+  // Wrappers for vendor engine
+  absl::StatusOr<std::unique_ptr<::litert::lm::Engine::Session>> CreateSession(
+      const ::litert::lm::SessionConfig& config) {
+    return engine_->CreateSession(config);
+  }
 
-  // Hint: start loading in the background without waiting.
-  void preload();
-
-  // Block until the engine is loaded, then atomically read and return
-  // {visionAvailable, audioAvailable} while the lease is still held.
-  // Safer than ensureLoaded() + separate visionAvailable() calls: reading the
-  // flags while the lease is held prevents a TOCTOU where a concurrent eviction
-  // could make the entry disappear between the load-complete and the query.
-  absl::StatusOr<std::pair<bool, bool>> ensureLoadedModalities();
-
-  // Pool access for monitoring and testing.
-  LiteRtLmEnginePool& pool();
+  absl::Status WaitUntilDone(absl::Duration timeout) {
+    return engine_->WaitUntilDone(timeout);
+  }
 
   const EngineConfig& config() const { return config_; }
 
-  // Returns which fallback tier was used during engine creation.
-  // Returns REQUESTED when the engine is not yet loaded.
-  EngineCreationTier creationTier() const;
+  // Modality availability (post-initialization)
+  bool visionAvailable() const { return vision_available_; }
+  bool audioAvailable() const { return audio_available_; }
 
-  // Returns whether vision is actually available after fallback.
-  // Before the engine loads, returns the configured intent (enableVision).
-  bool visionAvailable() const;
+  // Creation tier used (REQUESTED / CPU / TEXT_ONLY, etc.)
+  EngineCreationTier creationTier() const { return tier_; }
 
-  // Returns whether audio is actually available after fallback.
-  // Before the engine loads, returns the configured intent (enableAudio).
-  bool audioAvailable() const;
-
-  // Returns which modality executors were validated by a live probe during creation.
-  // Returns zeroed struct before the engine loads or for text-only engines.
-  ModalitiesProbed modalitiesProbed() const;
-
-  // Returns static model capabilities detected from the model file.
-  // Returns a zeroed struct before the engine loads.
-  ModelCapabilities modelCapabilities() const;
+  const ModelCapabilities& modelCapabilities() const { return model_capabilities_; }
 
  private:
-  EngineConfig config_;
-  std::shared_ptr<LiteRtLmEnginePool> pool_;  // constructed before key_: pool ctor runs arch check
-  LiteRtLmEngineKey key_;
+  const EngineConfig config_;
+  std::unique_ptr<::litert::lm::Engine> engine_;
+  ModelCapabilities model_capabilities_;
+
+  bool vision_available_ = false;
+  bool audio_available_ = false;
+  EngineCreationTier tier_ = EngineCreationTier::REQUESTED;
 };
-#endif
 
 }  // namespace litekernel::litertlm
+#endif

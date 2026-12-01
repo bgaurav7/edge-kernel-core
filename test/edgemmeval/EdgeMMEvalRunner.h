@@ -16,6 +16,7 @@
 #include "EdgeMMEvalScorer.h"
 #include "EdgeMMEvalTypes.h"
 #include "testutil/MediaContentParts.h"
+#include "testutil/RuntimeTestBootstrap.h"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -73,8 +74,9 @@ inline bool isAcceleratorAvailable(TestAccelerator acc) {
     settings.enable_audio = false;
     settings.allow_modality_fallback = false;
 
+    TestUtil::ensureRuntimeBootstrapped();
     auto connector = ai::litertlm::LiteRtLm::make_chat_completion(
-        "accelerator-availability-check", settings);
+        std::string(modelPathEnv), settings);
     return connector != nullptr;
   } catch (...) {
     return false;
@@ -314,8 +316,9 @@ class EdgeMMEvalRunner {
     // automatically.
 
     try {
+      TestUtil::ensureRuntimeBootstrapped();
       auto connector =
-          ai::litertlm::LiteRtLm::make_chat_completion("edgemmeval-test", settings);
+          ai::litertlm::LiteRtLm::make_chat_completion(settings.model_path, settings);
       connectorCache_[key] = connector;
       return connector;
     } catch (...) {
@@ -372,15 +375,16 @@ class EdgeMMEvalRunner {
 
   // Build an assistant ChatMessage from a text response
   static ai::ChatMessage buildAssistantMessage(
-      const std::string& text, const std::string& toolCallsJson = "") {
+      const std::string& text, const std::string& litertWireMessage = "") {
     ai::ChatMessage msg;
     msg.role = ai::ChatRole::ASSISTANT;
     ai::ContentPart part;
     part.type = ai::ContentPartType::TEXT;
     part.text = text;
     msg.parts.push_back(part);
-    if (!toolCallsJson.empty()) {
-      msg.metadata[ai::MetadataKeys::TOOL_CALLS.c_str()] = toolCallsJson;
+    if (!litertWireMessage.empty()) {
+      msg.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()] =
+          litertWireMessage;
     }
     return msg;
   }
@@ -494,9 +498,9 @@ class EdgeMMEvalRunner {
   static std::string extractContent(const ai::InferenceResult& result) {
     if (!result.text.empty()) return result.text;
     // Tool call path: prefer the pre-serialised JSON if available
-    if (result.metadata.count(ai::MetadataKeys::TOOL_CALLS.c_str()) >
+    if (result.metadata.count(ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()) >
         0) {
-      return result.metadata.at(ai::MetadataKeys::TOOL_CALLS.c_str());
+      return result.metadata.at(ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str());
     }
     // Fallback: build a minimal JSON from tool_calls vector
     if (!result.tool_calls.empty()) {
@@ -543,9 +547,9 @@ class EdgeMMEvalRunner {
 
   // Extract tool calls JSON from result for injecting into next history turn
   static std::string extractToolCallsJson(const ai::InferenceResult& result) {
-    if (result.metadata.count(ai::MetadataKeys::TOOL_CALLS.c_str()) >
+    if (result.metadata.count(ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()) >
         0) {
-      return result.metadata.at(ai::MetadataKeys::TOOL_CALLS.c_str());
+      return result.metadata.at(ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str());
     }
     return "";
   }
@@ -623,19 +627,20 @@ class EdgeMMEvalRunner {
           // ToLiteRtLmMessage reads toolCalls metadata and puts it on the wire
           // as the "tool_calls" field — wrapping in {"tool_calls":[...]}
           // would double-nest and break the Jinja template on GPU.
-          std::string tcJson =
-              "[{\"id\":\"" + turn.prePopToolCallId +
-              "\",\"type\":\"function\",\"function\":{\"name\":\"" +
-              turn.prePopToolName + "\",\"arguments\":{";
+          std::string wireJson =
+              R"({"role":"model","content":"","tool_calls":[{"id":")" +
+              turn.prePopToolCallId +
+              R"(","type":"function","function":{"name":")" +
+              turn.prePopToolName + R"(","arguments":{)";
           bool firstArg = true;
           for (const auto& kv : turn.prePopToolArgs) {
-            if (!firstArg) tcJson += ",";
-            tcJson += "\"" + kv.first + "\":\"" + kv.second + "\"";
+            if (!firstArg) wireJson += ",";
+            wireJson += "\"" + kv.first + "\":\"" + kv.second + "\"";
             firstArg = false;
           }
-          tcJson += "}}}]";
-          assistMsg.metadata[ai::MetadataKeys::TOOL_CALLS.c_str()] =
-              tcJson;
+          wireJson += "}}}]}";  // close arguments, function, tool_call, array, root
+          assistMsg.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()] =
+              wireJson;
           history.push_back(assistMsg);
 
         } else if (turn.content == "__PLACEHOLDER__") {
@@ -648,8 +653,8 @@ class EdgeMMEvalRunner {
             return "__error_inference failed on PLACEHOLDER turn";
           }
           std::string response = extractContent(result);
-          std::string tcJson = extractToolCallsJson(result);
-          history.push_back(buildAssistantMessage(response, tcJson));
+          std::string wireJson = extractToolCallsJson(result);
+          history.push_back(buildAssistantMessage(response, wireJson));
 
         } else {
           // Pre-populated assistant turn with text content

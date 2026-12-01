@@ -7,6 +7,14 @@
 namespace litekernel::litertlm {
 
 namespace ai = ::litekernel::core::ai;
+
+enum class EngineCreationTier {
+  REQUESTED,
+  CPU,
+  CPU_MODALITIES,
+  TEXT_ONLY,
+};
+
 struct EngineConfig {
   std::string modelPath;
   ai::AiAccelerator accelerator = ai::AiAccelerator::AUTO;
@@ -19,20 +27,6 @@ struct EngineConfig {
   // without breaking ABI.  Despite the generic name, it only affects the text
   // backend chain — NOT modality tier progression.
   bool allowFallback = true;
-  // Alias for allowFallback. Prefer this name in new code: it clarifies scope
-  // (text-backend chain only). allowFallback is kept for ABI compatibility.
-  [[deprecated(
-      "Use allowTextBackendFallback in new code; allowFallback is identical "
-      "but misleadingly named")]]
-  bool& allowTextBackendFallback() {
-    return allowFallback;
-  }
-  [[deprecated(
-      "Use allowTextBackendFallback in new code; allowFallback is identical "
-      "but misleadingly named")]]
-  bool allowTextBackendFallback() const {
-    return allowFallback;
-  }
   bool enableVision = false;
   bool enableAudio = false;
   ai::AiAccelerator visionAccelerator = ai::AiAccelerator::GPU;
@@ -59,7 +53,7 @@ struct EngineConfig {
   ai::AiHistoryOverflowPolicy historyOverflowPolicy =
       ai::AiHistoryOverflowPolicy::STOP;
   // Maximum safe prefill tokens (0 = use
-  // LiteRtLmTokenEstimator::kSafePrefillBudget).
+  // core::ai::runtime::TokenBudgetEstimator::kSafePrefillBudget).
   int maxHistoryTokens = 0;
   // Enable MTP speculative decoding when the model contains a drafter
   // sub-model. Only takes effect when hasMtpDrafter=true in detected
@@ -69,6 +63,13 @@ struct EngineConfig {
   // channels, constrained-decoding format). AUTO detects from the model
   // filename at session creation time.
   ai::AiModelFamily modelFamily = ai::AiModelFamily::AUTO;
+};
+
+struct EmbeddingSessionConfig {
+  std::string modelPath;
+  int embeddingDimension = 0;
+  ai::AiAccelerator accelerator = ai::AiAccelerator::CPU;
+  bool allowFallback = true;
 };
 
 }  // namespace litekernel::litertlm

@@ -9,51 +9,29 @@
 #include <vector>
 
 #include "LiteRtLmEngine.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
+#include "litekernel/core/runtime/InferenceSession.h"
+
+namespace runtime = ::litekernel::ai::runtime;
 
 namespace litekernel::litertlm {
 
 namespace ai = ::litekernel::core::ai;
-#ifdef LITEKERNEL_WITH_LITERTLM
-class LiteRtLmChatSession;
 
-// Internal result of validateAndStripModalities — not IDL-exposed.
-struct MultimodalValidationResult {
-  // Effective history with unavailable-modality parts removed.
-  std::vector<ai::ChatMessage> history;
-  // Strip counts merged into the final InferenceResult.metadata.
-  // Keys: strippedVisionTurns, strippedAudioTurns, modalitiesStripped.
-  std::unordered_map<std::string, std::string> meta;
-  // Set on hard failure (e.g. malformed WAV for an audio part that will be
-  // processed).
-  std::optional<ai::InferenceResult> error;
-};
-
-// Pure function — testable without an engine instance.
-// Copies history, strips parts whose modality executor is unavailable,
-// and populates meta with what was removed.
-// WAV format is validated only for audio parts that will actually be processed
-// (audio_ok=true); parts that will be stripped are not validated.
-MultimodalValidationResult stripUnavailableModalities(
-    const std::vector<ai::ChatMessage>& history, bool vision_ok, bool audio_ok);
-#endif
-
-class LiteRtLmChatCompletion final
-    : public ai::litertlm::LiteRtLmChatCompletion {
+class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion {
  public:
   struct Config {
     std::string modelId;
     EngineConfig engineConfig;
+    std::shared_ptr<runtime::CancellationScope> agent_scope;
   };
 
   static std::shared_ptr<LiteRtLmChatCompletion> make_internal(
-      const std::string& model_id, const ai::AiSettings& settings);
+      std::shared_ptr<::litekernel::core::runtime::InferenceSession> session,
+      const ai::AiSettings& settings);
 
-  explicit LiteRtLmChatCompletion(const Config& config);
-#ifdef LITEKERNEL_WITH_LITERTLM
-  LiteRtLmChatCompletion(const Config& config,
-                         std::shared_ptr<LiteRtLmEngine> engine);
-#endif
-  ~LiteRtLmChatCompletion() override = default;
+  ~LiteRtLmChatCompletion() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -64,28 +42,30 @@ class LiteRtLmChatCompletion final
       const std::vector<ai::ChatMessage>& history,
       const ai::ExecutionSettings& settings,
       const std::shared_ptr<ai::StreamingCallback>& listener) override;
+  ai::InferenceResult submit_tool_result(
+      const ai::ToolResult& result,
+      const ai::ExecutionSettings& settings) override;
   ai::ModelInfo fetch_model_info() override;
   void cancel() override;
 
+  runtime::ConnectorRuntimeSession* session_ctx() const { return session_ctx_.get(); }
+
+  // True when the orchestrator successfully attached a backend session at
+  // construction time.
+  bool has_backend() const {
+    if (!session_ctx_) return false;
+    auto logical = session_ctx_->logical();
+    return logical && logical->getBackendSession() != nullptr;
+  }
+
  private:
+  LiteRtLmChatCompletion(const Config& config,
+                         std::shared_ptr<::litekernel::core::runtime::InferenceSession> session);
+
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
-
-#ifdef LITEKERNEL_WITH_LITERTLM
-  // Applies the configured historyOverflowPolicy to history.
-  // On STOP: returns an error InferenceResult (caller must return it
-  // immediately). On TRUNCATE_MIDDLE/ROLLING_WINDOW: modifies history in-place
-  // and populates meta with keys to merge into the final
-  // InferenceResult.metadata. Returns nullopt when history is within budget (no
-  // action taken).
-  std::optional<ai::InferenceResult> applyBudgetPolicy(
-      std::vector<ai::ChatMessage>& history,
-      std::unordered_map<std::string, std::string>& meta) const;
-
-  std::shared_ptr<LiteRtLmEngine> engine_;
-  std::shared_ptr<LiteRtLmChatSession> session_;
-#endif
+  std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
 };
 
 }  // namespace litekernel::litertlm

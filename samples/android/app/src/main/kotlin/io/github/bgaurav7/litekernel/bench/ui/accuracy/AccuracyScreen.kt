@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.bgaurav7.litekernel.core.ai.AiAccelerator
+import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLmChatCompletion
 import io.github.bgaurav7.litekernel.core.ai.AiHistoryOverflowPolicy
 import io.github.bgaurav7.litekernel.core.ai.AiSettings
@@ -113,7 +114,7 @@ fun AccuracyScreen(config: ResolvedConfig) {
             settings.accelerator      = AiAccelerator.CPU
             settings.waitTimeoutSeconds = 120
             settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
-            val engine = LiteRtLmChatCompletion(modelPath, settings)
+            val engine = LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion
 
             val exec = ExecutionSettings(0.0f, 32, 1.0f, emptyList(), 1, emptyList())
 

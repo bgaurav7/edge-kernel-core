@@ -2,6 +2,7 @@
 #include <litekernel/core/ai/MetadataKeys.h>
 #include <litekernel/core/ai/StreamingCallback.h>
 #include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -64,6 +65,17 @@ class FakeCC : public ai::ChatCompletionConnector {
     r.text = "Chat response";
     r.finish_reason = ai::FinishReason::STOP;
     r.metadata[ai::MetadataKeys::USAGE_TOTAL] = "42";
+    return r;
+  }
+
+  ai::InferenceResult submit_tool_result(
+      const ai::ToolResult& result,
+      const ai::ExecutionSettings& settings) override {
+    (void)result;
+    (void)settings;
+    ai::InferenceResult r;
+    r.text = "Chat response";
+    r.finish_reason = ai::FinishReason::STOP;
     return r;
   }
 

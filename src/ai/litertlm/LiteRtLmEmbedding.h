@@ -3,7 +3,13 @@
 #include <litekernel/core/ai/EmbeddingGenerationConnector.h>
 #include <litekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
 
-#include "LiteRtLmEmbeddingSession.h"
+#include "LiteRtLmEngineConfig.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
+#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
+#include "litekernel/core/runtime/InferenceSession.h"
+
+namespace runtime = ::litekernel::ai::runtime;
 
 namespace litekernel::litertlm {
 
@@ -14,13 +20,14 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
     std::string modelId;
     EmbeddingSessionConfig sessionConfig;
     bool normalizeOutput = true;
+    std::shared_ptr<runtime::CancellationScope> agent_scope;
   };
 
   static std::shared_ptr<LiteRtLmEmbedding> make_internal(
-      const std::string& model_id, const ai::AiSettings& settings);
+      std::shared_ptr<::litekernel::core::runtime::InferenceSession> session, 
+      const ai::AiSettings& settings);
 
-  explicit LiteRtLmEmbedding(const Config& config);
-  ~LiteRtLmEmbedding() override = default;
+  ~LiteRtLmEmbedding() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -30,12 +37,19 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   ai::ModelInfo fetch_model_info() override;
   void cancel() override {}
 
+  // True when a backend session was successfully attached at construction time.
+  bool is_backend_available() const { return backend_available_; }
+
  private:
+  LiteRtLmEmbedding(const Config& config,
+                    std::shared_ptr<::litekernel::core::runtime::InferenceSession> session);
+
   static std::vector<float> l2normalize(std::vector<float> values);
   std::vector<float> embedSingle(const std::string& text);
 
   Config config_;
-  std::shared_ptr<LiteRtLmEmbeddingSession> session_;
+  std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
+  bool backend_available_ = false;
 };
 
 }  // namespace litekernel::litertlm

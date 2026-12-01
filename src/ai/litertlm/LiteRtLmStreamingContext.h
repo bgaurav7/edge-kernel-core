@@ -8,6 +8,7 @@
 #include <absl/status/statusor.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -24,9 +25,11 @@ namespace ai = ::litekernel::core::ai;
 // on_error fires. Thread-safe: on_litert_chunk and cancel may be called
 // concurrently from any thread.
 //
+// TODO(runtime-extraction): Extract to litekernel::ai::runtime::StreamingContext
+// ADR: litekernel/docs/adrs/001-runtime-extraction.md
+// Owner: runtime (streaming/cancellation)
+// Streaming control and cancellation are runtime concepts.
 // Exactly-once guarantee: on_complete or on_error fires exactly once even if
-// LiteRT-LM fires multiple terminal signals or WaitUntilDone races the
-// empty-message callback.
 class LiteRtLmStreamingContext {
  public:
   explicit LiteRtLmStreamingContext(
@@ -34,6 +37,8 @@ class LiteRtLmStreamingContext {
 
   // Called by the SendMessageAsync callback (LiteRT-LM internal thread).
   void on_litert_chunk(absl::StatusOr<::litert::lm::Message> chunk);
+  void on_litert_chunk_json(const std::string& json);
+  void on_litert_error(absl::Status status);
 
   // Called after WaitUntilDone returns (background thread).
   // Fires on_error on non-ok status; fires on_complete as safety-net if not
@@ -55,6 +60,8 @@ class LiteRtLmStreamingContext {
   // on_wait_complete), so it must be thread-safe.
   void set_pre_terminate_fn(std::function<void()> fn);
 
+  friend class LiteRtLmChatSession;
+
  private:
   void emit_chunk(ai::StreamingChunk chunk);
   void fire_complete();
@@ -67,6 +74,11 @@ class LiteRtLmStreamingContext {
   std::atomic<int32_t> chunk_index_{0};
   std::function<void()> pre_terminate_fn_;
   std::mutex listener_mutex_;
+
+  std::chrono::steady_clock::time_point start_time_ =
+      std::chrono::steady_clock::now();
+  bool first_token_received_ = false;
+  int32_t total_tokens_ = 0;
 };
 
 }  // namespace litekernel::litertlm

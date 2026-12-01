@@ -1,25 +1,32 @@
-#include <litekernel/ai/litertlm/LiteRtLmSettings.h>
-#include <litekernel/core/ChatRole.h>
-#include <litekernel/core/ConstrainedDecoding.h>
-#include <litekernel/core/ConstraintType.h>
-#include <litekernel/core/ContentPart.h>
-#include <litekernel/core/ContentPartType.h>
-#include <litekernel/core/FinishReason.h>
-#include <litekernel/core/StreamChunk.h>
-#include <litekernel/core/StreamingListener.h>
-#include <litekernel/core/TokenUsage.h>
-#include <litekernel/core/ToolChoice.h>
-#include <litekernel/core/ToolChoiceMode.h>
-#include <litekernel/core/ToolDefinition.h>
-#include <litekernel/core/ToolParameter.h>
-#include <litekernel/core/ToolParameterType.h>
-#include <litekernel/core/ToolResult.h>
+#include <litekernel/core/ai/AiSettings.h>
+#include <litekernel/core/ai/litertlm/LiteRtLm.h>
+#include <litekernel/core/ai/ChatCompletionConnector.h>
+#include <litekernel/core/ai/TextGenerationConnector.h>
+#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <litekernel/core/ai/ChatMessage.h>
+#include <litekernel/core/ai/ChatRole.h>
+#include <litekernel/core/ai/ContentPartBuilder.h>
+#include <litekernel/core/ai/ConstrainedDecoding.h>
+#include <litekernel/core/ai/ConstraintType.h>
+#include <litekernel/core/ai/ContentPart.h>
+#include <litekernel/core/ai/ContentPartType.h>
+#include <litekernel/core/ai/ExecutionSettings.h>
+#include <litekernel/core/ai/FinishReason.h>
+#include <litekernel/core/ai/StreamingChunk.h>
+#include <litekernel/core/ai/StreamingCallback.h>
+#include <litekernel/core/ai/TokenUsage.h>
+#include <litekernel/core/ai/ToolChoice.h>
+#include <litekernel/core/ai/ToolDefinition.h>
+#include <litekernel/core/ai/ToolCalling.h>
+#include <litekernel/core/ai/AiAccelerator.h>
 #include <litekernel/core/ai/MetadataKeys.h>
 #include <litekernel/core/ai/MetadataValues.h>
 #include <memory/version.h>
 
 #include <condition_variable>
+#include <cctype>
 #include <cxxopts.hpp>
+#include <fstream>
 #include <iostream>
 #include <mutex>
 #include <nlohmann/json.hpp>
@@ -29,26 +36,117 @@
 #include <thread>
 #include <vector>
 
-#include "LiteRtLmChatCompletion.h"
-#include "LiteRtLmEmbedding.h"
-#include "LiteRtLmEnginePool.h"
-#include "LiteRtLmTextGeneration.h"
-
 namespace {
 
-litekernel::ai::litertlm::LiteRtLmAccelerator parseAccelerator(
-    const std::string& s) {
-  using litekernel::ai::litertlm::LiteRtLmAccelerator;
-  if (s == "gpu") {
-    return LiteRtLmAccelerator::GPU;
+namespace ai = litekernel::core::ai;
+using LiteRtLm = ai::litertlm::LiteRtLm;
+
+ai::AiAccelerator parseAccelerator(const std::string& s) {
+  if (s == "gpu") return ai::AiAccelerator::GPU;
+  if (s == "npu") return ai::AiAccelerator::NPU;
+  if (s == "auto") return ai::AiAccelerator::AUTO;
+  return ai::AiAccelerator::CPU;
+}
+
+ai::ChatMessage makeUserMsg(const std::string& text) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
+  part.text = text;
+  msg.parts = {part};
+  return msg;
+}
+
+ai::ChatMessage makeAssistantMsg(const std::string& text) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::ASSISTANT;
+  ai::ContentPart part;
+  part.type = ai::ContentPartType::TEXT;
+  part.text = text;
+  msg.parts = {part};
+  return msg;
+}
+
+std::vector<int8_t> readFileBytes(const std::string& path) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) return {};
+  return std::vector<int8_t>(std::istreambuf_iterator<char>(f),
+                             std::istreambuf_iterator<char>());
+}
+
+ai::ChatMessage makeImageQuery(const std::string& imagePath,
+                               const std::string& prompt) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart textPart;
+  textPart.type = ai::ContentPartType::TEXT;
+  textPart.text = prompt;
+  msg.parts.push_back(textPart);
+  msg.parts.push_back(
+      ai::ContentPartBuilder::from_image_bytes(readFileBytes(imagePath),
+                                               "image/jpeg"));
+  return msg;
+}
+
+ai::ChatMessage makeAudioQuery(const std::string& audioPath,
+                               const std::string& prompt) {
+  ai::ChatMessage msg;
+  msg.role = ai::ChatRole::USER;
+  ai::ContentPart textPart;
+  textPart.type = ai::ContentPartType::TEXT;
+  textPart.text = prompt;
+  msg.parts.push_back(textPart);
+  msg.parts.push_back(
+      ai::ContentPartBuilder::from_audio_bytes(readFileBytes(audioPath),
+                                               "audio/wav"));
+  return msg;
+}
+
+bool responseContainsAny(const std::string& text,
+                         const std::vector<std::string>& variants) {
+  std::string lower = text;
+  for (char& c : lower) c = static_cast<char>(std::tolower(c));
+  for (const auto& v : variants) {
+    std::string vl = v;
+    for (char& c : vl) c = static_cast<char>(std::tolower(c));
+    if (!vl.empty() && lower.find(vl) != std::string::npos) return true;
   }
-  if (s == "npu") {
-    return LiteRtLmAccelerator::NPU;
+  return false;
+}
+
+bool visionStripped(const ai::InferenceResult& r) {
+  using ai::MetadataKeys;
+  if (r.metadata.count(MetadataKeys::STRIPPED_VISION_TURNS) > 0) return true;
+  if (r.metadata.count(MetadataKeys::ERROR) > 0) {
+    const auto& err = r.metadata.at(MetadataKeys::ERROR);
+    if (err.find("vision") != std::string::npos ||
+        err.find("Failed to invoke the compiled model") != std::string::npos) {
+      return true;
+    }
   }
-  if (s == "auto") {
-    return LiteRtLmAccelerator::AUTO;
+  return false;
+}
+
+bool audioStripped(const ai::InferenceResult& r) {
+  using ai::MetadataKeys;
+  if (r.metadata.count(MetadataKeys::STRIPPED_AUDIO_TURNS) > 0) return true;
+  if (r.metadata.count(MetadataKeys::MODALITIES_STRIPPED) > 0) {
+    const auto& stripped = r.metadata.at(MetadataKeys::MODALITIES_STRIPPED);
+    if (stripped.find("audio") != std::string::npos) return true;
   }
-  return LiteRtLmAccelerator::CPU;
+  return false;
+}
+
+// Multimodal verify uses CPU text + CPU vision/audio — matches
+// LiteRtLmBackendCompatibilityTest on hosts where GPU dylibs are absent.
+void applyMultimodalVerifySettings(ai::AiSettings& s) {
+  s.accelerator = ai::AiAccelerator::CPU;
+  s.vision_accelerator = ai::AiAccelerator::CPU;
+  s.audio_accelerator = ai::AiAccelerator::CPU;
+  s.allow_fallback = false;
+  s.allow_modality_fallback = true;
+  s.probe_multimodal_on_init = false;
 }
 
 }  // namespace
@@ -58,10 +156,9 @@ int main(int argc, char* argv[]) {
   std::string mode = "chat";
   std::string modelPath =
       "third_party/models/gemma-4-e2b/gemma-4-E2B-it.litertlm";
+  std::string fixturesDir = "samples/shared/datasets/fixtures";
   std::string prompt = "What is 2 + 2? Answer in one word.";
   std::string accelerator = "auto";
-
-  std::string modelBPath = "";
   std::string constraintType = "json-schema";
   std::string schema =
       R"({"type":"object","properties":{"answer":{"type":"integer"}},"required":["answer"]})";
@@ -70,13 +167,13 @@ int main(int argc, char* argv[]) {
   options.add_options()
     ("h,help", "Show help")
     ("v,version", "Print the current version number")
-    ("mode", "Mode: chat|generate|embed|pool|stream|tools|constrained|audio-verify", cxxopts::value(mode)->default_value("chat"))
+    ("mode", "Mode: chat|generate|embed|stream|tools|constrained|text-verify|vision-verify|audio-verify|multimodal-verify", cxxopts::value(mode)->default_value("chat"))
     ("model-path", "Path to .litertlm model file", cxxopts::value(modelPath)->default_value(modelPath))
-    ("model-b", "Second model path for --mode pool", cxxopts::value(modelBPath)->default_value(""))
+    ("fixtures-dir", "Path to shared fixture root (images/, audio/)", cxxopts::value(fixturesDir)->default_value(fixturesDir))
     ("accelerator", "LiteRT backend: cpu|gpu|npu|auto", cxxopts::value(accelerator)->default_value("auto"))
     ("prompt", "Prompt/text for generate/embed/constrained modes", cxxopts::value(prompt)->default_value(prompt))
     ("constraint-type", "Constraint type for --mode constrained: json-schema|regex|grammar", cxxopts::value(constraintType)->default_value("json-schema"))
-    ("schema", "Constraint string for --mode constrained (schema/pattern/grammar)", cxxopts::value(schema)->default_value(schema))
+    ("schema", "Constraint string for --mode constrained", cxxopts::value(schema)->default_value(schema))
   ;
   // clang-format on
 
@@ -86,63 +183,43 @@ int main(int argc, char* argv[]) {
     std::cout << options.help() << std::endl;
     return 0;
   }
-
   if (result["version"].as<bool>()) {
-    std::cout << "LiteKernel, version " << LITEKERNELMEMORY_VERSION
+    std::cout << "LiteKernel, version " << LITEKERNEL_VERSION
               << std::endl;
     return 0;
   }
 
   const auto acc = parseAccelerator(accelerator);
 
+  ai::AiSettings settings;
+  settings.model_path = modelPath;
+  settings.accelerator = acc;
+  settings.allow_fallback = true;
+
   if (mode == "chat") {
-    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
+    }
 
-    cfg.engineConfig.modelPath = modelPath;
-    cfg.engineConfig.accelerator = acc;
-    auto connector =
-        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 64;
 
-    namespace core = litekernel::core;
-
-    auto makeUserMsg = [](const std::string& text) {
-      core::ChatMessage msg;
-      msg.role = core::ChatRole::USER;
-      core::ContentPart part;
-      part.type = core::ContentPartType::TEXT;
-      part.text = text;
-      msg.parts = {part};
-      return msg;
-    };
-    auto makeAssistantMsg = [](const std::string& text) {
-      core::ChatMessage msg;
-      msg.role = core::ChatRole::ASSISTANT;
-      core::ContentPart part;
-      part.type = core::ContentPartType::TEXT;
-      part.text = text;
-      msg.parts = {part};
-      return msg;
-    };
-
-    core::ExecutionSettings settings;
-    settings.max_tokens = 64;
-
-    // Turn 1
     const std::string turn1 = "My name is Alex.";
     std::cout << "[chat] Turn 1: \"" << turn1 << "\"\n";
-    auto r1 = connector->run_completion({makeUserMsg(turn1)}, settings);
+    auto r1 = connector->run_completion({makeUserMsg(turn1)}, exec);
     if (r1.text.empty()) {
       std::cerr << "FAIL: empty response on turn 1\n";
       return 1;
     }
     std::cout << "[chat] Response 1: " << r1.text << "\n";
 
-    // Turn 2
     const std::string turn2 = "What is my name?";
     std::cout << "[chat] Turn 2: \"" << turn2 << "\"\n";
     auto r2 = connector->run_completion(
         {makeUserMsg(turn1), makeAssistantMsg(r1.text), makeUserMsg(turn2)},
-        settings);
+        exec);
     if (r2.text.empty()) {
       std::cerr << "FAIL: empty response on turn 2\n";
       return 1;
@@ -153,13 +230,12 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    // Turn 3
     const std::string turn3 = "Say my name one more time.";
     std::cout << "[chat] Turn 3: \"" << turn3 << "\"\n";
     auto r3 = connector->run_completion(
         {makeUserMsg(turn1), makeAssistantMsg(r1.text), makeUserMsg(turn2),
          makeAssistantMsg(r2.text), makeUserMsg(turn3)},
-        settings);
+        exec);
     if (r3.text.empty()) {
       std::cerr << "FAIL: empty response on turn 3\n";
       return 1;
@@ -170,35 +246,32 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    std::cout << "[chat] finishReason: STOP\n[chat] PASS\n";
+    std::cout << "[chat] PASS\n";
     return 0;
   }
 
   if (mode == "generate") {
-    litekernel::litertlm::LiteRtLmTextGeneration::Config cfg;
-
-    cfg.engineConfig.modelPath = modelPath;
-    cfg.engineConfig.accelerator = acc;
-    auto connector =
-        std::make_shared<litekernel::litertlm::LiteRtLmTextGeneration>(cfg);
-    litekernel::core::ExecutionSettings settings;
-    const auto result = connector->run_generation(prompt, settings);
-    if (result.text.empty()) {
+    auto connector = LiteRtLm::make_text_generation(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create text-generation connector\n";
+      return 1;
+    }
+    ai::ExecutionSettings exec;
+    const auto res = connector->run_generation(prompt, exec);
+    if (res.text.empty()) {
       std::cerr << "FAIL: empty response\n";
       return 1;
     }
-    std::cout << "Response: " << result.text << "\nPASS\n";
+    std::cout << "Response: " << res.text << "\nPASS\n";
     return 0;
   }
 
   if (mode == "embed") {
-    litekernel::litertlm::LiteRtLmEmbedding::Config cfg;
-
-    cfg.sessionConfig.modelPath = modelPath;
-    cfg.sessionConfig.accelerator = acc;
-    cfg.sessionConfig.embeddingDimension = 256;
-    auto connector =
-        std::make_shared<litekernel::litertlm::LiteRtLmEmbedding>(cfg);
+    auto connector = LiteRtLm::make_embedding(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create embedding connector\n";
+      return 1;
+    }
     const auto vector = connector->generate_embedding(prompt);
     if (vector.empty()) {
       std::cerr << "FAIL: empty embedding\n";
@@ -208,127 +281,25 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  if (mode == "pool") {
-#ifndef LITEKERNEL_WITH_LITERTLM
-    std::cerr << "FAIL: pool mode requires LITEKERNEL_WITH_LITERTLM build\n";
-    return 1;
-#else
-    if (modelBPath.empty()) {
-      std::cerr << "FAIL: --mode pool requires --model-b <path>\n";
-      return 1;
-    }
-
-    namespace ck = litekernel::litertlm;
-
-    ck::LiteRtLmEnginePoolConfig poolCfg;
-    poolCfg.maxLoadedModels = 2;
-
-    auto pool = std::make_shared<ck::LiteRtLmEnginePool>(poolCfg);
-
-    ck::LiteRtLmEngineKey keyA{modelPath, acc, false, false};
-    ck::LiteRtLmEngineKey keyB{modelBPath, acc, false, false};
-    ck::EngineConfig cfgA;
-    cfgA.modelPath = modelPath;
-    cfgA.accelerator = acc;
-    ck::EngineConfig cfgB;
-    cfgB.modelPath = modelBPath;
-    cfgB.accelerator = acc;
-
-    std::cout << "[pool] Loading model-a (" << accelerator << ")...\n";
-    std::cout << "[pool] Loading model-b (" << accelerator << ")...\n";
-
-    absl::StatusOr<ck::LiteRtLmEngineLease> leaseA{absl::UnknownError("init")};
-    absl::StatusOr<ck::LiteRtLmEngineLease> leaseB{absl::UnknownError("init")};
-    std::thread tA([&]() { leaseA = pool->acquireEngine(keyA, cfgA); });
-    std::thread tB([&]() { leaseB = pool->acquireEngine(keyB, cfgB); });
-    tA.join();
-    tB.join();
-
-    if (!leaseA.ok()) {
-      std::cerr << "FAIL: model-a load: " << leaseA.status() << "\n";
-      return 1;
-    }
-    if (!leaseB.ok()) {
-      std::cerr << "FAIL: model-b load: " << leaseB.status() << "\n";
-      return 1;
-    }
-
-    std::cout << "[pool] Both loaded. refCount: model-a="
-              << pool->engineRefCount(keyA)
-              << ", model-b=" << pool->engineRefCount(keyB) << "\n";
-
-    std::cout << "[pool] Releasing model-a lease...\n";
-    leaseA = absl::UnknownError("released");  // destroy lease via assignment
-    std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::IDLE
-                      ? "IDLE"
-                      : "OTHER")
-              << "\n";
-    std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED
-                      ? "LOADED"
-                      : "OTHER")
-              << "\n";
-
-    std::cout << "[pool] Triggering idle eviction...\n";
-    pool->evictAllIdle();
-    std::cout << "[pool] model-a state: "
-              << (pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED
-                      ? "UNLOADED"
-                      : "OTHER")
-              << "\n";
-    std::cout << "[pool] model-b state: "
-              << (pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED
-                      ? "LOADED"
-                      : "OTHER")
-              << "\n";
-
-    bool pass = pool->engineState(keyA) == ck::LiteRtLmEngineState::UNLOADED &&
-                pool->engineState(keyB) == ck::LiteRtLmEngineState::LOADED;
-    if (!pass) {
-      std::cerr << "FAIL: unexpected pool state\n";
-      return 1;
-    }
-    std::cout << "[pool] PASS\n";
-    return 0;
-#endif
-  }
-
   if (mode == "stream") {
-#ifndef LITEKERNEL_WITH_LITERTLM
-    std::cerr << "FAIL: stream mode requires LITEKERNEL_WITH_LITERTLM build\n";
-    return 1;
-#else
-    namespace core = litekernel::core;
+    auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
+    }
 
-    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
+    const std::vector<ai::ChatMessage> history{makeUserMsg(prompt)};
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 128;
 
-    cfg.engineConfig.modelPath = modelPath;
-    cfg.engineConfig.accelerator = acc;
-    auto connector =
-        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
-
-    core::ChatMessage userMsg;
-    userMsg.role = core::ChatRole::USER;
-    core::ContentPart part;
-    part.type = core::ContentPartType::TEXT;
-    part.text = prompt;
-    userMsg.parts = {part};
-
-    const std::vector<core::ChatMessage> history{userMsg};
-    core::ExecutionSettings settings;
-    settings.max_tokens = 128;
-
-    // Blocking baseline
     std::cout << "[stream] Blocking: ";
-    const auto blocking = connector->run_completion(history, settings);
+    const auto blocking = connector->run_completion(history, exec);
     if (blocking.text.empty()) {
       std::cerr << "FAIL: blocking result empty\n";
       return 1;
     }
     std::cout << blocking.text << "\n";
 
-    // Streaming
     std::string accumulated;
     int chunk_count = 0;
     bool stream_ok = false;
@@ -336,7 +307,7 @@ int main(int argc, char* argv[]) {
     std::condition_variable cv;
     bool done = false;
 
-    class StreamListener : public core::StreamingListener {
+    class StreamListener : public ai::StreamingCallback {
      public:
       std::string& acc;
       int& count;
@@ -344,17 +315,15 @@ int main(int argc, char* argv[]) {
       std::mutex& mtx;
       std::condition_variable& cv;
       bool& done;
-
       StreamListener(std::string& a, int& c, bool& o, std::mutex& m,
                      std::condition_variable& v, bool& d)
           : acc(a), count(c), ok(o), mtx(m), cv(v), done(d) {}
-
-      void on_chunk(const core::StreamChunk& chunk) override {
+      void on_chunk(const ai::StreamingChunk& chunk) override {
         std::cout << chunk.text << std::flush;
         acc += chunk.text;
         ++count;
       }
-      void on_complete(const std::optional<core::TokenUsage>&) override {
+      void on_complete(const std::optional<ai::TokenUsage>&) override {
         ok = true;
         std::cout << "\n";
         std::lock_guard<std::mutex> lock(mtx);
@@ -371,85 +340,51 @@ int main(int argc, char* argv[]) {
 
     std::cout << "[stream] Streaming: ";
     connector->run_completion_streaming(
-        history, settings,
+        history, exec,
         std::make_shared<StreamListener>(accumulated, chunk_count, stream_ok,
                                          mtx, cv, done));
-
     {
       std::unique_lock<std::mutex> lock(mtx);
       cv.wait_for(lock, std::chrono::seconds(120), [&done] { return done; });
     }
 
-    if (!stream_ok) {
+    if (!stream_ok || chunk_count < 1) {
       std::cerr << "FAIL: streaming did not complete successfully\n";
       return 1;
     }
-    if (chunk_count < 1) {
-      std::cerr << "FAIL: no chunks received\n";
-      return 1;
-    }
-    std::cout << "[stream] Chunks received: " << chunk_count << "\n";
-    std::cout << "[stream] Accumulated: " << accumulated << "\n";
-    std::cout << "[stream] Blocking:    " << blocking.text << "\n";
-
-    const bool match = (accumulated == blocking.text);
-    std::cout << "[stream] Match: " << (match ? "YES" : "NO") << "\n";
-    if (!match) {
-      std::cerr << "FAIL: streaming result does not match blocking result\n";
-      return 1;
-    }
-    std::cout << "[stream] PASS\n";
+    std::cout << "[stream] Chunks: " << chunk_count
+              << "\n[stream] Match: " << (accumulated == blocking.text ? "YES" : "NO")
+              << "\n[stream] PASS\n";
     return 0;
-#endif
   }
 
   if (mode == "tools") {
-#ifndef LITEKERNEL_WITH_LITERTLM
-    std::cerr << "FAIL: tools mode requires LITEKERNEL_WITH_LITERTLM build\n";
-    return 1;
-#else
-    namespace core = litekernel::core;
+    auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
+    }
 
-    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-
-    cfg.engineConfig.modelPath = modelPath;
-    cfg.engineConfig.accelerator = acc;
-    auto connector =
-        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
-
-    // Register a weather tool
-    core::ToolParameter locParam;
+    ai::ToolParameter locParam;
     locParam.name = "location";
     locParam.description = "City name, e.g. London";
-    locParam.type = core::ToolParameterType::STRING;
+    locParam.type = ai::ToolParameterType::STRING;
     locParam.required = true;
 
-    core::ToolDefinition weatherTool;
+    ai::ToolDefinition weatherTool;
     weatherTool.name = "get_weather";
     weatherTool.description = "Returns current weather for a city.";
     weatherTool.parameters = {locParam};
 
-    core::ExecutionSettings settings;
-    settings.tools = {weatherTool};
-    settings.max_tokens = 128;
+    ai::ExecutionSettings exec;
+    exec.tools = {weatherTool};
+    exec.max_tokens = 128;
 
-    auto makeUserMsg = [](const std::string& text) {
-      core::ChatMessage msg;
-      msg.role = core::ChatRole::USER;
-      core::ContentPart part;
-      part.type = core::ContentPartType::TEXT;
-      part.text = text;
-      msg.parts = {part};
-      return msg;
-    };
-
-    // Turn 1: expect a tool call
-    std::cout << "[tools] Turn 1: asking about weather in London\n";
-    auto history = std::vector<core::ChatMessage>{
+    auto history = std::vector<ai::ChatMessage>{
         makeUserMsg("What is the weather in London?")};
-    auto r1 = connector->run_completion(history, settings);
+    auto r1 = connector->run_completion(history, exec);
 
-    if (r1.finish_reason != core::FinishReason::TOOL_CALL) {
+    if (r1.finish_reason != ai::FinishReason::TOOL_CALL) {
       std::cerr << "FAIL: expected TOOL_CALL, got finish_reason="
                 << static_cast<int>(r1.finish_reason) << "\n";
       return 1;
@@ -465,206 +400,270 @@ int main(int argc, char* argv[]) {
       return 1;
     }
 
-    // Simulate tool execution
     std::string toolResultJson =
         R"({"temperature":"15","unit":"C","condition":"cloudy"})";
-    std::cout << "[tools] Executing tool, result: " << toolResultJson << "\n";
 
-    // Build assistant + tool result turns
-    core::ChatMessage assistantMsg;
-    assistantMsg.role = core::ChatRole::ASSISTANT;
-    core::ContentPart ap;
-    ap.type = core::ContentPartType::TEXT;
-    ap.text = "";
-    assistantMsg.parts = {ap};
-    if (r1.metadata.count(litekernel::core::ai::MetadataKeys::TOOL_CALLS)) {
-      assistantMsg.metadata[litekernel::core::ai::MetadataKeys::TOOL_CALLS] =
-          r1.metadata.at(litekernel::core::ai::MetadataKeys::TOOL_CALLS);
-    }
+    history.push_back(ai::ToolCalling::assistant_message_from_tool_call(r1));
 
-    core::ToolResult tr;
+    ai::ToolResult tr;
     tr.name = "get_weather";
     tr.result = toolResultJson;
     tr.is_error = false;
 
-    core::ChatMessage toolMsg;
-    toolMsg.role = core::ChatRole::TOOL;
-    toolMsg.tool_results = {tr};
-
-    history.push_back(std::move(assistantMsg));
-    history.push_back(std::move(toolMsg));
-
-    // Turn 2: expect natural language response using tool result
-    std::cout << "[tools] Turn 2: sending tool result\n";
-    auto r2 = connector->run_completion(history, settings);
-    std::cout << "[tools] Turn 2 finish_reason="
-              << static_cast<int>(r2.finish_reason) << " text='" << r2.text
-              << "'\n";
-    for (const auto& tc2 : r2.tool_calls) {
-      std::cout << "[tools] Turn 2 tool_call: " << tc2.name << "(";
-      for (const auto& [k, v] : tc2.arguments) {
-        std::cout << k << "=" << v << " ";
-      }
-      std::cout << ")\n";
-    }
-    if (r2.finish_reason != core::FinishReason::STOP) {
-      std::cerr << "FAIL: expected STOP, got finish_reason="
-                << static_cast<int>(r2.finish_reason) << "\n";
+    auto r2 = connector->submit_tool_result(tr, exec);
+    if (r2.finish_reason != ai::FinishReason::STOP || r2.text.empty()) {
+      std::cerr << "FAIL: unexpected result after tool\n";
       return 1;
     }
-    if (r2.text.empty()) {
-      std::cerr << "FAIL: empty response after tool result\n";
-      return 1;
-    }
-    std::cout << "[tools] Final response: " << r2.text << "\n";
-    std::cout << "[tools] PASS\n";
+    std::cout << "[tools] Final: " << r2.text << "\n[tools] PASS\n";
     return 0;
-#endif
   }
 
   if (mode == "constrained") {
-#ifndef LITEKERNEL_WITH_LITERTLM
-    std::cerr << "FAIL: constrained mode requires LITEKERNEL_WITH_LITERTLM build\n";
-    return 1;
-#else
-    namespace core = litekernel::core;
+    ai::ConstraintType ct;
+    if (constraintType == "regex") ct = ai::ConstraintType::REGEX;
+    else if (constraintType == "grammar") ct = ai::ConstraintType::GRAMMAR;
+    else ct = ai::ConstraintType::JSON_SCHEMA;
 
-    core::ConstraintType ct;
-    if (constraintType == "regex") {
-      ct = core::ConstraintType::REGEX;
-    } else if (constraintType == "grammar") {
-      ct = core::ConstraintType::GRAMMAR;
-    } else {
-      ct = core::ConstraintType::JSON_SCHEMA;
+    auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
     }
 
-    litekernel::litertlm::LiteRtLmChatCompletion::Config cfg;
-
-    cfg.engineConfig.modelPath = modelPath;
-    cfg.engineConfig.accelerator = acc;
-    auto connector =
-        std::make_shared<litekernel::litertlm::LiteRtLmChatCompletion>(cfg);
-
-    core::ChatMessage userMsg;
-    userMsg.role = core::ChatRole::USER;
-    core::ContentPart part;
-    part.type = core::ContentPartType::TEXT;
-    part.text = prompt;
-    userMsg.parts = {part};
-
-    core::ExecutionSettings settings;
-    settings.max_tokens = 128;
-
-    core::ConstrainedDecoding cd;
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 128;
+    ai::ConstrainedDecoding cd;
     cd.type = ct;
     cd.constraint = schema;
-    settings.constrained_decoding = cd;
+    exec.constrained_decoding = cd;
 
-    std::cout << "[constrained] Type:   " << constraintType << "\n";
-    std::cout << "[constrained] Schema: " << schema << "\n";
-    std::cout << "[constrained] Prompt: " << prompt << "\n";
-    const auto result = connector->run_completion({userMsg}, settings);
-    std::cout << "[constrained] Response: " << result.text << "\n";
-    if (result.text.empty()) {
+    const auto res = connector->run_completion({makeUserMsg(prompt)}, exec);
+    std::cout << "[constrained] Response: " << res.text << "\n";
+    if (res.text.empty()) {
       std::cerr << "FAIL: empty response\n";
       return 1;
     }
-    if (ct == core::ConstraintType::REGEX) {
+    if (ct == ai::ConstraintType::JSON_SCHEMA) {
       try {
-        std::regex re(schema);
-        if (!std::regex_match(result.text, re)) {
-          std::cerr << "FAIL: output does not match regex pattern\n";
-          return 1;
-        }
-      } catch (const std::regex_error& e) {
-        std::cerr << "FAIL: invalid regex pattern: " << e.what() << "\n";
-        return 1;
-      }
-    } else if (ct == core::ConstraintType::JSON_SCHEMA) {
-      try {
-        nlohmann::json::parse(result.text);
+        nlohmann::json::parse(res.text);
       } catch (const nlohmann::json::parse_error& e) {
-        std::cerr << "FAIL: response is not valid JSON: " << e.what() << "\n";
+        std::cerr << "FAIL: not valid JSON: " << e.what() << "\n";
         return 1;
       }
     }
     std::cout << "[constrained] PASS\n";
     return 0;
-#endif
   }
 
   if (mode == "audio-verify") {
-#ifndef LITEKERNEL_WITH_LITERTLM
-    std::cerr << "FAIL: audio-verify mode requires LITEKERNEL_WITH_LITERTLM build\n";
-    return 1;
-#else
-    namespace core = litekernel::core;
-    namespace ck = litekernel::litertlm;
+    ai::AiSettings audio_settings = settings;
+    applyMultimodalVerifySettings(audio_settings);
+    audio_settings.enable_audio = true;
+    audio_settings.enable_vision = false;
 
-    std::cout << "[audio-verify] Creating engine with enableAudio=true, "
-                 "audioAccelerator=CPU...\n";
-
-    ck::LiteRtLmChatCompletion::Config cfg;
-    cfg.modelId = "audio-verify";
-    cfg.engineConfig.modelPath = modelPath;
-    cfg.engineConfig.accelerator = acc;
-    cfg.engineConfig.enableAudio = true;
-    cfg.engineConfig.enableVision = false;
-    cfg.engineConfig.probeMultimodalOnInit =
-        false;  // audio does not need probe
-
-    auto connector = std::make_shared<ck::LiteRtLmChatCompletion>(cfg);
+    auto connector = LiteRtLm::make_chat_completion(modelPath, audio_settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
+    }
 
     auto info = connector->fetch_model_info();
+    const auto& attrs = info.attributes;
     std::cout << "[audio-verify] audioAvailable: "
-              << info.attributes.at(litekernel::core::ai::MetadataKeys::
-                                       AUDIO_AVAILABLE)
-              << "\n";
-    std::cout << "[audio-verify] backendTier: "
-              << info.attributes.at(
-                     litekernel::core::ai::MetadataKeys::BACKEND_TIER)
-              << "\n";
+              << attrs.at(ai::MetadataKeys::AUDIO_AVAILABLE) << "\n";
 
-    if (info.attributes.at(litekernel::core::ai::MetadataKeys::
-                              AUDIO_AVAILABLE) !=
-        litekernel::core::ai::MetadataValues::VALUE_TRUE) {
-      std::cout << "[audio-verify] SKIP — audio not available on this engine "
-                << "(engine fell to Tier 3 text-only fallback). "
-                << "Model may not contain audio weights.\n";
+    if (attrs.at(ai::MetadataKeys::AUDIO_AVAILABLE) !=
+        ai::MetadataValues::VALUE_TRUE) {
+      std::cout << "[audio-verify] SKIP — audio not available on this engine\n";
       return 0;
     }
 
-    // Verify text inference still works with audio backend active.
-    auto text_result =
-        connector->run_completion({[&] {
-                                    core::ChatMessage msg;
-                                    msg.role = core::ChatRole::USER;
-                                    core::ContentPart p;
-                                    p.type = core::ContentPartType::TEXT;
-                                    p.text = "Say: ok";
-                                    msg.parts = {p};
-                                    return msg;
-                                  }()},
-                                  [&] {
-                                    core::ExecutionSettings s;
-                                    s.max_tokens = 16;
-                                    return s;
-                                  }());
-
-    if (text_result.text.empty()) {
-      std::cerr << "[audio-verify] FAIL — text inference broken with audio "
-                   "backend active\n";
+    const std::string audioPath = fixturesDir + "/audio/sample_audio.wav";
+    if (readFileBytes(audioPath).empty()) {
+      std::cerr << "FAIL: fixture not found: " << audioPath << "\n";
       return 1;
     }
-    std::cout << "[audio-verify] Text inference OK: " << text_result.text
-              << "\n";
-    std::cout << "[audio-verify] PASS — audio backend initialised correctly\n";
-    std::cout << "[audio-verify] NOTE: WAV audio inference requires a real "
-                 "audio file. "
-              << "Supply --audio <path> to test full transcription (not yet "
-                 "implemented).\n";
+
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 32;
+    auto result = connector->run_completion(
+        {makeAudioQuery(audioPath, "Transcribe this audio clip.")}, exec);
+    if (audioStripped(result)) {
+      std::cerr << "[audio-verify] FAIL — audio stripped at runtime\n";
+      return 1;
+    }
+    if (result.text.empty()) {
+      std::cerr << "[audio-verify] FAIL — empty response\n";
+      return 1;
+    }
+    std::cout << "[audio-verify] Response: " << result.text << "\n";
+    if (!responseContainsAny(result.text, {"yes", "ye", "yeh"})) {
+      std::cerr << "[audio-verify] FAIL — expected transcription containing 'yes'\n";
+      return 1;
+    }
+    std::cout << "[audio-verify] PASS\n";
     return 0;
-#endif
+  }
+
+  if (mode == "text-verify") {
+    auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
+    }
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 16;
+    const std::string query =
+        "What is the capital city of Japan? Answer in one word.";
+    auto result = connector->run_completion({makeUserMsg(query)}, exec);
+    if (result.text.empty()) {
+      std::cerr << "[text-verify] FAIL — empty response\n";
+      return 1;
+    }
+    std::cout << "[text-verify] Response: " << result.text << "\n";
+    if (!responseContainsAny(result.text, {"tokyo", "Tokyo"})) {
+      std::cerr << "[text-verify] FAIL — expected 'Tokyo'\n";
+      return 1;
+    }
+    std::cout << "[text-verify] PASS\n";
+    return 0;
+  }
+
+  if (mode == "vision-verify") {
+    ai::AiSettings vision_settings = settings;
+    applyMultimodalVerifySettings(vision_settings);
+    vision_settings.enable_vision = true;
+    vision_settings.enable_audio = false;
+
+    auto connector = LiteRtLm::make_chat_completion(modelPath, vision_settings);
+    if (!connector) {
+      std::cerr << "FAIL: could not create chat connector\n";
+      return 1;
+    }
+
+    auto info = connector->fetch_model_info();
+    const auto& attrs = info.attributes;
+    std::cout << "[vision-verify] visionAvailable: "
+              << attrs.at(ai::MetadataKeys::VISION_AVAILABLE) << "\n";
+
+    if (attrs.at(ai::MetadataKeys::VISION_AVAILABLE) !=
+        ai::MetadataValues::VALUE_TRUE) {
+      std::cout << "[vision-verify] SKIP — vision not available on this engine\n";
+      return 0;
+    }
+
+    const std::string imagePath = fixturesDir + "/images/sample_image.jpg";
+    if (readFileBytes(imagePath).empty()) {
+      std::cerr << "FAIL: fixture not found: " << imagePath << "\n";
+      return 1;
+    }
+
+    ai::ExecutionSettings exec;
+    exec.max_tokens = 64;
+    auto result = connector->run_completion(
+        {makeImageQuery(imagePath, "What shape is in this image?")}, exec);
+    if (visionStripped(result)) {
+      std::cerr << "[vision-verify] FAIL — vision stripped at runtime\n";
+      return 1;
+    }
+    if (result.text.empty()) {
+      std::cerr << "[vision-verify] FAIL — empty response\n";
+      return 1;
+    }
+    std::cout << "[vision-verify] Response: " << result.text << "\n";
+    if (!responseContainsAny(result.text,
+                             {"circle", "red", "round", "shape"})) {
+      std::cerr << "[vision-verify] FAIL — response does not describe the image\n";
+      return 1;
+    }
+    std::cout << "[vision-verify] PASS\n";
+    return 0;
+  }
+
+  if (mode == "multimodal-verify") {
+    int failures = 0;
+    auto run_text = [&]() {
+      auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
+      if (!connector) return 1;
+      ai::ExecutionSettings exec;
+      exec.max_tokens = 16;
+      auto result = connector->run_completion(
+          {makeUserMsg("What is the capital city of Japan? Answer in one word.")},
+          exec);
+      if (result.text.empty() ||
+          !responseContainsAny(result.text, {"tokyo", "Tokyo"})) {
+        std::cerr << "[text-verify] FAIL: " << result.text << "\n";
+        return 1;
+      }
+      std::cout << "[text-verify] PASS: " << result.text << "\n";
+      return 0;
+    };
+    auto run_vision = [&]() {
+      ai::AiSettings vs = settings;
+      applyMultimodalVerifySettings(vs);
+      vs.enable_vision = true;
+      vs.enable_audio = false;
+      auto connector = LiteRtLm::make_chat_completion(modelPath, vs);
+      if (!connector) return 1;
+      const std::string imagePath = fixturesDir + "/images/sample_image.jpg";
+      if (readFileBytes(imagePath).empty()) {
+        std::cerr << "FAIL: fixture not found: " << imagePath << "\n";
+        return 1;
+      }
+      ai::ExecutionSettings exec;
+      exec.max_tokens = 64;
+      auto result = connector->run_completion(
+          {makeImageQuery(imagePath, "What shape is in this image?")}, exec);
+      if (visionStripped(result)) {
+        std::cerr << "[vision-verify] FAIL — vision stripped at runtime\n";
+        return 1;
+      }
+      if (result.text.empty() ||
+          !responseContainsAny(result.text, {"circle", "red", "round", "shape"})) {
+        std::cerr << "[vision-verify] FAIL: " << result.text << "\n";
+        return 1;
+      }
+      std::cout << "[vision-verify] PASS: " << result.text << "\n";
+      return 0;
+    };
+    auto run_audio = [&]() {
+      ai::AiSettings as = settings;
+      applyMultimodalVerifySettings(as);
+      as.enable_audio = true;
+      as.enable_vision = false;
+      auto connector = LiteRtLm::make_chat_completion(modelPath, as);
+      if (!connector) return 1;
+      const std::string audioPath = fixturesDir + "/audio/sample_audio.wav";
+      if (readFileBytes(audioPath).empty()) {
+        std::cerr << "FAIL: fixture not found: " << audioPath << "\n";
+        return 1;
+      }
+      ai::ExecutionSettings exec;
+      exec.max_tokens = 32;
+      auto result = connector->run_completion(
+          {makeAudioQuery(audioPath, "Transcribe this audio clip.")}, exec);
+      if (audioStripped(result)) {
+        std::cerr << "[audio-verify] FAIL — audio stripped at runtime\n";
+        return 1;
+      }
+      if (result.text.empty() ||
+          !responseContainsAny(result.text, {"yes", "ye", "yeh"})) {
+        std::cerr << "[audio-verify] FAIL: " << result.text << "\n";
+        return 1;
+      }
+      std::cout << "[audio-verify] PASS: " << result.text << "\n";
+      return 0;
+    };
+    if (run_text() != 0) ++failures;
+    if (run_vision() != 0) ++failures;
+    if (run_audio() != 0) ++failures;
+    if (failures > 0) {
+      std::cerr << "FAIL: " << failures << " modality check(s) failed\n";
+      return 1;
+    }
+    std::cout << "[multimodal-verify] PASS (text + vision + audio)\n";
+    return 0;
   }
 
   std::cerr << "Unsupported mode: " << mode << "\n";

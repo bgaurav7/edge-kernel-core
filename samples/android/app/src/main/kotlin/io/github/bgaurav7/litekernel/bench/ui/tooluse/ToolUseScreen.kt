@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.bgaurav7.litekernel.core.ai.AiAccelerator
+import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLmChatCompletion
 import io.github.bgaurav7.litekernel.core.ai.AiHistoryOverflowPolicy
 import io.github.bgaurav7.litekernel.core.ai.AiSettings
@@ -84,10 +85,9 @@ fun ToolUseScreen(config: ResolvedConfig) {
         val existing = engineRef
         if (existing != null) return existing
         val settings = AiSettings(modelPath)
-        settings.accelerator = AiAccelerator.AUTO
         settings.waitTimeoutSeconds = 120
         settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-        val engine = LiteRtLmChatCompletion(modelPath, settings)
+        val engine = LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion
         engineRef = engine
         return engine
     }

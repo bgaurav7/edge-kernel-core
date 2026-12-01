@@ -51,9 +51,6 @@ if(LITEKERNEL_WITH_LITERTLM)
   endif()
 
   setup_litert_lm("${LITEKERNEL_LITERTLM_PLATFORM}")
-  # Abseil objects come from the LiteRT-LM Bazel link surface (lts_20260107), not a second CMake package.
-  set(absl_FOUND TRUE)
-  set(ABSL_FOUND TRUE)
 endif()
 
 if(LITEKERNEL_LITERTLM_MACOS_METAL_GPU)
@@ -93,24 +90,21 @@ if(LITEKERNEL_LITERTLM_IOS_METAL_GPU)
   endif()
 endif()
 
-set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbeddingSession.cpp LiteRtLmEmbedding.cpp
-                   LiteRtLmFactories.cpp LiteRtLmHistoryTracker.cpp
+set(LITERT_SOURCES LiteRtLmUtils.cpp LiteRtLmEmbedding.cpp LiteRtLmFactories.cpp
                    LiteRtLmChatCompletion.cpp LiteRtLmTextGeneration.cpp
-                   LiteRtLmGpuHealthState.cpp)
+                   LiteRtLmEnginePool.cpp
+                   LiteRtLmBackendAdapter.cpp)
 if(LITEKERNEL_WITH_LITERTLM)
   list(APPEND LITERT_SOURCES
        LiteRtLmEngine.cpp
-       LiteRtLmEngineLease.cpp
-       LiteRtLmEnginePool.cpp
        LiteRtLmBackendResolver.cpp
        LiteRtLmChatMapping.cpp
        LiteRtLmMultimodalMapping.cpp
        LiteRtLmConstraintMapping.cpp
        LiteRtLmStreamingContext.cpp
        LiteRtLmChatSession.cpp
-       LiteRtLmTokenEstimator.cpp
-       LiteRtLmHistoryTruncator.cpp
        LiteRtLmModelFamily.cpp
+       LiteRtLmModalityStripping.cpp
        LiteRtLmModelDefaults.cpp
        LiteRtLmResponsePostProcessor.cpp)
 
@@ -148,16 +142,47 @@ if(LITEKERNEL_WITH_LITERTLM)
   target_include_directories(LiteKernelAI SYSTEM PRIVATE "${LITERT_LM_DIR}")
 endif()
 
-target_link_libraries(LiteKernelAI PRIVATE LiteKernelCore)
+# LiteKernelCore is PUBLIC (consumers need generated Gluecodium headers).
+# LiteKernelAiRuntime is PRIVATE on desktop: internal runtime headers must NOT
+# propagate to SDK or app consumers. On mobile, Runtime compiles as OBJECT code
+# linked only into Core — LiteRtLm uses include + dependency wiring here.
+target_link_libraries(LiteKernelAI PUBLIC LiteKernelCore)
+if(LITEKERNEL_RUNTIME_IS_MOBILE)
+  target_include_directories(
+    LiteKernelAI
+    PRIVATE $<TARGET_PROPERTY:LiteKernelAiRuntime,INTERFACE_INCLUDE_DIRECTORIES>
+            $<TARGET_PROPERTY:LiteKernelAiRuntime,INCLUDE_DIRECTORIES>)
+  add_dependencies(LiteKernelAI LiteKernelAiRuntime
+                   LiteKernelCore.gluecodium.generate)
+else()
+  target_link_libraries(LiteKernelAI PRIVATE LiteKernelAiRuntime)
+endif()
+
+if(TARGET nlohmann_json::nlohmann_json)
+  get_target_property(_litekernel_json_include_dirs nlohmann_json::nlohmann_json
+                      INTERFACE_INCLUDE_DIRECTORIES)
+  target_include_directories(LiteKernelAI SYSTEM PRIVATE
+                             ${_litekernel_json_include_dirs})
+endif()
 
 if(LITEKERNEL_WITH_LITERTLM)
   if(NOT TARGET litert_lm)
     message(FATAL_ERROR
             "LITEKERNEL_WITH_LITERTLM=ON but LiteRT-LM target 'litert_lm' was not created.")
   endif()
+  # Bazel-pinned protobuf/nlohmann must precede Homebrew headers (from absl via AiRuntime).
+  set(_litekernel_litert_bazel_workspace "${LITERT_LM_DIR}/bazel-LiteRT-LM-0.11.0")
+  target_include_directories(
+    LiteKernelAI SYSTEM BEFORE
+    PRIVATE
+      "${_litekernel_litert_bazel_workspace}/external/com_google_protobuf/src"
+      "${_litekernel_litert_bazel_workspace}/external/nlohmann_json/include")
   add_dependencies(LiteKernelAI litert_lm)
   target_link_libraries(LiteKernelAI PRIVATE litert_lm)
+  target_compile_options(LiteKernelAI PRIVATE
+                         -Wno-error=deprecated-literal-operator)
   target_compile_definitions(LiteKernelAI PRIVATE LITEKERNEL_WITH_LITERTLM=1)
+  target_compile_definitions(LiteKernelCore PRIVATE LITEKERNEL_WITH_LITERTLM=1)
   if(ANDROID OR CMAKE_GENERATOR STREQUAL "Xcode")
     target_compile_definitions(LiteKernelAI PRIVATE LITEKERNEL_LITERTLM_SHARED=1)
   endif()

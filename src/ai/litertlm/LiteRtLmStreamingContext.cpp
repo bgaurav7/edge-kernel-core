@@ -4,11 +4,13 @@
 
 #include <litekernel/core/ai/FinishReason.h>
 #include <litekernel/core/ai/JsonKeys.h>
+#include <litekernel/core/ai/MetadataKeys.h>
 #include <litekernel/core/ai/StreamingChunk.h>
 #include <litekernel/core/ai/ToolCallChunk.h>
 
 #include "LiteRtLmChatMapping.h"
-#include "LiteRtLmGpuHealthState.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/telemetry/TelemetryManager.h"
 
 #include <nlohmann/json.hpp>
 
@@ -18,35 +20,36 @@
 namespace litekernel::litertlm {
 
 namespace ai = ::litekernel::core::ai;
-
-namespace {
-
-using ai::JsonKeys;
-
-std::string toolCallArgumentsJson(const nlohmann::ordered_json& fn) {
-  if (!fn.contains(JsonKeys::ARGUMENTS)) {
-    return "{}";
-  }
-  const auto& args = fn[JsonKeys::ARGUMENTS];
-  if (args.is_string()) {
-    return args.get<std::string>();
-  }
-  return args.dump();
-}
-
-}  // namespace
+namespace runtime = ::litekernel::ai::runtime;
 
 LiteRtLmStreamingContext::LiteRtLmStreamingContext(
     std::shared_ptr<ai::StreamingCallback> listener)
     : listener_(std::move(listener)) {}
 
 void LiteRtLmStreamingContext::emit_chunk(ai::StreamingChunk chunk) {
-  std::lock_guard<std::mutex> lock(listener_mutex_);
-  if (terminated_) {
+  std::shared_ptr<ai::StreamingCallback> listener;
+  {
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    if (terminated_) {
+      return;
+    }
+    listener = listener_;
+  }
+  if (listener) {
+    listener->on_chunk(std::move(chunk));
+  }
+}
+
+void LiteRtLmStreamingContext::on_litert_chunk_json(const std::string& json) {
+  on_litert_chunk(::litert::lm::Message::parse(json));
+}
+
+void LiteRtLmStreamingContext::on_litert_error(absl::Status status) {
+  if (terminated_.load() || cancelled_.load()) {
     return;
   }
-  if (listener_) {
-    listener_->on_chunk(std::move(chunk));
+  if (!status.ok()) {
+    fire_error(std::string(status.message()));
   }
 }
 
@@ -66,25 +69,33 @@ void LiteRtLmStreamingContext::on_litert_chunk(
     return;
   }
 
-  if (chunk->contains(JsonKeys::TOOL_CALLS) &&
-      (*chunk)[JsonKeys::TOOL_CALLS].is_array() &&
-      !(*chunk)[JsonKeys::TOOL_CALLS].empty()) {
-    int tc_idx = 0;
-    for (const auto& tc_json : (*chunk)[JsonKeys::TOOL_CALLS]) {
-      const auto& fn = tc_json.contains(JsonKeys::FUNCTION)
-                           ? tc_json[JsonKeys::FUNCTION]
-                           : tc_json;
-      const std::string name = fn.value(JsonKeys::NAME, "");
-      const std::string id =
-          tc_json.contains(JsonKeys::ID) && tc_json[JsonKeys::ID].is_string()
-              ? tc_json[JsonKeys::ID].get<std::string>()
-              : "call_" + name + "_" + std::to_string(tc_idx);
+  if (!first_token_received_) {
+    first_token_received_ = true;
+    auto now = std::chrono::steady_clock::now();
+    auto ttft = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_);
+    runtime::RuntimeHost::instance().telemetry().record_ttft(ttft);
+  }
+  total_tokens_++;
 
+  if (chunk->contains(ai::JsonKeys::TOOL_CALLS) &&
+      (*chunk)[ai::JsonKeys::TOOL_CALLS].is_array() &&
+      !(*chunk)[ai::JsonKeys::TOOL_CALLS].empty()) {
+    const auto tool_calls = extractToolCallsFromWireMessage(*chunk);
+    int tc_idx = 0;
+    for (const auto& tc : tool_calls) {
       ai::StreamingChunk tool_chunk;
       tool_chunk.text = "";
       tool_chunk.index = chunk_index_++;
+      std::string args = "{}";
+      if (!tc.arguments.empty()) {
+        nlohmann::ordered_json args_json = nlohmann::ordered_json::object();
+        for (const auto& [key, value] : tc.arguments) {
+          args_json[key] = value;
+        }
+        args = args_json.dump();
+      }
       tool_chunk.tool_call_chunk =
-          ai::ToolCallChunk{tc_idx, id, name, toolCallArgumentsJson(fn)};
+          ai::ToolCallChunk{tc_idx, tc.id, tc.name, args};
       emit_chunk(std::move(tool_chunk));
       ++tc_idx;
     }
@@ -93,6 +104,7 @@ void LiteRtLmStreamingContext::on_litert_chunk(
     terminal.text = "";
     terminal.index = chunk_index_++;
     terminal.finish_reason = ai::FinishReason::TOOL_CALL;
+    terminal.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE] = chunk->dump();
     emit_chunk(std::move(terminal));
     fire_complete();
     return;
@@ -105,7 +117,15 @@ void LiteRtLmStreamingContext::on_litert_chunk(
 }
 
 void LiteRtLmStreamingContext::on_wait_complete(absl::Status wait_status) {
+  auto invoke_pre_terminate = [this]() {
+    if (pre_terminate_fn_) {
+      pre_terminate_fn_();
+      pre_terminate_fn_ = nullptr;
+    }
+  };
+
   if (terminated_.load()) {
+    invoke_pre_terminate();
     return;
   }
 
@@ -146,13 +166,25 @@ void LiteRtLmStreamingContext::fire_complete() {
     return;
   }
 
+  if (total_tokens_ > 0) {
+    auto now = std::chrono::steady_clock::now();
+    auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_).count();
+    if (total_ms > 0) {
+      double tps = static_cast<double>(total_tokens_) / (total_ms / 1000.0);
+      runtime::RuntimeHost::instance().telemetry().record_tps(tps);
+    }
+  }
+
   if (pre_terminate_fn_) {
     pre_terminate_fn_();
   }
-
-  std::lock_guard<std::mutex> lock(listener_mutex_);
-  if (listener_) {
-    listener_->on_complete(std::nullopt);
+  std::shared_ptr<ai::StreamingCallback> listener;
+  {
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    listener = listener_;
+  }
+  if (listener) {
+    listener->on_complete(std::nullopt);
   }
 }
 
@@ -161,13 +193,17 @@ void LiteRtLmStreamingContext::fire_cancelled() {
     pre_terminate_fn_();
   }
 
-  std::lock_guard<std::mutex> lock(listener_mutex_);
-  if (listener_) {
-    ai::StreamingChunk terminal;
-    terminal.index = chunk_index_++;
-    terminal.finish_reason = ai::FinishReason::CANCELLED;
-    listener_->on_chunk(terminal);
-    listener_->on_error("streaming cancelled");
+  std::shared_ptr<ai::StreamingCallback> listener;
+  ai::StreamingChunk terminal;
+  terminal.index = chunk_index_++;
+  terminal.finish_reason = ai::FinishReason::CANCELLED;
+  {
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    listener = listener_;
+  }
+  if (listener) {
+    listener->on_chunk(terminal);
+    listener->on_error("streaming cancelled");
   }
 }
 
@@ -176,15 +212,19 @@ void LiteRtLmStreamingContext::fire_error(const std::string& message) {
     return;
   }
 
-  processGpuHealthState().recordInferenceGpuFailure(message);
+  runtime::RuntimeHost::instance().gpuHealth().recordInferenceGpuFailure(message);
 
   if (pre_terminate_fn_) {
     pre_terminate_fn_();
   }
 
-  std::lock_guard<std::mutex> lock(listener_mutex_);
-  if (listener_) {
-    listener_->on_error(message);
+  std::shared_ptr<ai::StreamingCallback> listener;
+  {
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    listener = listener_;
+  }
+  if (listener) {
+    listener->on_error(message);
   }
 }
 

@@ -16,4 +16,8 @@ interface ChatCompletionConnector: AiConnector {
         listener: StreamingCallback
     )
 
+    // Deliver a tool result when the prior completion finished with TOOL_CALL.
+    // Uses session state — no assistant replay in history required.
+    fun submitToolResult(result: ToolResult, settings: ExecutionSettings): InferenceResult
+
 }

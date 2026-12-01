@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.bgaurav7.litekernel.bench.media.MediaContentParts
 import io.github.bgaurav7.litekernel.core.ai.AiAccelerator
+import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLmChatCompletion
 import io.github.bgaurav7.litekernel.core.ai.AiHistoryOverflowPolicy
 import io.github.bgaurav7.litekernel.core.ai.AiSettings
@@ -215,15 +216,11 @@ class AudioViewModel(application: Application) : AndroidViewModel(application) {
         connectorMutex.withLock {
             cachedConnector ?: run {
                 val settings = AiSettings(modelPath)
-                settings.accelerator = AiAccelerator.AUTO
                 settings.enableAudio = true
-                // Audio executor always runs on CPU — no GPU audio path exists.
-                settings.audioAccelerator = AiAccelerator.CPU
                 settings.enableVision = false
-                settings.allowFallback = true
                 settings.waitTimeoutSeconds = 120
                 settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
-                LiteRtLmChatCompletion(modelPath, settings).also { cachedConnector = it }
+                (LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion).also { cachedConnector = it }
             }
         }
 

@@ -38,7 +38,7 @@ final class ToolUseScreenViewModel: ObservableObject, @unchecked Sendable {
             normalizeEmbeddings:    true,
             historyOverflowPolicy:  .rollingWindow
         )
-        connector = LiteRtLmChatCompletion(modelId: path, settings: settings)
+        connector = LiteRtLm.makeChatCompletion(modelPath: path, settings: settings) as! LiteRtLmChatCompletion
         setupSystem()
         status = "Ready — try: What is the weather in London?"
     }

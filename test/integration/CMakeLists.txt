@@ -1,65 +1,101 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
-project(LiteKernelIntegrationTests LANGUAGES CXX)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/CkTestHelpers.cmake)
+
+# ---- Cross-module (Core + Memory + optional AI) ----
 
 add_executable(
-  ${PROJECT_NAME}
+  LiteKernelCrossModuleIntegrationTests
   main.cpp
   core_memory_flow.cpp
   memory_ai_flow.cpp
   full_pipeline.cpp
-  gluecodium_boundary.cpp
-  litertlm/MultimodalIntegrationTest.cpp
-  litertlm/EngineCreationFallbackTest.cpp)
+  gluecodium_boundary.cpp)
 
-# These use LiteRT-LM types that only exist when LITEKERNEL_WITH_LITERTLM is ON.
-if(LITEKERNEL_WITH_LITERTLM)
-  target_sources(
-    ${PROJECT_NAME}
-    PRIVATE litertlm/LiteRtLmEnginePoolIntegrationTest.cpp
-            litertlm/ChatCompletionIntegrationTest.cpp
-            litertlm/StreamingIntegrationTest.cpp
-            litertlm/ToolCallingIntegrationTest.cpp
-            litertlm/SessionReuseTest.cpp
-            litertlm/TextGenerationIntegrationTest.cpp
-            litertlm/BudgetGuardIntegrationTest.cpp)
+if(TEST_INSTALLED_VERSION)
+  target_link_libraries(
+    LiteKernelCrossModuleIntegrationTests
+    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
+            LiteKernel::LiteKernelMemory
+            LiteKernel::LiteKernelAI
+            LiteKernel::LiteKernelAiRuntime)
+else()
+  target_link_libraries(LiteKernelCrossModuleIntegrationTests
+                        PRIVATE doctest::doctest ${_LITEKERNEL_CROSS_TEST_LIBS})
 endif()
 
-target_link_libraries(${PROJECT_NAME} PRIVATE doctest::doctest ${_LITEKERNEL_TEST_LIBS})
-
-set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17)
+set_target_properties(LiteKernelCrossModuleIntegrationTests
+                      PROPERTIES CXX_STANDARD 17)
 
 target_include_directories(
-  ${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
-                          "${CMAKE_CURRENT_LIST_DIR}/..")
+  LiteKernelCrossModuleIntegrationTests
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
+          "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
-target_compile_definitions(
-  ${PROJECT_NAME}
-  PRIVATE "LITEKERNEL_EXPECTED_VERSION=\"${_LITEKERNEL_EXPECTED_REPO_VERSION}\"")
+litekernel_test_standard_definitions(LiteKernelCrossModuleIntegrationTests)
+litekernel_test_common_compile_options(LiteKernelCrossModuleIntegrationTests)
 
-if(NOT TEST_INSTALLED_VERSION)
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES
-                                              "GNU")
-    target_compile_options(
-      ${PROJECT_NAME}
-      PRIVATE -Wall
-              -Wpedantic
-              -Wextra
-              -Werror
-              -Wno-unused-parameter # Gluecodium JNI: _jinstance unused by JNI
-                                    # convention
-              -Wno-sign-compare # Gluecodium common: JniCallbackErrorChecking
-                                # int/size_t loop
-              -Wno-c++20-designator # LiteRtLmEnginePoolConfig{.x=y} used as
-                                    # C++17 Clang extension
-    )
-  elseif(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
-    target_compile_definitions(${PROJECT_NAME}
-                               PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
-  endif()
+if(LITEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(LiteKernelCrossModuleIntegrationTests
+                             PRIVATE LITEKERNEL_WITH_LITERTLM=1)
+  target_link_libraries(LiteKernelCrossModuleIntegrationTests PRIVATE litert_lm)
+  litekernel_test_apply_litert_lm_compile_options(LiteKernelCrossModuleIntegrationTests)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(${PROJECT_NAME})
+  doctest_discover_tests(LiteKernelCrossModuleIntegrationTests)
 endif()
+
+litekernel_test_apply_sanitizers(LiteKernelCrossModuleIntegrationTests
+                         "${_LITEKERNEL_CROSS_TEST_LIBS}")
+litekernel_test_apply_coverage(LiteKernelCrossModuleIntegrationTests
+                       "${_LITEKERNEL_CROSS_TEST_LIBS}")
+
+# ---- AI-only LiteRT integration ----
+
+add_executable(LiteKernelAiIntegrationTests integration_ai_main.cpp)
+
+if(TEST_INSTALLED_VERSION)
+  target_link_libraries(
+    LiteKernelAiIntegrationTests
+    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
+            LiteKernel::LiteKernelAI
+            LiteKernel::LiteKernelAiRuntime)
+else()
+  target_link_libraries(LiteKernelAiIntegrationTests
+                        PRIVATE doctest::doctest ${_LITEKERNEL_AI_TEST_LIBS})
+endif()
+
+set_target_properties(LiteKernelAiIntegrationTests PROPERTIES CXX_STANDARD 17)
+
+target_include_directories(
+  LiteKernelAiIntegrationTests
+  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
+          "${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+litekernel_test_standard_definitions(LiteKernelAiIntegrationTests)
+litekernel_test_common_compile_options(LiteKernelAiIntegrationTests)
+
+if(LITEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(LiteKernelAiIntegrationTests PRIVATE LITEKERNEL_WITH_LITERTLM=1)
+  target_link_libraries(LiteKernelAiIntegrationTests PRIVATE litert_lm)
+  litekernel_test_apply_litert_lm_compile_options(LiteKernelAiIntegrationTests)
+  target_sources(
+    LiteKernelAiIntegrationTests
+    PRIVATE
+      litertlm/ChatCompletionIntegrationTest.cpp
+      litertlm/StreamingIntegrationTest.cpp
+      litertlm/ToolCallingIntegrationTest.cpp
+      litertlm/MultimodalIntegrationTest.cpp
+      litertlm/SessionReuseTest.cpp
+      litertlm/TextGenerationIntegrationTest.cpp
+      litertlm/BudgetGuardIntegrationTest.cpp
+      litertlm/CancelIntegrationTest.cpp)
+endif()
+
+if(NOT CMAKE_CROSSCOMPILING)
+  doctest_discover_tests(LiteKernelAiIntegrationTests)
+endif()
+
+litekernel_test_apply_sanitizers(LiteKernelAiIntegrationTests "${_LITEKERNEL_AI_TEST_LIBS}")
+litekernel_test_apply_coverage(LiteKernelAiIntegrationTests "${_LITEKERNEL_AI_TEST_LIBS}")

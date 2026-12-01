@@ -10,6 +10,7 @@
 #include "LiteRtLmChatCompletion.h"
 #include "testutil/ConnectorTestFixture.h"
 #include "testutil/ModelGuard.h"
+#include "testutil/RuntimeTestBootstrap.h"
 #endif
 
 #include <cstdlib>
@@ -40,12 +41,14 @@ TEST_CASE("ExecutionSettings optional tool_choice absent by default") {
 #ifdef LITEKERNEL_WITH_LITERTLM
 TEST_CASE("Full pipeline: AiSettings → factory → completion") {
   SKIP_IF_NO_MODEL();
+  const char* modelPath = std::getenv("LITERT_MODEL_PATH");
+  TestUtil::ensureRuntimeBootstrapped();
 
   ai::AiSettings settings;
   settings.model_path = std::getenv("LITERT_MODEL_PATH");
   settings.accelerator = ai::AiAccelerator::CPU;
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
-      TestUtil::testModelId(), settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
+  REQUIRE(cc != nullptr);
 
   ai::ChatMessage userMsg;
   userMsg.role = ai::ChatRole::USER;

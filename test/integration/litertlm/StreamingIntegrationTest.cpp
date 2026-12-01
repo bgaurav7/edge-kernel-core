@@ -88,8 +88,7 @@ TEST_CASE("Streaming — on_chunk fires at least once") {
   ai::AiSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = ai::AiAccelerator::CPU;
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
-      TestUtil::testModelId(), settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
 
   StreamResult r;
   cc->run_completion_streaming({makeUserMsg("What is 2 + 2?")},
@@ -112,8 +111,7 @@ TEST_CASE("Streaming — on_complete fires exactly once, on_error zero times") {
   ai::AiSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = ai::AiAccelerator::CPU;
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
-      TestUtil::testModelId(), settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
 
   StreamResult r;
   cc->run_completion_streaming({makeUserMsg("Say 'hello'.")},
@@ -134,8 +132,7 @@ TEST_CASE("Streaming — accumulated text matches blocking result") {
   ai::AiSettings settings;
   settings.model_path = modelPath;
   settings.accelerator = ai::AiAccelerator::CPU;
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(
-      TestUtil::testModelId(), settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
 
   ai::ExecutionSettings exec;
   exec.max_tokens = 64;
@@ -168,7 +165,7 @@ TEST_CASE("Streaming — empty history fires on_error") {
 
   ai::AiSettings settings;
   settings.model_path = modelPath;
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("test", settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
 
   StreamResult r;
   cc->run_completion_streaming({}, ai::ExecutionSettings{},

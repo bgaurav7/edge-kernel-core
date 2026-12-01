@@ -15,6 +15,7 @@ namespace litekernel::litertlm {
 
 namespace ai = ::litekernel::core::ai;
 std::string urlToPath(const std::string& url);
+std::size_t getModelFileSize(const std::string& model_path);
 
 #ifdef LITEKERNEL_WITH_LITERTLM
 ::litert::lm::Backend toBackend(ai::AiAccelerator accelerator);

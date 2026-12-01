@@ -1,6 +1,7 @@
 package io.github.bgaurav7.litekernel.bench.harness
 
 import io.github.bgaurav7.litekernel.core.ai.AiAccelerator
+import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLmChatCompletion
 import io.github.bgaurav7.litekernel.core.ai.AiHistoryOverflowPolicy
 import io.github.bgaurav7.litekernel.core.ai.AiSettings
@@ -26,7 +27,7 @@ object EngineHolder {
             settings.allowFallback = backend.lowercase() == "auto"
             settings.waitTimeoutSeconds = 120
             settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-            LiteRtLmChatCompletion(path, settings)
+            LiteRtLm.makeChatCompletion(path, settings) as LiteRtLmChatCompletion
         }
     }
 
@@ -67,7 +68,7 @@ object EngineHolder {
             settings.audioAccelerator      = AiAccelerator.CPU
             settings.waitTimeoutSeconds    = 120
             settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-            LiteRtLmChatCompletion(path, settings)
+            LiteRtLm.makeChatCompletion(path, settings) as LiteRtLmChatCompletion
         }
     }
 
@@ -89,7 +90,7 @@ object EngineHolder {
             settings.allowFallback         = true
             settings.waitTimeoutSeconds    = 120
             settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-            LiteRtLmChatCompletion(path, settings)
+            LiteRtLm.makeChatCompletion(path, settings) as LiteRtLmChatCompletion
         }
     }
 
@@ -105,7 +106,7 @@ object EngineHolder {
             settings.allowFallback         = true
             settings.waitTimeoutSeconds    = 120
             settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-            LiteRtLmChatCompletion(path, settings)
+            LiteRtLm.makeChatCompletion(path, settings) as LiteRtLmChatCompletion
         }
     }
 
@@ -122,7 +123,7 @@ object EngineHolder {
             settings.allowFallback         = true
             settings.waitTimeoutSeconds    = 120
             settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-            LiteRtLmChatCompletion(path, settings)
+            LiteRtLm.makeChatCompletion(path, settings) as LiteRtLmChatCompletion
         }
     }
 }

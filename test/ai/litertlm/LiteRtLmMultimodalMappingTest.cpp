@@ -190,7 +190,8 @@ TEST_SUITE("LiteRtLmMultimodalMapping — offline unit tests") {
     part.type = ai::ContentPartType::TEXT;
     part.text = "";
     msg.parts = {part};
-    msg.metadata[ai::MetadataKeys::TOOL_CALLS.c_str()] = "[]";
+    msg.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()] =
+        R"({"role":"model","content":"","tool_calls":[]})";
     CHECK(litertlm::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
         {msg}));
   }
