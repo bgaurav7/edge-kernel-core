@@ -15,6 +15,7 @@
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmEngineConfig.h"
 #include "testutil/LiteRtLmTestEngine.h"
+#include "testutil/MediaContentParts.h"
 #include "testutil/ModelGuard.h"
 
 namespace {
@@ -40,11 +41,8 @@ static ai::ChatMessage makeImageMsg(const std::string& text,
   ai::ContentPart textPart;
   textPart.type = ai::ContentPartType::TEXT;
   textPart.text = text;
-  ai::ContentPart imgPart;
-  imgPart.type = ai::ContentPartType::IMAGE;
-  imgPart.data = imagePath;
-  imgPart.mime_type = "image/jpeg";
-  msg.parts = {textPart, imgPart};
+  // ContentPart data is base64 of the bytes, never a path.
+  msg.parts = {textPart, TestUtil::imagePartFromFile(imagePath)};
   return msg;
 }
 
@@ -55,11 +53,7 @@ static ai::ChatMessage makeAudioMsg(const std::string& text,
   ai::ContentPart textPart;
   textPart.type = ai::ContentPartType::TEXT;
   textPart.text = text;
-  ai::ContentPart audioPart;
-  audioPart.type = ai::ContentPartType::AUDIO;
-  audioPart.data = audioPath;
-  audioPart.mime_type = "audio/wav";
-  msg.parts = {textPart, audioPart};
+  msg.parts = {textPart, TestUtil::audioPartFromFile(audioPath)};
   return msg;
 }
 
