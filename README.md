@@ -279,6 +279,11 @@ an OBJECT library linked only into `LiteKernelCore` (avoids a CMake link cycle).
 - **Tier 1** — `LiteRtLm.makeChatCompletion(modelPath, settings)`; session lifecycle is internal.
 - **Tier 2** — `LiteKernelRuntime.getRuntime().createSession(...)` then `LiteRtLm.makeChatCompletion(session, settings)`; caller owns `close()`.
 
+**Cancel and blocking calls.** `InferenceSession.cancel()` and `cancelAgentScope` stop running and queued
+requests and leave sessions open. Blocking calls are scheduled with admission control but run on the caller's
+thread; they obey cancel and shutdown and report `CANCELLED`. A job that throws is reported as failed and does
+not end the process. See the SDK's `docs/runtime.md` for limits.
+
 The sibling [`litekernel`](../litekernel) repo provides agents, plugins, and SDK ergonomics on top of these factories.
 
 ---
