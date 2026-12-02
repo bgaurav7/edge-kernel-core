@@ -83,6 +83,12 @@ ai::AiSettings makeMultimodalSettings(ai::AiAccelerator accel,
   return s;
 }
 
+std::shared_ptr<ai::ChatCompletionConnector> makeChatFromSettings(
+    ai::AiSettings settings) {
+  return ai::litertlm::LiteRtLm::make_chat_completion(settings.model_path,
+                                                      std::move(settings));
+}
+
 ai::ChatMessage makeImageQuery(const std::string& imagePath) {
   ai::ChatMessage msg;
   msg.role = ai::ChatRole::USER;
@@ -158,9 +164,7 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-vision-auto",
-        makeMultimodalSettings(ai::AiAccelerator::AUTO, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::AUTO, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -178,9 +182,7 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-vision-cpu",
-        makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -198,9 +200,7 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-vision-gpu",
-        makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -219,9 +219,7 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
     }
 
     // NPU unavailable on most dev platforms; allowFallback routes NPU→GPU→CPU.
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-vision-npu",
-        makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -244,9 +242,7 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-audio-auto",
-        makeMultimodalSettings(ai::AiAccelerator::AUTO, false, true));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::AUTO, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -264,9 +260,7 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-audio-cpu",
-        makeMultimodalSettings(ai::AiAccelerator::CPU, false, true));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::CPU, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -285,9 +279,7 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
     }
 
     // Text decoding on GPU; audio executor is always CPU regardless.
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-audio-gpu",
-        makeMultimodalSettings(ai::AiAccelerator::GPU, false, true));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::GPU, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -305,9 +297,7 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "mm-audio-npu",
-        makeMultimodalSettings(ai::AiAccelerator::NPU, false, true));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::NPU, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -343,9 +333,7 @@ TEST_SUITE("macOS — CPU vision override") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "macos-cpu-vision-override",
-        makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
 
@@ -369,9 +357,7 @@ TEST_SUITE("macOS — CPU vision override") {
       return;
     }
 
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "macos-cpu-vision-npu",
-        makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
 
@@ -416,9 +402,7 @@ TEST_SUITE("Multi-image conversation — KV cache smoke") {
     // CPU vision: the only backend that initialises successfully with the
     // Gemma 4 prebuilt on all platforms (macOS CPU override applies
     // automatically).
-    auto c = ai::litertlm::LiteRtLm::make_chat_completion(
-        "multi-image-kv-smoke",
-        makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
+    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
 
     // Build up a multi-turn history across 3 image turns.
     using Msg = ai::ChatMessage;

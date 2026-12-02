@@ -139,7 +139,7 @@ final class AudioViewModel: ObservableObject, @unchecked Sendable {
                 normalizeEmbeddings: true,
                 historyOverflowPolicy: .stop
             )
-            cachedConnector = LiteRtLmChatCompletion(modelId: modelPath, settings: settings)
+            cachedConnector = LiteRtLm.makeChatCompletion(modelPath: modelPath, settings: settings) as! LiteRtLmChatCompletion
         }
         let connector = cachedConnector!
 

@@ -8,7 +8,7 @@
 #include <litekernel/core/ai/MetadataKeys.h>
 #include <litekernel/core/ai/MetadataValues.h>
 
-#include "LiteRtLmChatCompletion.h"
+#include "LiteRtLmModalityStripping.h"
 
 namespace {
 

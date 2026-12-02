@@ -14,8 +14,6 @@
 #include <litekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
-#include <nlohmann/json.hpp>
-
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"
 
@@ -241,11 +239,11 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
     // arguments value is a JSON *string* (not an object) containing <|"|>
     // tokens. ExtractToolCalls calls StripSpecialTokens on the string then
     // parses it.
-    ::litert::lm::Message response = nlohmann::ordered_json{
+    ::litert::lm::Message response{
         {JsonKeys::ROLE, litertlm::kWireRoleModel},
         {JsonKeys::CONTENT, ""},
         {JsonKeys::TOOL_CALLS,
-         nlohmann::ordered_json::array({nlohmann::ordered_json{
+         ::litert::lm::Message::array({::litert::lm::Message{
              {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
              {JsonKeys::FUNCTION,
               {{JsonKeys::NAME, "get_weather"},
@@ -254,7 +252,7 @@ TEST_SUITE("LiteRtLmToolMapping — offline unit tests") {
                {JsonKeys::ARGUMENTS,
                 R"({"city": "<|"|>London<|"|>", "units": "<|"|>celsius<|"|>"})"}}}}})}};
 
-    auto result = litertlm::MessageToInferenceResult(response);
+    auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
 
     REQUIRE(!result.tool_calls.empty());
     const auto& call = result.tool_calls[0];

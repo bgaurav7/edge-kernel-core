@@ -12,6 +12,7 @@
 #include "LiteRtLmChatCompletion.h"
 #include "LiteRtLmEmbedding.h"
 #include "LiteRtLmTextGeneration.h"
+#include "testutil/LiteRtLmTestEngine.h"
 
 namespace ai = ::litekernel::core::ai;
 namespace litertlm = ::litekernel::litertlm;
@@ -29,14 +30,11 @@ TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {
   cfg.accelerator = ai::AiAccelerator::GPU;
   cfg.allowFallback = false;
 
-  litertlm::LiteRtLmEngine engine(cfg);
-  auto lease = engine.acquireLease();
-  if (!lease.ok()) {
-    MESSAGE("GPU engine init failed (no GPU hardware?): "
-            << lease.status().message());
+  auto engine = litertlm::testutil::loadTestEngine(cfg);
+  if (!engine) {
+    MESSAGE("GPU engine init failed (no GPU hardware?)");
     return;
   }
-  CHECK(lease->valid());
 
   // GPU engine available — run one short inference via the public Lime surface.
   ai::AiSettings settings;
@@ -44,7 +42,7 @@ TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {
   settings.accelerator = ai::AiAccelerator::GPU;
   settings.allow_fallback = false;
 
-  auto cc = ai::litertlm::LiteRtLm::make_chat_completion("gpu-smoke", settings);
+  auto cc = ai::litertlm::LiteRtLm::make_chat_completion(modelPath, settings);
 
   ai::ChatMessage userMsg;
   userMsg.role = ai::ChatRole::USER;

@@ -44,6 +44,8 @@ struct MetadataKeys {
 
     // Tool calling (ChatMessage.metadata) — JSON array; not JsonKeys.tool_calls wire field
     const TOOL_CALLS: String = "toolCalls"
+    // Exact LiteRT-LM assistant wire JSON for KV fingerprint round-trip after tool calls
+    const LITERT_WIRE_MESSAGE: String = "litertWireMessage"
 
     // History / budget / errors (InferenceResult.metadata)
     const ERROR: String = "error"

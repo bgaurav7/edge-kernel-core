@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.bgaurav7.litekernel.core.ai.AiAccelerator
+import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLmChatCompletion
 import io.github.bgaurav7.litekernel.core.ai.AiHistoryOverflowPolicy
 import io.github.bgaurav7.litekernel.core.ai.AiSettings
@@ -148,13 +149,10 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
         connectorMutex.withLock {
             cachedConnector ?: run {
                 val settings = AiSettings(modelPath)
-                settings.accelerator = AiAccelerator.AUTO
                 settings.enableVision = true
-                settings.visionAccelerator = AiAccelerator.GPU
-                settings.allowFallback = true
                 settings.waitTimeoutSeconds = 120
                 settings.historyOverflowPolicy = AiHistoryOverflowPolicy.STOP
-                LiteRtLmChatCompletion(modelPath, settings).also { cachedConnector = it }
+                (LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion).also { cachedConnector = it }
             }
         }
 }

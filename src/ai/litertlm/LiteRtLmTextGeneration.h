@@ -10,6 +10,11 @@
 #include <vector>
 
 #include "LiteRtLmEngine.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
+#include "ai/runtime/connector/ConnectorRuntimeSession.h"
+#include "litekernel/core/runtime/InferenceSession.h"
+
+namespace runtime = ::litekernel::ai::runtime;
 
 #ifdef LITEKERNEL_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
@@ -26,17 +31,14 @@ class LiteRtLmTextGeneration final
   struct Config {
     std::string modelId;
     EngineConfig engineConfig;
+    std::shared_ptr<runtime::CancellationScope> agent_scope;
   };
 
   static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
-      const std::string& model_id, const ai::AiSettings& settings);
+      std::shared_ptr<::litekernel::core::runtime::InferenceSession> session, 
+      const ai::AiSettings& settings);
 
-  explicit LiteRtLmTextGeneration(const Config& config);
-#ifdef LITEKERNEL_WITH_LITERTLM
-  LiteRtLmTextGeneration(const Config& config,
-                         std::shared_ptr<LiteRtLmEngine> engine);
-#endif
-  ~LiteRtLmTextGeneration() override = default;
+  ~LiteRtLmTextGeneration() override;
 
   std::string fetch_model_id() override;
   std::unordered_map<std::string, std::string> fetch_attributes() override;
@@ -49,17 +51,23 @@ class LiteRtLmTextGeneration final
   ai::ModelInfo fetch_model_info() override;
   void cancel() override;
 
+  runtime::ConnectorRuntimeSession* session_ctx() const { return session_ctx_.get(); }
+
+  // True when a backend session was successfully attached at construction time.
+  bool has_backend() const {
+    if (!session_ctx_) return false;
+    auto logical = session_ctx_->logical();
+    return logical && logical->getBackendSession() != nullptr;
+  }
+
  private:
+  LiteRtLmTextGeneration(const Config& config,
+                         std::shared_ptr<::litekernel::core::runtime::InferenceSession> session);
+
   static ai::InferenceResult errorResult(const std::string& message);
 
   Config config_;
-
-#ifdef LITEKERNEL_WITH_LITERTLM
-  std::shared_ptr<LiteRtLmEngine> engine_;
-  std::weak_ptr<LiteRtLmStreamingContext> active_context_;
-  std::shared_ptr<::litert::lm::Engine::Session> active_session_;
-  std::mutex active_context_mutex_;
-#endif
+  std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
 };
 
 }  // namespace litekernel::litertlm

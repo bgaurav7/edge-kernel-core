@@ -253,7 +253,7 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
                 normalizeEmbeddings: true,
                 historyOverflowPolicy: .stop
             )
-            let connector = LiteRtLmChatCompletion(modelId: path, settings: lmSettings)
+            let connector = LiteRtLm.makeChatCompletion(modelPath: path, settings: lmSettings) as! LiteRtLmChatCompletion
 
             let constraint = ConstrainedDecoding(type: .jsonSchema, constraint: schema)
             let exec = ExecutionSettings(
@@ -306,7 +306,7 @@ final class StructuredOutputViewModel: ObservableObject, @unchecked Sendable {
                 normalizeEmbeddings: true,
                 historyOverflowPolicy: .stop
             )
-            let connector = LiteRtLmChatCompletion(modelId: path, settings: lmSettings)
+            let connector = LiteRtLm.makeChatCompletion(modelPath: path, settings: lmSettings) as! LiteRtLmChatCompletion
 
             var passedCount = 0
 

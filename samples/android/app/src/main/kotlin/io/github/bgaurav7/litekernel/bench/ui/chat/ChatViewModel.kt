@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
+import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLm
 import io.github.bgaurav7.litekernel.core.ai.litertlm.LiteRtLmChatCompletion
 import io.github.bgaurav7.litekernel.bench.media.MediaContentParts
 import io.github.bgaurav7.litekernel.core.ai.ChatMessage
@@ -425,13 +426,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val cached = connectorRef.get()
         if (cached != null && modelPathRef.get() == modelPath) return cached
         val settings = AiSettings(modelPath)
-        settings.accelerator = AiAccelerator.AUTO
         settings.enableVision = true
-        settings.visionAccelerator = AiAccelerator.GPU
-        settings.allowFallback = true
         settings.waitTimeoutSeconds = 120
         settings.historyOverflowPolicy = AiHistoryOverflowPolicy.ROLLING_WINDOW
-        val created = LiteRtLmChatCompletion(modelPath, settings)
+        val created = LiteRtLm.makeChatCompletion(modelPath, settings) as LiteRtLmChatCompletion
         modelPathRef.set(modelPath)
         connectorRef.set(created)
         return created

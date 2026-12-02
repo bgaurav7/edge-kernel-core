@@ -4,39 +4,26 @@ import Foundation
 
 /// Creates LiteRT-LM connectors. On iOS, native code is linked via the xcframework — no manual load step.
 public enum LiteRtLmConnectorFactory {
-    private nonisolated(unsafe) static var chatEngine: LiteRtLmChatCompletion?
-    private nonisolated(unsafe) static var embeddingEngine: LiteRtLmEmbedding?
-    private static let lock = NSLock()
 
     /// No-op on iOS (frameworks are linked at build time). Provided for API parity with Android.
     public static func ensureNativeLibrariesLoaded() {}
 
-    /// Returns a shared chat connector for `modelPath` (absolute path to a `.litertlm` bundle).
+    /// Returns a new chat connector for `modelPath` (absolute path to a `.litertlm` bundle).
     public static func chatCompletion(
         modelPath: String,
         settings: AiSettings? = nil
     ) -> LiteRtLmChatCompletion {
-        lock.lock()
-        defer { lock.unlock() }
-        if let chatEngine { return chatEngine }
         let resolvedSettings = settings ?? defaultSettings(modelPath: modelPath)
-        let engine = LiteRtLmChatCompletion(modelId: modelPath, settings: resolvedSettings)
-        chatEngine = engine
-        return engine
+        return LiteRtLm.makeChatCompletion(modelPath: modelPath, settings: resolvedSettings) as! LiteRtLmChatCompletion
     }
 
-    /// Returns a shared embedding connector for `modelPath`.
+    /// Returns a new embedding connector for `modelPath`.
     public static func embedding(
         modelPath: String,
         settings: AiSettings? = nil
     ) -> LiteRtLmEmbedding {
-        lock.lock()
-        defer { lock.unlock() }
-        if let embeddingEngine { return embeddingEngine }
         let resolvedSettings = settings ?? defaultSettings(modelPath: modelPath)
-        let engine = LiteRtLmEmbedding(modelId: modelPath, settings: resolvedSettings)
-        embeddingEngine = engine
-        return engine
+        return LiteRtLm.makeEmbedding(modelPath: modelPath, settings: resolvedSettings) as! LiteRtLmEmbedding
     }
 
     private static func defaultSettings(modelPath: String) -> AiSettings {

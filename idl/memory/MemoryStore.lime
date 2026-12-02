@@ -3,7 +3,9 @@
 package litekernel.core.memory
 
 
-// Vector-capable key-value memory; method names use two-word verbs to avoid reserved words.
+// EXPERIMENTAL: Interface is stable but the only implementation (InMemoryStore)
+// is an in-process stub with no persistence or vector-index acceleration.
+// Production semantic memory will be addressed in a dedicated phase.
 interface MemoryStore {
     // Upsert by record.key; collection must exist; returns written key
     fun writeRecord(collection: String, record: MemoryRecord): String

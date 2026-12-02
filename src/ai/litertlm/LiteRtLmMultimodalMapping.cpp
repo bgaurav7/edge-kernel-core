@@ -110,7 +110,7 @@ bool LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
   }
 
   if (msg.role == ai::ChatRole::ASSISTANT) {
-    if (msg.metadata.count(ai::MetadataKeys::TOOL_CALLS) > 0) {
+    if (msg.metadata.count(ai::MetadataKeys::LITERT_WIRE_MESSAGE) > 0) {
       return true;
     }
   }

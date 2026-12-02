@@ -58,6 +58,8 @@ cpmaddpackage(
   "FMT_INSTALL YES" # create an installable target
 )
 
+cpmaddpackage("gh:nlohmann/json@3.11.3")
+
 # Single source of truth (also GLUECODIUM_VERSION on native targets).
 set(LITEKERNEL_GLUECODIUM_VERSION "14.1.1")
 set(LITEKERNEL_CXX_STANDARD 20)
@@ -93,6 +95,7 @@ endif()
 # MAIN_ONLY and link LiteKernelCore (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory/inmemory")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/runtime")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/litertlm")
 
 target_include_directories(
@@ -212,6 +215,26 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     "fmt 10.2.1"
     "LiteKernelCore ${PROJECT_VERSION}")
 
+
+
+  packageproject(
+    NAME
+    LiteKernelAiRuntime
+    VERSION
+    ${PROJECT_VERSION}
+    NAMESPACE
+    LiteKernel
+    BINARY_DIR
+    ${PROJECT_BINARY_DIR}
+    INCLUDE_DIR
+    ${PROJECT_SOURCE_DIR}/src/ai/runtime
+    INCLUDE_DESTINATION
+    include/litekernel-${PROJECT_VERSION}
+    COMPATIBILITY
+    SameMajorVersion
+    DEPENDENCIES
+    "LiteKernelCore ${PROJECT_VERSION}")
+
   packageproject(
     NAME
     LiteKernelAI
@@ -228,7 +251,8 @@ if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "LiteKernelCore ${PROJECT_VERSION}")
+    "LiteKernelCore ${PROJECT_VERSION}"
+    "LiteKernelAiRuntime ${PROJECT_VERSION}")
 endif()
 
 # Unit tests (doctest): primary target LiteKernelCore; Memory and LiteRT
