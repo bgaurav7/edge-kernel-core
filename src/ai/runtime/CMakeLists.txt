@@ -36,6 +36,9 @@ endif()
 if(CMAKE_GENERATOR STREQUAL "Xcode")
   target_sources(LiteKernelAiRuntime PRIVATE
                  governance/ThermalPlatformMonitor_ios.mm)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  target_compile_definitions(LiteKernelAiRuntime PRIVATE
+                             LITEKERNEL_THERMAL_NO_PLATFORM=1)
 endif()
 
 set_target_properties(LiteKernelAiRuntime PROPERTIES CXX_STANDARD ${LITEKERNEL_CXX_STANDARD})

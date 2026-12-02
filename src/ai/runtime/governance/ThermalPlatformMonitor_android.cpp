@@ -35,7 +35,7 @@ std::mutex g_thermal_mutex;
 #if __ANDROID_API__ >= __ANDROID_API_R__
 AThermalManager* g_thermal_manager = nullptr;
 #endif
-float g_last_headroom = 0.f;
+[[maybe_unused]] float g_last_headroom = 0.f;
 std::atomic<bool> g_headroom_valid{false};
 std::atomic<bool> g_thermal_api_supported{false};
 
