@@ -214,6 +214,26 @@ using CKRuntime = ::edgekernel::core::runtime::EdgeKernelRuntime;
 using SessionOptions = ::edgekernel::core::runtime::SessionOptions;
 using ExecutionPriority = ::edgekernel::core::runtime::ExecutionPriority;
 
+namespace {
+
+// Returns the connector as its interface type while also owning the session
+// created for it. Members are destroyed in reverse order: connector first.
+template <typename Interface, typename Connector>
+std::shared_ptr<Interface> share_with_session(
+    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
+    std::shared_ptr<Connector> connector) {
+  struct Owned {
+    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session;
+    std::shared_ptr<Connector> connector;
+  };
+  auto owned =
+      std::make_shared<Owned>(Owned{std::move(session), std::move(connector)});
+  Interface* alias = owned->connector.get();
+  return std::shared_ptr<Interface>(owned, alias);
+}
+
+}  // namespace
+
 // ---------------------------------------------------------------------------
 // Tier-1: session created and owned internally by the connector
 // ---------------------------------------------------------------------------
@@ -228,15 +248,10 @@ std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
   auto conn = impl::LiteRtLmChatCompletion::make_internal(session, settings);
   if (!conn) return nullptr;
 
-  auto* raw = conn.get();
-  return std::shared_ptr<ChatCompletionConnector>(
-      raw, [owned_conn = std::move(conn), owned_session = std::move(session)](
-               ChatCompletionConnector*) { (void)owned_session; });
+  return share_with_session<ChatCompletionConnector>(std::move(session),
+                                                     std::move(conn));
 }
 
-// The returned pointer aliases the owned connector, whose deleter keeps the
-// session alive; the analyzer reads this as a leak.
-// NOLINTBEGIN(clang-analyzer-cplusplus.NewDeleteLeaks)
 std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
     const std::string& model_path, const AiSettings& settings) {
   auto session = CKRuntime::get_runtime()->create_session(
@@ -247,12 +262,9 @@ std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
   auto conn = impl::LiteRtLmTextGeneration::make_internal(session, settings);
   if (!conn) return nullptr;
 
-  auto* raw = conn.get();
-  return std::shared_ptr<TextGenerationConnector>(
-      raw, [owned_conn = std::move(conn), owned_session = std::move(session)](
-               TextGenerationConnector*) { (void)owned_session; });
+  return share_with_session<TextGenerationConnector>(std::move(session),
+                                                     std::move(conn));
 }
-// NOLINTEND(clang-analyzer-cplusplus.NewDeleteLeaks)
 
 std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
     const std::string& model_path, const AiSettings& settings) {
@@ -264,10 +276,8 @@ std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
   auto conn = impl::LiteRtLmEmbedding::make_internal(session, settings);
   if (!conn) return nullptr;
 
-  auto* raw = conn.get();
-  return std::shared_ptr<EmbeddingGenerationConnector>(
-      raw, [owned_conn = std::move(conn), owned_session = std::move(session)](
-               EmbeddingGenerationConnector*) { (void)owned_session; });
+  return share_with_session<EmbeddingGenerationConnector>(std::move(session),
+                                                          std::move(conn));
 }
 
 // ---------------------------------------------------------------------------
