@@ -11,8 +11,8 @@ import requests
 import os
 from pathlib import Path
 
-BASE = "https://huggingface.co/datasets/CortexSwarm/EdgeMMEval/resolve/main/data/test"
-API  = "https://huggingface.co/api/datasets/CortexSwarm/EdgeMMEval/tree/main/data/test"
+BASE = "https://huggingface.co/datasets/bgaurav7/edge-mmeval/resolve/main/data/test"
+API  = "https://huggingface.co/api/datasets/bgaurav7/edge-mmeval/tree/main/data/test"
 DEST = Path("samples/shared/datasets/edgemmeval")
 
 
