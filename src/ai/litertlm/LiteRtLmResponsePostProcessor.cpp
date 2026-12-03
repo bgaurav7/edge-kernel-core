@@ -2,12 +2,12 @@
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include "LiteRtLmWire.h"
-
 #include <edgekernel/core/ai/ThinkingTokens.h>
 #include <edgekernel/core/ai/ToolCallTokens.h>
 
 #include <cstring>
+
+#include "LiteRtLmWire.h"
 
 namespace edgekernel::litertlm {
 
@@ -24,7 +24,8 @@ std::string LiteRtLmResponsePostProcessor::trimLeadingNewline(
   return text;
 }
 
-// ── Thinking block helpers ────────────────────────────────────────────────────
+// ── Thinking block helpers
+// ────────────────────────────────────────────────────
 
 ProcessedResponse LiteRtLmResponsePostProcessor::extractThinkBlock_Gemma4(
     const std::string& text) {
@@ -89,7 +90,8 @@ std::string LiteRtLmResponsePostProcessor::stripTurnDelimiters_Gemma(
 
   std::string result = text;
 
-  if (result.size() >= prefixLen && result.compare(0, prefixLen, kPrefix) == 0) {
+  if (result.size() >= prefixLen &&
+      result.compare(0, prefixLen, kPrefix) == 0) {
     result = result.substr(prefixLen);
   }
 
@@ -110,7 +112,8 @@ std::string LiteRtLmResponsePostProcessor::stripTurnDelimiters_QwenStyle(
 
   std::string result = text;
 
-  if (result.size() >= prefixLen && result.compare(0, prefixLen, kPrefix) == 0) {
+  if (result.size() >= prefixLen &&
+      result.compare(0, prefixLen, kPrefix) == 0) {
     result = result.substr(prefixLen);
   }
 

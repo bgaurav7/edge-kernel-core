@@ -33,9 +33,10 @@ class LiteRtLmEnginePool {
                               LiteRtLmEnginePoolConfig config = {});
   ~LiteRtLmEnginePool() = default;
 
-  // Thread-safe acquire; deduplicates concurrent loads for same path. The engine
-  // stays loaded at least as long as the caller keeps the pointer. Returns null
-  // when loading fails, or when the limit is reached and every engine is in use.
+  // Thread-safe acquire; deduplicates concurrent loads for same path. The
+  // engine stays loaded at least as long as the caller keeps the pointer.
+  // Returns null when loading fails, or when the limit is reached and every
+  // engine is in use.
   std::shared_ptr<LiteRtLmEngine> acquireEngine(
       const std::string& modelPath,
       const edgekernel::ai::runtime::RuntimeRequest& request);

@@ -1,9 +1,9 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatCompletionConnector.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/StreamingCallback.h>
 #include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/ToolResult.h>
-#include <doctest/doctest.h>
 
 #include <atomic>
 #include <chrono>

@@ -7,12 +7,7 @@
 
 namespace edgekernel::ai::runtime {
 
-enum class MemoryPressure {
-  NORMAL,
-  MODERATE,
-  HIGH,
-  CRITICAL
-};
+enum class MemoryPressure { NORMAL, MODERATE, HIGH, CRITICAL };
 
 enum class MemoryCategory {
   MODEL_WEIGHTS,
@@ -47,7 +42,8 @@ class MemoryBudgetManager {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string s = "total=" + std::to_string(total_usage_) + " ";
     for (const auto& [cat, bytes] : usage_) {
-        s += std::to_string(static_cast<int>(cat)) + "=" + std::to_string(bytes) + " ";
+      s += std::to_string(static_cast<int>(cat)) + "=" + std::to_string(bytes) +
+           " ";
     }
     return s;
   }
@@ -58,7 +54,7 @@ class MemoryBudgetManager {
   mutable std::mutex mutex_;
   std::unordered_map<MemoryCategory, size_t> usage_;
   size_t total_usage_ = 0;
-  size_t limit_ = 1024 * 1024 * 1024; // Default 1GB
+  size_t limit_ = 1024 * 1024 * 1024;  // Default 1GB
 };
 
 }  // namespace edgekernel::ai::runtime

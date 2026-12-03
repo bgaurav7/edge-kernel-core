@@ -1,8 +1,8 @@
-#include <edgekernel/core/ai/ToolCalling.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/ContentPartType.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/ToolCalling.h>
 
 namespace edgekernel::core::ai {
 

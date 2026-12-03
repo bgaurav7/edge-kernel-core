@@ -91,10 +91,10 @@ std::vector<uint8_t> base64Decode(const std::string& encoded) {
       return {};
     }
 
-    const uint32_t block =
-        (static_cast<uint32_t>(a) << 18) | (static_cast<uint32_t>(b) << 12) |
-        (static_cast<uint32_t>(c >= 0 ? c : 0) << 6) |
-        static_cast<uint32_t>(d >= 0 ? d : 0);
+    const uint32_t block = (static_cast<uint32_t>(a) << 18) |
+                           (static_cast<uint32_t>(b) << 12) |
+                           (static_cast<uint32_t>(c >= 0 ? c : 0) << 6) |
+                           static_cast<uint32_t>(d >= 0 ? d : 0);
 
     out.push_back(static_cast<uint8_t>((block >> 16) & 0xff));
     if (c >= 0) {

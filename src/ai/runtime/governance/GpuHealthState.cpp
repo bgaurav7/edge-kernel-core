@@ -84,7 +84,8 @@ void GpuHealthState::probePlatformGpuEnvironment() noexcept {
 #endif
 }
 
-void GpuHealthState::recordInferenceGpuFailure(const std::string& message) noexcept {
+void GpuHealthState::recordInferenceGpuFailure(
+    const std::string& message) noexcept {
   if (containsAny(message, kIosPatterns)) {
     iosPoisoned.store(true, std::memory_order_release);
   }

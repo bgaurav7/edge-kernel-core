@@ -9,13 +9,15 @@ namespace edgekernel::litertlm {
 
 namespace ai = ::edgekernel::core::ai;
 
-// LiteRT-LM JSON wire roles. ChatRole::ASSISTANT maps to "model", not "assistant".
+// LiteRT-LM JSON wire roles. ChatRole::ASSISTANT maps to "model", not
+// "assistant".
 inline constexpr const char* kWireRoleSystem = "system";
 inline constexpr const char* kWireRoleUser = "user";
 inline constexpr const char* kWireRoleModel = "model";
 inline constexpr const char* kWireRoleTool = "tool";
 
-// ModelInfo.attributes[MetadataKeys::ACCELERATOR] for LiteRT connectors (lowercase).
+// ModelInfo.attributes[MetadataKeys::ACCELERATOR] for LiteRT connectors
+// (lowercase).
 inline constexpr const char* kAcceleratorCpu = "cpu";
 inline constexpr const char* kAcceleratorGpu = "gpu";
 inline constexpr const char* kAcceleratorNpu = "npu";
@@ -38,7 +40,8 @@ inline const char* acceleratorWireName(ai::AiAccelerator acc) {
 // Model turn delimiters stripped in LiteRtLmResponsePostProcessor (Mode B).
 inline constexpr const char* kTurnPrefixGemmaModel = "<start_of_turn>model\n";
 inline constexpr const char* kTurnSuffixGemma = "<end_of_turn>";
-inline constexpr const char* kTurnPrefixImStartAssistant = "<|im_start|>assistant\n";
+inline constexpr const char* kTurnPrefixImStartAssistant =
+    "<|im_start|>assistant\n";
 inline constexpr const char* kTurnSuffixImEnd = "<|im_end|>";
 
 // LiteRT-LM Jinja extra_context keys and values (parallel to ToolChoiceMode).

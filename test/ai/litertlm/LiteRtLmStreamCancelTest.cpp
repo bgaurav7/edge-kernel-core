@@ -1,6 +1,7 @@
 // Cancelling one streaming job reaches its own listener only. No model needed.
 
 #include <doctest/doctest.h>
+#include <edgekernel/core/ai/FinishReason.h>
 
 #include <atomic>
 #include <chrono>
@@ -9,8 +10,6 @@
 
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
-#include <edgekernel/core/ai/FinishReason.h>
-
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
 #include "ai/runtime/governance/ResourceGovernor.h"
@@ -111,7 +110,8 @@ TEST_SUITE("LiteRtLmChatSession stream cancel") {
     CHECK(listener->complete_count == 0);
   }
 
-  TEST_CASE("cancelling a session cancels its queued streams through the scheduler") {
+  TEST_CASE(
+      "cancelling a session cancels its queued streams through the scheduler") {
     auto& host = runtime::RuntimeHost::instance();
     host.resetForTest();
 
@@ -169,9 +169,8 @@ TEST_SUITE("LiteRtLmChatSession stream cancel") {
     sessions.cancelSession(idB);
     hold_worker = false;
 
-    for (int i = 0;
-         i < 500 &&
-         (host.governor().activeCount() != 0 || host.governor().queuedCount() != 0);
+    for (int i = 0; i < 500 && (host.governor().activeCount() != 0 ||
+                                host.governor().queuedCount() != 0);
          ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

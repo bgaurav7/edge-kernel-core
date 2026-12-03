@@ -1,5 +1,4 @@
 #include <doctest/doctest.h>
-
 #include <edgekernel/core/ai/ConstrainedDecoding.h>
 
 #include "LiteRtLmConstraintMapping.h"

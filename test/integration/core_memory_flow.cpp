@@ -1,5 +1,5 @@
-#include <edgekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
+#include <edgekernel/core/memory/Memory.h>
 
 namespace memory_ns = edgekernel::core::memory;
 

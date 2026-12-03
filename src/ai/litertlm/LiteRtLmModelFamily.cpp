@@ -149,7 +149,8 @@ void thinkingTokens(ai::AiModelFamily family, std::string& startToken,
   using MF = ai::AiModelFamily;
   switch (family) {
     case MF::QWEN3:
-      // Qwen3 chat template inserts START_XML + newline before reasoning begins.
+      // Qwen3 chat template inserts START_XML + newline before reasoning
+      // begins.
       startToken = std::string(ThinkingTokens::START_XML) + "\n";
       endToken = ThinkingTokens::END_XML;
       return;

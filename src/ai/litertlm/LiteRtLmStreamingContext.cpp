@@ -8,14 +8,13 @@
 #include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/ToolCallChunk.h>
 
-#include "LiteRtLmChatMapping.h"
-#include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/telemetry/TelemetryManager.h"
-
 #include <nlohmann/json.hpp>
 
+#include "LiteRtLmChatMapping.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/telemetry/TelemetryManager.h"
 
 namespace edgekernel::litertlm {
 
@@ -72,7 +71,8 @@ void LiteRtLmStreamingContext::on_litert_chunk(
   if (!first_token_received_) {
     first_token_received_ = true;
     auto now = std::chrono::steady_clock::now();
-    auto ttft = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_);
+    auto ttft = std::chrono::duration_cast<std::chrono::milliseconds>(
+        now - start_time_);
     runtime::RuntimeHost::instance().telemetry().record_ttft(ttft);
   }
   total_tokens_++;
@@ -171,7 +171,9 @@ void LiteRtLmStreamingContext::fire_complete() {
 
   if (total_tokens_ > 0) {
     auto now = std::chrono::steady_clock::now();
-    auto total_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_).count();
+    auto total_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time_)
+            .count();
     if (total_ms > 0) {
       double tps = static_cast<double>(total_tokens_) / (total_ms / 1000.0);
       runtime::RuntimeHost::instance().telemetry().record_tps(tps);
@@ -211,7 +213,8 @@ void LiteRtLmStreamingContext::fire_error(const std::string& message) {
     return;
   }
 
-  runtime::RuntimeHost::instance().gpuHealth().recordInferenceGpuFailure(message);
+  runtime::RuntimeHost::instance().gpuHealth().recordInferenceGpuFailure(
+      message);
 
   run_pre_terminate();
 

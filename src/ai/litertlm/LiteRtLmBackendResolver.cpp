@@ -94,12 +94,13 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
   // model that does have vision.  Passing GPU avoids this; no GPU plugin is
   // loaded during settings construction, so it is safe on all platforms.
   //
-  // Audio is always CPU — no equivalent tagging issue exists for audio sections.
+  // Audio is always CPU — no equivalent tagging issue exists for audio
+  // sections.
 
-  // Pass 1: attempt both modalities simultaneously (fastest path for multimodal models).
-  // Early-exit only when BOTH are confirmed.  If only vision is found, we still
-  // need Pass 3 to independently confirm audio absence — combined settings may
-  // suppress an audio section that an isolated pass would find.
+  // Pass 1: attempt both modalities simultaneously (fastest path for multimodal
+  // models). Early-exit only when BOTH are confirmed.  If only vision is found,
+  // we still need Pass 3 to independently confirm audio absence — combined
+  // settings may suppress an audio section that an isolated pass would find.
   {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (assets.ok()) {
@@ -163,20 +164,22 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
 // ─── resolveBackends ─────────────────────────────────────────────────────────
 //
 // Standard strategy across all platforms:
-//   text  : NPU → GPU → CPU  (NPU skipped where unsupported; see platform notes)
-//   vision: GPU → CPU         (GPU first; Tier 2 in defaultCreator retries CPU)
-//   audio : CPU               (no GPU audio path in LiteRT-LM)
+//   text  : NPU → GPU → CPU  (NPU skipped where unsupported; see platform
+//   notes) vision: GPU → CPU         (GPU first; Tier 2 in defaultCreator
+//   retries CPU) audio : CPU               (no GPU audio path in LiteRT-LM)
 //
 // Platform text-backend support matrix:
 //   Android : NPU (Qualcomm QNN / MediaTek NeuroPilot) → GPU (OpenCL) → CPU
-//   macOS   : GPU (Metal, reliable) → CPU           [no QNN/NeuroPilot delegate]
-//   iOS     : CPU only                              [Metal prebuilt broken for 3rd-party]
-//   Windows : GPU (OpenCL, driver-dependent) → CPU  [no NPU integrated yet]
-//   Linux   : CPU only                              [GPU not uniformly available]
+//   macOS   : GPU (Metal, reliable) → CPU           [no QNN/NeuroPilot
+//   delegate] iOS     : CPU only                              [Metal prebuilt
+//   broken for 3rd-party] Windows : GPU (OpenCL, driver-dependent) → CPU  [no
+//   NPU integrated yet] Linux   : CPU only                              [GPU
+//   not uniformly available]
 //
-// Vision is set to nullopt when the model has no vision section (caps.hasVision=false)
-// or the app did not request it (enableVision=false). Same for audio. Setting to
-// nullopt prevents loading the executor and avoids spurious creation failures.
+// Vision is set to nullopt when the model has no vision section
+// (caps.hasVision=false) or the app did not request it (enableVision=false).
+// Same for audio. Setting to nullopt prevents loading the executor and avoids
+// spurious creation failures.
 
 ResolvedBackends resolveBackends(const EngineConfig& config,
                                  const ModelCapabilities& caps) {
@@ -221,16 +224,18 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
     if (config.allowFallback) r.textChain.push_back(Backend::CPU);
 #else
     // Linux / Embedded: AUTO → CPU only.
-    // Rationale: Linux is the primary server/CI environment where GPU availability
-    // (CUDA, OpenCL) requires explicit driver/runtime configuration that cannot
-    // be assumed. AUTO must be conservative to avoid silent init failures in
-    // headless environments. Developers who know a GPU is present should request
-    // it explicitly (e.g. accelerator=GPU), which gives GPU→CPU with allowFallback.
-    // This is the opposite of every other platform but correct for server defaults.
+    // Rationale: Linux is the primary server/CI environment where GPU
+    // availability (CUDA, OpenCL) requires explicit driver/runtime
+    // configuration that cannot be assumed. AUTO must be conservative to avoid
+    // silent init failures in headless environments. Developers who know a GPU
+    // is present should request it explicitly (e.g. accelerator=GPU), which
+    // gives GPU→CPU with allowFallback. This is the opposite of every other
+    // platform but correct for server defaults.
     r.textChain.push_back(Backend::CPU);
 #endif
   } else {
-    // Explicit accelerator: build NPU → GPU → CPU starting from the chosen tier.
+    // Explicit accelerator: build NPU → GPU → CPU starting from the chosen
+    // tier.
     Backend primary = toBackend(config.accelerator);
 #if !defined(__ANDROID__)
     // NPU (Qualcomm QNN, MediaTek NeuroPilot) only on Android.
@@ -256,15 +261,16 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
   }
 
   // Vision: GPU first; Tier 2 in defaultCreator falls back to CPU on failure.
-  // nullopt → no vision executor (model has no vision section or app disabled it).
+  // nullopt → no vision executor (model has no vision section or app disabled
+  // it).
   if (config.enableVision && caps.hasVision) {
     r.visionBackend = toBackend(config.visionAccelerator);
   }
 
   // iOS v0.11.0: Metal dylib arch fixed — vision encoder runs on GPU.
-  // libLiteRtTopKMetalSampler.dylib absent → sampler falls back to CPU internally
-  // (performance hit, not a correctness issue). Tier 2 falls back to CPU vision
-  // on SIGSEGV via signal-isolated probe (probeVisionExecutorIOS).
+  // libLiteRtTopKMetalSampler.dylib absent → sampler falls back to CPU
+  // internally (performance hit, not a correctness issue). Tier 2 falls back to
+  // CPU vision on SIGSEGV via signal-isolated probe (probeVisionExecutorIOS).
 
   // Audio: always CPU — LiteRT-LM has no GPU audio path on any platform.
   if (config.enableAudio && caps.hasAudio) {

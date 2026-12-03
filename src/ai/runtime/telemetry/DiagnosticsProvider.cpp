@@ -1,6 +1,7 @@
 #include "DiagnosticsProvider.h"
-#include <cstdint>
+
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 
 namespace edgekernel::ai::runtime {
@@ -45,7 +46,8 @@ void DiagnosticsProvider::log_event(
   if (count_ < kMaxBufferSize) ++count_;
 }
 
-std::vector<TraceEvent> DiagnosticsProvider::get_recent_events(size_t limit) const {
+std::vector<TraceEvent> DiagnosticsProvider::get_recent_events(
+    size_t limit) const {
   std::lock_guard<std::mutex> lock(mutex_);
   const size_t n = std::min(limit, count_);
   std::vector<TraceEvent> result;

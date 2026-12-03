@@ -19,7 +19,8 @@ namespace edgekernel::litertlm {
 
 namespace ai = ::edgekernel::core::ai;
 
-class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion {
+class LiteRtLmChatCompletion final
+    : public ai::litertlm::LiteRtLmChatCompletion {
  public:
   struct Config {
     std::string modelId;
@@ -48,7 +49,9 @@ class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion
   ai::ModelInfo fetch_model_info() override;
   void cancel() override;
 
-  runtime::ConnectorRuntimeSession* session_ctx() const { return session_ctx_.get(); }
+  runtime::ConnectorRuntimeSession* session_ctx() const {
+    return session_ctx_.get();
+  }
 
   // True when the orchestrator successfully attached a backend session at
   // construction time.
@@ -59,8 +62,9 @@ class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion
   }
 
  private:
-  LiteRtLmChatCompletion(const Config& config,
-                         std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
+  LiteRtLmChatCompletion(
+      const Config& config,
+      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
 
   static ai::InferenceResult errorResult(const std::string& message);
 

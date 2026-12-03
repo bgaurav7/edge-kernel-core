@@ -2,6 +2,7 @@
 // No engine, no pool, no model required.
 // RUN UNDER: make test (UBSan, EDGEKERNEL_WITH_LITERTLM=ON)
 
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
@@ -12,7 +13,6 @@
 #include <edgekernel/core/ai/ToolDefinition.h>
 #include <edgekernel/core/ai/ToolParameterType.h>
 #include <edgekernel/core/ai/ToolResult.h>
-#include <doctest/doctest.h>
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"

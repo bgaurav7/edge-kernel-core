@@ -14,7 +14,7 @@ inline void mixHash(std::size_t& h, std::size_t v) noexcept {
   static constexpr std::size_t kPhi = 0x9e3779b97f4a7c15ULL;
   h ^= v + kPhi + (h << 6) + (h >> 2);
 }
-}
+}  // namespace
 
 std::size_t HistoryPrefixTracker::fingerprint(const ai::ChatMessage& msg) {
   std::size_t h = std::hash<int>{}(static_cast<int>(msg.role));
@@ -60,8 +60,7 @@ PrefixDiffResult HistoryPrefixTracker::diff(
   return {PrefixDiffKind::RECREATION, {}};
 }
 
-void HistoryPrefixTracker::update(
-    const std::vector<ai::ChatMessage>& history) {
+void HistoryPrefixTracker::update(const std::vector<ai::ChatMessage>& history) {
   fingerprints_.clear();
   fingerprints_.reserve(history.size());
   for (const auto& msg : history) {

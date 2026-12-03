@@ -2,16 +2,15 @@
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
+
 #include "LiteRtLmBackendAdapter.h"
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmEngineConfig.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
-
-#include <nlohmann/json.hpp>
-
-#include <memory>
-#include <string>
 
 namespace edgekernel::litertlm::testutil {
 

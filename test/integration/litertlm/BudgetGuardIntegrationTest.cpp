@@ -1,12 +1,12 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
-#include <edgekernel/core/ai/ErrorMessages.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
 #include <edgekernel/core/ai/FinishReason.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/MetadataValues.h>
-#include <doctest/doctest.h>
 
 #include <memory>
 #include <string>
@@ -79,8 +79,7 @@ TEST_SUITE("BudgetGuard [integration]") {
     int budget = runtime::TokenBudgetEstimator::kSafePrefillBudget;
     auto history = makeOverBudgetHistory(budget);
     // Verify the history we built actually exceeds budget.
-    REQUIRE(runtime::TokenBudgetEstimator::estimatePrefill(history) >
-            budget);
+    REQUIRE(runtime::TokenBudgetEstimator::estimatePrefill(history) > budget);
 
     auto result = connector->run_completion(history, ai::ExecutionSettings{});
     CHECK(result.finish_reason == ai::FinishReason::OTHER);

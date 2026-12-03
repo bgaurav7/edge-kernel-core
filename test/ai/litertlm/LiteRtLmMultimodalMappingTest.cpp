@@ -66,7 +66,8 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     REQUIRE(json[JsonKeys::CONTENT].is_array());
     REQUIRE(json[JsonKeys::CONTENT].size() == 2);
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] == JsonKeys::TEXT);
-    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_IMAGE);
     CHECK(json[JsonKeys::CONTENT][1][JsonKeys::BLOB] == "base64data");
   }
 
@@ -79,7 +80,8 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     CHECK(json[JsonKeys::ROLE] == litertlm::kWireRoleUser);
     REQUIRE(json[JsonKeys::CONTENT].is_array());
     REQUIRE(json[JsonKeys::CONTENT].size() == 2);
-    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_AUDIO);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_AUDIO);
     CHECK(json[JsonKeys::CONTENT][1][JsonKeys::BLOB] == "base64audio");
   }
 
@@ -90,8 +92,10 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto json = lm_msg;
 
     REQUIRE(json[JsonKeys::CONTENT].size() == 3);
-    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
-    CHECK(json[JsonKeys::CONTENT][2][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][2][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_IMAGE);
   }
 
   TEST_CASE("image + audio in one message — both in array") {
@@ -102,8 +106,10 @@ TEST_SUITE("LiteRtLmChatMapping multimodal — offline unit tests") {
     auto json = lm_msg;
 
     REQUIRE(json[JsonKeys::CONTENT].size() == 3);
-    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_IMAGE);
-    CHECK(json[JsonKeys::CONTENT][2][JsonKeys::TYPE] == JsonKeys::TYPE_VALUE_AUDIO);
+    CHECK(json[JsonKeys::CONTENT][1][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_IMAGE);
+    CHECK(json[JsonKeys::CONTENT][2][JsonKeys::TYPE] ==
+          JsonKeys::TYPE_VALUE_AUDIO);
   }
 
   TEST_CASE("invalid multimodal part skipped — only text remains") {
@@ -145,13 +151,12 @@ TEST_SUITE("LiteRtLmMultimodalMapping — offline unit tests") {
 
   TEST_CASE("validateWavFormat accepts RIFF/WAVE base64") {
     const std::vector<int8_t> riff_wave = {
-        'R', 'I', 'F', 'F', 0,  0,  0,  0,
-        'W', 'A', 'V', 'E',
+        'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E',
     };
-    const auto part = ai::ContentPartBuilder::from_audio_bytes(
-        riff_wave, "audio/wav");
-    CHECK_FALSE(
-        litertlm::LiteRtLmMultimodalMapping::validateWavFormat(part).has_value());
+    const auto part =
+        ai::ContentPartBuilder::from_audio_bytes(riff_wave, "audio/wav");
+    CHECK_FALSE(litertlm::LiteRtLmMultimodalMapping::validateWavFormat(part)
+                    .has_value());
   }
 
   TEST_CASE("validateWavFormat rejects non-WAV payload") {
@@ -167,8 +172,9 @@ TEST_SUITE("LiteRtLmMultimodalMapping — offline unit tests") {
     p.type = ai::ContentPartType::IMAGE;
     const auto history =
         std::vector<ai::ChatMessage>{makeMsg(ai::ChatRole::USER, {p})};
-    CHECK_FALSE(litertlm::LiteRtLmMultimodalMapping::
-                    finalTurnHasProcessableContent(history));
+    CHECK_FALSE(
+        litertlm::LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
+            history));
   }
 
   TEST_CASE("finalTurnHasProcessableContent accepts TOOL tool_results") {

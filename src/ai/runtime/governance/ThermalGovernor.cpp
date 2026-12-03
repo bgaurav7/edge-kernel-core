@@ -1,6 +1,7 @@
 #include "ThermalGovernor.h"
-#include "../telemetry/TelemetryManager.h"
+
 #include "../telemetry/RuntimeTelemetryIds.h"
+#include "../telemetry/TelemetryManager.h"
 
 namespace edgekernel::ai::runtime {
 
@@ -17,17 +18,17 @@ void ThermalGovernor::update(ThermalSnapshot snapshot) {
   snapshot_ = snapshot;
   if (telemetry_) {
     telemetry_->record_gauge(telemetry::metric::kGovernanceThermalState,
-        static_cast<double>(snapshot.state));
+                             static_cast<double>(snapshot.state));
     if (snapshot.headroom_valid) {
       telemetry_->record_gauge(telemetry::metric::kGovernanceThermalHeadroom,
-          static_cast<double>(snapshot.headroom));
+                               static_cast<double>(snapshot.headroom));
     }
   }
 }
 
 bool ThermalGovernor::shouldSlowdown() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  return snapshot_.state >= ThermalState::SERIOUS || 
+  return snapshot_.state >= ThermalState::SERIOUS ||
          (snapshot_.headroom_valid && snapshot_.headroom > 0.85f);
 }
 

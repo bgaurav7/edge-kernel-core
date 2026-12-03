@@ -15,8 +15,7 @@ namespace edgekernel::litertlm {
 // Creates a vendor engine for one combination of backends. The caller keeps the
 // engine; only the status comes back here.
 using EngineAttempt = std::function<absl::Status(
-    ::litert::lm::Backend text,
-    std::optional<::litert::lm::Backend> vision,
+    ::litert::lm::Backend text, std::optional<::litert::lm::Backend> vision,
     std::optional<::litert::lm::Backend> audio)>;
 
 struct FallbackOutcome {

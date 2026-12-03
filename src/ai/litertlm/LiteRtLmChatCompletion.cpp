@@ -1,4 +1,3 @@
-#include "ai/runtime/cancellation/CancellationScope.h"
 #include "LiteRtLmChatCompletion.h"
 
 #include <edgekernel/core/ai/ErrorMessages.h>
@@ -7,27 +6,27 @@
 #include <edgekernel/core/ai/StreamingCallback.h>
 #include <edgekernel/core/ai/ToolCalling.h>
 
-#include "LiteRtLmWire.h"
-
 #include <iostream>
 
-#include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
-#include "ai/runtime/sessions/SessionCoordinator.h"
+#include "LiteRtLmWire.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
 #include "ai/runtime/connector/SyncInferenceJob.h"
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 #include "ai/runtime/policy/ChatRequestPolicy.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/telemetry/DiagnosticsProvider.h"
 #include "ai/runtime/telemetry/RuntimeTelemetryIds.h"
-#include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
-#include "ai/runtime/governance/GpuHealthState.h"
 #include "LiteRtLmModelFamily.h"
 #include "absl/log/log.h"
+#include "ai/runtime/governance/GpuHealthState.h"
 #endif
 
 namespace edgekernel::litertlm {
@@ -45,8 +44,7 @@ LiteRtLmChatCompletion::LiteRtLmChatCompletion(
     std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
-          session->get_id(), false /* owns_session */)) {
-}
+          session->get_id(), false /* owns_session */)) {}
 
 LiteRtLmChatCompletion::~LiteRtLmChatCompletion() = default;
 
@@ -70,29 +68,29 @@ LiteRtLmChatCompletion::fetch_attributes() {
       config_.engineConfig.enableVision && (vision_cap || vision_hw);
   const bool audio =
       config_.engineConfig.enableAudio && (audio_cap || audio_hw);
-  return {
-      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
-      {MetadataKeys::SUPPORTS_VISION,
-       vision ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE},
-      {MetadataKeys::SUPPORTS_AUDIO,
-       audio ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE},
-      {MetadataKeys::MULTIMODAL, (vision || audio)
-                                     ? MetadataValues::VALUE_TRUE
-                                     : MetadataValues::VALUE_FALSE},
-      {MetadataKeys::ACCELERATOR,
-       acceleratorWireName(config_.engineConfig.accelerator)},
-      {MetadataKeys::GPU_INCOMPATIBLE,
-       runtime::RuntimeHost::instance().gpuHealth().isGpuPoisoned()
-           ? MetadataValues::VALUE_TRUE
-           : MetadataValues::VALUE_FALSE},
-      {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
+  return {{MetadataKeys::STREAMING_CAPABILITY,
+           MetadataValues::STREAMING_CAPABILITY_TOKEN},
+          {MetadataKeys::SUPPORTS_VISION,
+           vision ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE},
+          {MetadataKeys::SUPPORTS_AUDIO,
+           audio ? MetadataValues::VALUE_TRUE : MetadataValues::VALUE_FALSE},
+          {MetadataKeys::MULTIMODAL, (vision || audio)
+                                         ? MetadataValues::VALUE_TRUE
+                                         : MetadataValues::VALUE_FALSE},
+          {MetadataKeys::ACCELERATOR,
+           acceleratorWireName(config_.engineConfig.accelerator)},
+          {MetadataKeys::GPU_INCOMPATIBLE,
+           runtime::RuntimeHost::instance().gpuHealth().isGpuPoisoned()
+               ? MetadataValues::VALUE_TRUE
+               : MetadataValues::VALUE_FALSE},
+          {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
 #else
-  return {
-      {MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
-      {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::MULTIMODAL, MetadataValues::VALUE_FALSE},
-      {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
+  return {{MetadataKeys::STREAMING_CAPABILITY,
+           MetadataValues::STREAMING_CAPABILITY_TOKEN},
+          {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
+          {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE},
+          {MetadataKeys::MULTIMODAL, MetadataValues::VALUE_FALSE},
+          {MetadataKeys::CONNECTOR, "LiteRtLmChatCompletion"}};
 #endif
 }
 
@@ -153,8 +151,8 @@ ai::InferenceResult LiteRtLmChatCompletion::submit_tool_result(
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
 #else
-  const auto history =
-      std::vector<ai::ChatMessage>{ai::ToolCalling::tool_result_message(result)};
+  const auto history = std::vector<ai::ChatMessage>{
+      ai::ToolCalling::tool_result_message(result)};
   if (auto err = runtime::ChatRequestPolicy::validateRequest(history);
       err.has_value()) {
     return *err;
@@ -175,7 +173,8 @@ void LiteRtLmChatCompletion::run_completion_streaming(
   if (auto err = runtime::ChatRequestPolicy::validateRequest(history);
       err.has_value()) {
     auto it = err->metadata.find(MetadataKeys::ERROR);
-    listener->on_error(it != err->metadata.end() ? it->second : "Validation failed");
+    listener->on_error(it != err->metadata.end() ? it->second
+                                                 : "Validation failed");
     return;
   }
   auto logical_session = session_ctx_->logical();
@@ -201,7 +200,8 @@ void LiteRtLmChatCompletion::run_completion_streaming(
 
   auto job = backend_session->executeStreaming(runtime_req);
   if (!job) return;
-  runtime::InferenceSubmission::submitStreaming(std::move(job), session_ctx_->id(), listener);
+  runtime::InferenceSubmission::submitStreaming(std::move(job),
+                                                session_ctx_->id(), listener);
 #endif
 }
 

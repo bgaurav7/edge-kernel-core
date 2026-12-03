@@ -2,13 +2,13 @@
 // Tests 6.5–6.6: require real model at LITERT_MODEL_PATH.
 // Skipped on CI where no model is present.
 
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
 #include <edgekernel/core/ai/FinishReason.h>
 #include <edgekernel/core/ai/StreamingCallback.h>
 #include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/TokenUsage.h>
-#include <doctest/doctest.h>
 
 #include <atomic>
 #include <chrono>
@@ -103,8 +103,9 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
 
     const std::string prompt = "The sky is";
 
-    // Blocking then streaming on the same connector — the engine pool shares one
-    // vendor engine per model path, so two connectors cannot each hold a session.
+    // Blocking then streaming on the same connector — the engine pool shares
+    // one vendor engine per model path, so two connectors cannot each hold a
+    // session.
     auto tg = makeTextGen();
     const auto blocking = tg->run_generation(prompt, exec);
     REQUIRE(!blocking.text.empty());
@@ -112,7 +113,7 @@ TEST_SUITE("LiteRtLmTextGeneration [integration]") {
 
     StreamResult r;
     tg->run_generation_streaming(prompt, exec,
-                               std::make_shared<LatchListener>(r));
+                                 std::make_shared<LatchListener>(r));
 
     std::unique_lock<std::mutex> lock(r.mtx);
     bool signalled =

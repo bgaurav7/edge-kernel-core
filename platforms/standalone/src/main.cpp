@@ -1,30 +1,30 @@
+#include <edgekernel/core/ai/AiAccelerator.h>
 #include <edgekernel/core/ai/AiSettings.h>
-#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 #include <edgekernel/core/ai/ChatCompletionConnector.h>
-#include <edgekernel/core/ai/TextGenerationConnector.h>
-#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ChatRole.h>
-#include <edgekernel/core/ai/ContentPartBuilder.h>
 #include <edgekernel/core/ai/ConstrainedDecoding.h>
 #include <edgekernel/core/ai/ConstraintType.h>
 #include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
 #include <edgekernel/core/ai/ContentPartType.h>
+#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
 #include <edgekernel/core/ai/FinishReason.h>
-#include <edgekernel/core/ai/StreamingChunk.h>
-#include <edgekernel/core/ai/StreamingCallback.h>
-#include <edgekernel/core/ai/TokenUsage.h>
-#include <edgekernel/core/ai/ToolChoice.h>
-#include <edgekernel/core/ai/ToolDefinition.h>
-#include <edgekernel/core/ai/ToolCalling.h>
-#include <edgekernel/core/ai/AiAccelerator.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/TextGenerationConnector.h>
+#include <edgekernel/core/ai/TokenUsage.h>
+#include <edgekernel/core/ai/ToolCalling.h>
+#include <edgekernel/core/ai/ToolChoice.h>
+#include <edgekernel/core/ai/ToolDefinition.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 #include <memory/version.h>
 
-#include <condition_variable>
 #include <cctype>
+#include <condition_variable>
 #include <cxxopts.hpp>
 #include <fstream>
 #include <iostream>
@@ -83,9 +83,8 @@ ai::ChatMessage makeImageQuery(const std::string& imagePath,
   textPart.type = ai::ContentPartType::TEXT;
   textPart.text = prompt;
   msg.parts.push_back(textPart);
-  msg.parts.push_back(
-      ai::ContentPartBuilder::from_image_bytes(readFileBytes(imagePath),
-                                               "image/jpeg"));
+  msg.parts.push_back(ai::ContentPartBuilder::from_image_bytes(
+      readFileBytes(imagePath), "image/jpeg"));
   return msg;
 }
 
@@ -97,9 +96,8 @@ ai::ChatMessage makeAudioQuery(const std::string& audioPath,
   textPart.type = ai::ContentPartType::TEXT;
   textPart.text = prompt;
   msg.parts.push_back(textPart);
-  msg.parts.push_back(
-      ai::ContentPartBuilder::from_audio_bytes(readFileBytes(audioPath),
-                                               "audio/wav"));
+  msg.parts.push_back(ai::ContentPartBuilder::from_audio_bytes(
+      readFileBytes(audioPath), "audio/wav"));
   return msg;
 }
 
@@ -184,8 +182,7 @@ int main(int argc, char* argv[]) {
     return 0;
   }
   if (result["version"].as<bool>()) {
-    std::cout << "EdgeKernel, version " << EDGEKERNEL_VERSION
-              << std::endl;
+    std::cout << "EdgeKernel, version " << EDGEKERNEL_VERSION << std::endl;
     return 0;
   }
 
@@ -352,8 +349,8 @@ int main(int argc, char* argv[]) {
       std::cerr << "FAIL: streaming did not complete successfully\n";
       return 1;
     }
-    std::cout << "[stream] Chunks: " << chunk_count
-              << "\n[stream] Match: " << (accumulated == blocking.text ? "YES" : "NO")
+    std::cout << "[stream] Chunks: " << chunk_count << "\n[stream] Match: "
+              << (accumulated == blocking.text ? "YES" : "NO")
               << "\n[stream] PASS\n";
     return 0;
   }
@@ -421,9 +418,12 @@ int main(int argc, char* argv[]) {
 
   if (mode == "constrained") {
     ai::ConstraintType ct;
-    if (constraintType == "regex") ct = ai::ConstraintType::REGEX;
-    else if (constraintType == "grammar") ct = ai::ConstraintType::GRAMMAR;
-    else ct = ai::ConstraintType::JSON_SCHEMA;
+    if (constraintType == "regex")
+      ct = ai::ConstraintType::REGEX;
+    else if (constraintType == "grammar")
+      ct = ai::ConstraintType::GRAMMAR;
+    else
+      ct = ai::ConstraintType::JSON_SCHEMA;
 
     auto connector = LiteRtLm::make_chat_completion(modelPath, settings);
     if (!connector) {
@@ -499,7 +499,8 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "[audio-verify] Response: " << result.text << "\n";
     if (!responseContainsAny(result.text, {"yes", "ye", "yeh"})) {
-      std::cerr << "[audio-verify] FAIL — expected transcription containing 'yes'\n";
+      std::cerr
+          << "[audio-verify] FAIL — expected transcription containing 'yes'\n";
       return 1;
     }
     std::cout << "[audio-verify] PASS\n";
@@ -549,7 +550,8 @@ int main(int argc, char* argv[]) {
 
     if (attrs.at(ai::MetadataKeys::VISION_AVAILABLE) !=
         ai::MetadataValues::VALUE_TRUE) {
-      std::cout << "[vision-verify] SKIP — vision not available on this engine\n";
+      std::cout
+          << "[vision-verify] SKIP — vision not available on this engine\n";
       return 0;
     }
 
@@ -574,7 +576,8 @@ int main(int argc, char* argv[]) {
     std::cout << "[vision-verify] Response: " << result.text << "\n";
     if (!responseContainsAny(result.text,
                              {"circle", "red", "round", "shape"})) {
-      std::cerr << "[vision-verify] FAIL — response does not describe the image\n";
+      std::cerr
+          << "[vision-verify] FAIL — response does not describe the image\n";
       return 1;
     }
     std::cout << "[vision-verify] PASS\n";
@@ -589,7 +592,8 @@ int main(int argc, char* argv[]) {
       ai::ExecutionSettings exec;
       exec.max_tokens = 16;
       auto result = connector->run_completion(
-          {makeUserMsg("What is the capital city of Japan? Answer in one word.")},
+          {makeUserMsg(
+              "What is the capital city of Japan? Answer in one word.")},
           exec);
       if (result.text.empty() ||
           !responseContainsAny(result.text, {"tokyo", "Tokyo"})) {
@@ -620,7 +624,8 @@ int main(int argc, char* argv[]) {
         return 1;
       }
       if (result.text.empty() ||
-          !responseContainsAny(result.text, {"circle", "red", "round", "shape"})) {
+          !responseContainsAny(result.text,
+                               {"circle", "red", "round", "shape"})) {
         std::cerr << "[vision-verify] FAIL: " << result.text << "\n";
         return 1;
       }

@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+
 #include "../cancellation/CancellationScope.h"
 #include "../host/RuntimeHost.h"
 #include "../sessions/SessionCoordinator.h"
@@ -23,7 +24,8 @@ namespace edgekernel::ai::runtime {
 class ConnectorRuntimeSession {
  public:
   // Accepts an external session ID from InferenceRuntime::createSession().
-  // Lifecycle is managed by the caller (owns_session=false means no destroy on dtor).
+  // Lifecycle is managed by the caller (owns_session=false means no destroy on
+  // dtor).
   explicit ConnectorRuntimeSession(SessionId session_id, bool owns_session)
       : session_id_(std::move(session_id)), owns_session_(owns_session) {}
 

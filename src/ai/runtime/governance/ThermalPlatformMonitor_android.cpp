@@ -1,10 +1,9 @@
 #if defined(__ANDROID__)
 
-#include "ThermalPlatformMonitor.h"
+#include <android/api-level.h>
 
 #include "../host/RuntimeHost.h"
-
-#include <android/api-level.h>
+#include "ThermalPlatformMonitor.h"
 #if __ANDROID_API__ >= __ANDROID_API_R__
 #include <android/thermal.h>
 #endif
@@ -64,9 +63,10 @@ ThermalState map_athermal_status(AThermalStatus status) {
   }
 }
 
-// ADPF heuristics when status stays NONE on some devices (see Android Thermal API docs).
+// ADPF heuristics when status stays NONE on some devices (see Android Thermal
+// API docs).
 ThermalState effective_thermal_state(AThermalStatus status, float headroom,
-                                       bool headroom_valid) {
+                                     bool headroom_valid) {
   ThermalState mapped = map_athermal_status(status);
 
   if (!headroom_valid || std::isnan(headroom)) {
@@ -90,10 +90,11 @@ ThermalState effective_thermal_state(AThermalStatus status, float headroom,
   return mapped;
 }
 
-void apply_thermal_sample(AThermalStatus status, float headroom, bool headroom_valid) {
-  thermal_platform_apply_thermal(
-      static_cast<int>(effective_thermal_state(status, headroom, headroom_valid)),
-      headroom, headroom_valid);
+void apply_thermal_sample(AThermalStatus status, float headroom,
+                          bool headroom_valid) {
+  thermal_platform_apply_thermal(static_cast<int>(effective_thermal_state(
+                                     status, headroom, headroom_valid)),
+                                 headroom, headroom_valid);
 }
 
 void thermal_status_callback(void* /*data*/, AThermalStatus status) {
@@ -164,7 +165,8 @@ struct JniEnv {
     if (!vm) {
       return;
     }
-    const jint get_env = vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+    const jint get_env =
+        vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
     if (get_env == JNI_EDETACHED) {
       if (vm->AttachCurrentThread(&env, nullptr) == JNI_OK) {
         attached = true;
@@ -183,9 +185,7 @@ struct JniEnv {
   explicit operator bool() const { return env != nullptr; }
 };
 
-JavaVM* resolve_java_vm() {
-  return ::gluecodium::jni::get_java_vm();
-}
+JavaVM* resolve_java_vm() { return ::gluecodium::jni::get_java_vm(); }
 
 jobject get_application_context(JNIEnv* env) {
   jclass activity_thread = env->FindClass("android/app/ActivityThread");
@@ -206,8 +206,9 @@ void poll_battery_and_background(JNIEnv* env, jobject context) {
   }
 
   jclass context_class = env->GetObjectClass(context);
-  jmethodID get_system_service = env->GetMethodID(
-      context_class, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;");
+  jmethodID get_system_service =
+      env->GetMethodID(context_class, "getSystemService",
+                       "(Ljava/lang/String;)Ljava/lang/Object;");
 
   jclass intent_filter_class = env->FindClass("android/content/IntentFilter");
   jmethodID intent_filter_ctor =
@@ -247,18 +248,17 @@ void poll_battery_and_background(JNIEnv* env, jobject context) {
 
   jfieldID activity_service_field = env->GetStaticFieldID(
       context_class, "ACTIVITY_SERVICE", "Ljava/lang/String;");
-  jstring activity_service =
-      static_cast<jstring>(env->GetStaticObjectField(context_class,
-                                                     activity_service_field));
+  jstring activity_service = static_cast<jstring>(
+      env->GetStaticObjectField(context_class, activity_service_field));
   jobject activity_manager =
       env->CallObjectMethod(context, get_system_service, activity_service);
   env->DeleteLocalRef(activity_service);
 
   if (activity_manager && get_system_service) {
-    jclass activity_manager_class = env->FindClass("android/app/ActivityManager");
-    jmethodID get_processes = env->GetMethodID(activity_manager_class,
-                                               "getRunningAppProcesses",
-                                               "()Ljava/util/List;");
+    jclass activity_manager_class =
+        env->FindClass("android/app/ActivityManager");
+    jmethodID get_processes = env->GetMethodID(
+        activity_manager_class, "getRunningAppProcesses", "()Ljava/util/List;");
     jclass process_class = env->FindClass("android/os/Process");
     jmethodID my_pid = env->GetStaticMethodID(process_class, "myPid", "()I");
     const jint pid = env->CallStaticIntMethod(process_class, my_pid);
@@ -276,7 +276,8 @@ void poll_battery_and_background(JNIEnv* env, jobject context) {
         }
         jclass proc_class = env->GetObjectClass(proc);
         jfieldID pid_field = env->GetFieldID(proc_class, "pid", "I");
-        jfieldID importance_field = env->GetFieldID(proc_class, "importance", "I");
+        jfieldID importance_field =
+            env->GetFieldID(proc_class, "importance", "I");
         if (env->GetIntField(proc, pid_field) == pid) {
           const jint importance = env->GetIntField(proc, importance_field);
           thermal_platform_apply_background(importance >= 400);

@@ -2,20 +2,22 @@
 
 namespace edgekernel::ai::runtime {
 
-void MemoryBudgetManager::trackAllocation(MemoryCategory category, size_t bytes) {
+void MemoryBudgetManager::trackAllocation(MemoryCategory category,
+                                          size_t bytes) {
   std::lock_guard<std::mutex> lock(mutex_);
   usage_[category] += bytes;
   total_usage_ += bytes;
 }
 
-void MemoryBudgetManager::trackDeallocation(MemoryCategory category, size_t bytes) {
+void MemoryBudgetManager::trackDeallocation(MemoryCategory category,
+                                            size_t bytes) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (usage_[category] >= bytes) {
     usage_[category] -= bytes;
   } else {
     usage_[category] = 0;
   }
-  
+
   if (total_usage_ >= bytes) {
     total_usage_ -= bytes;
   } else {

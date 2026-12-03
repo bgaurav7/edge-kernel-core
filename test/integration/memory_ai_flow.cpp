@@ -1,3 +1,4 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ChatCompletionConnector.h>
 #include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
@@ -5,7 +6,6 @@
 #include <edgekernel/core/ai/TextGenerationConnector.h>
 #include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 #include <edgekernel/core/memory/Memory.h>
-#include <doctest/doctest.h>
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmEmbedding.h"

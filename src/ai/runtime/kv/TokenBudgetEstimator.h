@@ -2,10 +2,11 @@
 
 // TokenBudgetEstimator — default on-device budget model arithmetic
 //
-// NOTE: These constants reflect the default baseline model (e.g. gemma-4-E2B-it)
-// with a fixed compiled KV cache. Different backends (e.g., ONNX, llama.cpp)
-// or different models will supply their own contextWindowTokens override via
-// the EnginePool/ModelResourcePool. The 512 value is not universally applicable.
+// NOTE: These constants reflect the default baseline model (e.g.
+// gemma-4-E2B-it) with a fixed compiled KV cache. Different backends (e.g.,
+// ONNX, llama.cpp) or different models will supply their own
+// contextWindowTokens override via the EnginePool/ModelResourcePool. The 512
+// value is not universally applicable.
 //
 // ARCHITECTURE: The .litertlm graph has a fixed KV cache window baked into its
 // compiled TensorBuffer dimensions. LiteRT-LM has no runtime bounds check on

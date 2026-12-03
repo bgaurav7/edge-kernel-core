@@ -1,14 +1,16 @@
 #include "GlobalInferenceScheduler.h"
+
 #include <algorithm>
 #include <chrono>
 #include <exception>
 #include <string>
-#include "../host/RuntimeHost.h"
-#include "../governance/ResourceGovernor.h"
+
 #include "../cancellation/CancellationScope.h"
-#include "../telemetry/TelemetryManager.h"
+#include "../governance/ResourceGovernor.h"
+#include "../host/RuntimeHost.h"
 #include "../telemetry/DiagnosticsProvider.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
+#include "../telemetry/TelemetryManager.h"
 
 namespace edgekernel::ai::runtime {
 
@@ -30,9 +32,7 @@ GlobalInferenceScheduler::GlobalInferenceScheduler() {
   worker_thread_ = std::thread(&GlobalInferenceScheduler::workerLoop, this);
 }
 
-GlobalInferenceScheduler::~GlobalInferenceScheduler() {
-  shutdown();
-}
+GlobalInferenceScheduler::~GlobalInferenceScheduler() { shutdown(); }
 
 size_t GlobalInferenceScheduler::totalQueued() const {
   std::lock_guard<std::mutex> lock(mutex_);

@@ -1,15 +1,16 @@
 #include <doctest/doctest.h>
-#include <memory>
-#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 #include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 #include <edgekernel/core/runtime/EdgeKernelRuntime.h>
 #include <edgekernel/core/runtime/InferenceRuntime.h>
 #include <edgekernel/core/runtime/InferenceSession.h>
 #include <edgekernel/core/runtime/SessionOptions.h>
 
+#include <memory>
+
+#include "ai/litertlm/LiteRtLmChatCompletion.h"
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
-#include "ai/litertlm/LiteRtLmChatCompletion.h"
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmBackendAdapter.h"
@@ -45,8 +46,9 @@ TEST_SUITE("ai::runtime::BootstrapIntegration") {
       return;
     }
 
-    auto concrete = std::dynamic_pointer_cast<
-        edgekernel::litertlm::LiteRtLmChatCompletion>(connector);
+    auto concrete =
+        std::dynamic_pointer_cast<edgekernel::litertlm::LiteRtLmChatCompletion>(
+            connector);
     REQUIRE(concrete != nullptr);
 
     auto session_ctx = concrete->session_ctx();

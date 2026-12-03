@@ -6,15 +6,16 @@ namespace edgekernel::ai::runtime {
 
 /**
  * DeviceConstraints: Runtime budget and capability limits derived from the
- * host device.  Set once at startup via RuntimeHost::configureDeviceConstraints().
+ * host device.  Set once at startup via
+ * RuntimeHost::configureDeviceConstraints().
  *
  * Values of 0 / kDefaultMaxQueueDepth mean "use the built-in default".
  */
 struct DeviceConstraints {
   enum class DeviceClass {
-    LOW_END,   // ≤3 GB RAM, constrained NPU/GPU
-    MID_RANGE, // 4–6 GB RAM
-    HIGH_END   // ≥8 GB RAM
+    LOW_END,    // ≤3 GB RAM, constrained NPU/GPU
+    MID_RANGE,  // 4–6 GB RAM
+    HIGH_END    // ≥8 GB RAM
   };
 
   // Total bytes the runtime may use for model weights + KV cache.

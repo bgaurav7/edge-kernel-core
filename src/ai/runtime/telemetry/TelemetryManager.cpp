@@ -1,4 +1,5 @@
 #include "TelemetryManager.h"
+
 #include "RuntimeTelemetryIds.h"
 
 namespace edgekernel::ai::runtime {

@@ -56,7 +56,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {textPart("hello")})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/true,
-                                                 /*audio_ok=*/true);
+                                                  /*audio_ok=*/true);
     CHECK(!r.error.has_value());
     CHECK(r.meta.empty());
     REQUIRE(r.history.size() == 1);
@@ -68,7 +68,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {textPart("describe this"), imagePart()})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/false,
-                                                 /*audio_ok=*/true);
+                                                  /*audio_ok=*/true);
     CHECK(!r.error.has_value());
     REQUIRE(r.history.size() == 1);
     REQUIRE(r.history[0].parts.size() == 1);
@@ -83,7 +83,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {textPart("transcribe"), validWavPart()})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/true,
-                                                 /*audio_ok=*/false);
+                                                  /*audio_ok=*/false);
     CHECK(!r.error.has_value());
     REQUIRE(r.history.size() == 1);
     REQUIRE(r.history[0].parts.size() == 1);
@@ -98,7 +98,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {textPart("listen"), validWavPart()})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/true,
-                                                 /*audio_ok=*/true);
+                                                  /*audio_ok=*/true);
     CHECK(!r.error.has_value());
     REQUIRE(r.history[0].parts.size() == 2);
     CHECK(r.history[0].parts[1].type == ai::ContentPartType::AUDIO);
@@ -108,7 +108,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {textPart("listen"), invalidWavPart()})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/true,
-                                                 /*audio_ok=*/true);
+                                                  /*audio_ok=*/true);
     REQUIRE(r.error.has_value());
     const auto it = r.error->metadata.find(ai::MetadataKeys::ERROR);
     REQUIRE(it != r.error->metadata.end());
@@ -119,7 +119,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {imagePart()})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/false,
-                                                 /*audio_ok=*/true);
+                                                  /*audio_ok=*/true);
     CHECK(!r.error.has_value());
     REQUIRE(r.history.size() == 1);
     CHECK(r.history[0].parts.empty());
@@ -135,7 +135,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
         makeMsg(ai::ChatRole::USER, {textPart("more text"), imagePart()}),
     };
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/false,
-                                                 /*audio_ok=*/true);
+                                                  /*audio_ok=*/true);
     CHECK(!r.error.has_value());
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_VISION_TURNS) == "2");
     CHECK(r.history[0].parts.size() == 1);
@@ -146,7 +146,7 @@ TEST_SUITE("LiteRtLmModalityStripping") {
     std::vector<ai::ChatMessage> h = {
         makeMsg(ai::ChatRole::USER, {imagePart(), validWavPart()})};
     auto r = litertlm::stripUnavailableModalities(h, /*vision_ok=*/false,
-                                                 /*audio_ok=*/false);
+                                                  /*audio_ok=*/false);
     CHECK(!r.error.has_value());
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_VISION_TURNS) == "1");
     CHECK(r.meta.at(ai::MetadataKeys::STRIPPED_AUDIO_TURNS) == "1");

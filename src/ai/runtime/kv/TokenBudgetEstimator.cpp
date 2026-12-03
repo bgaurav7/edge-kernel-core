@@ -51,7 +51,7 @@ int TokenBudgetEstimator::effectiveBudget(int override_budget) {
 }
 
 int TokenBudgetEstimator::effectiveBudget(int override_budget,
-                                            int context_window_tokens) {
+                                          int context_window_tokens) {
   if (override_budget > 0) return override_budget;
   if (context_window_tokens > kDecodeReserve)
     return context_window_tokens - kDecodeReserve;

@@ -31,8 +31,10 @@ RuntimePressure ResourceGovernor::get_pressure_state() const {
   bool critical_headroom = false;
   bool high_headroom = false;
   if (thermal_snapshot.headroom_valid) {
-    if (thermal_snapshot.headroom > 0.95f) critical_headroom = true;
-    else if (thermal_snapshot.headroom > 0.85f) high_headroom = true;
+    if (thermal_snapshot.headroom > 0.95f)
+      critical_headroom = true;
+    else if (thermal_snapshot.headroom > 0.85f)
+      high_headroom = true;
   }
 
   if (mem_state == MemoryPressure::CRITICAL ||
@@ -54,7 +56,8 @@ RuntimePressure ResourceGovernor::get_pressure_state() const {
 }
 
 void ResourceGovernor::enforceResourcePolicy() const {
-  // Compute pressure once; reused by should_slowdown_execution() on same thread.
+  // Compute pressure once; reused by should_slowdown_execution() on same
+  // thread.
   const auto pressure = get_pressure_state();
   if (pressure == RuntimePressure::critical) {
     RuntimeHost::instance().diagnostics().log_event(
@@ -65,7 +68,8 @@ void ResourceGovernor::enforceResourcePolicy() const {
 
 bool ResourceGovernor::should_admit_request() const {
   if (thermal_governor_->shouldRejectRequests()) return false;
-  if (memory_manager_->getOperationalPressureState() == MemoryPressure::CRITICAL)
+  if (memory_manager_->getOperationalPressureState() ==
+      MemoryPressure::CRITICAL)
     return false;
   const auto& snap = thermal_governor_->getSnapshot();
   if (snap.state >= ThermalState::EMERGENCY) return false;

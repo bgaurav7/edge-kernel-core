@@ -7,6 +7,7 @@
 //     → LiteRtLmChatSession::cancel_active_stream()
 //     → LiteRtLmStreamingContext::cancel()  (emits CANCELLED chunk + on_error)
 
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
@@ -16,7 +17,6 @@
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/StreamingCallback.h>
 #include <edgekernel/core/ai/StreamingChunk.h>
-#include <doctest/doctest.h>
 
 #include <atomic>
 #include <chrono>

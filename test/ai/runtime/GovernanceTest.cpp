@@ -1,20 +1,21 @@
 #include <doctest/doctest.h>
+
 #include <atomic>
 #include <chrono>
-#include <thread>
 #include <memory>
+#include <thread>
 
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/governance/DeviceConstraints.h"
-#include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/governance/MemoryBudgetManager.h"
+#include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/governance/ThermalGovernor.h"
-#include "ai/runtime/telemetry/TelemetryManager.h"
-#include "ai/runtime/telemetry/RuntimeTelemetryIds.h"
-#include "ai/runtime/telemetry/DiagnosticsProvider.h"
 #include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/telemetry/DiagnosticsProvider.h"
+#include "ai/runtime/telemetry/RuntimeTelemetryIds.h"
+#include "ai/runtime/telemetry/TelemetryManager.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
 
@@ -47,17 +48,19 @@ TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("ResourceGovernor aggregates pressure state") {
     auto mem = std::make_unique<runtime::MemoryBudgetManager>();
     auto thermal = std::make_unique<runtime::ThermalGovernor>();
-    
+
     mem->setLimit(100);
-    mem->trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, 80); // 80% -> HIGH
-    
+    mem->trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS,
+                         80);  // 80% -> HIGH
+
     runtime::ThermalSnapshot snapshot;
     snapshot.state = runtime::ThermalState::NOMINAL;
     thermal->update(snapshot);
 
     runtime::ResourceGovernor governor(std::move(mem), std::move(thermal));
-    
-    CHECK(static_cast<int>(governor.get_pressure_state()) == static_cast<int>(runtime::RuntimePressure::high));
+
+    CHECK(static_cast<int>(governor.get_pressure_state()) ==
+          static_cast<int>(runtime::RuntimePressure::high));
     CHECK(governor.should_slowdown_execution());
     CHECK(governor.should_admit_request());
   }
@@ -65,22 +68,24 @@ TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("Thermal headroom escalates pressure") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& governor = runtime::RuntimeHost::instance().governor();
-    
+
     runtime::ThermalSnapshot snapshot;
     snapshot.state = runtime::ThermalState::NOMINAL;
     snapshot.headroom = 0.9f;
     snapshot.headroom_valid = true;
 
     governor.thermal().update(snapshot);
-    
+
     // 0.9 headroom -> HIGH pressure (even if state is NOMINAL)
-    CHECK(static_cast<int>(governor.get_pressure_state()) == static_cast<int>(runtime::RuntimePressure::high));
+    CHECK(static_cast<int>(governor.get_pressure_state()) ==
+          static_cast<int>(runtime::RuntimePressure::high));
     CHECK(governor.should_slowdown_execution());
-    
+
     // 0.98 headroom -> CRITICAL pressure
     snapshot.headroom = 0.98f;
     governor.thermal().update(snapshot);
-    CHECK(static_cast<int>(governor.get_pressure_state()) == static_cast<int>(runtime::RuntimePressure::critical));
+    CHECK(static_cast<int>(governor.get_pressure_state()) ==
+          static_cast<int>(runtime::RuntimePressure::critical));
     CHECK_FALSE(governor.should_admit_request());
   }
 
@@ -134,8 +139,8 @@ TEST_SUITE("ai::runtime::Governance") {
 
     auto events = diagnostics.get_recent_events();
     REQUIRE(events.size() >= 2);
-    CHECK(events[events.size()-2].name == "event.1");
-    CHECK(events[events.size()-1].name == "event.2");
+    CHECK(events[events.size() - 2].name == "event.1");
+    CHECK(events[events.size() - 1].name == "event.2");
   }
 
   TEST_CASE("configureDeviceConstraints: LOW_END caps memory and queue depth") {
@@ -155,7 +160,8 @@ TEST_SUITE("ai::runtime::Governance") {
 
     // 85% of 512 MB → HIGH or CRITICAL pressure
     auto pressure = governor.get_pressure_state();
-    CHECK(static_cast<int>(pressure) >= static_cast<int>(runtime::RuntimePressure::high));
+    CHECK(static_cast<int>(pressure) >=
+          static_cast<int>(runtime::RuntimePressure::high));
 
     // Queue depth should reject the 5th entry.
     // Reset memory so admission isn't blocked by pressure.
@@ -172,7 +178,9 @@ TEST_SUITE("ai::runtime::Governance") {
     }
   }
 
-  TEST_CASE("configureDeviceConstraints: HIGH_END raises memory limit and queue depth") {
+  TEST_CASE(
+      "configureDeviceConstraints: HIGH_END raises memory limit and queue "
+      "depth") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& governor = runtime::RuntimeHost::instance().governor();
     auto& admission = runtime::RuntimeHost::instance().governor();
@@ -183,10 +191,12 @@ TEST_SUITE("ai::runtime::Governance") {
 
     // HIGH_END default: 8 GB. Allocate 1 GB (12.5%) → should still be NORMAL.
     const size_t k1GB = 1UL * 1024 * 1024 * 1024;
-    governor.memory().trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, k1GB);
+    governor.memory().trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS,
+                                      k1GB);
     CHECK(static_cast<int>(governor.get_pressure_state()) ==
           static_cast<int>(runtime::RuntimePressure::normal));
-    governor.memory().trackDeallocation(runtime::MemoryCategory::MODEL_WEIGHTS, k1GB);
+    governor.memory().trackDeallocation(runtime::MemoryCategory::MODEL_WEIGHTS,
+                                        k1GB);
 
     // Queue depth 20: should be able to admit 20 requests.
     int admitted = 0;
@@ -199,7 +209,9 @@ TEST_SUITE("ai::runtime::Governance") {
     }
   }
 
-  TEST_CASE("configureDeviceConstraints: explicit values override device class defaults") {
+  TEST_CASE(
+      "configureDeviceConstraints: explicit values override device class "
+      "defaults") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& admission = runtime::RuntimeHost::instance().governor();
 
@@ -222,17 +234,17 @@ TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("CancellationScope cancel() triggers job cancel()") {
     runtime::RuntimeHost::instance().resetForTest();
     auto& scheduler = runtime::RuntimeHost::instance().scheduler();
-    
+
     struct MockJob : public runtime::IInferenceJob {
-        std::atomic<bool> cancelled{false};
-        void execute() override {}
-        void cancel() override { cancelled = true; }
+      std::atomic<bool> cancelled{false};
+      void execute() override {}
+      void cancel() override { cancelled = true; }
     };
-    
+
     auto job = std::make_shared<MockJob>();
     auto scope = runtime::CancellationScope::create("test");
     job->setCancellation(scope);
-    
+
     scheduler.submit(job);
     scope->cancel();
 

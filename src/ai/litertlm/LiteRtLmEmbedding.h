@@ -24,7 +24,7 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   };
 
   static std::shared_ptr<LiteRtLmEmbedding> make_internal(
-      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session, 
+      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
       const ai::AiSettings& settings);
 
   ~LiteRtLmEmbedding() override;
@@ -41,8 +41,9 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   bool is_backend_available() const { return backend_available_; }
 
  private:
-  LiteRtLmEmbedding(const Config& config,
-                    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
+  LiteRtLmEmbedding(
+      const Config& config,
+      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
 
   static std::vector<float> l2normalize(std::vector<float> values);
   std::vector<float> embedSingle(const std::string& text);
