@@ -1,8 +1,8 @@
 #pragma once
 
 #include <edgekernel/core/ai/FinishReason.h>
-#include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/TokenUsage.h>
 
 #include <atomic>
@@ -17,14 +17,14 @@ namespace TestUtil {
 
 namespace ai = ::edgekernel::core::ai;
 
-// Reusable fake for unit and component tests that assert on chunk/terminal counts.
-// Fields are public for direct assertion in test bodies.
-// chunks and last_error are not synchronized — safe only when on_chunk / on_error
-// are called from one thread at a time (guaranteed by LiteRtLmStreamingContext CAS
-// for unit tests, and by the happens-before from waitForTerminal() for integration tests).
-// waitForTerminal() blocks until exactly one of on_complete or on_error fires.
-struct CountingStreamingCallback final
-    : public ai::StreamingCallback {
+// Reusable fake for unit and component tests that assert on chunk/terminal
+// counts. Fields are public for direct assertion in test bodies. chunks and
+// last_error are not synchronized — safe only when on_chunk / on_error are
+// called from one thread at a time (guaranteed by LiteRtLmStreamingContext CAS
+// for unit tests, and by the happens-before from waitForTerminal() for
+// integration tests). waitForTerminal() blocks until exactly one of on_complete
+// or on_error fires.
+struct CountingStreamingCallback final : public ai::StreamingCallback {
   std::vector<std::string> chunks;
   std::atomic<int> chunk_count{0};
   std::atomic<int> complete_count{0};
@@ -45,8 +45,7 @@ struct CountingStreamingCallback final
       last_finish_reason = chunk.finish_reason;
     }
   }
-  void on_complete(const std::optional<ai::TokenUsage>&)
-      override {
+  void on_complete(const std::optional<ai::TokenUsage>&) override {
     ++complete_count;
     std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });
   }
@@ -56,11 +55,13 @@ struct CountingStreamingCallback final
     std::call_once(terminal_once_, [this] { terminal_promise_.set_value(); });
   }
 
-  // Blocks until on_complete or on_error fires (exactly once), or until timeout.
-  // Returns true if a terminal event fired within the timeout.
-  // May only be called once per listener instance.
-  bool waitForTerminal(std::chrono::milliseconds timeout = std::chrono::milliseconds{5000}) {
-    return terminal_promise_.get_future().wait_for(timeout) == std::future_status::ready;
+  // Blocks until on_complete or on_error fires (exactly once), or until
+  // timeout. Returns true if a terminal event fired within the timeout. May
+  // only be called once per listener instance.
+  bool waitForTerminal(
+      std::chrono::milliseconds timeout = std::chrono::milliseconds{5000}) {
+    return terminal_promise_.get_future().wait_for(timeout) ==
+           std::future_status::ready;
   }
 
   // Returns concatenation of all received chunk texts in delivery order.

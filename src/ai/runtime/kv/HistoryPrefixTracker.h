@@ -22,7 +22,8 @@ struct PrefixDiffResult {
 // KV-cache. On each call, diff() classifies the incoming history so the caller
 // can decide whether to extend or recreate the Conversation.
 // Owner: core::ai::runtime
-// This is a generic session-state tracking concept that should NOT depend on backend internals.
+// This is a generic session-state tracking concept that should NOT depend on
+// backend internals.
 class HistoryPrefixTracker {
  public:
   HistoryPrefixTracker() = default;
@@ -42,11 +43,14 @@ class HistoryPrefixTracker {
 
   std::size_t cached_size() const { return fingerprints_.size(); }
 
-  std::size_t backend_history_boundary() const { return backend_history_boundary_; }
+  std::size_t backend_history_boundary() const {
+    return backend_history_boundary_;
+  }
 
   // Sync tracker state from the backend's authoritative internal history.
   // Accepts serialized (JSON-dumped) message strings; backend-agnostic.
-  void syncFromSerializedHistory(const std::vector<std::string>& serializedMsgs);
+  void syncFromSerializedHistory(
+      const std::vector<std::string>& serializedMsgs);
 
   // Diff using the backend's internal history size as the cache boundary.
   // serializedIncoming must be the same messages as incoming, serialized to

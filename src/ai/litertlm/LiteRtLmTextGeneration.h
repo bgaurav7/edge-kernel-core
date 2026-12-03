@@ -35,7 +35,8 @@ class LiteRtLmTextGeneration final
   };
 
   static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
-      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session, 
+      const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+          session,
       const ai::AiSettings& settings);
 
   ~LiteRtLmTextGeneration() override;
@@ -51,7 +52,9 @@ class LiteRtLmTextGeneration final
   ai::ModelInfo fetch_model_info() override;
   void cancel() override;
 
-  runtime::ConnectorRuntimeSession* session_ctx() const { return session_ctx_.get(); }
+  runtime::ConnectorRuntimeSession* session_ctx() const {
+    return session_ctx_.get();
+  }
 
   // True when a backend session was successfully attached at construction time.
   bool has_backend() const {
@@ -61,8 +64,10 @@ class LiteRtLmTextGeneration final
   }
 
  private:
-  LiteRtLmTextGeneration(const Config& config,
-                         std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
+  LiteRtLmTextGeneration(
+      const Config& config,
+      const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+          session);
 
   static ai::InferenceResult errorResult(const std::string& message);
 

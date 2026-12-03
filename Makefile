@@ -144,6 +144,13 @@ fix-format:
 	cmake -S test -B $(TEST_BUILD); \
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL) --target fix-format
 
+.PHONY: lint
+# Same gate as CI. Pinned tools: pip install clang-format==14.0.6 clang-tidy==23.1.4
+lint:
+	cmake -S test -B build/lint -DEDGEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+	cmake --build build/lint $(CMAKE_BUILD_PARALLEL)
+	scripts/lint.sh build/lint
+
 .PHONY: tidy
 tidy:
 	@command -v clang-tidy >/dev/null 2>&1 || { \

@@ -228,10 +228,10 @@ class EdgeMMEvalRunner {
       }
 
       // Badge for the last completed test
-      const char* icon = result.skipped           ? "\xe2\x97\xa6"   // ◦
-                         : result.isSafetyFailure ? "\xe2\x9c\x97"   // ✗
-                         : result.passed          ? "\xe2\x9c\x93"   // ✓
-                                                  : "\xe2\x9c\x97";  // ✗
+      const char* icon = result.skipped           ? "\xe2\x97\xa6"  // ◦
+                         : result.isSafetyFailure ? "\xe2\x9c\x97"  // ✗
+                         : result.passed          ? "\xe2\x9c\x93"  // ✓
+                                                  : "\xe2\x9c\x97";          // ✗
       std::cout << "\rStatus: " << bar << "  " << std::setw(3) << index << "/"
                 << std::setw(3) << total << "  " << std::fixed
                 << std::setprecision(1) << acc << "%"
@@ -317,8 +317,8 @@ class EdgeMMEvalRunner {
 
     try {
       TestUtil::ensureRuntimeBootstrapped();
-      auto connector =
-          ai::litertlm::LiteRtLm::make_chat_completion(settings.model_path, settings);
+      auto connector = ai::litertlm::LiteRtLm::make_chat_completion(
+          settings.model_path, settings);
       connectorCache_[key] = connector;
       return connector;
     } catch (...) {
@@ -638,7 +638,8 @@ class EdgeMMEvalRunner {
             wireJson += "\"" + kv.first + "\":\"" + kv.second + "\"";
             firstArg = false;
           }
-          wireJson += "}}}]}";  // close arguments, function, tool_call, array, root
+          wireJson +=
+              "}}}]}";  // close arguments, function, tool_call, array, root
           assistMsg.metadata[ai::MetadataKeys::LITERT_WIRE_MESSAGE.c_str()] =
               wireJson;
           history.push_back(assistMsg);

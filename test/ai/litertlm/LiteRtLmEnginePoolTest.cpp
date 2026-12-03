@@ -156,7 +156,8 @@ TEST_SUITE("LiteRtLmEnginePool lifetime") {
     CHECK(pool.acquireEngine("a", req) != nullptr);
   }
 
-  TEST_CASE("a loader that throws is reported as a failure and can be retried") {
+  TEST_CASE(
+      "a loader that throws is reported as a failure and can be retried") {
     int calls = 0;
     llm::LiteRtLmEnginePool pool(
         [&](const std::string&, const runtime::RuntimeRequest&)
@@ -174,7 +175,8 @@ TEST_SUITE("LiteRtLmEnginePool lifetime") {
     CHECK(retried != nullptr);
   }
 
-  TEST_CASE("concurrent callers share one load, then the engine can be evicted") {
+  TEST_CASE(
+      "concurrent callers share one load, then the engine can be evicted") {
     std::atomic<int> calls{0};
     llm::LiteRtLmEnginePool pool(
         [&](const std::string&, const runtime::RuntimeRequest&) {

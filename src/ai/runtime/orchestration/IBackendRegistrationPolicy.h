@@ -8,9 +8,9 @@ class ModelOrchestrator;
  * IBackendRegistrationPolicy: Pluggable strategy for populating the
  * ModelOrchestrator with backend adapters at runtime startup.
  *
- * The default policy (LiteRtLmRegistrationPolicy, defined in LiteRtLmFactories.cpp)
- * registers LiteRtLmBackendAdapter with full capabilities. Alternative policies
- * can register custom or multiple backends.
+ * The default policy (LiteRtLmRegistrationPolicy, defined in
+ * LiteRtLmFactories.cpp) registers LiteRtLmBackendAdapter with full
+ * capabilities. Alternative policies can register custom or multiple backends.
  *
  * Usage (custom policy before first factory call):
  *   RuntimeHost::instance().setRegistrationPolicy(

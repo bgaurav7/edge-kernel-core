@@ -52,13 +52,13 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
     } else {
       // Entries still loading count against the limit, so that concurrent
       // loads of different models cannot exceed it.
-      if (entries_.size() >=
-          static_cast<size_t>(config_.max_loaded_engines)) {
+      if (entries_.size() >= static_cast<size_t>(config_.max_loaded_engines)) {
         evicted = evictLruIdleLocked();
         if (!evicted) {
           std::cerr << "[LiteRtLmEnginePool] all engines in use, cannot load "
-                    << modelPath << " (max_loaded_engines="
-                    << config_.max_loaded_engines << ")\n";
+                    << modelPath
+                    << " (max_loaded_engines=" << config_.max_loaded_engines
+                    << ")\n";
           return nullptr;
         }
       }

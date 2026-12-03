@@ -5,7 +5,6 @@
 #include <edgekernel/core/ai/FinishReason.h>
 #include <edgekernel/core/ai/InferenceResult.h>
 #include <edgekernel/core/ai/JsonKeys.h>
-#include "LiteRtLmWire.h"
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/ToolCall.h>
@@ -18,6 +17,7 @@
 
 #include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmUtils.h"
+#include "LiteRtLmWire.h"
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 #include "runtime/conversation/io_types.h"
@@ -62,7 +62,8 @@ std::string extractTextContentInternal(const nlohmann::ordered_json& Content) {
   return {};
 }
 
-// Replace invalid UTF-8 with U+FFFD so nlohmann::json does not throw at serialize.
+// Replace invalid UTF-8 with U+FFFD so nlohmann::json does not throw at
+// serialize.
 static std::string sanitizeUtf8(const std::string& input) {
   static const char kRepl[] = "\xEF\xBF\xBD";
   std::string out;
@@ -223,9 +224,9 @@ nlohmann::ordered_json ToToolsJson(const std::vector<ToolDefinition>& tools) {
          nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TYPE_VALUE_OBJECT},
                                 {JsonKeys::PROPERTIES, props},
                                 {JsonKeys::REQUIRED, required}}}};
-    arr.push_back(nlohmann::ordered_json{
-        {JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
-        {JsonKeys::FUNCTION, std::move(fn_def)}});
+    arr.push_back(
+        nlohmann::ordered_json{{JsonKeys::TYPE, JsonKeys::TYPE_VALUE_FUNCTION},
+                               {JsonKeys::FUNCTION, std::move(fn_def)}});
   }
   return arr;
 }
@@ -326,15 +327,16 @@ std::vector<ai::ToolCall> extractToolCallsFromWireMessage(
       try {
         resp = nlohmann::ordered_json::parse(Res.result);
       } catch (...) {
-        resp = nlohmann::ordered_json{
-            {JsonKeys::RESULT, textForJson(Res.result)}};
+        resp =
+            nlohmann::ordered_json{{JsonKeys::RESULT, textForJson(Res.result)}};
       }
       if (Res.is_error) {
         if (resp.is_object())
           resp[JsonKeys::IS_ERROR] = true;
         else
-          resp = nlohmann::ordered_json{{JsonKeys::RESULT, textForJson(Res.result)},
-                                        {JsonKeys::IS_ERROR, true}};
+          resp = nlohmann::ordered_json{
+              {JsonKeys::RESULT, textForJson(Res.result)},
+              {JsonKeys::IS_ERROR, true}};
       }
       ResJson[JsonKeys::RESPONSE] = resp;
       ContentArr.push_back(ResJson);
@@ -353,8 +355,9 @@ std::vector<ai::ToolCall> extractToolCallsFromWireMessage(
   }
 
   if (Msg.parts.size() == 1 && Msg.parts[0].type == ContentPartType::TEXT) {
-    return ::litert::lm::Message{{JsonKeys::ROLE, Role},
-                                 {JsonKeys::CONTENT, textForJson(Msg.parts[0].text)}};
+    return ::litert::lm::Message{
+        {JsonKeys::ROLE, Role},
+        {JsonKeys::CONTENT, textForJson(Msg.parts[0].text)}};
   }
 
   bool allText = true;

@@ -1,7 +1,7 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
-#include <doctest/doctest.h>
 
 #include <string>
 #include <vector>
@@ -10,8 +10,6 @@
 #include "ai/runtime/kv/TokenBudgetEstimator.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
-
-
 
 namespace {
 
@@ -67,8 +65,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
         makeText(R::ASSISTANT, "hello"),
     };
     int budget = 1000;
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, budget);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, budget);
     CHECK(result.history.size() == 2);
     CHECK(result.droppedTurns == 0);
     CHECK_FALSE(result.wasTruncated);
@@ -86,8 +83,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
     }
 
     int budget = 100;
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, budget);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     // System message must be first in result.
     REQUIRE_FALSE(result.history.empty());
@@ -113,8 +109,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
     REQUIRE(budget > txt_cost);
 
     std::vector<ai::ChatMessage> history = {img_turn, text_u, text_a};
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, budget);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     CHECK(result.wasTruncated);
     // Image turn should be dropped, text turns preserved.
@@ -131,8 +126,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
     }
 
     int budget = 200;
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, budget);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     CHECK(result.estimatedTokens <= budget);
     CHECK(result.wasTruncated);
@@ -151,13 +145,11 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
 
     int sys_cost = runtime::TokenBudgetEstimator::estimateMessage(sys);
     // Budget: system + exactly 2 turn costs.
-    int turn_cost =
-        runtime::TokenBudgetEstimator::estimateMessage(history[1]) +
-        runtime::TokenBudgetEstimator::estimateMessage(history[2]);
+    int turn_cost = runtime::TokenBudgetEstimator::estimateMessage(history[1]) +
+                    runtime::TokenBudgetEstimator::estimateMessage(history[2]);
     int budget = sys_cost + turn_cost;
 
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, budget);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     CHECK(result.droppedTurns == 2);  // oldest 2 non-system turns dropped
     CHECK(result.wasTruncated);
@@ -169,8 +161,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
     std::vector<ai::ChatMessage> history = {u};
 
     int budget = 5;  // far below message cost
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, budget);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, budget);
 
     REQUIRE_FALSE(result.history.empty());
     CHECK(result.history.back().role == R::USER);
@@ -185,8 +176,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — truncateMiddle") {
 
   TEST_CASE("single message within budget: no truncation") {
     std::vector<ai::ChatMessage> history = {makeText(R::USER, "hello")};
-    auto result =
-        runtime::HistoryTruncator::truncateMiddle(history, 1000);
+    auto result = runtime::HistoryTruncator::truncateMiddle(history, 1000);
     CHECK(result.history.size() == 1);
     CHECK_FALSE(result.wasTruncated);
   }
@@ -199,8 +189,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — rollingWindow") {
         makeText(R::USER, "hi"),
         makeText(R::ASSISTANT, "hello"),
     };
-    auto result =
-        runtime::HistoryTruncator::rollingWindow(history, 1000);
+    auto result = runtime::HistoryTruncator::rollingWindow(history, 1000);
     CHECK(result.history.size() == 2);
     CHECK_FALSE(result.wasTruncated);
   }
@@ -213,8 +202,7 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — rollingWindow") {
     }
 
     int budget = 200;
-    auto result =
-        runtime::HistoryTruncator::rollingWindow(history, budget);
+    auto result = runtime::HistoryTruncator::rollingWindow(history, budget);
 
     CHECK(result.estimatedTokens <= budget);
     CHECK(result.wasTruncated);
@@ -225,13 +213,12 @@ TEST_SUITE("core::ai::runtime::HistoryTruncator — rollingWindow") {
 
 TEST_SUITE("core::ai::runtime::HistoryTruncator — containsImage") {
   TEST_CASE("text message → false") {
-    CHECK_FALSE(runtime::HistoryTruncator::containsImage(
-        makeText(R::USER, "hi")));
+    CHECK_FALSE(
+        runtime::HistoryTruncator::containsImage(makeText(R::USER, "hi")));
   }
 
   TEST_CASE("image message → true") {
-    CHECK(
-        runtime::HistoryTruncator::containsImage(makeImage(R::USER)));
+    CHECK(runtime::HistoryTruncator::containsImage(makeImage(R::USER)));
   }
 
   TEST_CASE("image+text message → true") {

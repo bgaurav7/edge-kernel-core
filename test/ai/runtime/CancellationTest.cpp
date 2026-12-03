@@ -1,5 +1,6 @@
 // Cancellation: a cancelled session stays usable, callbacks are not lost,
-// finished requests leave nothing behind and no listener code runs under a lock.
+// finished requests leave nothing behind and no listener code runs under a
+// lock.
 
 #include <doctest/doctest.h>
 
@@ -91,9 +92,9 @@ TEST_SUITE("ai::runtime cancellation") {
 
   TEST_CASE("an agent scope can be cancelled again after new work") {
     auto& sessions = freshHost().sessions();
-    const auto id = sessions.createSession(
-        "model", runtime::SchedulerPriorityTier::NORMAL,
-        sessions.getOrCreateAgentScope("agent"));
+    const auto id =
+        sessions.createSession("model", runtime::SchedulerPriorityTier::NORMAL,
+                               sessions.getOrCreateAgentScope("agent"));
     sessions.cancelAgentScope("agent");
     const auto current = sessions.getOrCreateAgentScope("agent");
 
@@ -106,12 +107,12 @@ TEST_SUITE("ai::runtime cancellation") {
   TEST_CASE("cancelling one agent scope leaves another agent's jobs alone") {
     auto& host = freshHost();
     auto& sessions = host.sessions();
-    const auto idA = sessions.createSession(
-        "model", runtime::SchedulerPriorityTier::NORMAL,
-        sessions.getOrCreateAgentScope("a"));
-    const auto idB = sessions.createSession(
-        "model", runtime::SchedulerPriorityTier::NORMAL,
-        sessions.getOrCreateAgentScope("b"));
+    const auto idA =
+        sessions.createSession("model", runtime::SchedulerPriorityTier::NORMAL,
+                               sessions.getOrCreateAgentScope("a"));
+    const auto idB =
+        sessions.createSession("model", runtime::SchedulerPriorityTier::NORMAL,
+                               sessions.getOrCreateAgentScope("b"));
 
     std::promise<void> release;
     auto gate = std::make_shared<ProbeJob>();
@@ -217,7 +218,8 @@ TEST_SUITE("ai::runtime cancellation") {
     CHECK(called.load() == kRounds);
   }
 
-  TEST_CASE("destroying a session does not run cancel handlers under its lock") {
+  TEST_CASE(
+      "destroying a session does not run cancel handlers under its lock") {
     auto& host = freshHost();
     const auto id = host.sessions().createSession("model");
     std::promise<void> release;
@@ -231,7 +233,8 @@ TEST_SUITE("ai::runtime cancellation") {
     // returned, so the result must outlive the stack frame.
     auto lock_free = std::make_shared<std::atomic<bool>>(false);
     job->on_cancel = [lock_free, &host] {
-      if (completesElsewhere([&host] { host.sessions().activeSessionCount(); })) {
+      if (completesElsewhere(
+              [&host] { host.sessions().activeSessionCount(); })) {
         *lock_free = true;
       }
     };
@@ -244,7 +247,8 @@ TEST_SUITE("ai::runtime cancellation") {
     CHECK(lock_free->load());
   }
 
-  TEST_CASE("a job cancelled before submit is told outside the scheduler lock") {
+  TEST_CASE(
+      "a job cancelled before submit is told outside the scheduler lock") {
     auto& host = freshHost();
     auto scope = runtime::CancellationScope::create("done");
     scope->cancel();

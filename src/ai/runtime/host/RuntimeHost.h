@@ -6,8 +6,8 @@
 #include "ai/runtime/governance/DeviceConstraints.h"
 #include "ai/runtime/governance/GpuHealthState.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
-#include "ai/runtime/orchestration/ModelOrchestrator.h"
 #include "ai/runtime/orchestration/IBackendRegistrationPolicy.h"
+#include "ai/runtime/orchestration/ModelOrchestrator.h"
 
 namespace edgekernel::ai::runtime {
 
@@ -20,8 +20,8 @@ class DiagnosticsProvider;
 /**
  * RuntimeHost: Process-global root for the AI runtime platform.
  *
- * Owns sessions, scheduler, governance, telemetry, orchestration, and GPU health.
- * All subsystems are composed here and accessed via typed accessors.
+ * Owns sessions, scheduler, governance, telemetry, orchestration, and GPU
+ * health. All subsystems are composed here and accessed via typed accessors.
  *
  * Preferred usage — pluggable policy (set before initialize()):
  *   RuntimeHost::instance().setRegistrationPolicy(std::make_unique<MyPolicy>());
@@ -46,7 +46,8 @@ class RuntimeHost {
 
   // Pluggable backend registration policy (called once during initialize()).
   // Must be set before initialize() for it to take effect.
-  void setRegistrationPolicy(std::unique_ptr<IBackendRegistrationPolicy> policy);
+  void setRegistrationPolicy(
+      std::unique_ptr<IBackendRegistrationPolicy> policy);
 
   bool hasBackend() const;
 

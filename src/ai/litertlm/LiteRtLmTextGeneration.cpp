@@ -1,21 +1,21 @@
-#include "ai/runtime/cancellation/CancellationScope.h"
 #include "LiteRtLmTextGeneration.h"
-
-#include <iostream>
 
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
+
+#include <iostream>
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"
-#include "ai/runtime/host/RuntimeHost.h"
-#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
-#include "ai/runtime/sessions/SessionCoordinator.h"
-#include "ai/runtime/interfaces/BackendInterfaces.h"
+#include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
 #include "ai/runtime/connector/SyncInferenceJob.h"
-#include <edgekernel/core/runtime/InferenceSession.h>
+#include "ai/runtime/host/RuntimeHost.h"
+#include "ai/runtime/interfaces/BackendInterfaces.h"
+#include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
+#include "ai/runtime/sessions/SessionCoordinator.h"
 
 namespace edgekernel::litertlm {
 
@@ -25,10 +25,12 @@ using ai::MetadataKeys;
 using ai::MetadataValues;
 
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
-    const Config& config, std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
+    const Config& config,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(session->get_id(), false /* owns_session */)) {
-}
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          session->get_id(), false /* owns_session */)) {}
 
 LiteRtLmTextGeneration::~LiteRtLmTextGeneration() { cancel(); }
 
@@ -36,7 +38,8 @@ std::string LiteRtLmTextGeneration::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string>
 LiteRtLmTextGeneration::fetch_attributes() {
-  return {{MetadataKeys::STREAMING_CAPABILITY, MetadataValues::STREAMING_CAPABILITY_TOKEN},
+  return {{MetadataKeys::STREAMING_CAPABILITY,
+           MetadataValues::STREAMING_CAPABILITY_TOKEN},
           {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE},
           {MetadataKeys::SUPPORTS_AUDIO, MetadataValues::VALUE_FALSE}};
 }
@@ -50,7 +53,7 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
 #else
   auto logical = session_ctx_->logical();
   if (!logical) return errorResult("Logical session not found");
-  
+
   auto backend = logical->getBackendSession();
   if (!backend) return errorResult("Backend session not attached");
 
@@ -74,8 +77,8 @@ ai::InferenceResult LiteRtLmTextGeneration::run_generation(
                   ? logical_session_for_qos->executionPriority()
                   : runtime::SchedulerPriorityTier::NORMAL);
 
-  job->setCancellation(runtime::CancellationScope::create(
-      "inference", logical->cancellation()));
+  job->setCancellation(
+      runtime::CancellationScope::create("inference", logical->cancellation()));
 
   if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
     return errorResult("Request rejected: thermal or memory pressure too high");
@@ -106,7 +109,7 @@ void LiteRtLmTextGeneration::run_generation_streaming(
     listener->on_error("Logical session not found");
     return;
   }
-  
+
   auto backend = logical->getBackendSession();
   if (!backend) {
     listener->on_error("Backend session not attached");
@@ -127,7 +130,8 @@ void LiteRtLmTextGeneration::run_generation_streaming(
 
   auto job = backend->executeStreaming(req);
   if (!job) return;
-  runtime::InferenceSubmission::submitStreaming(std::move(job), session_ctx_->id(), listener);
+  runtime::InferenceSubmission::submitStreaming(std::move(job),
+                                                session_ctx_->id(), listener);
 
 #endif
 }

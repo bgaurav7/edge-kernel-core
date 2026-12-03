@@ -94,7 +94,8 @@ TEST_SUITE("ai::runtime sync inference") {
     CHECK(host.governor().queuedCount() == 0);
   }
 
-  TEST_CASE("a throwing request is reported as failed and gives back its slot") {
+  TEST_CASE(
+      "a throwing request is reported as failed and gives back its slot") {
     auto& host = freshHost();
     auto job = jobWithScope();
     job->on_execute = [] { throw std::runtime_error("backend failed"); };
@@ -107,13 +108,17 @@ TEST_SUITE("ai::runtime sync inference") {
     CHECK(host.governor().activeCount() == 0);
   }
 
-  TEST_CASE("a SyncInferenceJob turns a backend exception into an error result") {
+  TEST_CASE(
+      "a SyncInferenceJob turns a backend exception into an error result") {
     struct ThrowingSession : runtime::IBackendSession {
-      runtime::RuntimeResponse execute(const runtime::RuntimeRequest&) override {
+      runtime::RuntimeResponse execute(
+          const runtime::RuntimeRequest&) override {
         throw std::runtime_error("vendor exploded");
       }
       std::shared_ptr<runtime::IInferenceJob> executeStreaming(
-          const runtime::RuntimeRequest&) override { return nullptr; }
+          const runtime::RuntimeRequest&) override {
+        return nullptr;
+      }
       runtime::EmbeddingResult executeEmbedding(
           const runtime::RuntimeRequest&) override {
         return runtime::EmbeddingResult::failure("unused");

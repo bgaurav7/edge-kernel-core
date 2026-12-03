@@ -1,15 +1,15 @@
 #include "LiteRtLmEmbedding.h"
 
-#include <cmath>
-#include <iostream>
-
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
+
+#include <cmath>
+#include <iostream>
 
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
-#include <edgekernel/core/runtime/InferenceSession.h>
 
 namespace runtime = ::edgekernel::ai::runtime;
 
@@ -20,9 +20,12 @@ using ai::MetadataKeys;
 using ai::MetadataValues;
 
 LiteRtLmEmbedding::LiteRtLmEmbedding(
-    const Config& config, std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
+    const Config& config,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session)
     : config_(config),
-      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(session->get_id(), false /* owns_session */)) {
+      session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
+          session->get_id(), false /* owns_session */)) {
   auto logical = session_ctx_->logical();
   if (logical && logical->getBackendSession() != nullptr) {
     backend_available_ = true;
@@ -35,13 +38,13 @@ std::string LiteRtLmEmbedding::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string>
 LiteRtLmEmbedding::fetch_attributes() {
-  return {{MetadataKeys::EMBEDDING_DIMENSIONS,
-           "1536"}, // Stubbed
+  return {{MetadataKeys::EMBEDDING_DIMENSIONS, "1536"},  // Stubbed
           {MetadataKeys::MAX_BATCH_SIZE, "1"},
           {MetadataKeys::SUPPORTS_VISION, MetadataValues::VALUE_FALSE}};
 }
 
-std::vector<float> LiteRtLmEmbedding::generate_embedding(const std::string& text) {
+std::vector<float> LiteRtLmEmbedding::generate_embedding(
+    const std::string& text) {
   return embedSingle(text);
 }
 
@@ -113,19 +116,19 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   };
 
   auto job = std::make_shared<EmbeddingJob>();
-  job->session  = backend;
-  job->request  = req;
-  job->out      = &result;
-  job->setQoS(req.qos);
-  job->setCancellation(runtime::CancellationScope::create(
-      "inference", logical->cancellation()));
+  job->session = std::move(backend);
+  job->request = std::move(req);
+  job->out = &result;
+  job->setQoS(job->request.qos);
+  job->setCancellation(
+      runtime::CancellationScope::create("inference", logical->cancellation()));
 
   if (!runtime::RuntimeHost::instance().scheduler().executeSync(job)) {
     std::cerr << "[LiteRtLmEmbedding] Request rejected by governor\n";
     return {};
   }
 
-  if (!result.ok()) {
+  if (!result.ok() || !result.value) {
     std::cerr << "Embedding generation failed: " << result.error << "\n";
     return {};
   }

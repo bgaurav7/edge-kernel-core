@@ -20,8 +20,8 @@ struct ModalityTier {
 std::vector<ModalityTier> modalityTiers(const EngineConfig& config,
                                         const ResolvedBackends& resolved) {
   std::vector<ModalityTier> tiers;
-  tiers.push_back(
-      {EngineCreationTier::REQUESTED, resolved.visionBackend, resolved.audioBackend});
+  tiers.push_back({EngineCreationTier::REQUESTED, resolved.visionBackend,
+                   resolved.audioBackend});
   if (!config.allowModalityFallback) return tiers;
   if (resolved.visionBackend || resolved.audioBackend) {
     tiers.push_back(
@@ -54,19 +54,18 @@ std::optional<FallbackOutcome> createWithFallback(
           attempt(text_backend, tier.vision_backend, tier.audio_backend);
       if (!status.ok()) {
         ABSL_LOG(WARNING) << "[LiteRtLmAdapter] Engine creation failed (text="
-                          << static_cast<int>(text_backend) << ", tier="
-                          << static_cast<int>(tier.tier)
+                          << static_cast<int>(text_backend)
+                          << ", tier=" << static_cast<int>(tier.tier)
                           << "): " << status.message();
         if (text_backend != Backend::CPU)
           health.recordInferenceGpuFailure(std::string(status.message()));
         continue;
       }
-      return FallbackOutcome{
-          (i == 0) ? tier.tier : EngineCreationTier::CPU,
-          config.enableVision && capabilities.hasVision &&
-              tier.vision_backend.has_value(),
-          config.enableAudio && capabilities.hasAudio &&
-              tier.audio_backend.has_value()};
+      return FallbackOutcome{(i == 0) ? tier.tier : EngineCreationTier::CPU,
+                             config.enableVision && capabilities.hasVision &&
+                                 tier.vision_backend.has_value(),
+                             config.enableAudio && capabilities.hasAudio &&
+                                 tier.audio_backend.has_value()};
     }
   }
   return std::nullopt;

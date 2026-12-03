@@ -1,5 +1,4 @@
 #include <doctest/doctest.h>
-
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ChatCompletionConnector.h>
 #include <edgekernel/core/ai/EmbeddingGenerationConnector.h>

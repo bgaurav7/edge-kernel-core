@@ -11,7 +11,8 @@ namespace edgekernel::litertlm {
 class LiteRtLmEngine;
 
 // Single-backend adapter for LiteRT-LM.
-// Owns the engine pool; all model loading and session creation goes through here.
+// Owns the engine pool; all model loading and session creation goes through
+// here.
 class LiteRtLmBackendAdapter : public edgekernel::ai::runtime::IBackendAdapter {
  public:
   LiteRtLmBackendAdapter();
@@ -25,7 +26,6 @@ class LiteRtLmBackendAdapter : public edgekernel::ai::runtime::IBackendAdapter {
       const edgekernel::ai::runtime::RuntimeRequest& request) override;
 
   size_t loadedModelCount() const override;
-
 
  private:
   static std::shared_ptr<LiteRtLmEngine> loadEngine(

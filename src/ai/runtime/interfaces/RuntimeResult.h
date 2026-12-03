@@ -22,9 +22,9 @@ struct RuntimeResult {
     return r;
   }
 
-  static RuntimeResult failure(std::string msg) {
+  static RuntimeResult failure(const std::string& msg) {
     RuntimeResult r;
-    r.error = std::move(msg);
+    r.error = msg;
     return r;
   }
 };

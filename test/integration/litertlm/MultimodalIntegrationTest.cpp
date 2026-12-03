@@ -1,12 +1,12 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPartBuilder.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
 #include <edgekernel/core/ai/FinishReason.h>
-#include <edgekernel/core/ai/ErrorMessages.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/MetadataValues.h>
 #include <edgekernel/core/ai/StreamingCallback.h>
-#include <doctest/doctest.h>
 
 #include <atomic>
 #include <chrono>
@@ -213,7 +213,8 @@ TEST_SUITE("LiteRtLmChatCompletion multimodal [integration]") {
 
   // The runtime strips an image the engine cannot use and answers the text;
   // it reports an error only when nothing is left (see the next case).
-  TEST_CASE("IMAGE in history, enableVision=false → image stripped, text answered") {
+  TEST_CASE(
+      "IMAGE in history, enableVision=false → image stripped, text answered") {
     SKIP_IF_NO_MODEL();
     SKIP_IF_NO_IMAGE();
     auto c = makeConnector(false, false);

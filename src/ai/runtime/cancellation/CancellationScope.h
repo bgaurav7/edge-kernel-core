@@ -14,11 +14,12 @@ namespace edgekernel::ai::runtime {
  */
 // A parent only observes its children: a scope lives as long as the session or
 // job that holds it. Callbacks run on the cancelling thread with no lock held.
-class CancellationScope : public std::enable_shared_from_this<CancellationScope> {
+class CancellationScope
+    : public std::enable_shared_from_this<CancellationScope> {
  public:
   static std::shared_ptr<CancellationScope> create(
       const std::string& name,
-      std::shared_ptr<CancellationScope> parent = nullptr);
+      const std::shared_ptr<CancellationScope>& parent = nullptr);
 
   ~CancellationScope() = default;
 
@@ -35,7 +36,8 @@ class CancellationScope : public std::enable_shared_from_this<CancellationScope>
   void onCancelled(std::function<void()> callback);
 
  private:
-  explicit CancellationScope(std::string name, std::shared_ptr<CancellationScope> parent);
+  explicit CancellationScope(std::string name,
+                             const std::shared_ptr<CancellationScope>& parent);
 
   const std::string name_;
   mutable std::mutex mutex_;

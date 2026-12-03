@@ -73,7 +73,8 @@ static bool gpuEngineAvailable(const std::string& modelPath) {
 
 static ai::AiSettings makeSettings(const std::string& modelPath, Accel accel,
                                    bool vision = false, bool audio = false,
-                                   Accel vAccel = Accel::GPU, bool mtp = false) {
+                                   Accel vAccel = Accel::GPU,
+                                   bool mtp = false) {
   ai::AiSettings s;
   s.model_path = modelPath;
   s.accelerator = accel;
@@ -138,7 +139,8 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
       return;
     }
 
-    auto cc = makeChat(model, Accel::CPU, false, false, Accel::GPU, /*mtp=*/true);
+    auto cc =
+        makeChat(model, Accel::CPU, false, false, Accel::GPU, /*mtp=*/true);
     REQUIRE(cc != nullptr);
     const auto result =
         cc->run_completion({makeTextMsg("Say one word.")}, shortExecSettings());
@@ -157,7 +159,8 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
     }
     if (!gpuEngineAvailable(model)) return;
 
-    auto cc = makeChat(model, Accel::GPU, false, false, Accel::GPU, /*mtp=*/true);
+    auto cc =
+        makeChat(model, Accel::GPU, false, false, Accel::GPU, /*mtp=*/true);
     REQUIRE(cc != nullptr);
     const auto result =
         cc->run_completion({makeTextMsg("Say one word.")}, shortExecSettings());

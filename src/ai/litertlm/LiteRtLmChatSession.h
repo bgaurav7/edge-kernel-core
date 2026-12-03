@@ -3,19 +3,18 @@
 #ifdef EDGEKERNEL_WITH_LITERTLM
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmStreamingContext.h"
 #include "absl/status/status.h"
-#include <optional>
-#include "runtime/conversation/conversation.h"
-#include "runtime/proto/sampler_params.pb.h"
-
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
+#include "runtime/conversation/conversation.h"
+#include "runtime/proto/sampler_params.pb.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
 
@@ -51,7 +50,7 @@ class LiteRtLmChatSession
 
   void reset() override;
   void cancel() override;
-  
+
   // Internal helpers for cancellation.
   // Cancels the running blocking call or stream and the last queued stream.
   void cancel_active_stream();
@@ -100,9 +99,8 @@ class LiteRtLmChatSession
   ::litert::lm::SessionConfig buildSessionConfig(
       const ai::ExecutionSettings& settings, ai::AiModelFamily family) const;
 
-  absl::Status recreateConversation(
-      const std::vector<ai::ChatMessage>& preface,
-      const ai::ExecutionSettings& settings);
+  absl::Status recreateConversation(const std::vector<ai::ChatMessage>& preface,
+                                    const ai::ExecutionSettings& settings);
 
   ai::ChatMessage responseToAssistantMessage(
       const ::litert::lm::Message& response) const;
@@ -132,7 +130,8 @@ class LiteRtLmChatSession
 
     static int toolChoiceMode(const std::optional<ai::ToolChoice>& tc);
     static std::string forcedToolName(const std::optional<ai::ToolChoice>& tc);
-    static std::size_t fingerprintTools(const std::vector<ai::ToolDefinition>& tools);
+    static std::size_t fingerprintTools(
+        const std::vector<ai::ToolDefinition>& tools);
     static void mixHash(std::size_t& h, std::size_t v) {
       h ^= v + 0x9e3779b9 + (h << 6) + (h >> 2);
     }
@@ -147,15 +146,15 @@ class LiteRtLmChatSession
   std::shared_ptr<::litert::lm::Conversation> conv_;
   std::unique_ptr<::litert::lm::Conversation> pre_tool_snapshot_;
   bool pending_tool_result_ = false;
-  
+
   std::unique_ptr<runtime::HistoryPrefixTracker> tracker_;
   size_t tracked_kv_bytes_ = 0;
-  
+
   SettingsSnapshot last_settings_;
   std::optional<ai::AiModelFamily> cached_family_;
   std::atomic<bool> streaming_active_{false};
   std::atomic<uint64_t> session_gen_{0};
-  
+
   std::weak_ptr<LiteRtLmStreamingContext> active_context_;
   std::mutex active_context_mutex_;
   // The context the model is generating for. Guarded by active_context_mutex_.

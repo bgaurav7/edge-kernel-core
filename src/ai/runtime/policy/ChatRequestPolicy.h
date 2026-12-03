@@ -1,12 +1,13 @@
 #pragma once
 
-#include <string>
-#include <vector>
-#include <optional>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ErrorMessages.h>
 #include <edgekernel/core/ai/InferenceResult.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
+
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace edgekernel::ai::runtime {
 
@@ -20,14 +21,13 @@ class ChatRequestPolicy {
  public:
   static std::optional<ai_core::InferenceResult> validateRequest(
       const std::vector<ai_core::ChatMessage>& history) {
-    
     if (history.empty()) {
       return errorResult("history must not be empty");
     }
     if (history.back().role == ai_core::ChatRole::SYSTEM) {
       return errorResult("last message must not be SYSTEM role");
     }
-    
+
     return std::nullopt;
   }
 

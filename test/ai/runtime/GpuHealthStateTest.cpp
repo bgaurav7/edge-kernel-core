@@ -1,4 +1,5 @@
 #include <doctest/doctest.h>
+
 #include "ai/runtime/governance/GpuHealthState.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
@@ -26,7 +27,8 @@ TEST_SUITE("ai::runtime::GpuHealthState") {
     CHECK_FALSE(health.isGpuPoisoned());
   }
 
-  TEST_CASE("recordInferenceGpuFailure poisons on tensor buffer decode errors") {
+  TEST_CASE(
+      "recordInferenceGpuFailure poisons on tensor buffer decode errors") {
     runtime::GpuHealthState health;
     health.resetForTest();
     health.recordInferenceGpuFailure(

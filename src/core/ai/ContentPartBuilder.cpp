@@ -1,8 +1,8 @@
-#include "Base64.h"
-
-#include <edgekernel/core/ai/ContentPartBuilder.h>
 #include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
 #include <edgekernel/core/ai/ContentPartType.h>
+
+#include "Base64.h"
 
 namespace edgekernel::core::ai {
 
@@ -36,8 +36,8 @@ ContentPart ContentPartBuilder::from_text(const std::string& text) {
   return part;
 }
 
-ContentPart ContentPartBuilder::from_image_bytes(const std::vector<int8_t>& bytes,
-                                                 const std::string& mime_type) {
+ContentPart ContentPartBuilder::from_image_bytes(
+    const std::vector<int8_t>& bytes, const std::string& mime_type) {
   if (bytes.empty() || mime_type.empty()) {
     ContentPart part;
     part.type = ContentPartType::IMAGE;
@@ -46,8 +46,8 @@ ContentPart ContentPartBuilder::from_image_bytes(const std::vector<int8_t>& byte
   return partWithEncodedPayload(ContentPartType::IMAGE, bytes, mime_type);
 }
 
-ContentPart ContentPartBuilder::from_audio_bytes(const std::vector<int8_t>& bytes,
-                                                 const std::string& mime_type) {
+ContentPart ContentPartBuilder::from_audio_bytes(
+    const std::vector<int8_t>& bytes, const std::string& mime_type) {
   if (bytes.empty() || mime_type.empty()) {
     ContentPart part;
     part.type = ContentPartType::AUDIO;

@@ -31,7 +31,8 @@ std::vector<ai::ToolCall> extractToolCallsFromWireMessage(
 
 ai::InferenceResult MessageToInferenceResult(const ::litert::lm::Message& Json);
 
-// Parse wire JSON in the LiteRT-LM library TU (avoids nlohmann ABI skew in tests).
+// Parse wire JSON in the LiteRT-LM library TU (avoids nlohmann ABI skew in
+// tests).
 ai::InferenceResult MessageToInferenceResultFromJson(const std::string& json);
 
 // Extract combined text from a LiteRT-LM "content" value:

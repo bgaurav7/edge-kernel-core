@@ -302,13 +302,14 @@ The sibling [`edge-kernel`](../edge-kernel) repo provides agents, plugins, and S
 
 **In `idl/` today:**
 
-- **Kernel** — `helloWorld()` smoke API.
-- **Memory** — in-memory `Memory` (`greet(LanguageCode)`).
+- **Memory** — in-memory `Memory`.
 - **Runtime (Tier 2/3)** — `InferenceRuntime`, `InferenceSession`, `SessionOptions`, `ExecutionPriority`, `RuntimeDiagnostics` (`idl/runtime/`).
 - **AI connectors** — `ChatCompletionConnector`, `TextGenerationConnector`, `EmbeddingGenerationConnector` (streaming, tools, constrained decoding, `submitToolResult`).
-- **LiteRT-LM** — `LiteRtLm.makeChatCompletion` / `makeTextGeneration` / `makeEmbedding` (Tier 1 by `modelPath`, Tier 2 by `InferenceSession`); concrete `LiteRtLmChatCompletion` etc. configured via `AiSettings`.
+- **LiteRT-LM** — `LiteRtLm.makeChatCompletion` / `makeTextGeneration` / `makeEmbedding` (Tier 1 by `modelPath`, Tier 2 by `InferenceSession`), configured via `AiSettings`.
 
-**Roadmap (not yet in this tree):** higher-level `AgentRuntime`, `SkillRegistry`, and additional non-LiteRT backends. Architecture references to those should be read as directional until matching `.lime` files land.
+**What the runtime does not do:** LiteRT-LM is the only backend. The scheduler runs one queued job at a time in strict priority order, with no fairness or cooperative decoding; blocking calls run beside it. There is no persistence.
+
+**Roadmap (not in this tree):** released packages, further backends, persistence, shared prefix caching.
 
 ---
 

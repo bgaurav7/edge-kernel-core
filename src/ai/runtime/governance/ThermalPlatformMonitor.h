@@ -5,7 +5,8 @@
 
 namespace edgekernel::ai::runtime {
 
-/** Apply platform signals to ResourceGovernor (shared by C++ monitors and iOS C API). */
+/** Apply platform signals to ResourceGovernor (shared by C++ monitors and iOS C
+ * API). */
 void thermal_platform_apply_thermal(int android_or_ios_state, float headroom,
                                     bool headroom_valid);
 void thermal_platform_apply_battery(BatteryLevel level);

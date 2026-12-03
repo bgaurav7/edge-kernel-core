@@ -8,7 +8,8 @@ namespace edgekernel::litertlm {
 // (e.g. Pixel 8 Pro Tensor G3 without OpenCL, or iOS wrong-arch Metal dylib).
 //
 // Verified with: echo "<value>" | base64 -d | file -   → JPEG image data
-// Override via EngineConfig::probeImageBase64 in tests to supply a custom image.
+// Override via EngineConfig::probeImageBase64 in tests to supply a custom
+// image.
 inline constexpr const char kDefaultProbeImageBase64[] =
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDB"
     "kSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBD"

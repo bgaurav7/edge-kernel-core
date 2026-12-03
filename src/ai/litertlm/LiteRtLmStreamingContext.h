@@ -25,11 +25,12 @@ namespace ai = ::edgekernel::core::ai;
 // on_error fires. Thread-safe: on_litert_chunk and cancel may be called
 // concurrently from any thread.
 //
-// TODO(runtime-extraction): Extract to edgekernel::ai::runtime::StreamingContext
-// ADR: edge-kernel/docs/adrs/001-runtime-extraction.md
-// Owner: runtime (streaming/cancellation)
-// Streaming control and cancellation are runtime concepts.
-// Exactly-once guarantee: on_complete or on_error fires exactly once even if
+// TODO(runtime-extraction): Extract to
+// edgekernel::ai::runtime::StreamingContext ADR:
+// edge-kernel/docs/adrs/001-runtime-extraction.md Owner: runtime
+// (streaming/cancellation) Streaming control and cancellation are runtime
+// concepts. Exactly-once guarantee: on_complete or on_error fires exactly once
+// even if
 class LiteRtLmStreamingContext {
  public:
   explicit LiteRtLmStreamingContext(

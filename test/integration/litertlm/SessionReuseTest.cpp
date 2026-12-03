@@ -1,3 +1,4 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
@@ -5,11 +6,10 @@
 #include <edgekernel/core/ai/FinishReason.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/ToolCall.h>
+#include <edgekernel/core/ai/ToolCalling.h>
 #include <edgekernel/core/ai/ToolChoice.h>
 #include <edgekernel/core/ai/ToolDefinition.h>
-#include <edgekernel/core/ai/ToolCalling.h>
 #include <edgekernel/core/ai/ToolResult.h>
-#include <doctest/doctest.h>
 
 #include <cstdlib>
 #include <string>

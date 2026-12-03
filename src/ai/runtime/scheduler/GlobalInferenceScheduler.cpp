@@ -1,14 +1,17 @@
 #include "GlobalInferenceScheduler.h"
+
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <iostream>
 #include <string>
-#include "../host/RuntimeHost.h"
-#include "../governance/ResourceGovernor.h"
+
 #include "../cancellation/CancellationScope.h"
-#include "../telemetry/TelemetryManager.h"
+#include "../governance/ResourceGovernor.h"
+#include "../host/RuntimeHost.h"
 #include "../telemetry/DiagnosticsProvider.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
+#include "../telemetry/TelemetryManager.h"
 
 namespace edgekernel::ai::runtime {
 
@@ -31,7 +34,12 @@ GlobalInferenceScheduler::GlobalInferenceScheduler() {
 }
 
 GlobalInferenceScheduler::~GlobalInferenceScheduler() {
-  shutdown();
+  try {
+    shutdown();
+  } catch (const std::exception& e) {
+    std::cerr << "[GlobalInferenceScheduler] shutdown failed: " << e.what()
+              << "\n";
+  }
 }
 
 size_t GlobalInferenceScheduler::totalQueued() const {
@@ -80,7 +88,8 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
   return true;
 }
 
-bool GlobalInferenceScheduler::executeSync(std::shared_ptr<IInferenceJob> job) {
+bool GlobalInferenceScheduler::executeSync(
+    const std::shared_ptr<IInferenceJob>& job) {
   auto& governor = RuntimeHost::instance().governor();
   if (!governor.admitRequest()) {
     return false;

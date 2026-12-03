@@ -1,10 +1,10 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
 #include <edgekernel/core/ai/FinishReason.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
-#include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cstdlib>

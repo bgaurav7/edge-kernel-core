@@ -14,11 +14,13 @@
 namespace edgekernel::ai::runtime {
 
 /**
- * GlobalInferenceScheduler: QoS-aware, priority-bucketed mobile inference scheduler.
+ * GlobalInferenceScheduler: QoS-aware, priority-bucketed mobile inference
+ * scheduler.
  *
  * Four priority tiers (SchedulerPriorityTier::REALTIME..BATCH) each have their
- * own FIFO queue.  The worker always drains the highest-priority non-empty bucket first,
- * giving strict priority ordering with natural FIFO fairness within a tier.
+ * own FIFO queue.  The worker always drains the highest-priority non-empty
+ * bucket first, giving strict priority ordering with natural FIFO fairness
+ * within a tier.
  *
  * A single worker thread is intentional: on mobile, CPU/GPU oversubscription is
  * more harmful than the latency cost of serialisation.
@@ -37,9 +39,10 @@ class GlobalInferenceScheduler {
   // Execute a job synchronously on the caller's thread with admission control.
   // It runs beside the worker. A cancelled job ends in CANCELLED state and,
   // if cancelled before the start, does not run.
-  // Intended for INTERACTIVE-priority sync connectors (chat/text-gen sync paths).
-  // Returns false if admission is rejected or the scheduler is shut down.
-  bool executeSync(std::shared_ptr<IInferenceJob> job);
+  // Intended for INTERACTIVE-priority sync connectors (chat/text-gen sync
+  // paths). Returns false if admission is rejected or the scheduler is shut
+  // down.
+  bool executeSync(const std::shared_ptr<IInferenceJob>& job);
 
   void shutdown();
   void cancelAll();

@@ -1,6 +1,5 @@
-#include <doctest/doctest.h>
-
 #include <ai/Base64.h>
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ContentPartBuilder.h>
 #include <edgekernel/core/ai/ContentPartType.h>
 
@@ -39,7 +38,8 @@ TEST_CASE("ContentPartBuilder — fromAudioBytes base64-encodes payload") {
 
 TEST_CASE("ContentPartBuilder — empty image bytes yields type-only part") {
   const std::vector<int8_t> empty;
-  const auto part = ai::ContentPartBuilder::from_image_bytes(empty, "image/jpeg");
+  const auto part =
+      ai::ContentPartBuilder::from_image_bytes(empty, "image/jpeg");
   CHECK(part.type == ai::ContentPartType::IMAGE);
   CHECK_FALSE(part.data.has_value());
   CHECK_FALSE(part.mime_type.has_value());
@@ -47,7 +47,8 @@ TEST_CASE("ContentPartBuilder — empty image bytes yields type-only part") {
 
 TEST_CASE("ContentPartBuilder — empty audio bytes yields type-only part") {
   const std::vector<int8_t> empty;
-  const auto part = ai::ContentPartBuilder::from_audio_bytes(empty, "audio/wav");
+  const auto part =
+      ai::ContentPartBuilder::from_audio_bytes(empty, "audio/wav");
   CHECK(part.type == ai::ContentPartType::AUDIO);
   CHECK_FALSE(part.data.has_value());
   CHECK_FALSE(part.mime_type.has_value());

@@ -1,7 +1,7 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
-#include <doctest/doctest.h>
 
 #include <string>
 #include <vector>
@@ -9,8 +9,6 @@
 #include "ai/runtime/kv/TokenBudgetEstimator.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
-
-
 
 namespace {
 
@@ -194,8 +192,7 @@ TEST_SUITE("core::ai::runtime::TokenBudgetEstimator") {
         makeText(R::ASSISTANT, "hello"),  // 2 overhead + 2 text = 4
     };
     int expected = 2 + 3 + 4;
-    CHECK(runtime::TokenBudgetEstimator::estimatePrefill(history) ==
-          expected);
+    CHECK(runtime::TokenBudgetEstimator::estimatePrefill(history) == expected);
   }
 
 }  // TEST_SUITE

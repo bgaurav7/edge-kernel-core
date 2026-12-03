@@ -164,7 +164,8 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::AUTO, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::AUTO, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -182,7 +183,8 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -200,7 +202,8 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -219,7 +222,8 @@ TEST_SUITE("Multimodal — vision x accelerator [IMG-001]") {
     }
 
     // NPU unavailable on most dev platforms; allowFallback routes NPU→GPU→CPU.
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
     if (visionStripped(r)) {
@@ -242,7 +246,8 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::AUTO, false, true));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::AUTO, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -260,7 +265,8 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::CPU, false, true));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::CPU, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -279,7 +285,8 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
     }
 
     // Text decoding on GPU; audio executor is always CPU regardless.
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::GPU, false, true));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::GPU, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -297,7 +304,8 @@ TEST_SUITE("Multimodal — audio x accelerator [AUD-009]") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::NPU, false, true));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::NPU, false, true));
     auto r = c->run_completion({makeAudioQuery(datasetPath(kAudioSample))},
                                ai::ExecutionSettings{});
     if (audioStripped(r)) {
@@ -333,7 +341,8 @@ TEST_SUITE("macOS — CPU vision override") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::GPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
 
@@ -357,7 +366,8 @@ TEST_SUITE("macOS — CPU vision override") {
       return;
     }
 
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::NPU, true, false));
     auto r = c->run_completion({makeImageQuery(datasetPath(kImageSample))},
                                ai::ExecutionSettings{});
 
@@ -402,7 +412,8 @@ TEST_SUITE("Multi-image conversation — KV cache smoke") {
     // CPU vision: the only backend that initialises successfully with the
     // Gemma 4 prebuilt on all platforms (macOS CPU override applies
     // automatically).
-    auto c = makeChatFromSettings(makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
+    auto c = makeChatFromSettings(
+        makeMultimodalSettings(ai::AiAccelerator::CPU, true, false));
 
     // Build up a multi-turn history across 3 image turns.
     using Msg = ai::ChatMessage;

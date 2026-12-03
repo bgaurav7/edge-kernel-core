@@ -1,3 +1,4 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ChatCompletionConnector.h>
 #include <edgekernel/core/ai/ChatMessage.h>
@@ -10,7 +11,6 @@
 #include <edgekernel/core/ai/TextGenerationConnector.h>
 #include <edgekernel/core/ai/TokenUsage.h>
 #include <edgekernel/core/ai/litertlm/LiteRtLm.h>
-#include <doctest/doctest.h>
 
 #include <atomic>
 #include <chrono>

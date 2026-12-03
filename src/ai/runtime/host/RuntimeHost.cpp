@@ -42,8 +42,8 @@ RuntimeHost::RuntimeHost()
       gpu_health_(std::make_unique<GpuHealthState>()) {
   auto thermal = std::make_unique<ThermalGovernor>(telemetry_.get());
   auto memory = std::make_unique<MemoryBudgetManager>();
-  governor_ = std::make_unique<ResourceGovernor>(std::move(memory),
-                                                  std::move(thermal));
+  governor_ =
+      std::make_unique<ResourceGovernor>(std::move(memory), std::move(thermal));
 }
 
 RuntimeHost::~RuntimeHost() { shutdown(); }
@@ -86,14 +86,14 @@ void RuntimeHost::setBackend(std::unique_ptr<IBackendAdapter> backend) {
   // compatibility. Adapters handle modality fallback internally; routing should
   // not disqualify the only registered adapter before it gets a chance to run.
   BackendCapabilities caps;
-  caps.backendId                = backend->backendId();
-  caps.supportsStreaming         = true;
-  caps.supportsVision            = true;
-  caps.supportsAudio             = true;
-  caps.supportsEmbeddings        = true;
-  caps.supportsStructuredOutput  = true;
-  caps.supportsTools             = true;
-  caps.supportsThinking          = true;
+  caps.backendId = backend->backendId();
+  caps.supportsStreaming = true;
+  caps.supportsVision = true;
+  caps.supportsAudio = true;
+  caps.supportsEmbeddings = true;
+  caps.supportsStructuredOutput = true;
+  caps.supportsTools = true;
+  caps.supportsThinking = true;
   std::lock_guard<std::mutex> lock(mutex_);
   orchestrator_->registerAdapter(std::move(backend), caps);
 }
@@ -123,18 +123,19 @@ void RuntimeHost::shutdown() {
   initialized_ = false;
 }
 
-SessionCoordinator& RuntimeHost::sessions()           { return *sessions_; }
-GlobalInferenceScheduler& RuntimeHost::scheduler()    { return *scheduler_; }
-ResourceGovernor& RuntimeHost::governor()             { return *governor_; }
-TelemetryManager& RuntimeHost::telemetry()            { return *telemetry_; }
-DiagnosticsProvider& RuntimeHost::diagnostics()       { return *diagnostics_; }
-ModelOrchestrator& RuntimeHost::orchestrator()        { return *orchestrator_; }
-GpuHealthState& RuntimeHost::gpuHealth()              { return *gpu_health_; }
+SessionCoordinator& RuntimeHost::sessions() { return *sessions_; }
+GlobalInferenceScheduler& RuntimeHost::scheduler() { return *scheduler_; }
+ResourceGovernor& RuntimeHost::governor() { return *governor_; }
+TelemetryManager& RuntimeHost::telemetry() { return *telemetry_; }
+DiagnosticsProvider& RuntimeHost::diagnostics() { return *diagnostics_; }
+ModelOrchestrator& RuntimeHost::orchestrator() { return *orchestrator_; }
+GpuHealthState& RuntimeHost::gpuHealth() { return *gpu_health_; }
 
 IBackendAdapter& RuntimeHost::backend() {
   auto primary = orchestrator_->primaryAdapter();
   if (!primary) {
-    // Programming error: setBackend() or registerAdapter() must be called first.
+    // Programming error: setBackend() or registerAdapter() must be called
+    // first.
     std::terminate();
   }
   return *primary;
@@ -143,16 +144,16 @@ IBackendAdapter& RuntimeHost::backend() {
 void RuntimeHost::resetForTest() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (scheduler_) scheduler_->shutdown();
-  sessions_     = std::make_unique<SessionCoordinator>();
-  scheduler_    = std::make_unique<GlobalInferenceScheduler>();
-  telemetry_    = std::make_unique<TelemetryManager>();
-  diagnostics_  = std::make_unique<DiagnosticsProvider>();
+  sessions_ = std::make_unique<SessionCoordinator>();
+  scheduler_ = std::make_unique<GlobalInferenceScheduler>();
+  telemetry_ = std::make_unique<TelemetryManager>();
+  diagnostics_ = std::make_unique<DiagnosticsProvider>();
   orchestrator_ = std::make_unique<ModelOrchestrator>();
-  gpu_health_   = std::make_unique<GpuHealthState>();
+  gpu_health_ = std::make_unique<GpuHealthState>();
   auto thermal = std::make_unique<ThermalGovernor>(telemetry_.get());
   auto memory = std::make_unique<MemoryBudgetManager>();
-  governor_ = std::make_unique<ResourceGovernor>(std::move(memory),
-                                                  std::move(thermal));
+  governor_ =
+      std::make_unique<ResourceGovernor>(std::move(memory), std::move(thermal));
   initialized_ = true;
 }
 

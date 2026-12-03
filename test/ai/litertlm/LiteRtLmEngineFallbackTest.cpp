@@ -87,8 +87,8 @@ TEST_SUITE("LiteRtLm engine fallback") {
   TEST_CASE("text only is the last resort and reports no modalities") {
     Setup s;
 
-    const auto outcome = s.run(
-        [](const Call& c) { return !c.vision && !c.audio; });
+    const auto outcome =
+        s.run([](const Call& c) { return !c.vision && !c.audio; });
 
     CHECK(isTier(outcome, Tier::TEXT_ONLY));
     CHECK_FALSE(outcome->vision_available);

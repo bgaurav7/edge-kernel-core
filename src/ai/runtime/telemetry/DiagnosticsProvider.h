@@ -21,7 +21,8 @@ struct TraceEvent {
  * Uses a fixed-size circular buffer (O(1) insert, no heap realloc on overflow).
  * Hot-path tracing is guarded by a compile-time flag: in release builds
  * (NDEBUG), only important events (errors, session lifecycle) are recorded.
- * Enable verbose tracing explicitly with EDGEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS=1.
+ * Enable verbose tracing explicitly with
+ * EDGEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS=1.
  */
 class DiagnosticsProvider {
  public:
@@ -43,8 +44,8 @@ class DiagnosticsProvider {
 
   mutable std::mutex mutex_;
   std::array<TraceEvent, kMaxBufferSize> ring_;
-  size_t write_idx_ = 0;   // next slot to write
-  size_t count_ = 0;       // number of valid entries (≤ kMaxBufferSize)
+  size_t write_idx_ = 0;  // next slot to write
+  size_t count_ = 0;      // number of valid entries (≤ kMaxBufferSize)
 };
 
 }  // namespace edgekernel::ai::runtime

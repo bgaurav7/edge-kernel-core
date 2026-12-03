@@ -1,12 +1,13 @@
 #pragma once
 
-#include "RuntimeRequestResponse.h"
-#include "RuntimeResult.h"
 #include <atomic>
 #include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "RuntimeRequestResponse.h"
+#include "RuntimeResult.h"
 
 namespace edgekernel::ai::runtime {
 
@@ -24,15 +25,24 @@ enum class RequestState {
 
 inline const char* toString(RequestState state) {
   switch (state) {
-    case RequestState::CREATED:   return "CREATED";
-    case RequestState::QUEUED:    return "QUEUED";
-    case RequestState::PREFILL:   return "PREFILL";
-    case RequestState::DECODE:    return "DECODE";
-    case RequestState::STREAMING: return "STREAMING";
-    case RequestState::COMPLETED: return "COMPLETED";
-    case RequestState::FAILED:    return "FAILED";
-    case RequestState::CANCELLED: return "CANCELLED";
-    default:                      return "UNKNOWN";
+    case RequestState::CREATED:
+      return "CREATED";
+    case RequestState::QUEUED:
+      return "QUEUED";
+    case RequestState::PREFILL:
+      return "PREFILL";
+    case RequestState::DECODE:
+      return "DECODE";
+    case RequestState::STREAMING:
+      return "STREAMING";
+    case RequestState::COMPLETED:
+      return "COMPLETED";
+    case RequestState::FAILED:
+      return "FAILED";
+    case RequestState::CANCELLED:
+      return "CANCELLED";
+    default:
+      return "UNKNOWN";
   }
 }
 
@@ -48,13 +58,19 @@ class IInferenceJob {
   RequestState state() const { return state_.load(); }
   void setState(RequestState s) { state_.store(s); }
 
-  std::shared_ptr<CancellationScope> cancellation() const { return cancellation_; }
+  std::shared_ptr<CancellationScope> cancellation() const {
+    return cancellation_;
+  }
   void setCancellation(std::shared_ptr<CancellationScope> scope) {
     cancellation_ = std::move(scope);
   }
 
-  std::chrono::steady_clock::time_point enqueueTime() const { return enqueue_time_; }
-  void setEnqueueTime(std::chrono::steady_clock::time_point t) { enqueue_time_ = t; }
+  std::chrono::steady_clock::time_point enqueueTime() const {
+    return enqueue_time_;
+  }
+  void setEnqueueTime(std::chrono::steady_clock::time_point t) {
+    enqueue_time_ = t;
+  }
 
   SchedulerPriorityTier qos() const { return qos_; }
   void setQoS(SchedulerPriorityTier q) { qos_ = q; }
@@ -73,15 +89,15 @@ class IBackendSession {
   virtual RuntimeResponse execute(const RuntimeRequest& request) = 0;
   virtual std::shared_ptr<IInferenceJob> executeStreaming(
       const RuntimeRequest& request) = 0;
-  virtual EmbeddingResult executeEmbedding(
-      const RuntimeRequest& request) = 0;
+  virtual EmbeddingResult executeEmbedding(const RuntimeRequest& request) = 0;
   virtual void reset() = 0;
   virtual void cancel() = 0;
 };
 
 // Backend adapter interface. Multiple implementations can be registered with
 // the ModelOrchestrator; the orchestrator selects based on capabilities and
-// model format. LiteRtLmBackendAdapter is the current production implementation.
+// model format. LiteRtLmBackendAdapter is the current production
+// implementation.
 class IBackendAdapter {
  public:
   virtual ~IBackendAdapter() = default;

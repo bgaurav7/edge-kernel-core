@@ -4,15 +4,15 @@
 
 namespace edgekernel::ai::runtime {
 
-void ModelOrchestrator::registerAdapter(std::shared_ptr<IBackendAdapter> adapter,
-                                        BackendCapabilities caps) {
+void ModelOrchestrator::registerAdapter(
+    std::shared_ptr<IBackendAdapter> adapter, BackendCapabilities caps) {
   caps.backendId = adapter->backendId();
   std::lock_guard<std::mutex> lock(mutex_);
   // Replace if already registered (allows re-registration after reset).
   for (auto& entry : adapters_) {
     if (entry.capabilities.backendId == caps.backendId) {
       entry.adapter = std::move(adapter);
-      entry.capabilities = caps;
+      entry.capabilities = std::move(caps);
       return;
     }
   }
@@ -21,12 +21,11 @@ void ModelOrchestrator::registerAdapter(std::shared_ptr<IBackendAdapter> adapter
 
 void ModelOrchestrator::unregisterAdapter(const std::string& backendId) {
   std::lock_guard<std::mutex> lock(mutex_);
-  adapters_.erase(
-      std::remove_if(adapters_.begin(), adapters_.end(),
-                     [&](const AdapterEntry& e) {
-                       return e.capabilities.backendId == backendId;
-                     }),
-      adapters_.end());
+  adapters_.erase(std::remove_if(adapters_.begin(), adapters_.end(),
+                                 [&](const AdapterEntry& e) {
+                                   return e.capabilities.backendId == backendId;
+                                 }),
+                  adapters_.end());
 }
 
 int ModelOrchestrator::calculateMatchScore(const BackendCapabilities& caps,

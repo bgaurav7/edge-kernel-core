@@ -1,3 +1,4 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
@@ -7,12 +8,12 @@
 #include <edgekernel/core/ai/ToolChoice.h>
 #include <edgekernel/core/ai/ToolDefinition.h>
 #include <edgekernel/core/ai/ToolResult.h>
-#include <doctest/doctest.h>
+
 #include <nlohmann/json.hpp>
 
 #include "LiteRtLmChatMapping.h"
-#include "runtime/conversation/io_types.h"
 #include "LiteRtLmWire.h"
+#include "runtime/conversation/io_types.h"
 
 namespace litertlm = ::edgekernel::litertlm;
 
@@ -110,16 +111,17 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
         {JsonKeys::CONTENT,
          ::litert::lm::Message::array(
              {::litert::lm::Message{{JsonKeys::TYPE, JsonKeys::TEXT},
-                                     {JsonKeys::TEXT, "Hello "}},
+                                    {JsonKeys::TEXT, "Hello "}},
               ::litert::lm::Message{{JsonKeys::TYPE, JsonKeys::TEXT},
-                                     {JsonKeys::TEXT, "world"}}})}};
+                                    {JsonKeys::TEXT, "world"}}})}};
     auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.text == "Hello world");
   }
 
   TEST_CASE("toInferenceResult — non-empty text → STOP") {
-    ::litert::lm::Message response = ::litert::lm::Message{
-        {JsonKeys::ROLE, litertlm::kWireRoleModel}, {JsonKeys::CONTENT, "answer"}};
+    ::litert::lm::Message response =
+        ::litert::lm::Message{{JsonKeys::ROLE, litertlm::kWireRoleModel},
+                              {JsonKeys::CONTENT, "answer"}};
     auto result = litertlm::MessageToInferenceResultFromJson(response.dump());
     CHECK(result.text == "answer");
     CHECK(result.finish_reason == ai::FinishReason::STOP);
@@ -244,7 +246,8 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
           JsonKeys::TYPE_VALUE_TOOL_RESPONSE);
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
     REQUIRE(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE].is_object());
-    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] == "72");
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] ==
+          "72");
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["unit"] == "F");
   }
 
@@ -334,7 +337,8 @@ TEST_SUITE("LiteRtLmChatMapping — offline unit tests") {
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::NAME] == "get_weather");
     CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE][JsonKeys::IS_ERROR] ==
           true);
-    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] == "72");
+    CHECK(json[JsonKeys::CONTENT][0][JsonKeys::RESPONSE]["temperature"] ==
+          "72");
   }
 
   TEST_CASE(

@@ -1,5 +1,5 @@
-#include <edgekernel/core/ai/ErrorMessages.h>
 #include <doctest/doctest.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
 
 namespace ai = ::edgekernel::core::ai;
 

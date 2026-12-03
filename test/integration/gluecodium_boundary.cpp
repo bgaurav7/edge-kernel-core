@@ -2,11 +2,11 @@
 // these assertions fail at compile time, surfacing IDL/impl mismatch before
 // any test binary runs.
 
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/AiSettings.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/ExecutionSettings.h>
 #include <edgekernel/core/memory/Memory.h>
-#include <doctest/doctest.h>
 
 #include <cstdint>
 #include <optional>

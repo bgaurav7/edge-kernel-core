@@ -5,6 +5,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
@@ -18,12 +19,13 @@ class CancellationScope;
 
 // Represents a runtime-owned execution session.
 // Decouples connector identity from backend engine identity.
-// Backend-agnostic: works across LiteRT, llama.cpp, ONNX, and future backends.
+// Holds no backend types. LiteRT-LM is the only backend implemented today.
 class LogicalSession {
  public:
-  explicit LogicalSession(SessionId id, std::string model_path,
-                          std::shared_ptr<CancellationScope> parent,
-                          SchedulerPriorityTier priority = SchedulerPriorityTier::NORMAL);
+  explicit LogicalSession(
+      SessionId id, std::string model_path,
+      std::shared_ptr<CancellationScope> parent,
+      SchedulerPriorityTier priority = SchedulerPriorityTier::NORMAL);
   ~LogicalSession() = default;
 
   SessionId id() const { return id_; }
@@ -47,7 +49,7 @@ class LogicalSession {
 
   void attachBackendSession(std::shared_ptr<IBackendSession> backend_session) {
     std::lock_guard<std::mutex> lock(mutex_);
-    backend_session_ = backend_session;
+    backend_session_ = std::move(backend_session);
   }
 
   std::shared_ptr<IBackendSession> getBackendSession() {
@@ -74,10 +76,12 @@ class SessionCoordinator {
  public:
   SessionCoordinator() = default;
 
-  // Creates a session with optional scheduler priority and parent cancellation scope.
-  SessionId createSession(const std::string& model_path,
-                          SchedulerPriorityTier priority = SchedulerPriorityTier::NORMAL,
-                          std::shared_ptr<CancellationScope> parent_scope = nullptr);
+  // Creates a session with optional scheduler priority and parent cancellation
+  // scope.
+  SessionId createSession(
+      const std::string& model_path,
+      SchedulerPriorityTier priority = SchedulerPriorityTier::NORMAL,
+      std::shared_ptr<CancellationScope> parent_scope = nullptr);
 
   // Backward-compatible overload (creates with NORMAL priority).
   SessionId createSession(const std::string& model_path,
@@ -96,7 +100,8 @@ class SessionCoordinator {
   // Agent-scope management: named scopes for multi-session cancellation groups.
 
   // Returns or creates the named agent scope. Thread-safe.
-  std::shared_ptr<CancellationScope> getOrCreateAgentScope(const std::string& tag);
+  std::shared_ptr<CancellationScope> getOrCreateAgentScope(
+      const std::string& tag);
 
   // Cancels the requests of all sessions sharing the tag. They stay open.
   void cancelAgentScope(const std::string& tag);
@@ -114,7 +119,8 @@ class SessionCoordinator {
  private:
   mutable std::mutex mutex_;
   std::unordered_map<SessionId, std::shared_ptr<LogicalSession>> sessions_;
-  std::unordered_map<std::string, std::shared_ptr<CancellationScope>> agent_scopes_;
+  std::unordered_map<std::string, std::shared_ptr<CancellationScope>>
+      agent_scopes_;
   uint64_t next_id_ = 1;
   std::atomic<int> background_count_{0};
 };

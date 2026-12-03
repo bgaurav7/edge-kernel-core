@@ -1,6 +1,8 @@
 #include "SessionCoordinator.h"
+
 #include <chrono>
 #include <vector>
+
 #include "../cancellation/CancellationScope.h"
 
 namespace edgekernel::ai::runtime {
@@ -24,15 +26,14 @@ std::shared_ptr<CancellationScope> LogicalSession::renewScope(
 }
 
 SessionId SessionCoordinator::createSession(
-    const std::string& model_path,
-    SchedulerPriorityTier priority,
+    const std::string& model_path, SchedulerPriorityTier priority,
     std::shared_ptr<CancellationScope> parent_scope) {
   std::lock_guard<std::mutex> lock(mutex_);
-  SessionId id = "sess_" +
-                 std::to_string(std::chrono::steady_clock::now()
-                                    .time_since_epoch()
-                                    .count()) +
-                 "_" + std::to_string(next_id_++);
+  SessionId id =
+      "sess_" +
+      std::to_string(
+          std::chrono::steady_clock::now().time_since_epoch().count()) +
+      "_" + std::to_string(next_id_++);
 
   sessions_[id] = std::make_shared<LogicalSession>(
       id, model_path, std::move(parent_scope), priority);
@@ -42,7 +43,8 @@ SessionId SessionCoordinator::createSession(
 SessionId SessionCoordinator::createSession(
     const std::string& model_path,
     std::shared_ptr<CancellationScope> parent_scope) {
-  return createSession(model_path, SchedulerPriorityTier::NORMAL, std::move(parent_scope));
+  return createSession(model_path, SchedulerPriorityTier::NORMAL,
+                       std::move(parent_scope));
 }
 
 std::shared_ptr<LogicalSession> SessionCoordinator::getSession(
@@ -108,7 +110,7 @@ void SessionCoordinator::cancelAgentScope(const std::string& tag) {
     if (old.empty()) {
       agent_scopes_.erase(it);
     } else {
-      it->second = fresh;
+      it->second = std::move(fresh);
     }
   }
   scope->cancel();

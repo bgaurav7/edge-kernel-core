@@ -8,6 +8,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+
 #include "absl/status/statusor.h"
 #include "runtime/engine/engine.h"
 
@@ -17,16 +18,16 @@ namespace ai = ::edgekernel::core::ai;
 
 /**
  * LiteRtLmEngine: Core inference engine resource for LiteRT-LM.
- * Shared with callers by LiteRtLmEnginePool; evicted only when no caller holds it.
+ * Shared with callers by LiteRtLmEnginePool; evicted only when no caller holds
+ * it.
  */
 class LiteRtLmEngine {
  public:
   // Constructor for pre-created vendor engine (used by adapter).
   LiteRtLmEngine(const EngineConfig& config,
                  std::unique_ptr<::litert::lm::Engine> engine,
-                 ModelCapabilities model_capabilities,
-                 bool vision_available, bool audio_available,
-                 EngineCreationTier tier);
+                 ModelCapabilities model_capabilities, bool vision_available,
+                 bool audio_available, EngineCreationTier tier);
 
   ~LiteRtLmEngine();
 
@@ -56,7 +57,9 @@ class LiteRtLmEngine {
   // Creation tier used (REQUESTED / CPU / TEXT_ONLY, etc.)
   EngineCreationTier creationTier() const { return tier_; }
 
-  const ModelCapabilities& modelCapabilities() const { return model_capabilities_; }
+  const ModelCapabilities& modelCapabilities() const {
+    return model_capabilities_;
+  }
 
  private:
   const EngineConfig config_;

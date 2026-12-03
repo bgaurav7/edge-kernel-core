@@ -1,15 +1,12 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/JsonKeys.h>
 #include <edgekernel/core/ai/StreamingCallback.h>
 #include <edgekernel/core/ai/StreamingChunk.h>
 #include <edgekernel/core/ai/TokenUsage.h>
-#include <doctest/doctest.h>
 
 #ifdef EDGEKERNEL_WITH_LITERTLM
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
-
-#include "LiteRtLmChatMapping.h"
-#include "runtime/conversation/conversation.h"
 
 #include <future>
 #include <optional>
@@ -17,8 +14,10 @@
 #include <thread>
 #include <vector>
 
+#include "LiteRtLmChatMapping.h"
 #include "LiteRtLmStreamingContext.h"
 #include "LiteRtLmWire.h"
+#include "runtime/conversation/conversation.h"
 #include "testutil/FakeStreamingCallback.h"
 
 namespace litertlm = ::edgekernel::litertlm;
@@ -139,7 +138,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
 
     ctx.on_litert_chunk_json(textChunkJson("He"));
     ctx.cancel();
-    ctx.on_litert_chunk_json(textChunkJson("llo"));  // ignored — already terminated
+    ctx.on_litert_chunk_json(
+        textChunkJson("llo"));       // ignored — already terminated
     ctx.on_litert_chunk_json("{}");  // ignored
 
     // cancel() emits the real "He" chunk + a CANCELLED terminal chunk (text="")
@@ -170,14 +170,15 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk_json("{}");  // fires on_complete
-    ctx.on_wait_complete(absl::OkStatus());        // should be no-op
+    ctx.on_litert_chunk_json("{}");          // fires on_complete
+    ctx.on_wait_complete(absl::OkStatus());  // should be no-op
 
     CHECK(listener->complete_count == 1);
     CHECK(listener->error_count == 0);
   }
 
-  TEST_CASE("assembled tool_calls emits per-tool chunks and TOOL_CALL terminal") {
+  TEST_CASE(
+      "assembled tool_calls emits per-tool chunks and TOOL_CALL terminal") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
@@ -309,7 +310,8 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     auto listener = std::make_shared<TestUtil::CountingStreamingCallback>();
     litertlm::LiteRtLmStreamingContext ctx(listener);
 
-    ctx.on_litert_chunk_json("{}");  // EOS — fires on_complete, terminated_=true
+    ctx.on_litert_chunk_json(
+        "{}");  // EOS — fires on_complete, terminated_=true
     REQUIRE(listener->complete_count == 1);
     REQUIRE(ctx.is_terminated());
 

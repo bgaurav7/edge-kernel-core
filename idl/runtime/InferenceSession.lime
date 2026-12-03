@@ -1,8 +1,8 @@
 package edgekernel.core.runtime
 
 // Represents a logical conversation or execution context owned by the caller.
-// Sessions are backend-agnostic — they work across LiteRT, llama.cpp, ONNX,
-// and future cloud or hybrid backends without exposing backend assumptions.
+// Sessions do not expose backend assumptions. LiteRT-LM is the only backend
+// implemented today.
 //
 // Lifecycle:
 //   1. Create via InferenceRuntime.createSession(modelPath, options)

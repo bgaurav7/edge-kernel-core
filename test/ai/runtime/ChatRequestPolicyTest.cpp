@@ -1,8 +1,10 @@
 #include <doctest/doctest.h>
-#include <vector>
-#include "ai/runtime/policy/ChatRequestPolicy.h"
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
+
+#include <vector>
+
+#include "ai/runtime/policy/ChatRequestPolicy.h"
 
 namespace runtime = ::edgekernel::ai::runtime;
 namespace ai = ::edgekernel::core::ai;
@@ -12,7 +14,8 @@ TEST_SUITE("ai::runtime::ChatRequestPolicy") {
     std::vector<ai::ChatMessage> history;
     auto result = runtime::ChatRequestPolicy::validateRequest(history);
     REQUIRE(result.has_value());
-    CHECK(result->metadata[ai::MetadataKeys::ERROR] == "history must not be empty");
+    CHECK(result->metadata[ai::MetadataKeys::ERROR] ==
+          "history must not be empty");
   }
 
   TEST_CASE("validateRequest rejects SYSTEM as last role") {
@@ -27,7 +30,8 @@ TEST_SUITE("ai::runtime::ChatRequestPolicy") {
 
     auto result = runtime::ChatRequestPolicy::validateRequest(history);
     REQUIRE(result.has_value());
-    CHECK(result->metadata[ai::MetadataKeys::ERROR] == "last message must not be SYSTEM role");
+    CHECK(result->metadata[ai::MetadataKeys::ERROR] ==
+          "last message must not be SYSTEM role");
   }
 
   TEST_CASE("validateRequest accepts valid history") {

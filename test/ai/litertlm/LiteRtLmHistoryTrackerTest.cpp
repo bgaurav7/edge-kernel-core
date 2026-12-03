@@ -1,8 +1,8 @@
+#include <doctest/doctest.h>
 #include <edgekernel/core/ai/ChatMessage.h>
 #include <edgekernel/core/ai/ContentPart.h>
 #include <edgekernel/core/ai/MetadataKeys.h>
 #include <edgekernel/core/ai/ToolResult.h>
-#include <doctest/doctest.h>
 
 #include <string>
 
@@ -259,7 +259,8 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
   }
 
   TEST_CASE(
-      "backend_history_boundary updated by syncFromSerializedHistory reflects message "
+      "backend_history_boundary updated by syncFromSerializedHistory reflects "
+      "message "
       "count") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "ping");
@@ -305,13 +306,14 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
     CHECK(r.newMessages.empty());
   }
 
-  TEST_CASE("diffWithSerializedHistory — EXTENSION for exactly +1 new message") {
+  TEST_CASE(
+      "diffWithSerializedHistory — EXTENSION for exactly +1 new message") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "turn1");
     auto a1 = makeMsg(R::ASSISTANT, "reply1");
 
-    // Simulate what syncFromSerializedHistory would store after SendMessage(u1) →
-    // a1.
+    // Simulate what syncFromSerializedHistory would store after SendMessage(u1)
+    // → a1.
     std::vector<::litert::lm::Message> lmMsgs = {
         litertlm::ToLiteRtLmMessage(u1),
         litertlm::ToLiteRtLmMessage(a1),
@@ -393,7 +395,8 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — LiteRT-LM sync APIs") {
   }
 
   TEST_CASE(
-      "diffWithSerializedHistory — same size as backend_history_boundary yields "
+      "diffWithSerializedHistory — same size as backend_history_boundary "
+      "yields "
       "RECREATION") {
     runtime::HistoryPrefixTracker t;
     auto u1 = makeMsg(R::USER, "hello");

@@ -18,13 +18,13 @@ namespace edgekernel::ai::runtime {
 struct BackendCapabilities {
   std::string backendId;
 
-  bool supportsStreaming         = true;
-  bool supportsVision            = false;
-  bool supportsAudio             = false;
-  bool supportsEmbeddings        = false;
-  bool supportsStructuredOutput  = false;
-  bool supportsTools             = false;
-  bool supportsThinking          = false;
+  bool supportsStreaming = true;
+  bool supportsVision = false;
+  bool supportsAudio = false;
+  bool supportsEmbeddings = false;
+  bool supportsStructuredOutput = false;
+  bool supportsTools = false;
+  bool supportsThinking = false;
 
   // Supported model file extensions (e.g. ".tflite", ".gguf").
   // Empty = no format restriction (accepts all).
@@ -36,13 +36,13 @@ struct BackendCapabilities {
  */
 struct RoutingRequest {
   std::string modelPath;
-  bool requiresVision           = false;
-  bool requiresAudio            = false;
-  bool requiresEmbeddings       = false;
-  bool requiresStreaming         = false;
+  bool requiresVision = false;
+  bool requiresAudio = false;
+  bool requiresEmbeddings = false;
+  bool requiresStreaming = false;
   bool requiresStructuredOutput = false;
-  bool requiresTools             = false;
-  bool requiresThinking          = false;
+  bool requiresTools = false;
+  bool requiresThinking = false;
 };
 
 /**
@@ -54,7 +54,8 @@ struct RoutingRequest {
  * Design:
  *  - First registered adapter matching all required capabilities wins ties by
  *    registration order (deterministic, no random tie-breaking).
- *  - A required capability that no adapter satisfies returns nullptr (fail-fast).
+ *  - A required capability that no adapter satisfies returns nullptr
+ * (fail-fast).
  *  - RuntimeHost::setBackend() auto-registers with conservative defaults for
  *    single-backend backward compatibility.
  */
@@ -76,7 +77,8 @@ class ModelOrchestrator {
 
   // Select the best adapter for a routing request.
   // Returns nullptr if no capable adapter is registered.
-  std::shared_ptr<IBackendAdapter> selectAdapter(const RoutingRequest& req) const;
+  std::shared_ptr<IBackendAdapter> selectAdapter(
+      const RoutingRequest& req) const;
 
   // Returns the first registered adapter (backward-compat single-backend path).
   std::shared_ptr<IBackendAdapter> primaryAdapter() const;
@@ -85,7 +87,8 @@ class ModelOrchestrator {
   bool hasAdapters() const;
 
  private:
-  // Higher score = better match. Negative = disqualified (missing required cap).
+  // Higher score = better match. Negative = disqualified (missing required
+  // cap).
   int calculateMatchScore(const BackendCapabilities& caps,
                           const RoutingRequest& req) const;
 

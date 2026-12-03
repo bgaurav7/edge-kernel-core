@@ -2,11 +2,12 @@
 
 #include <chrono>
 #include <string>
-#include "../host/RuntimeHost.h"
-#include "ResourceGovernor.h"
+
 #include "../governance/MemoryBudgetManager.h"
-#include "../telemetry/TelemetryManager.h"
+#include "../host/RuntimeHost.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
+#include "../telemetry/TelemetryManager.h"
+#include "ResourceGovernor.h"
 
 namespace edgekernel::ai::runtime {
 
@@ -16,7 +17,8 @@ namespace edgekernel::ai::runtime {
  */
 class RuntimeMemoryReporter {
  public:
-  static void trackModelWeights(const std::string& model_path, size_t bytes, bool allocation) {
+  static void trackModelWeights(const std::string& model_path, size_t bytes,
+                                bool allocation) {
     if (allocation) {
       RuntimeHost::instance().governor().memory().trackAllocation(
           MemoryCategory::MODEL_WEIGHTS, bytes);
@@ -45,7 +47,6 @@ class RuntimeMemoryReporter {
           telemetry::metric::kModelReuseMiss);
     }
   }
-
 };
 
 }  // namespace edgekernel::ai::runtime

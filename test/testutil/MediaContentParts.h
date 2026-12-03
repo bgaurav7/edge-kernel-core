@@ -22,14 +22,12 @@ inline std::vector<int8_t> readFileBytes(const std::string& path) {
 
 inline ai::ContentPart imagePartFromFile(
     const std::string& path, const std::string& mime = "image/jpeg") {
-  return ai::ContentPartBuilder::from_image_bytes(
-      readFileBytes(path), mime);
+  return ai::ContentPartBuilder::from_image_bytes(readFileBytes(path), mime);
 }
 
 inline ai::ContentPart audioPartFromFile(
     const std::string& path, const std::string& mime = "audio/wav") {
-  return ai::ContentPartBuilder::from_audio_bytes(
-      readFileBytes(path), mime);
+  return ai::ContentPartBuilder::from_audio_bytes(readFileBytes(path), mime);
 }
 
 }  // namespace TestUtil
