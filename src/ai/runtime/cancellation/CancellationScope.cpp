@@ -6,7 +6,7 @@
 namespace edgekernel::ai::runtime {
 
 std::shared_ptr<CancellationScope> CancellationScope::create(
-    const std::string& name, std::shared_ptr<CancellationScope> parent) {
+    const std::string& name, const std::shared_ptr<CancellationScope>& parent) {
   auto scope =
       std::shared_ptr<CancellationScope>(new CancellationScope(name, parent));
   if (parent) {
@@ -24,8 +24,8 @@ std::shared_ptr<CancellationScope> CancellationScope::create(
   return scope;
 }
 
-CancellationScope::CancellationScope(std::string name,
-                                     std::shared_ptr<CancellationScope> parent)
+CancellationScope::CancellationScope(
+    std::string name, const std::shared_ptr<CancellationScope>& parent)
     : name_(std::move(name)), parent_(parent) {}
 
 bool CancellationScope::isCancelled() const {

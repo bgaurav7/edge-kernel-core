@@ -131,7 +131,8 @@ void attachBackendSession(const std::string& session_id,
 
 std::shared_ptr<::edgekernel::litertlm::LiteRtLmChatCompletion>
 LiteRtLmChatCompletion::make_internal(
-    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session,
     const ai::AiSettings& settings) {
   auto engine_cfg = toEngineConfig(settings);
   ensureBackendRegistered();
@@ -155,7 +156,8 @@ LiteRtLmChatCompletion::make_internal(
 
 std::shared_ptr<::edgekernel::litertlm::LiteRtLmTextGeneration>
 LiteRtLmTextGeneration::make_internal(
-    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session,
     const ai::AiSettings& settings) {
   auto engine_cfg = toEngineConfig(settings);
   ensureBackendRegistered();
@@ -177,7 +179,8 @@ LiteRtLmTextGeneration::make_internal(
 
 std::shared_ptr<::edgekernel::litertlm::LiteRtLmEmbedding>
 LiteRtLmEmbedding::make_internal(
-    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session,
     const ai::AiSettings& settings) {
   EmbeddingSessionConfig esc{settings.model_path, 0, settings.accelerator,
                              settings.allow_fallback};
@@ -231,6 +234,9 @@ std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
                ChatCompletionConnector*) { (void)owned_session; });
 }
 
+// The returned pointer aliases the owned connector, whose deleter keeps the
+// session alive; the analyzer reads this as a leak.
+// NOLINTBEGIN(clang-analyzer-cplusplus.NewDeleteLeaks)
 std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
     const std::string& model_path, const AiSettings& settings) {
   auto session = CKRuntime::get_runtime()->create_session(
@@ -246,6 +252,7 @@ std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
       raw, [owned_conn = std::move(conn), owned_session = std::move(session)](
                TextGenerationConnector*) { (void)owned_session; });
 }
+// NOLINTEND(clang-analyzer-cplusplus.NewDeleteLeaks)
 
 std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
     const std::string& model_path, const AiSettings& settings) {

@@ -1,0 +1,5 @@
+---
+# doctest REQUIRE guards optional access; the analyzer does not see it.
+InheritParentConfig: true
+Checks: >
+  -bugprone-unchecked-optional-access

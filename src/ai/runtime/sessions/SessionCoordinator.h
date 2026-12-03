@@ -19,7 +19,7 @@ class CancellationScope;
 
 // Represents a runtime-owned execution session.
 // Decouples connector identity from backend engine identity.
-// Backend-agnostic: works across LiteRT, llama.cpp, ONNX, and future backends.
+// Holds no backend types. LiteRT-LM is the only backend implemented today.
 class LogicalSession {
  public:
   explicit LogicalSession(
@@ -49,7 +49,7 @@ class LogicalSession {
 
   void attachBackendSession(std::shared_ptr<IBackendSession> backend_session) {
     std::lock_guard<std::mutex> lock(mutex_);
-    backend_session_ = backend_session;
+    backend_session_ = std::move(backend_session);
   }
 
   std::shared_ptr<IBackendSession> getBackendSession() {

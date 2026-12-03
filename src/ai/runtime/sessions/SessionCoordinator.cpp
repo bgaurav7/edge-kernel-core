@@ -110,7 +110,7 @@ void SessionCoordinator::cancelAgentScope(const std::string& tag) {
     if (old.empty()) {
       agent_scopes_.erase(it);
     } else {
-      it->second = fresh;
+      it->second = std::move(fresh);
     }
   }
   scope->cancel();

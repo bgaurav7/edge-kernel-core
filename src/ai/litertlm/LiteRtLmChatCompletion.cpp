@@ -41,7 +41,8 @@ using ai::MetadataValues;
 
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(
     const Config& config,
-    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
           session->get_id(), false /* owns_session */)) {}

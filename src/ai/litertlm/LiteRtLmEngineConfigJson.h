@@ -1,5 +1,7 @@
 #pragma once
 
+#include <exception>
+#include <iostream>
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -60,7 +62,9 @@ inline EngineConfig deserializeEngineConfig(const std::string& json_str) {
       cfg.enableSpeculativeDecoding = j["enableSpeculativeDecoding"];
     if (j.contains("modelFamily"))
       cfg.modelFamily = static_cast<ai::AiModelFamily>(j["modelFamily"]);
-  } catch (...) {
+  } catch (const std::exception& e) {
+    std::cerr << "[LiteRtLm] bad config json, keeping defaults: " << e.what()
+              << "\n";
   }
   return cfg;
 }
@@ -86,7 +90,9 @@ inline EmbeddingSessionConfig deserializeEmbeddingConfig(
     if (j.contains("allowFallback")) cfg.allowFallback = j["allowFallback"];
     if (j.contains("embeddingDimension"))
       cfg.embeddingDimension = j["embeddingDimension"];
-  } catch (...) {
+  } catch (const std::exception& e) {
+    std::cerr << "[LiteRtLm] bad config json, keeping defaults: " << e.what()
+              << "\n";
   }
   return cfg;
 }

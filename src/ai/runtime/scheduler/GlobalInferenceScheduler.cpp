@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <iostream>
 #include <string>
 
 #include "../cancellation/CancellationScope.h"
@@ -32,7 +33,14 @@ GlobalInferenceScheduler::GlobalInferenceScheduler() {
   worker_thread_ = std::thread(&GlobalInferenceScheduler::workerLoop, this);
 }
 
-GlobalInferenceScheduler::~GlobalInferenceScheduler() { shutdown(); }
+GlobalInferenceScheduler::~GlobalInferenceScheduler() {
+  try {
+    shutdown();
+  } catch (const std::exception& e) {
+    std::cerr << "[GlobalInferenceScheduler] shutdown failed: " << e.what()
+              << "\n";
+  }
+}
 
 size_t GlobalInferenceScheduler::totalQueued() const {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -80,7 +88,8 @@ bool GlobalInferenceScheduler::submit(std::shared_ptr<IInferenceJob> job) {
   return true;
 }
 
-bool GlobalInferenceScheduler::executeSync(std::shared_ptr<IInferenceJob> job) {
+bool GlobalInferenceScheduler::executeSync(
+    const std::shared_ptr<IInferenceJob>& job) {
   auto& governor = RuntimeHost::instance().governor();
   if (!governor.admitRequest()) {
     return false;

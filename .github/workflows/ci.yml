@@ -33,7 +33,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang-format clang-tidy
+          sudo apt-get install -y cmake ninja-build
 
       # LiteRT-LM needs a long Bazel build, so CI covers the build without it.
       - name: Configure
@@ -65,21 +65,11 @@ jobs:
       - name: CTest
         run: ctest --test-dir build/test --output-on-failure
 
-      # Advisory until the existing sources are formatted.
-      - name: Clang-format (C++ sources)
-        continue-on-error: true
+      - name: Format and static analysis
         run: |
           set -euo pipefail
-          find src/core src/memory src/ai test platforms/standalone/src \
-            \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
-            -exec clang-format --dry-run --Werror {} +
-
-      # Advisory until the existing findings are cleared.
-      - name: Clang-tidy (hand-written C++)
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          run_tidy() { clang-tidy -p build/test --quiet "$@"; }
-          run_tidy src/memory/inmemory/MemoryImpl.cpp
-          run_tidy test/memory/inmemory/memory.cpp test/main.cpp
-          run_tidy platforms/standalone/src/main.cpp
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet "clang-format==14.0.6" "clang-tidy==23.1.4"
+          CLANG_FORMAT="$RUNNER_TEMP/lint/bin/clang-format" \
+          CLANG_TIDY="$RUNNER_TEMP/lint/bin/clang-tidy" \
+            scripts/lint.sh build/test

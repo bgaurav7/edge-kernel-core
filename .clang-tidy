@@ -1,14 +1,13 @@
 ---
-# Aligns with Google-ish checks; CI runs clang-tidy on hand-written sources only.
+# Every finding from these groups fails CI (scripts/lint.sh). Style and
+# readability checks are not enabled: clang-format owns style.
 Checks: >
+  -*,
   bugprone-*,
   clang-analyzer-*,
   performance-*,
-  portability-*,
-  readability-*,
-  -readability-magic-numbers,
-  -readability-identifier-length,
-  -bugprone-easily-swappable-parameters
-WarningsAsErrors: ''
-HeaderFilterRegex: '.*/(core|test/src|platforms/standalone/src)/.*'
+  -bugprone-easily-swappable-parameters,
+  -bugprone-signed-bitwise,
+  -performance-enum-size
+WarningsAsErrors: '*'
 FormatStyle: file

@@ -254,8 +254,10 @@ TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("MemoryBudgetManager limit 0 means no limit") {
     runtime::MemoryBudgetManager mgr;
     mgr.setLimit(0);
-    mgr.trackAllocation(runtime::MemoryCategory::KV_CACHE, 1024 * 1024);
-    mgr.trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS, 1024 * 1024);
+    mgr.trackAllocation(runtime::MemoryCategory::KV_CACHE,
+                        std::size_t{1024} * 1024);
+    mgr.trackAllocation(runtime::MemoryCategory::MODEL_WEIGHTS,
+                        std::size_t{1024} * 1024);
     CHECK(mgr.getPressureState() == runtime::MemoryPressure::NORMAL);
     CHECK(mgr.getOperationalPressureState() == runtime::MemoryPressure::NORMAL);
   }

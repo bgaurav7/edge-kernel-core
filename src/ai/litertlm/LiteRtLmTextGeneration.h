@@ -35,7 +35,8 @@ class LiteRtLmTextGeneration final
   };
 
   static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
-      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
+      const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+          session,
       const ai::AiSettings& settings);
 
   ~LiteRtLmTextGeneration() override;
@@ -65,7 +66,8 @@ class LiteRtLmTextGeneration final
  private:
   LiteRtLmTextGeneration(
       const Config& config,
-      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
+      const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+          session);
 
   static ai::InferenceResult errorResult(const std::string& message);
 

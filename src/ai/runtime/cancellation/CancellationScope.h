@@ -19,7 +19,7 @@ class CancellationScope
  public:
   static std::shared_ptr<CancellationScope> create(
       const std::string& name,
-      std::shared_ptr<CancellationScope> parent = nullptr);
+      const std::shared_ptr<CancellationScope>& parent = nullptr);
 
   ~CancellationScope() = default;
 
@@ -37,7 +37,7 @@ class CancellationScope
 
  private:
   explicit CancellationScope(std::string name,
-                             std::shared_ptr<CancellationScope> parent);
+                             const std::shared_ptr<CancellationScope>& parent);
 
   const std::string name_;
   mutable std::mutex mutex_;

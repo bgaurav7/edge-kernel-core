@@ -8,6 +8,8 @@
 #include "ai/litertlm/LiteRtLmBackendAdapter.h"
 #endif
 
+// An exception from the test runner should end the process.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 int main(int argc, char** argv) {
   doctest::Context context;
   context.applyCommandLine(argc, argv);

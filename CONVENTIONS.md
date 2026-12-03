@@ -80,8 +80,8 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 ### Formatting
 
 - Style: **Google**, `ColumnLimit: 80`, `Standard: c++17` (see `.clang-format`).
-- Enforced by CI via `clang-format --dry-run --Werror` on all files under `src/`, `test/`, `platforms/standalone/src/`.
-- Run `make format c` locally before pushing; `make format f` to apply corrections (`make format` runs check then fix).
+- Enforced by CI: `scripts/lint.sh` fails on any `clang-format` difference under `src/`, `test/`, `platforms/standalone/src/`.
+- Run `make lint` before pushing (the same gate as CI); `make format f` applies formatting. Tool versions are pinned in `requirements.txt`.
 
 ---
 
@@ -199,8 +199,7 @@ Every push to `main`/`master` and every PR must pass:
 
 1. Configure and build the `test` subproject with Ninja on Ubuntu.
 2. Run CTest — all tests must pass.
-3. `clang-format --dry-run --Werror` on all `*.cpp`/`*.h`/`*.hpp` under `src/`, `test/`, `platforms/standalone/src/` (same scope as `make format c`).
-4. `clang-tidy -p build/test` on the same translation units.
+3. `scripts/lint.sh build/test`: formatting, then `clang-tidy` on every translation unit of this build (LiteRT-LM off). Every `bugprone`, `clang-analyzer` and `performance` finding fails (see `.clang-tidy` for the few exclusions). Code compiled only with LiteRT-LM on is formatted but not analysed in CI.
 
 Changes that fail format, tidy, or tests must not merge.
 

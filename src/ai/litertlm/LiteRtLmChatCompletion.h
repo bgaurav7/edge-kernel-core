@@ -29,7 +29,8 @@ class LiteRtLmChatCompletion final
   };
 
   static std::shared_ptr<LiteRtLmChatCompletion> make_internal(
-      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
+      const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+          session,
       const ai::AiSettings& settings);
 
   ~LiteRtLmChatCompletion() override;
@@ -64,7 +65,8 @@ class LiteRtLmChatCompletion final
  private:
   LiteRtLmChatCompletion(
       const Config& config,
-      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
+      const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+          session);
 
   static ai::InferenceResult errorResult(const std::string& message);
 

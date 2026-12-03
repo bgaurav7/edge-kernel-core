@@ -152,7 +152,7 @@ class InferenceSessionImpl : public InferenceSession {
         priority_(priority),
         background_(background) {}
 
-  ~InferenceSessionImpl() override { close(); }
+  ~InferenceSessionImpl() override { release(); }
 
   std::string get_id() const override { return id_; }
 
@@ -180,7 +180,7 @@ class InferenceSessionImpl : public InferenceSession {
           1UL,
           static_cast<unsigned long>(host.sessions().activeSessionCount()));
       meta.estimated_memory_usage_bytes =
-          static_cast<uint64_t>(kv + weights / active);
+          static_cast<uint64_t>(kv) + static_cast<uint64_t>(weights / active);
     }
     return meta;
   }
@@ -191,7 +191,11 @@ class InferenceSessionImpl : public InferenceSession {
         id_);
   }
 
-  void close() override {
+  void close() override { release(); }
+
+ private:
+  // Not virtual, so the destructor can call it.
+  void release() {
     if (!closed_) {
       auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
       if (background_) {
@@ -203,7 +207,6 @@ class InferenceSessionImpl : public InferenceSession {
     }
   }
 
- private:
   std::string id_;
   std::string model_path_;
   ExecutionPriority priority_;

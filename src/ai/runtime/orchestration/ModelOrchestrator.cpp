@@ -12,7 +12,7 @@ void ModelOrchestrator::registerAdapter(
   for (auto& entry : adapters_) {
     if (entry.capabilities.backendId == caps.backendId) {
       entry.adapter = std::move(adapter);
-      entry.capabilities = caps;
+      entry.capabilities = std::move(caps);
       return;
     }
   }

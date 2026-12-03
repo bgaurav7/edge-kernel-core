@@ -260,7 +260,8 @@ ctest --test-dir build/test --output-on-failure
 
 ```bash
 make format         # check then fix
-make format c       # check only
+make lint            # the CI gate: format and static analysis
+make format c       # check formatting only
 make format f       # apply fixes
 ```
 

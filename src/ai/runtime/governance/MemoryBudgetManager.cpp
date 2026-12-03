@@ -51,7 +51,8 @@ MemoryPressure pressureFromRatio(double ratio) {
 MemoryPressure MemoryBudgetManager::getPressureState() const {
   std::lock_guard<std::mutex> lock(mutex_);
   if (limit_ == 0) return MemoryPressure::NORMAL;
-  return pressureFromRatio(static_cast<double>(total_usage_) / limit_);
+  return pressureFromRatio(static_cast<double>(total_usage_) /
+                           static_cast<double>(limit_));
 }
 
 MemoryPressure MemoryBudgetManager::getOperationalPressureState() const {
@@ -64,7 +65,8 @@ MemoryPressure MemoryBudgetManager::getOperationalPressureState() const {
   } else if (it != usage_.end()) {
     operational = 0;
   }
-  return pressureFromRatio(static_cast<double>(operational) / limit_);
+  return pressureFromRatio(static_cast<double>(operational) /
+                           static_cast<double>(limit_));
 }
 
 void MemoryBudgetManager::setLimit(size_t limit_bytes) {

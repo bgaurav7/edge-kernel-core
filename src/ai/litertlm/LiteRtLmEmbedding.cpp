@@ -21,7 +21,8 @@ using ai::MetadataValues;
 
 LiteRtLmEmbedding::LiteRtLmEmbedding(
     const Config& config,
-    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>&
+        session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
           session->get_id(), false /* owns_session */)) {
@@ -115,10 +116,10 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   };
 
   auto job = std::make_shared<EmbeddingJob>();
-  job->session = backend;
-  job->request = req;
+  job->session = std::move(backend);
+  job->request = std::move(req);
   job->out = &result;
-  job->setQoS(req.qos);
+  job->setQoS(job->request.qos);
   job->setCancellation(
       runtime::CancellationScope::create("inference", logical->cancellation()));
 
@@ -127,7 +128,7 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
     return {};
   }
 
-  if (!result.ok()) {
+  if (!result.ok() || !result.value) {
     std::cerr << "Embedding generation failed: " << result.error << "\n";
     return {};
   }

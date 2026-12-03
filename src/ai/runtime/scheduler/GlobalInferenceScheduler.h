@@ -42,7 +42,7 @@ class GlobalInferenceScheduler {
   // Intended for INTERACTIVE-priority sync connectors (chat/text-gen sync
   // paths). Returns false if admission is rejected or the scheduler is shut
   // down.
-  bool executeSync(std::shared_ptr<IInferenceJob> job);
+  bool executeSync(const std::shared_ptr<IInferenceJob>& job);
 
   void shutdown();
   void cancelAll();
