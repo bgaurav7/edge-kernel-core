@@ -1,12 +1,12 @@
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/JsonKeys.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/ToolChoice.h>
-#include <litekernel/core/ai/ToolDefinition.h>
-#include <litekernel/core/ai/ToolResult.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/JsonKeys.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/ToolChoice.h>
+#include <edgekernel/core/ai/ToolDefinition.h>
+#include <edgekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
@@ -14,11 +14,11 @@
 #include "runtime/conversation/io_types.h"
 #include "LiteRtLmWire.h"
 
-namespace litertlm = ::litekernel::litertlm;
+namespace litertlm = ::edgekernel::litertlm;
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, const std::string& text) {

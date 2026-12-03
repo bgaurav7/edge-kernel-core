@@ -1,8 +1,8 @@
 #pragma once
 
-#include <litekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 #include <absl/status/status.h>
 #include <absl/status/statusor.h>
@@ -17,16 +17,16 @@
 
 #include "runtime/conversation/io_types.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 // Manages the lifecycle of one streaming inference call.
 // Created per run_completion_streaming call; destroyed after on_complete or
 // on_error fires. Thread-safe: on_litert_chunk and cancel may be called
 // concurrently from any thread.
 //
-// TODO(runtime-extraction): Extract to litekernel::ai::runtime::StreamingContext
-// ADR: litekernel/docs/adrs/001-runtime-extraction.md
+// TODO(runtime-extraction): Extract to edgekernel::ai::runtime::StreamingContext
+// ADR: edge-kernel/docs/adrs/001-runtime-extraction.md
 // Owner: runtime (streaming/cancellation)
 // Streaming control and cancellation are runtime concepts.
 // Exactly-once guarantee: on_complete or on_error fires exactly once even if
@@ -82,6 +82,6 @@ class LiteRtLmStreamingContext {
   int32_t total_tokens_ = 0;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

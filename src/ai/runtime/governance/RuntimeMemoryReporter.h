@@ -8,7 +8,7 @@
 #include "../telemetry/TelemetryManager.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * RuntimeMemoryReporter: Encapsulates telemetry and memory reporting calls.
@@ -48,4 +48,4 @@ class RuntimeMemoryReporter {
 
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 class ModelOrchestrator;
 
@@ -29,4 +29,4 @@ class IBackendRegistrationPolicy {
   virtual void registerBackends(ModelOrchestrator& orchestrator) = 0;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

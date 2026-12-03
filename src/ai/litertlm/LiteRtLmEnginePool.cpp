@@ -8,12 +8,12 @@
 #include "ai/runtime/governance/RuntimeMemoryReporter.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 namespace {
 
 std::string poolKey(const std::string& modelPath,
-                    const litekernel::ai::runtime::RuntimeRequest& request) {
+                    const edgekernel::ai::runtime::RuntimeRequest& request) {
   // Distinct engine configs (text-only vs multimodal) must not share one cache
   // entry — otherwise the first load wins and later modalities stay stripped.
   return modelPath + '\1' + request.backend_config_json;
@@ -31,7 +31,7 @@ LiteRtLmEnginePool::LiteRtLmEnginePool(EngineLoader loader,
 
 std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
     const std::string& modelPath,
-    const litekernel::ai::runtime::RuntimeRequest& request) {
+    const edgekernel::ai::runtime::RuntimeRequest& request) {
   std::promise<std::shared_ptr<LiteRtLmEngine>> promise;
   std::shared_future<std::shared_ptr<LiteRtLmEngine>> pending;
   std::shared_ptr<LiteRtLmEngine> evicted;
@@ -45,7 +45,7 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
       auto& entry = it->second;
       if (entry.engine) {
         entry.last_used = std::chrono::steady_clock::now();
-        litekernel::ai::runtime::RuntimeMemoryReporter::recordModelReuse(true);
+        edgekernel::ai::runtime::RuntimeMemoryReporter::recordModelReuse(true);
         return entry.engine;
       }
       pending = entry.load_future;
@@ -73,7 +73,7 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
 
   // Free the old model before loading the new one.
   evicted.reset();
-  litekernel::ai::runtime::RuntimeMemoryReporter::recordModelReuse(false);
+  edgekernel::ai::runtime::RuntimeMemoryReporter::recordModelReuse(false);
 
   std::shared_ptr<LiteRtLmEngine> engine;
   try {
@@ -95,7 +95,7 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::acquireEngine(
       entry.size_bytes = getModelFileSize(modelPath);
       entry.last_used = std::chrono::steady_clock::now();
       entry.load_future = {};
-      litekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
+      edgekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
           modelPath, entry.size_bytes, true);
     }
   }
@@ -126,10 +126,10 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmEnginePool::evictLruIdleLocked() {
   if (lru == entries_.end()) return nullptr;
 
   auto engine = std::move(lru->second.engine);
-  litekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
+  edgekernel::ai::runtime::RuntimeMemoryReporter::trackModelWeights(
       lru->second.model_path, lru->second.size_bytes, false);
   entries_.erase(lru);
   return engine;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

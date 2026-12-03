@@ -8,7 +8,7 @@
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 using SessionId = std::string;
 
@@ -119,4 +119,4 @@ class SessionCoordinator {
   std::atomic<int> background_count_{0};
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

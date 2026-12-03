@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <string>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 std::shared_ptr<CancellationScope> CancellationScope::create(
     const std::string& name,
@@ -69,4 +69,4 @@ void CancellationScope::onCancelled(std::function<void()> callback) {
   callback();
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

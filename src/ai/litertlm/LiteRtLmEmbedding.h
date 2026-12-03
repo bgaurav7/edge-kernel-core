@@ -1,19 +1,19 @@
 #pragma once
 
-#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
-#include <litekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
+#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
 
 #include "LiteRtLmEngineConfig.h"
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
-#include "litekernel/core/runtime/InferenceSession.h"
+#include "edgekernel/core/runtime/InferenceSession.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
  public:
   struct Config {
@@ -24,7 +24,7 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   };
 
   static std::shared_ptr<LiteRtLmEmbedding> make_internal(
-      std::shared_ptr<::litekernel::core::runtime::InferenceSession> session, 
+      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session, 
       const ai::AiSettings& settings);
 
   ~LiteRtLmEmbedding() override;
@@ -42,7 +42,7 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
 
  private:
   LiteRtLmEmbedding(const Config& config,
-                    std::shared_ptr<::litekernel::core::runtime::InferenceSession> session);
+                    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
 
   static std::vector<float> l2normalize(std::vector<float> values);
   std::vector<float> embedSingle(const std::string& text);
@@ -52,4 +52,4 @@ class LiteRtLmEmbedding final : public ai::litertlm::LiteRtLmEmbedding {
   bool backend_available_ = false;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

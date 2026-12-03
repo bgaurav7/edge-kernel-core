@@ -1,17 +1,17 @@
 #pragma once
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/InferenceResult.h>
-#include <litekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/InferenceResult.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai_core = ::litekernel::core::ai;
+namespace ai_core = ::edgekernel::core::ai;
 
 class CancellationScope;
 
@@ -61,4 +61,4 @@ struct RuntimeResponse {
   ai_core::InferenceResult result;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

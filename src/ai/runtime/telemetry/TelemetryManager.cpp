@@ -1,7 +1,7 @@
 #include "TelemetryManager.h"
 #include "RuntimeTelemetryIds.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 void TelemetryManager::record_counter(const std::string& name, double delta) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -31,4 +31,4 @@ std::unordered_map<std::string, double> TelemetryManager::get_snapshot() const {
   return metrics_;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

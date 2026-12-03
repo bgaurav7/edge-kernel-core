@@ -1,11 +1,11 @@
 #include <doctest/doctest.h>
 #include <vector>
 #include "ai/runtime/policy/ChatRequestPolicy.h"
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
-namespace runtime = ::litekernel::ai::runtime;
-namespace ai = ::litekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
+namespace ai = ::edgekernel::core::ai;
 
 TEST_SUITE("ai::runtime::ChatRequestPolicy") {
   TEST_CASE("validateRequest rejects empty history") {

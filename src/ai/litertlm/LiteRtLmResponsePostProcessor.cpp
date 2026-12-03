@@ -1,17 +1,17 @@
 #include "LiteRtLmResponsePostProcessor.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmWire.h"
 
-#include <litekernel/core/ai/ThinkingTokens.h>
-#include <litekernel/core/ai/ToolCallTokens.h>
+#include <edgekernel/core/ai/ThinkingTokens.h>
+#include <edgekernel/core/ai/ToolCallTokens.h>
 
 #include <cstring>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 using ai::ThinkingTokens;
 using ai::ToolCallTokens;
 
@@ -254,6 +254,6 @@ ProcessedResponse LiteRtLmResponsePostProcessor::processRaw(
   return out;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

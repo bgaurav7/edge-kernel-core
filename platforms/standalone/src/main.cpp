@@ -1,26 +1,26 @@
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/TextGenerationConnector.h>
-#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ChatRole.h>
-#include <litekernel/core/ai/ContentPartBuilder.h>
-#include <litekernel/core/ai/ConstrainedDecoding.h>
-#include <litekernel/core/ai/ConstraintType.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ContentPartType.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/TokenUsage.h>
-#include <litekernel/core/ai/ToolChoice.h>
-#include <litekernel/core/ai/ToolDefinition.h>
-#include <litekernel/core/ai/ToolCalling.h>
-#include <litekernel/core/ai/AiAccelerator.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/TextGenerationConnector.h>
+#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ChatRole.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
+#include <edgekernel/core/ai/ConstrainedDecoding.h>
+#include <edgekernel/core/ai/ConstraintType.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPartType.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/TokenUsage.h>
+#include <edgekernel/core/ai/ToolChoice.h>
+#include <edgekernel/core/ai/ToolDefinition.h>
+#include <edgekernel/core/ai/ToolCalling.h>
+#include <edgekernel/core/ai/AiAccelerator.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
 #include <memory/version.h>
 
 #include <condition_variable>
@@ -38,7 +38,7 @@
 
 namespace {
 
-namespace ai = litekernel::core::ai;
+namespace ai = edgekernel::core::ai;
 using LiteRtLm = ai::litertlm::LiteRtLm;
 
 ai::AiAccelerator parseAccelerator(const std::string& s) {
@@ -152,7 +152,7 @@ void applyMultimodalVerifySettings(ai::AiSettings& s) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  cxxopts::Options options(*argv, "LiteKernel LiteRtLm smoke utility");
+  cxxopts::Options options(*argv, "EdgeKernel LiteRtLm smoke utility");
   std::string mode = "chat";
   std::string modelPath =
       "third_party/models/gemma-4-e2b/gemma-4-E2B-it.litertlm";
@@ -184,7 +184,7 @@ int main(int argc, char* argv[]) {
     return 0;
   }
   if (result["version"].as<bool>()) {
-    std::cout << "LiteKernel, version " << LITEKERNEL_VERSION
+    std::cout << "EdgeKernel, version " << EDGEKERNEL_VERSION
               << std::endl;
     return 0;
   }

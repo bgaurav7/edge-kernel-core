@@ -1,34 +1,34 @@
 if(ANDROID)
-  add_library(LiteKernelCore SHARED ai/Base64.cpp
+  add_library(EdgeKernelCore SHARED ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp
                                       ai/ToolCalling.cpp)
-  target_link_options(LiteKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
+  target_link_options(EdgeKernelCore PRIVATE "LINKER:-z,max-page-size=16384")
 elseif(CMAKE_GENERATOR STREQUAL "Xcode")
-  add_library(LiteKernelCore SHARED ai/Base64.cpp
+  add_library(EdgeKernelCore SHARED ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp
                                       ai/ToolCalling.cpp)
 else()
-  add_library(LiteKernelCore STATIC ai/Base64.cpp
+  add_library(EdgeKernelCore STATIC ai/Base64.cpp
                                       ai/ContentPartBuilder.cpp
                                       ai/ToolCalling.cpp)
 endif()
 
 set_target_properties(
-  LiteKernelCore PROPERTIES CXX_STANDARD ${LITEKERNEL_CXX_STANDARD}
-                              GLUECODIUM_VERSION "${LITEKERNEL_GLUECODIUM_VERSION}")
+  EdgeKernelCore PROPERTIES CXX_STANDARD ${EDGEKERNEL_CXX_STANDARD}
+                              GLUECODIUM_VERSION "${EDGEKERNEL_GLUECODIUM_VERSION}")
 
 if(ANDROID)
   set_target_properties(
-    LiteKernelCore PROPERTIES OUTPUT_NAME LiteKernelCore
+    EdgeKernelCore PROPERTIES OUTPUT_NAME EdgeKernelCore
                                 GLUECODIUM_KOTLIN_PACKAGE "io.github.bgaurav7")
 endif()
 
-# Full generation: Gluecodium COMMON + Kernel Lime. LiteKernelMemory /
+# Full generation: Gluecodium COMMON + Kernel Lime. EdgeKernelMemory /
 # AILiteRT use MAIN_ONLY and link this target.
-gluecodium_generate(LiteKernelCore GENERATORS ${_gluecodium_generators})
+gluecodium_generate(EdgeKernelCore GENERATORS ${_gluecodium_generators})
 
 gluecodium_target_lime_sources(
-  LiteKernelCore
+  EdgeKernelCore
   PUBLIC
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/memory/MemoryStore.lime"
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/ai/StreamingCallback.lime"
@@ -66,16 +66,16 @@ gluecodium_target_lime_sources(
   "${CMAKE_CURRENT_LIST_DIR}/../../idl/runtime/InferenceRuntime.lime")
 
 target_include_directories(
-  LiteKernelCore
+  EdgeKernelCore
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
   PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
 )
 
 target_compile_options(
-  LiteKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
+  EdgeKernelCore PRIVATE "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/permissive->")
 
-# RuntimeFacade.cpp (in LiteKernelAiRuntime) implements Gluecodium InferenceRuntime
+# RuntimeFacade.cpp (in EdgeKernelAiRuntime) implements Gluecodium InferenceRuntime
 # bridge symbols. Mobile: Runtime is OBJECT and merged into Core.framework /
-# libLiteKernelCore.so (avoids SHARED↔STATIC CMake cycle). Desktop: static
+# libEdgeKernelCore.so (avoids SHARED↔STATIC CMake cycle). Desktop: static
 # Runtime archive linked privately into Core.
-target_link_libraries(LiteKernelCore PRIVATE LiteKernelAiRuntime)
+target_link_libraries(EdgeKernelCore PRIVATE EdgeKernelAiRuntime)

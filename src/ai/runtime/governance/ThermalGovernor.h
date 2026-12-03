@@ -2,7 +2,7 @@
 
 #include <mutex>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 enum class ThermalState {
   NOMINAL,
@@ -47,4 +47,4 @@ class ThermalGovernor {
   ThermalSnapshot snapshot_;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

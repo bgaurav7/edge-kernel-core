@@ -1,23 +1,23 @@
 #pragma once
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "runtime/engine/engine_settings.h"
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 std::string urlToPath(const std::string& url);
 std::size_t getModelFileSize(const std::string& model_path);
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 ::litert::lm::Backend toBackend(ai::AiAccelerator accelerator);
 #endif
 
@@ -28,4 +28,4 @@ inline void mixHash(std::size_t& h, std::size_t v) noexcept {
   h ^= v + kPhi + (h << 6) + (h >> 2);
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

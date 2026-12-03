@@ -1,11 +1,11 @@
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "LiteRtLmChatCompletion.h"
 
-#include <litekernel/core/ai/ErrorMessages.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/ToolCalling.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/ToolCalling.h>
 
 #include "LiteRtLmWire.h"
 
@@ -21,19 +21,19 @@
 #include "ai/runtime/telemetry/RuntimeTelemetryIds.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmChatSession.h"
 #include "ai/runtime/governance/GpuHealthState.h"
 #include "LiteRtLmModelFamily.h"
 #include "absl/log/log.h"
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-namespace runtime = ::litekernel::ai::runtime;
+namespace ai = ::edgekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 using ai::MetadataKeys;
@@ -42,7 +42,7 @@ using ai::MetadataValues;
 
 LiteRtLmChatCompletion::LiteRtLmChatCompletion(
     const Config& config,
-    std::shared_ptr<::litekernel::core::runtime::InferenceSession> session)
+    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(
           session->get_id(), false /* owns_session */)) {
@@ -54,7 +54,7 @@ std::string LiteRtLmChatCompletion::fetch_model_id() { return config_.modelId; }
 
 std::unordered_map<std::string, std::string>
 LiteRtLmChatCompletion::fetch_attributes() {
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
   auto logical_session = session_ctx_->logical();
   if (!logical_session) return {};
   auto backend_session = std::dynamic_pointer_cast<LiteRtLmChatSession>(
@@ -99,7 +99,7 @@ LiteRtLmChatCompletion::fetch_attributes() {
 ai::InferenceResult LiteRtLmChatCompletion::run_completion(
     const std::vector<ai::ChatMessage>& history,
     const ai::ExecutionSettings& settings) {
-#ifndef LITEKERNEL_WITH_LITERTLM
+#ifndef EDGEKERNEL_WITH_LITERTLM
   (void)history;
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
@@ -148,7 +148,7 @@ ai::InferenceResult LiteRtLmChatCompletion::run_completion(
 
 ai::InferenceResult LiteRtLmChatCompletion::submit_tool_result(
     const ai::ToolResult& result, const ai::ExecutionSettings& settings) {
-#ifndef LITEKERNEL_WITH_LITERTLM
+#ifndef EDGEKERNEL_WITH_LITERTLM
   (void)result;
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
@@ -167,7 +167,7 @@ void LiteRtLmChatCompletion::run_completion_streaming(
     const std::vector<ai::ChatMessage>& history,
     const ai::ExecutionSettings& settings,
     const std::shared_ptr<ai::StreamingCallback>& listener) {
-#ifndef LITEKERNEL_WITH_LITERTLM
+#ifndef EDGEKERNEL_WITH_LITERTLM
   (void)history;
   (void)settings;
   listener->on_error("LiteRT-LM not compiled in");
@@ -210,7 +210,7 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
   info.model_id = config_.modelId;
   info.display_name = "LiteRT-LM Model";
   info.attributes = fetch_attributes();
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
   auto logical_session = session_ctx_->logical();
   if (!logical_session) return info;
   auto backend_session = std::dynamic_pointer_cast<LiteRtLmChatSession>(
@@ -278,7 +278,7 @@ ai::ModelInfo LiteRtLmChatCompletion::fetch_model_info() {
 }
 
 void LiteRtLmChatCompletion::cancel() {
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
   auto logical_session = session_ctx_->logical();
   if (logical_session) {
     if (auto backend_session = logical_session->getBackendSession()) {
@@ -297,4 +297,4 @@ ai::InferenceResult LiteRtLmChatCompletion::errorResult(
   return result;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

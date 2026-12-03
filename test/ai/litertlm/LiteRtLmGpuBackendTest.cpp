@@ -1,10 +1,10 @@
 #include <doctest/doctest.h>
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
-#include <litekernel/core/ai/TextGenerationConnector.h>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <edgekernel/core/ai/TextGenerationConnector.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 
 #include <cstdlib>
 #include <string>
@@ -14,10 +14,10 @@
 #include "LiteRtLmTextGeneration.h"
 #include "testutil/LiteRtLmTestEngine.h"
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {
   const char* modelPath = std::getenv("LITERT_MODEL_PATH");
   if (modelPath == nullptr) {
@@ -56,4 +56,4 @@ TEST_CASE("LiteRtLmEngine GPU backend — init and single inference") {
   INFO("GPU backend output: '", result.text, "'");
   CHECK(!result.text.empty());
 }
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

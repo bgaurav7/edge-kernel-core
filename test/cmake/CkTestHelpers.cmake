@@ -1,6 +1,6 @@
-# Shared helpers for LiteKernel test executables (included from test/CMakeLists.txt).
+# Shared helpers for EdgeKernel test executables (included from test/CMakeLists.txt).
 
-function(litekernel_test_common_compile_options target)
+function(edgekernel_test_common_compile_options target)
   if(TEST_INSTALLED_VERSION)
     return()
   endif()
@@ -19,7 +19,7 @@ function(litekernel_test_common_compile_options target)
   endif()
 endfunction()
 
-function(litekernel_test_apply_lib_warnings libs)
+function(edgekernel_test_apply_lib_warnings libs)
   if(TEST_INSTALLED_VERSION)
     return()
   endif()
@@ -45,7 +45,7 @@ function(litekernel_test_apply_lib_warnings libs)
   endif()
 endfunction()
 
-function(litekernel_test_apply_sanitizers target libs)
+function(edgekernel_test_apply_sanitizers target libs)
   if(NOT ENABLE_SANITIZERS OR TEST_INSTALLED_VERSION)
     return()
   endif()
@@ -60,7 +60,7 @@ function(litekernel_test_apply_sanitizers target libs)
   endif()
 endfunction()
 
-function(litekernel_test_apply_coverage target libs)
+function(edgekernel_test_apply_coverage target libs)
   if(NOT ENABLE_TEST_COVERAGE OR TEST_INSTALLED_VERSION)
     return()
   endif()
@@ -72,31 +72,31 @@ function(litekernel_test_apply_coverage target libs)
   target_link_options(${target} PRIVATE -fprofile-arcs -ftest-coverage)
 endfunction()
 
-function(litekernel_test_standard_definitions target)
-  if(NOT DEFINED LITEKERNEL_TEST_ROOT_DIR)
-    message(FATAL_ERROR "LITEKERNEL_TEST_ROOT_DIR must be set before litekernel_test_standard_definitions")
+function(edgekernel_test_standard_definitions target)
+  if(NOT DEFINED EDGEKERNEL_TEST_ROOT_DIR)
+    message(FATAL_ERROR "EDGEKERNEL_TEST_ROOT_DIR must be set before edgekernel_test_standard_definitions")
   endif()
   target_compile_definitions(
     ${target}
     PRIVATE
-      "LITEKERNEL_EXPECTED_VERSION=\"${_LITEKERNEL_EXPECTED_REPO_VERSION}\""
-      "LITEKERNEL_TEST_FIXTURES_DIR=\"${LITEKERNEL_TEST_ROOT_DIR}/../samples/shared/datasets/fixtures\""
+      "EDGEKERNEL_EXPECTED_VERSION=\"${_EDGEKERNEL_EXPECTED_REPO_VERSION}\""
+      "EDGEKERNEL_TEST_FIXTURES_DIR=\"${EDGEKERNEL_TEST_ROOT_DIR}/../samples/shared/datasets/fixtures\""
   )
 endfunction()
 
-# Match LiteKernelAI: Bazel protobuf headers must precede Homebrew.
-function(litekernel_test_apply_litert_lm_compile_options target)
-  if(NOT LITEKERNEL_WITH_LITERTLM OR TEST_INSTALLED_VERSION)
+# Match EdgeKernelAI: Bazel protobuf headers must precede Homebrew.
+function(edgekernel_test_apply_litert_lm_compile_options target)
+  if(NOT EDGEKERNEL_WITH_LITERTLM OR TEST_INSTALLED_VERSION)
     return()
   endif()
-  set(_litekernel_litert_lm_dir "${LITEKERNEL_TEST_ROOT_DIR}/../third_party/litert_lm/LiteRT-LM-0.11.0")
-  set(_litekernel_litert_bazel_workspace "${_litekernel_litert_lm_dir}/bazel-LiteRT-LM-0.11.0")
-  target_include_directories(${target} SYSTEM PRIVATE "${_litekernel_litert_lm_dir}")
+  set(_edgekernel_litert_lm_dir "${EDGEKERNEL_TEST_ROOT_DIR}/../third_party/litert_lm/LiteRT-LM-0.11.0")
+  set(_edgekernel_litert_bazel_workspace "${_edgekernel_litert_lm_dir}/bazel-LiteRT-LM-0.11.0")
+  target_include_directories(${target} SYSTEM PRIVATE "${_edgekernel_litert_lm_dir}")
   # BEFORE: must precede Homebrew absl (-isystem /opt/homebrew/include).
   target_include_directories(
     ${target} SYSTEM BEFORE
     PRIVATE
-      "${_litekernel_litert_bazel_workspace}/external/com_google_protobuf/src"
-      "${_litekernel_litert_bazel_workspace}/external/nlohmann_json/include")
+      "${_edgekernel_litert_bazel_workspace}/external/com_google_protobuf/src"
+      "${_edgekernel_litert_bazel_workspace}/external/nlohmann_json/include")
   target_compile_options(${target} PRIVATE -Wno-error=deprecated-literal-operator)
 endfunction()

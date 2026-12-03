@@ -1,32 +1,32 @@
 #include "LiteRtLmChatMapping.h"
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/InferenceResult.h>
-#include <litekernel/core/ai/JsonKeys.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/InferenceResult.h>
+#include <edgekernel/core/ai/JsonKeys.h>
 #include "LiteRtLmWire.h"
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/ToolCall.h>
-#include <litekernel/core/ai/ToolDefinition.h>
-#include <litekernel/core/ai/ToolParameter.h>
-#include <litekernel/core/ai/ToolParameterType.h>
-#include <litekernel/core/ai/ToolResult.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/ToolCall.h>
+#include <edgekernel/core/ai/ToolDefinition.h>
+#include <edgekernel/core/ai/ToolParameter.h>
+#include <edgekernel/core/ai/ToolParameterType.h>
+#include <edgekernel/core/ai/ToolResult.h>
 
 #include <nlohmann/json.hpp>
 
 #include "LiteRtLmMultimodalMapping.h"
 #include "LiteRtLmUtils.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "runtime/conversation/io_types.h"
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-#ifdef LITEKERNEL_WITH_LITERTLM
+namespace ai = ::edgekernel::core::ai;
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 namespace {
 
@@ -494,6 +494,6 @@ std::string extractTextContent(const ::litert::lm::Message& content) {
   return p;
 }
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

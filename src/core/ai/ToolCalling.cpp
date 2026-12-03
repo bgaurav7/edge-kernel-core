@@ -1,10 +1,10 @@
-#include <litekernel/core/ai/ToolCalling.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ContentPartType.h>
-#include <litekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/ToolCalling.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPartType.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
 
-namespace litekernel::core::ai {
+namespace edgekernel::core::ai {
 
 ChatMessage ToolCalling::assistant_message_from_tool_call(
     const InferenceResult& result) {
@@ -32,4 +32,4 @@ ChatMessage ToolCalling::tool_result_message(const ToolResult& result) {
   return msg;
 }
 
-}  // namespace litekernel::core::ai
+}  // namespace edgekernel::core::ai

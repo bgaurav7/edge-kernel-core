@@ -1,9 +1,9 @@
 #include "LiteRtLmEngine.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "absl/log/log.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config,
                                std::unique_ptr<::litert::lm::Engine> engine,
@@ -19,5 +19,5 @@ LiteRtLmEngine::LiteRtLmEngine(const EngineConfig& config,
 
 LiteRtLmEngine::~LiteRtLmEngine() = default;
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 #endif

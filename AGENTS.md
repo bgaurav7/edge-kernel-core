@@ -2,27 +2,27 @@
 
 ## Project Summary
 
-LiteKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Native modules: `LiteKernelCore` (contracts + Gluecodium COMMON runtime), `LiteKernelMemory`, `LiteKernelAiRuntime` (sessions, scheduler, governance, orchestration — merged into Core on mobile), and `LiteKernelAI` (LiteRT-LM backend). The orchestration SDK (`litekernel` sibling repo) wraps connectors with agents and Tier-2 runtime helpers.
+EdgeKernel is a cross-platform, on-device agent SDK targeting Android (Kotlin/JNI), iOS/macOS (Swift xcframeworks), and standalone C++. All public API is declared in LimeIDL (`.lime`) files; Gluecodium 14.1.1 generates every platform binding automatically — no hand-written JNI or Objective-C glue. Native modules: `EdgeKernelCore` (contracts + Gluecodium COMMON runtime), `EdgeKernelMemory`, `EdgeKernelAiRuntime` (sessions, scheduler, governance, orchestration — merged into Core on mobile), and `EdgeKernelAI` (LiteRT-LM backend). The orchestration SDK (`edge-kernel` sibling repo) wraps connectors with agents and Tier-2 runtime helpers.
 
 ---
 
 ## Repository Map
 
 ```
-litekernel-core/
+edge-kernel-core/
 ├── idl/                        # LimeIDL — the versioned public API contract. API changes start here.
 │   ├── memory/Memory.lime, MemoryStore.lime
 │   ├── runtime/                # InferenceRuntime, InferenceSession, RuntimeDiagnostics
 │   ├── ai/*.lime (connectors), ai/litertlm/LiteRtLm.lime
 │   └── types/ai/, types/memory/, types/runtime/
 ├── src/                        # Hand-written C++ implementations
-│   ├── core/kernel/            # LiteKernelCore: LiteKernelImpl.cpp
-│   ├── memory/inmemory/        # LiteKernelMemory: MemoryImpl.cpp (uses fmt)
-│   ├── ai/runtime/             # LiteKernelAiRuntime: sessions, scheduler, governance, orchestration
-│   └── ai/litertlm/            # LiteKernelAI: LiteRT-LM backend adapter
+│   ├── core/kernel/            # EdgeKernelCore: EdgeKernelImpl.cpp
+│   ├── memory/inmemory/        # EdgeKernelMemory: MemoryImpl.cpp (uses fmt)
+│   ├── ai/runtime/             # EdgeKernelAiRuntime: sessions, scheduler, governance, orchestration
+│   └── ai/litertlm/            # EdgeKernelAI: LiteRT-LM backend adapter
 ├── platforms/
 │   ├── android/                # Gradle multi-module: produces .aar per library
-│   ├── ios/                    # CMake builds xcframeworks; LiteKernel*/Package.swift SPM wrappers
+│   ├── ios/                    # CMake builds xcframeworks; EdgeKernel*/Package.swift SPM wrappers
 │   └── standalone/             # CMake CLI: src/main.cpp using cxxopts
 ├── test/                       # doctest suite — CMake subproject covering all three libraries
 ├── cmake/                      # CPM.cmake bootstrap, tools.cmake (sanitizers/ccache), plist template
@@ -30,7 +30,7 @@ litekernel-core/
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
 ├── samples/
 │   ├── android/                # Kotlin demo app; Maven Local AARs (make platform a)
-│   ├── ios/                    # SwiftUI demo; depends on platforms/ios/LiteKernel*/Package.swift
+│   ├── ios/                    # SwiftUI demo; depends on platforms/ios/EdgeKernel*/Package.swift
 │   └── shared/                 # Cross-platform harness data: flow JSON configs, EdgeMMEval fixtures
 ├── scripts/set-version.py      # Bumps semver in all four locations atomically
 ├── scripts/run-sample-android.sh
@@ -81,14 +81,14 @@ Declared in `idl/runtime/` and `idl/ai/litertlm/LiteRtLm.lime`:
 | Tier | Entry points | Session ownership |
 |------|--------------|-------------------|
 | **Tier 1** | `LiteRtLm.makeChatCompletion(modelPath, settings)` (+ text/embed) | Runtime / connector — no `InferenceSession` in app code |
-| **Tier 2** | `LiteKernelRuntime.getRuntime()` → `createSession(modelPath, options)` → `LiteRtLm.makeChatCompletion(session, settings)` | Caller — must `close()` the session |
+| **Tier 2** | `EdgeKernelRuntime.getRuntime()` → `createSession(modelPath, options)` → `LiteRtLm.makeChatCompletion(session, settings)` | Caller — must `close()` the session |
 
 Tier 3 (`RuntimeDiagnostics`, snapshots, metrics) is read-only observability via `InferenceRuntime.diagnostics`. Internal types (`SessionCoordinator`, `ModelOrchestrator`, `GpuHealthState`) stay in `src/ai/runtime/` and are not Lime-exported.
 
-Orchestration SDK (`litekernel` repo) adds Kotlin/Swift helpers (`withSession`, `SessionHandle`) on top of Tier 2; samples in this repo call factories directly.
+Orchestration SDK (`edge-kernel` repo) adds Kotlin/Swift helpers (`withSession`, `SessionHandle`) on top of Tier 2; samples in this repo call factories directly.
 
 ### C++ namespace aliases (litertlm)
-At the start of `namespace litekernel::litertlm {` (or the test’s namespace block), declare `namespace ai = ::litekernel::core::ai;` and use `ai::` for Gluecodium AI types. For internal impl headers, also `namespace litertlm = ::litekernel::litertlm;`. Do not spell out `litekernel::core::ai::` in new litertlm code. Factory entry points remain `ai::litertlm::LiteRtLm::…` (nested Gluecodium namespace).
+At the start of `namespace edgekernel::litertlm {` (or the test’s namespace block), declare `namespace ai = ::edgekernel::core::ai;` and use `ai::` for Gluecodium AI types. For internal impl headers, also `namespace litertlm = ::edgekernel::litertlm;`. Do not spell out `edgekernel::core::ai::` in new litertlm code. Factory entry points remain `ai::litertlm::LiteRtLm::…` (nested Gluecodium namespace).
 
 ---
 
@@ -102,11 +102,11 @@ At the start of `namespace litekernel::litertlm {` (or the test’s namespace bl
 | Runtime facade (Gluecodium bridge) | `src/ai/runtime/facade/RuntimeFacade.cpp` |
 | LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
-| iOS SwiftUI demo | `samples/ios/LiteKernelBench/LiteKernelApp.swift` |
-| Android app | `samples/android/app/src/main/kotlin/io/github/bgaurav7/litekernel/bench/MainActivity.kt` |
+| iOS SwiftUI demo | `samples/ios/EdgeKernelBench/EdgeKernelApp.swift` |
+| Android app | `samples/android/app/src/main/kotlin/io/github/bgaurav7/edgekernel/bench/MainActivity.kt` |
 | Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
 | Android test registry | `samples/android/.../ui/TestRegistry.kt` |
-| iOS test registry | `samples/ios/LiteKernelBench/UI/TestRegistry.swift` |
+| iOS test registry | `samples/ios/EdgeKernelBench/UI/TestRegistry.swift` |
 | Model path resolution (both platforms) | `samples/android/.../harness/ModelPathResolver.kt`, `samples/ios/.../Harness/ModelPathResolver.swift` |
 | C++ unit tests | `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
 
@@ -114,15 +114,15 @@ At the start of `namespace litekernel::litertlm {` (or the test’s namespace bl
 
 **1. LimeIDL (`.lime` files)** — single source of truth for the public API. Every class, method, enum, and return type is declared here. Gluecodium reads these and generates C++ abstract headers + Kotlin + Swift bindings. Changing behavior or signatures requires changing `.lime` first.
 
-**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `LiteKernelCore` uses full generation (`COMMON` runtime + `main`); `LiteKernelMemory` and `LiteKernelAI` use `MAIN_ONLY` and depend on `LiteKernelCore`'s COMMON runtime.
+**2. Gluecodium code generation** — runs during CMake configure as a JVM tool resolved from Maven Local (`com.here.gluecodium:gluecodium:14.1.1`). Generated output (C++ headers, Kotlin sources, Swift modules) lives only in the CMake build directory — never checked in. `EdgeKernelCore` uses full generation (`COMMON` runtime + `main`); `EdgeKernelMemory` and `EdgeKernelAI` use `MAIN_ONLY` and depend on `EdgeKernelCore`'s COMMON runtime.
 
 **3. Factory pattern** — every Lime class exposes `static std::shared_ptr<T> make(...)`. This is a Gluecodium requirement for cross-language object lifetime management. Do not change factories to return `unique_ptr` without a coordinated IDL and binding update.
 
-**4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `litekernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `src/`.
+**4. Private implementation in anonymous namespace** — each `*Impl.cpp` defines a `final` class in an anonymous namespace inheriting the generated abstract base. The `make()` factory (in the real `edgekernel::` namespace) returns a `shared_ptr` to the anonymous impl. No hand-written public headers live next to `src/`.
 
-**5. Module dependency chain** — `LiteKernelCore` owns the Gluecodium COMMON runtime and (on mobile) absorbs `LiteKernelAiRuntime` object code. `LiteKernelMemory` and `LiteKernelAI` link `LiteKernelCore`. On desktop, `LiteKernelAI` also links `LiteKernelAiRuntime` PRIVATE. Build order: `LiteKernelCore` → `LiteKernelMemory` / `LiteKernelAiRuntime` → `LiteKernelAI`.
+**5. Module dependency chain** — `EdgeKernelCore` owns the Gluecodium COMMON runtime and (on mobile) absorbs `EdgeKernelAiRuntime` object code. `EdgeKernelMemory` and `EdgeKernelAI` link `EdgeKernelCore`. On desktop, `EdgeKernelAI` also links `EdgeKernelAiRuntime` PRIVATE. Build order: `EdgeKernelCore` → `EdgeKernelMemory` / `EdgeKernelAiRuntime` → `EdgeKernelAI`.
 
-**6. Mobile Runtime linking** — On Android/iOS, `LiteKernelAiRuntime` is an **OBJECT** library (not STATIC) to break the Core↔Runtime CMake cycle. Runtime `.o` files link only into `libLiteKernelCore.so` / `LiteKernelCore.framework`. `LiteKernelAI` uses include + codegen dependencies on mobile, not a second link of Runtime objects (avoids duplicate singletons).
+**6. Mobile Runtime linking** — On Android/iOS, `EdgeKernelAiRuntime` is an **OBJECT** library (not STATIC) to break the Core↔Runtime CMake cycle. Runtime `.o` files link only into `libEdgeKernelCore.so` / `EdgeKernelCore.framework`. `EdgeKernelAI` uses include + codegen dependencies on mobile, not a second link of Runtime objects (avoids duplicate singletons).
 
 **7. Contract strings (metadata vs wire JSON)** — shared map/JSON keys are declared in Lime under `idl/types/ai/` and generated into every binding. Do not use string literals for these in production code.
 
@@ -140,7 +140,7 @@ Critical distinction: **`MetadataKeys.TOOL_CALLS` → `"toolCalls"`** (metadata/
 ```
 Caller (Swift / Kotlin / C++)
   └─▶ Gluecodium-generated binding (Swift module / Kotlin + JNI / C++ generated header)
-        └─▶ C++ abstract base class  (e.g. litekernel::memory::inmemory::Memory)
+        └─▶ C++ abstract base class  (e.g. edgekernel::memory::inmemory::Memory)
               └─▶ MemoryImpl::greet()  in src/memory/inmemory/MemoryImpl.cpp
                     └─▶ returns std::string
                           └─▶ binding marshals to native type (String / String / std::string)
@@ -159,7 +159,7 @@ All paths are synchronous in-process calls. No IPC, network, or threading in cur
 - Bazel toolchain on `PATH` (**Bazelisk preferred**) — required for LiteRT-LM builds.
   Ensure a `bazel` command exists as well (iOS xcframework packaging currently
   invokes `bazel` directly).
-- `rustc` on `PATH` — required when `LITEKERNEL_WITH_LITERTLM=ON` (default)
+- `rustc` on `PATH` — required when `EDGEKERNEL_WITH_LITERTLM=ON` (default)
 - `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` and model download scripts
 - Gluecodium published to Maven Local **once** after CPM first downloads it:
 
@@ -201,7 +201,7 @@ Or configure manually:
 ```bash
 cmake -S platforms/standalone -B build/standalone
 cmake --build build/standalone
-./build/standalone/LiteKernel --help
+./build/standalone/EdgeKernel --help
 ```
 
 ### iOS (xcframeworks + SPM package)
@@ -219,7 +219,7 @@ cmake --build build/ios --target build_xcframeworks
 ```
 
 Requires Xcode and `JAVA_HOME`. Produces `platforms/ios/XCFrameworks/*.xcframework`.
-SPM wrappers under `platforms/ios/LiteKernel*/` expose `*Kit` library products; see
+SPM wrappers under `platforms/ios/EdgeKernel*/` expose `*Kit` library products; see
 `CONVENTIONS.md` §7 for link vs `import` rules.
 
 ### Android (AAR)
@@ -250,10 +250,10 @@ a **Model** dropdown automatically — any model pushed via `m=` appears without
 ```bash
 ctest --test-dir build/test --output-on-failure
 # or run per-module binaries (AI tests do not link Memory):
-./build/test/LiteKernelAiTests
-./build/test/LiteKernelMemoryTests
-./build/test/LiteKernelCoreTests
-./build/test/LiteKernelAiIntegrationTests
+./build/test/EdgeKernelAiTests
+./build/test/EdgeKernelMemoryTests
+./build/test/EdgeKernelCoreTests
+./build/test/EdgeKernelAiIntegrationTests
 ```
 
 ### Format checks
@@ -273,7 +273,7 @@ make format f       # apply fixes
 ### Always
 
 - Read the full `.lime` file for the relevant module before touching `src/`
-- After adding or moving `.lime` files, update the matching `gluecodium_target_lime_sources` list and run `python3 scripts/verify-idl-cmake.py` from `litekernel-core/`
+- After adding or moving `.lime` files, update the matching `gluecodium_target_lime_sources` list and run `python3 scripts/verify-idl-cmake.py` from `edge-kernel-core/`
 - Add every new `*.cpp` to its module's `CMakeLists.txt` `target_sources` — CMake does not auto-discover sources
 - Use `snake_case` for all methods overriding Gluecodium-generated abstracts — the generated Kotlin/Swift bindings use this name and cannot be changed independently
 - Keep C++ implementation classes `final` and in an anonymous namespace
@@ -281,7 +281,7 @@ make format f       # apply fixes
 - Run `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` before declaring any C++ change complete
 - Verify formatting: `make format c` or `clang-format --dry-run --Werror` on changed files
 - When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
-- In `src/ai/litertlm/` use the `ai` namespace alias (`namespace ai = ::litekernel::core::ai;`) and `ai::` qualified types — see `CONVENTIONS.md` §3
+- In `src/ai/litertlm/` use the `ai` namespace alias (`namespace ai = ::edgekernel::core::ai;`) and `ai::` qualified types — see `CONVENTIONS.md` §3
 - Use `MetadataKeys` / `MetadataValues` / `JsonKeys` (and `LiteRtLmWire.h` in C++ litertlm) for contract strings — never raw `"tool_calls"`, `"error"`, `"requested"`, etc. in paths that define the public contract (see `CONVENTIONS.md` §13)
 
 ### Never
@@ -292,7 +292,7 @@ make format f       # apply fixes
 - Write `// TODO:` without a username — use `// TODO(username): description`
 - Modify files under `external/` — they are reference-only, not part of the build
 - Use `#pragma once` in hand-written headers (Google style requires include guards; generated headers follow Gluecodium's scheme)
-- Rename Kotlin package (`io.github.bgaurav7`) or Swift module names (`LiteKernel*`) without updating `Package.swift` and all consumer imports
+- Rename Kotlin package (`io.github.bgaurav7`) or Swift module names (`EdgeKernel*`) without updating `Package.swift` and all consumer imports
 - Check in generated Gluecodium output — it belongs only in the build directory
 - Put LiteRT wire JSON keys (`tool_calls`, `content`, …) in `MetadataKeys` — they belong in `JsonKeys`; put metadata map keys in `JsonKeys` when building/parsing model message JSON
 
@@ -312,11 +312,11 @@ make format f       # apply fixes
 
 1. **Gluecodium not in Maven Local** — CMake configure will fail with a Gradle resolution error. Run `./gradlew publishToMavenLocal` in the CPM-fetched Gluecodium directory before building any target.
 
-2. **`MAIN_ONLY` modules lack the COMMON runtime** — `LiteKernelMemory` and `LiteKernelAI` do not bundle the Gluecodium runtime. Using them without `LiteKernelCore` linked first causes missing-symbol errors.
+2. **`MAIN_ONLY` modules lack the COMMON runtime** — `EdgeKernelMemory` and `EdgeKernelAI` do not bundle the Gluecodium runtime. Using them without `EdgeKernelCore` linked first causes missing-symbol errors.
 
-3. **Runtime symbols on mobile** — `LiteKernelAiRuntime` ships inside Core on Android/iOS. Do not link Runtime into both Core and LiteRtLm on mobile; LiteRtLm gets runtime headers via CMake include wiring only.
+3. **Runtime symbols on mobile** — `EdgeKernelAiRuntime` ships inside Core on Android/iOS. Do not link Runtime into both Core and LiteRtLm on mobile; LiteRtLm gets runtime headers via CMake include wiring only.
 
-4. **SPM product name ≠ Swift `import` (iOS)** — Link `LiteKernelCoreKit`, `LiteKernelMemoryKit`, `LiteKernelAIKit`. Use `import LiteKernelCore` for Core types (no `LiteKernelCoreKit` module). Use `import LiteKernelAIKit` / `import LiteKernelMemoryKit` for connector factories; Gluecodium types may use `import LiteKernelMemory` / `import LiteKernelAI` when the Kit product is linked. See `CONVENTIONS.md` §7.
+4. **SPM product name ≠ Swift `import` (iOS)** — Link `EdgeKernelCoreKit`, `EdgeKernelMemoryKit`, `EdgeKernelAIKit`. Use `import EdgeKernelCore` for Core types (no `EdgeKernelCoreKit` module). Use `import EdgeKernelAIKit` / `import EdgeKernelMemoryKit` for connector factories; Gluecodium types may use `import EdgeKernelMemory` / `import EdgeKernelAI` when the Kit product is linked. See `CONVENTIONS.md` §7.
 
 5. **In-source builds are blocked** — CMake aborts with `FATAL_ERROR` if `CMAKE_SOURCE_DIR == CMAKE_BINARY_DIR`. Always configure with `-B build/<subdir>`.
 
@@ -326,7 +326,7 @@ make format f       # apply fixes
 
 8. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 
-9. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `LITEKERNEL_WITH_LITERTLM=ON` builds.
+9. **LiteRT-LM toolchain prerequisites** — configure/build fails if Bazelisk/Bazel or Rust are missing (`bazelisk/bazel not found`, `rustc not found`). Install both before `EDGEKERNEL_WITH_LITERTLM=ON` builds.
 
 10. **Android LiteRT-LM requires `ANDROID_NDK_HOME`** — the Bazel bridge validates NDK location/version and fails early if unset or invalid.
 
@@ -343,7 +343,7 @@ make format f       # apply fixes
 **Modify with care:**
 - `idl/**/*.lime` — changing method signatures or class names breaks all platform bindings simultaneously; plan the cascade before editing
 - `CMakeLists.txt` (root) — controls all three library targets, CPM dependency versions, and Gluecodium version; test all build paths after changes
-- `platforms/ios/LiteKernel*/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
+- `platforms/ios/EdgeKernel*/Package.swift` — product name changes break all Swift `import` statements and Xcode project references
 - `platforms/android/gradle/libs.versions.toml` — version pins; verify AGP/Kotlin compatibility before bumping
 
 **Do not modify without human review:**
@@ -357,7 +357,7 @@ make format f       # apply fixes
 
 - **Lime syntax or IDL patterns** → `external/gluecodium-calculator/lime/Calculator.lime` is a comprehensive reference; also see Gluecodium upstream docs
 - **Gluecodium CMake API** (`gluecodium_generate`, `gluecodium_target_link_frameworks`) → `src/core/CMakeLists.txt`, `src/memory/inmemory/CMakeLists.txt`, and `src/ai/litertlm/CMakeLists.txt` in this repo; do not invent options
-- **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/LiteKernelCore/build.gradle.kts`
+- **Platform-specific build details** → `platforms/ios/CMakeLists.txt`, `platforms/android/EdgeKernelCore/build.gradle.kts`
 - **Google style vs Gluecodium conflict** → follow Gluecodium; document the exception in the PR; see `CONVENTIONS.md` §2
 - **Metadata vs LiteRT JSON keys** → see `CONVENTIONS.md` §13
 - **API surface vs implementation detail** → if it is visible to Kotlin/Swift callers, it belongs in Lime; if it is invisible to bindings, it belongs in C++

@@ -1,15 +1,15 @@
 #pragma once
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
 #include <vector>
 
 #include "TokenBudgetEstimator.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 struct TruncationResult {
   std::vector<ai::ChatMessage> history;
   int droppedTurns = 0;
@@ -35,4 +35,4 @@ class HistoryTruncator {
   static bool containsImage(const ai::ChatMessage& msg);
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

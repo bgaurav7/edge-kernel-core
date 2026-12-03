@@ -14,7 +14,7 @@
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 
@@ -129,7 +129,7 @@ TEST_SUITE("ai::runtime sync inference") {
     CHECK(static_cast<int>(job.state()) ==
           static_cast<int>(runtime::RequestState::FAILED));
     CHECK(job.response.result.finish_reason ==
-          ::litekernel::core::ai::FinishReason::OTHER);
+          ::edgekernel::core::ai::FinishReason::OTHER);
   }
 
   TEST_CASE("a throwing queued job does not end the worker") {

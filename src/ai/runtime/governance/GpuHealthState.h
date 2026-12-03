@@ -3,7 +3,7 @@
 #include <atomic>
 #include <string>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * GpuHealthState: Tracks the health of device GPU/NPU backends.
@@ -39,4 +39,4 @@ struct GpuHealthState {
   void recordInferenceGpuFailure(const std::string& message) noexcept;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

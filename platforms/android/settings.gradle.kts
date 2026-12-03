@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LiteKernel"
-include(":LiteKernelCore")
-include(":LiteKernelMemory")
-include(":LiteKernelAI")
+rootProject.name = "EdgeKernel"
+include(":EdgeKernelCore")
+include(":EdgeKernelMemory")
+include(":EdgeKernelAI")

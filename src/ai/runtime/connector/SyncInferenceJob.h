@@ -2,14 +2,14 @@
 
 #include <exception>
 
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
 
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * SyncInferenceJob: Shared synchronous job wrapper for connectors.
@@ -31,8 +31,8 @@ struct SyncInferenceJob final : public IInferenceJob {
     } catch (const std::exception& e) {
       // Never let a backend exception reach the generated bindings.
       response.sessionId = request.sessionId;
-      response.result.finish_reason = ::litekernel::core::ai::FinishReason::OTHER;
-      response.result.metadata[::litekernel::core::ai::MetadataKeys::ERROR] = e.what();
+      response.result.finish_reason = ::edgekernel::core::ai::FinishReason::OTHER;
+      response.result.metadata[::edgekernel::core::ai::MetadataKeys::ERROR] = e.what();
       setState(RequestState::FAILED);
     }
   }
@@ -43,4 +43,4 @@ struct SyncInferenceJob final : public IInferenceJob {
   }
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

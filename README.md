@@ -1,15 +1,15 @@
-# LiteKernel
+# EdgeKernel
 
 An on-device agent kernel for LiteRT-LM. Not affiliated with Google.
 
-A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/edge/litert), designed with the philosophy of [Semantic Kernel](https://github.com/microsoft/semantic-kernel). LiteKernel runs LLM-powered agents entirely on-device, exposing native interfaces to Android (Kotlin) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets. The core is written once in C++; LimeIDL is the API contract; no manual glue code exists between languages.
+A cross-platform, on-device Agent SDK built on [LiteRT](https://ai.google.dev/edge/litert), designed with the philosophy of [Semantic Kernel](https://github.com/microsoft/semantic-kernel). EdgeKernel runs LLM-powered agents entirely on-device, exposing native interfaces to Android (Kotlin) and iOS/macOS (Swift) through [Gluecodium](https://github.com/heremaps/gluecodium)-generated bindings, and ships as a standalone C++ library for desktop and embedded targets. The core is written once in C++; LimeIDL is the API contract; no manual glue code exists between languages.
 
 ---
 
 ## Repository Structure
 
 ```
-litekernel-core/
+edge-kernel-core/
 ├── idl/                       # LimeIDL — versioned public API contract
 │   ├── core/Kernel.lime
 │   ├── memory/inmemory/Memory.lime
@@ -18,12 +18,12 @@ litekernel-core/
 │   └── ai/litertlm/LiteRtLm.lime
 ├── src/                       # Hand-written C++ implementations
 │   ├── core/kernel/
-│   ├── memory/inmemory/       # LiteKernelMemory
-│   ├── ai/runtime/            # LiteKernelAiRuntime (merged into Core on mobile)
-│   └── ai/litertlm/           # LiteKernelAI
+│   ├── memory/inmemory/       # EdgeKernelMemory
+│   ├── ai/runtime/            # EdgeKernelAiRuntime (merged into Core on mobile)
+│   └── ai/litertlm/           # EdgeKernelAI
 ├── platforms/
 │   ├── android/               # Gradle multi-module → .aar per library
-│   ├── ios/                   # CMake builds xcframeworks; LiteKernel*/Package.swift SPM wrappers
+│   ├── ios/                   # CMake builds xcframeworks; EdgeKernel*/Package.swift SPM wrappers
 │   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
 ├── test/                      # doctest suite — CMake subproject
 ├── samples/
@@ -63,7 +63,7 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 - Bazel toolchain on `PATH` (**Bazelisk preferred**) — LiteRT-LM is built via Bazel
   and iOS xcframework packaging invokes `bazel` directly, so ensure a `bazel`
   command exists (native Bazel install or Bazelisk shim/symlink)
-- `rustc` on `PATH` — required when `LITEKERNEL_WITH_LITERTLM=ON` (default)
+- `rustc` on `PATH` — required when `EDGEKERNEL_WITH_LITERTLM=ON` (default)
 - `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` / `scripts/download-model.sh`
 - Doxygen (for `make docs`) and clang-tidy (for `make tidy`) must be installed
   and available on `PATH` (macOS/Homebrew example: `brew install doxygen llvm`)
@@ -122,7 +122,7 @@ Or configure/build manually:
 ```bash
 cmake -S platforms/standalone -B build/standalone
 cmake --build build/standalone
-./build/standalone/LiteKernel --help
+./build/standalone/EdgeKernel --help
 ```
 
 ### iOS (xcframeworks)
@@ -142,13 +142,13 @@ cmake --build build/ios --target build_xcframeworks
 Produces `platforms/ios/XCFrameworks/*.xcframework` (simulator arm64 + device arm64 slices per library).
 
 Swift Package Manager exposes each xcframework as its own local package:
-`platforms/ios/LiteKernelCore`, `LiteKernelMemory`, and `LiteKernelAI`
-(products: `LiteKernelCoreKit`, `LiteKernelMemoryKit`, `LiteKernelAIKit`). Link those `Kit` products in Xcode; see [SPM Kit suffix](#key-concepts) for which `import` to use in Swift.
+`platforms/ios/EdgeKernelCore`, `EdgeKernelMemory`, and `EdgeKernelAI`
+(products: `EdgeKernelCoreKit`, `EdgeKernelMemoryKit`, `EdgeKernelAIKit`). Link those `Kit` products in Xcode; see [SPM Kit suffix](#key-concepts) for which `import` to use in Swift.
 
 ### Android (AAR → Maven Local)
 
 `make platform a` builds release AARs and publishes them to the local Maven
-repository (`~/.m2/repository`) so downstream projects (e.g. `litekernel`) can
+repository (`~/.m2/repository`) so downstream projects (e.g. `edge-kernel`) can
 resolve them via `mavenLocal()`:
 
 ```bash
@@ -163,11 +163,11 @@ cd platforms/android && ./gradlew publishToMavenLocal
 ```
 
 Published coordinates (version from `platforms/android/gradle.properties`,
-`liteKernelVersion`):
+`edgeKernelVersion`):
 
-- `io.github.bgaurav7.litekernel:litekernel-core`
-- `io.github.bgaurav7.litekernel:litekernel-memory`
-- `io.github.bgaurav7.litekernel:litekernel-ai`
+- `io.github.bgaurav7.edgekernel:edge-kernel-core`
+- `io.github.bgaurav7.edgekernel:edge-kernel-memory`
+- `io.github.bgaurav7.edgekernel:edge-kernel-ai`
 
 To build AAR files under `build/outputs/aar/` without publishing:
 
@@ -177,7 +177,7 @@ cd platforms/android && ./gradlew assembleRelease
 
 Build **both** mobile stacks: `make platform` (xcframeworks + Maven Local AARs).
 
-Published Android JNI libraries are linked with **`c++_static`** (LLVM libc++ inside each `libLiteKernel*.so`), so they do **not** ship `libc++_shared.so`. Use an NDK compatible with the version pinned in `platforms/android/gradle/libs.versions.toml` (`ndk = …`) when rebuilding or integrating other native code.
+Published Android JNI libraries are linked with **`c++_static`** (LLVM libc++ inside each `libEdgeKernel*.so`), so they do **not** ship `libc++_shared.so`. Use an NDK compatible with the version pinned in `platforms/android/gradle/libs.versions.toml` (`ndk = …`) when rebuilding or integrating other native code.
 
 ### Format checks
 
@@ -213,7 +213,7 @@ make dev
    ```
    This runs `make platform i`, builds the sample with `xcodebuild`, then installs on a **connected iPhone/iPad** if `xcodebuild -showdestinations` lists one **and** a development team is available (`DEVELOPMENT_TEAM` / `IOS_DEVELOPMENT_TEAM`, or Team set in Xcode and saved into the project); otherwise it uses the **Simulator**. It launches the app and streams **logs in the same terminal** (stop with Ctrl+C). Use `IOS_USE_SIMULATOR=1` to force the Simulator, or `IOS_DEVICE_UDID=…` to pick a specific device.
 
-3. Alternatively, open `samples/ios/LiteKernelBench.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
+3. Alternatively, open `samples/ios/EdgeKernelBench.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
 
 ### Android Sample (emulator/device, CLI)
 
@@ -226,7 +226,7 @@ make dev
    ```
    This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
 
-3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. Publish core AARs to Maven Local first (`make platform a`); the sample resolves them via `mavenLocal()` like `litekernel`.
+3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. Publish core AARs to Maven Local first (`make platform a`); the sample resolves them via `mavenLocal()` like `edge-kernel`.
 
 ### Working with Models
 
@@ -268,33 +268,33 @@ make dev i m=gemma-3-1b
 `platforms/ios/CMakeLists.txt` currently invokes `bazel build` directly for
 LiteRT-LM prebuild targets.
 
-**Runtime is a separate native module, merged into Core on mobile.** `LiteKernelAiRuntime`
+**Runtime is a separate native module, merged into Core on mobile.** `EdgeKernelAiRuntime`
 implements sessions, scheduling, governance, and model orchestration. `RuntimeFacade.cpp`
 bridges Gluecodium `InferenceRuntime` into Core. On Android/iOS the runtime compiles as
-an OBJECT library linked only into `LiteKernelCore` (avoids a CMake link cycle). LiteRT-LM
-(`LiteKernelAI`) is the default backend adapter.
+an OBJECT library linked only into `EdgeKernelCore` (avoids a CMake link cycle). LiteRT-LM
+(`EdgeKernelAI`) is the default backend adapter.
 
 **Tiered connector access** (see `idl/ai/litertlm/LiteRtLm.lime`):
 
 - **Tier 1** — `LiteRtLm.makeChatCompletion(modelPath, settings)`; session lifecycle is internal.
-- **Tier 2** — `LiteKernelRuntime.getRuntime().createSession(...)` then `LiteRtLm.makeChatCompletion(session, settings)`; caller owns `close()`.
+- **Tier 2** — `EdgeKernelRuntime.getRuntime().createSession(...)` then `LiteRtLm.makeChatCompletion(session, settings)`; caller owns `close()`.
 
 **Cancel and blocking calls.** `InferenceSession.cancel()` and `cancelAgentScope` stop running and queued
 requests and leave sessions open. Blocking calls are scheduled with admission control but run on the caller's
 thread; they obey cancel and shutdown and report `CANCELLED`. A job that throws is reported as failed and does
 not end the process. See the SDK's `docs/runtime.md` for limits.
 
-The sibling [`litekernel`](../litekernel) repo provides agents, plugins, and SDK ergonomics on top of these factories.
+The sibling [`edge-kernel`](../edge-kernel) repo provides agents, plugins, and SDK ergonomics on top of these factories.
 
 ---
 
 ## Key Concepts
 
 - **Factory pattern** — Lime classes expose `static make(...)` or static factories (`LiteRtLm.makeChatCompletion`). Gluecodium requires `shared_ptr` for cross-language lifetime on connector types.
-- **Module dependency chain** — `LiteKernelCore` (COMMON runtime + mobile-absorbed `LiteKernelAiRuntime`) → `LiteKernelMemory` / `LiteKernelAI`. Desktop: LiteRtLm also links AiRuntime PRIVATE. Build and link in this order.
+- **Module dependency chain** — `EdgeKernelCore` (COMMON runtime + mobile-absorbed `EdgeKernelAiRuntime`) → `EdgeKernelMemory` / `EdgeKernelAI`. Desktop: LiteRtLm also links AiRuntime PRIVATE. Build and link in this order.
 - **Private implementation in anonymous namespace** — each `*Impl.cpp` defines its class in `namespace { ... }`, invisible to consumers. The `make()` factory in the real namespace is the only public entry point.
 - **`snake_case` methods** — Gluecodium generates `snake_case` method names in C++ (`greet`). All hand-written overrides follow this convention. Do not "fix" to `PascalCase`.
-- **SPM Kit suffix** — Link `LiteKernelCoreKit`, `LiteKernelMemoryKit`, and `LiteKernelAIKit` in Xcode (not the bare xcframework names). In Swift: `import LiteKernelCore` for Core types; `import LiteKernelMemoryKit` / `import LiteKernelAIKit` for connector factories; `import LiteKernelMemory` / `import LiteKernelAI` for Gluecodium types only when not using factories. `LiteKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
+- **SPM Kit suffix** — Link `EdgeKernelCoreKit`, `EdgeKernelMemoryKit`, and `EdgeKernelAIKit` in Xcode (not the bare xcframework names). In Swift: `import EdgeKernelCore` for Core types; `import EdgeKernelMemoryKit` / `import EdgeKernelAIKit` for connector factories; `import EdgeKernelMemory` / `import EdgeKernelAI` for Gluecodium types only when not using factories. `EdgeKernel` has no `Kit` suffix. Full rules: `CONVENTIONS.md` §7.
 
 ---
 
@@ -349,7 +349,7 @@ Requires `doxygen` on `PATH` (e.g. `brew install doxygen`). Python dependencies 
 ## Thanks
 
 Special thanks to [Semantic Kernel](https://github.com/microsoft/semantic-kernel)
-for the philosophy that influenced LiteKernel's design direction.
+for the philosophy that influenced EdgeKernel's design direction.
 
 Also thanks to the projects this repository builds on directly:
 - [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)

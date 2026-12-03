@@ -1,10 +1,10 @@
 #include "TokenBudgetEstimator.h"
 
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 int TokenBudgetEstimator::estimatePrefill(
     const std::vector<ai::ChatMessage>& history) {
@@ -58,4 +58,4 @@ int TokenBudgetEstimator::effectiveBudget(int override_budget,
   return kSafePrefillBudget;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

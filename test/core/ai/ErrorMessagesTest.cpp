@@ -1,7 +1,7 @@
-#include <litekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
 #include <doctest/doctest.h>
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 TEST_SUITE("ErrorMessages — stable codes") {
   TEST_CASE("constants match Lime-defined codes") {

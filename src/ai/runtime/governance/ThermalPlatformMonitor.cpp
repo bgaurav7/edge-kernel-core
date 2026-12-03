@@ -3,7 +3,7 @@
 #include "../host/RuntimeHost.h"
 #include "ResourceGovernor.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 void thermal_platform_apply_thermal(int android_or_ios_state, float headroom,
                                     bool headroom_valid) {
@@ -22,7 +22,7 @@ void thermal_platform_apply_background(bool background) {
   RuntimeHost::instance().governor().set_background_suppression(background);
 }
 
-#if defined(LITEKERNEL_THERMAL_NO_PLATFORM)
+#if defined(EDGEKERNEL_THERMAL_NO_PLATFORM)
 // iOS build without the Xcode generator cannot compile the Objective-C++
 // monitor (CMake builds for compile checks and tests): no platform signals.
 void thermal_platform_monitor_ensure_started() {}
@@ -40,4 +40,4 @@ void thermal_platform_monitor_stop() {}
 #endif
 #endif
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

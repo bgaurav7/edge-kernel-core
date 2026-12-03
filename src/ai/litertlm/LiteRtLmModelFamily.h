@@ -1,14 +1,14 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
 #include <string>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 using ai::AiModelFamily;
 
 // Detects the model family from the model file path by matching basename
@@ -33,6 +33,6 @@ void thinkingTokens(AiModelFamily family, std::string& startToken,
 // the Preface before creating the Conversation.
 bool familyUsesThinkingTemplateVar(AiModelFamily family);
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

@@ -9,7 +9,7 @@
 
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmEngine.h"
-#include <litekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/FinishReason.h>
 
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
@@ -20,9 +20,9 @@
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "testutil/FakeStreamingCallback.h"
 
-namespace llm = ::litekernel::litertlm;
-namespace ai = ::litekernel::core::ai;
-namespace runtime = ::litekernel::ai::runtime;
+namespace llm = ::edgekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 

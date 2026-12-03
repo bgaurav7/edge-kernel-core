@@ -1,10 +1,10 @@
 #include "LiteRtLmConstraintMapping.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 namespace {
 using ai::ConstraintType;
 }
@@ -30,6 +30,6 @@ std::optional<::litert::lm::ConstraintArg> ToLiteRtLmConstraintArg(
   return ::litert::lm::ConstraintArg{std::move(arg)};
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

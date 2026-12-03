@@ -19,7 +19,7 @@
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 using namespace std::chrono_literals;
 
 namespace {

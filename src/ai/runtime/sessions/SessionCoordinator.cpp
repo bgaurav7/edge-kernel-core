@@ -3,7 +3,7 @@
 #include <vector>
 #include "../cancellation/CancellationScope.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 LogicalSession::LogicalSession(SessionId id, std::string model_path,
                                std::shared_ptr<CancellationScope> parent,
@@ -114,4 +114,4 @@ void SessionCoordinator::cancelAgentScope(const std::string& tag) {
   scope->cancel();
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

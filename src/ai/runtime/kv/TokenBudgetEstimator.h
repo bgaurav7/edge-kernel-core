@@ -29,15 +29,15 @@
 // Reference: CMB-007 (60-rep text + image SIGSEGV), fixed by reducing to 20
 // reps.
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
 #include <string>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 // Owner: core::ai::runtime
 // Pure arithmetic estimator.
 class TokenBudgetEstimator {
@@ -85,4 +85,4 @@ class TokenBudgetEstimator {
   static int effectiveBudget(int override_budget, int context_window_tokens);
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

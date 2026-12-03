@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * DeviceConstraints: Runtime budget and capability limits derived from the
@@ -29,4 +29,4 @@ struct DeviceConstraints {
   DeviceClass device_class = DeviceClass::MID_RANGE;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

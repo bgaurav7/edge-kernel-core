@@ -1,7 +1,7 @@
-#include <litekernel/core/memory/Memory.h>
+#include <edgekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 
-namespace memory_ns = litekernel::core::memory;
+namespace memory_ns = edgekernel::core::memory;
 
 TEST_CASE("Memory instances are independent") {
   SUBCASE("each instance retains its own name") {

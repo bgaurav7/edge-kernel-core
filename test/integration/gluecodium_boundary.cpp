@@ -2,10 +2,10 @@
 // these assertions fail at compile time, surfacing IDL/impl mismatch before
 // any test binary runs.
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/memory/Memory.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 
 #include <cstdint>
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 // ── AiSettings ──────────────────────────────────────────────────────────
 static_assert(std::is_same_v<decltype(ai::AiSettings::model_path), std::string>,
@@ -73,11 +73,11 @@ TEST_CASE(
 
 TEST_CASE(
     "Gluecodium boundary — Core types accessible alongside MAIN_ONLY Memory") {
-  const auto mem = litekernel::core::memory::Memory::make("boundary-test");
+  const auto mem = edgekernel::core::memory::Memory::make("boundary-test");
   ai::ExecutionSettings settings;
   settings.temperature = 1.0f;
 
-  CHECK(mem->greet(litekernel::core::memory::LanguageCode::EN) ==
+  CHECK(mem->greet(edgekernel::core::memory::LanguageCode::EN) ==
         "Hello, boundary-test!");
   CHECK(settings.temperature == doctest::Approx(1.0f));
 }

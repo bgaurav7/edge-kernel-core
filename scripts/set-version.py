@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bump the LiteKernel semver in CMake, Android gradle.properties, the Memory version test, and the iOS sample pbxproj.
+"""Bump the EdgeKernel semver in CMake, Android gradle.properties, the Memory version test, and the iOS sample pbxproj.
 
 No runtime file reads — values are edited in place. Usage:
 
@@ -51,7 +51,7 @@ def patch_cmake(project_root: pathlib.Path, semver: str) -> None:
 
 
 def patch_gradle_props(project_root: pathlib.Path, semver: str) -> None:
-    key = "liteKernelVersion"
+    key = "edgeKernelVersion"
     for rel in (
         "platforms/android/gradle.properties",
         "samples/android/gradle.properties",
@@ -91,7 +91,7 @@ def patch_test_memory_version(project_root: pathlib.Path, semver: str) -> None:
 
 def patch_ios_pbxproj(project_root: pathlib.Path, semver: str) -> None:
     build_num = semver_to_build_number(semver)
-    pbx = project_root / "samples/ios/LiteKernelBench.xcodeproj/project.pbxproj"
+    pbx = project_root / "samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj"
     text = pbx.read_text(encoding="utf-8")
     text, n_mark = re.subn(
         r'MARKETING_VERSION = "[^"]*";',

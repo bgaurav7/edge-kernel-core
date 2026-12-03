@@ -1,23 +1,23 @@
 #include <doctest/doctest.h>
 #include <memory>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/runtime/LiteKernelRuntime.h>
-#include <litekernel/core/runtime/InferenceRuntime.h>
-#include <litekernel/core/runtime/InferenceSession.h>
-#include <litekernel/core/runtime/SessionOptions.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/runtime/EdgeKernelRuntime.h>
+#include <edgekernel/core/runtime/InferenceRuntime.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
+#include <edgekernel/core/runtime/SessionOptions.h>
 
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/litertlm/LiteRtLmChatCompletion.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmBackendAdapter.h"
 #endif
 
-namespace runtime = ::litekernel::ai::runtime;
-namespace core = ::litekernel::core;
-namespace sdk_runtime = ::litekernel::core::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
+namespace core = ::edgekernel::core;
+namespace sdk_runtime = ::edgekernel::core::runtime;
 
 TEST_SUITE("ai::runtime::BootstrapIntegration") {
   TEST_CASE("Factory auto-registers backend; session and connector are wired") {
@@ -27,7 +27,7 @@ TEST_SUITE("ai::runtime::BootstrapIntegration") {
     // Backend is NOT set until a factory function is called.
     CHECK_FALSE(runtime::RuntimeHost::instance().hasBackend());
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
     core::ai::AiSettings settings;
     settings.model_path = "model.tflite";
 
@@ -46,7 +46,7 @@ TEST_SUITE("ai::runtime::BootstrapIntegration") {
     }
 
     auto concrete = std::dynamic_pointer_cast<
-        litekernel::litertlm::LiteRtLmChatCompletion>(connector);
+        edgekernel::litertlm::LiteRtLmChatCompletion>(connector);
     REQUIRE(concrete != nullptr);
 
     auto session_ctx = concrete->session_ctx();
@@ -64,13 +64,13 @@ TEST_SUITE("ai::runtime::BootstrapIntegration") {
   TEST_CASE("create_session returns valid session ID after bootstrap") {
     runtime::RuntimeHost::instance().resetForTest();
 
-    auto runtime_sdk = sdk_runtime::LiteKernelRuntime::get_runtime();
+    auto runtime_sdk = sdk_runtime::EdgeKernelRuntime::get_runtime();
     sdk_runtime::SessionOptions options;
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
     // Ensure backend is registered first (factory path).
     runtime::RuntimeHost::instance().setBackend(
-        std::make_unique<::litekernel::litertlm::LiteRtLmBackendAdapter>());
+        std::make_unique<::edgekernel::litertlm::LiteRtLmBackendAdapter>());
 #endif
 
     auto session = runtime_sdk->create_session("model.tflite", options);

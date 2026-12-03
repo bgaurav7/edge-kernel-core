@@ -5,7 +5,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 enum class MemoryPressure {
   NORMAL,
@@ -61,4 +61,4 @@ class MemoryBudgetManager {
   size_t limit_ = 1024 * 1024 * 1024; // Default 1GB
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

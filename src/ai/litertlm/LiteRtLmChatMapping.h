@@ -1,21 +1,21 @@
 #pragma once
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/InferenceResult.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/InferenceResult.h>
 
 #include <string>
 #include <vector>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "runtime/conversation/conversation.h"
 #include "runtime/conversation/io_types.h"
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-#ifdef LITEKERNEL_WITH_LITERTLM
+namespace ai = ::edgekernel::core::ai;
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 // Put History[0..prefaceCount-1] into Preface.messages so multi-turn Jinja
 // templates see the full prior context. Pass 0 for a single-turn call (no
@@ -40,4 +40,4 @@ std::string extractTextContent(const ::litert::lm::Message& content);
 
 #endif
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

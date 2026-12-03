@@ -1,8 +1,8 @@
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/ToolResult.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -15,7 +15,7 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 struct StreamState {
   std::string text;

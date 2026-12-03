@@ -15,12 +15,12 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // LiteKernel AARs from platforms/android (make platform a → publishToMavenLocal).
+        // EdgeKernel AARs from platforms/android (make platform a → publishToMavenLocal).
         mavenLocal()
         google()
         mavenCentral()
     }
 }
 
-rootProject.name = "LiteKernelBench"
+rootProject.name = "EdgeKernelBench"
 include(":app")

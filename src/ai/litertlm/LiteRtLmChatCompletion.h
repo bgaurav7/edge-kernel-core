@@ -1,7 +1,7 @@
 #pragma once
 
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
 
 #include <memory>
 #include <optional>
@@ -11,13 +11,13 @@
 #include "LiteRtLmEngine.h"
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
-#include "litekernel/core/runtime/InferenceSession.h"
+#include "edgekernel/core/runtime/InferenceSession.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion {
  public:
@@ -28,7 +28,7 @@ class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion
   };
 
   static std::shared_ptr<LiteRtLmChatCompletion> make_internal(
-      std::shared_ptr<::litekernel::core::runtime::InferenceSession> session,
+      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
       const ai::AiSettings& settings);
 
   ~LiteRtLmChatCompletion() override;
@@ -60,7 +60,7 @@ class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion
 
  private:
   LiteRtLmChatCompletion(const Config& config,
-                         std::shared_ptr<::litekernel::core::runtime::InferenceSession> session);
+                         std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
 
   static ai::InferenceResult errorResult(const std::string& message);
 
@@ -68,4 +68,4 @@ class LiteRtLmChatCompletion final : public ai::litertlm::LiteRtLmChatCompletion
   std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

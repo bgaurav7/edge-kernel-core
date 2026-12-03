@@ -10,7 +10,7 @@
 #include "../telemetry/DiagnosticsProvider.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 namespace {
 
@@ -289,4 +289,4 @@ void GlobalInferenceScheduler::workerLoop() {
   }
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

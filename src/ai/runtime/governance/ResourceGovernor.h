@@ -4,7 +4,7 @@
 #include <memory>
 #include <mutex>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 class MemoryBudgetManager;
 class ThermalGovernor;
@@ -71,4 +71,4 @@ class ResourceGovernor {
   int max_queue_depth_ = 10;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

@@ -1,13 +1,13 @@
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/ToolCall.h>
-#include <litekernel/core/ai/ToolChoice.h>
-#include <litekernel/core/ai/ToolDefinition.h>
-#include <litekernel/core/ai/ToolCalling.h>
-#include <litekernel/core/ai/ToolResult.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/ToolCall.h>
+#include <edgekernel/core/ai/ToolChoice.h>
+#include <edgekernel/core/ai/ToolDefinition.h>
+#include <edgekernel/core/ai/ToolCalling.h>
+#include <edgekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <cstdlib>
@@ -19,8 +19,8 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 
 static ai::ChatMessage makeUserMsg(const std::string& text) {
   ai::ChatMessage msg;

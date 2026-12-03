@@ -1,6 +1,6 @@
 #include "LiteRtLmBackendResolver.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmUtils.h"
 #include "absl/log/log.h"
@@ -12,9 +12,9 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 // ─── detectModelCapabilities ─────────────────────────────────────────────────
 //
 // Uses EngineSettings::CreateDefault (settings construction only — no engine
@@ -64,7 +64,7 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath) {
     auto assets = ::litert::lm::ModelAssets::Create(modelPath);
     if (!assets.ok()) {
       ABSL_LOG(WARNING)
-          << "[LiteKernel] detectModelCapabilities: cannot open model file: "
+          << "[EdgeKernel] detectModelCapabilities: cannot open model file: "
           << assets.status().message();
       return caps;
     }
@@ -199,7 +199,7 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
       // Model lacks kTfLiteAux — skip NPU to avoid a known-failing
       // CreateDefault.
       ABSL_LOG(INFO)
-          << "[LiteKernel] NPU skipped: model has no kTfLiteAux section.";
+          << "[EdgeKernel] NPU skipped: model has no kTfLiteAux section.";
       r.textChain.push_back(Backend::GPU);
       if (config.allowFallback) r.textChain.push_back(Backend::CPU);
     }
@@ -236,14 +236,14 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
     // NPU (Qualcomm QNN, MediaTek NeuroPilot) only on Android.
     if (primary == Backend::NPU) {
       ABSL_LOG(INFO)
-          << "[LiteKernel] NPU not supported on this platform — using GPU.";
+          << "[EdgeKernel] NPU not supported on this platform — using GPU.";
       primary = Backend::GPU;
     }
 #else
     // Android: also skip NPU when model lacks the compiled section.
     if (primary == Backend::NPU && !caps.hasNpuSections) {
       ABSL_LOG(INFO)
-          << "[LiteKernel] NPU skipped: model has no kTfLiteAux section.";
+          << "[EdgeKernel] NPU skipped: model has no kTfLiteAux section.";
       primary = Backend::GPU;
     }
 #endif
@@ -274,6 +274,6 @@ ResolvedBackends resolveBackends(const EngineConfig& config,
   return r;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

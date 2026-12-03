@@ -7,7 +7,7 @@
 
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * BackendCapabilities: Declares what a backend adapter can handle.
@@ -98,4 +98,4 @@ class ModelOrchestrator {
   std::vector<AdapterEntry> adapters_;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

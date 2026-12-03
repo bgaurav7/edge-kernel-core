@@ -1,6 +1,6 @@
 #include "LiteRtLmBackendAdapter.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmEngine.h"
 #include "LiteRtLmChatSession.h"
 #include "LiteRtLmUtils.h"
@@ -13,7 +13,7 @@
 #include "runtime/engine/engine_factory.h"
 #include "runtime/engine/engine_settings.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 namespace {
 
@@ -38,13 +38,13 @@ LiteRtLmBackendAdapter::LiteRtLmBackendAdapter()
 
 std::shared_ptr<LiteRtLmEngine> LiteRtLmBackendAdapter::loadEngine(
     const std::string& modelPath,
-    const litekernel::ai::runtime::RuntimeRequest& request) {
+    const edgekernel::ai::runtime::RuntimeRequest& request) {
   EngineConfig config = deserializeEngineConfig(request.backend_config_json);
   if (config.modelPath.empty()) config.modelPath = modelPath;
 
   auto model_caps = detectModelCapabilities(modelPath);
   auto resolved = resolveBackends(config, model_caps);
-  auto& health = ::litekernel::ai::runtime::RuntimeHost::instance().gpuHealth();
+  auto& health = ::edgekernel::ai::runtime::RuntimeHost::instance().gpuHealth();
 
   std::unique_ptr<::litert::lm::Engine> vendor_engine;
   const auto outcome = createWithFallback(
@@ -64,10 +64,10 @@ std::shared_ptr<LiteRtLmEngine> LiteRtLmBackendAdapter::loadEngine(
       outcome->audio_available, outcome->tier);
 }
 
-std::shared_ptr<litekernel::ai::runtime::IBackendSession>
+std::shared_ptr<edgekernel::ai::runtime::IBackendSession>
 LiteRtLmBackendAdapter::createSession(
     const std::string& modelPath,
-    const litekernel::ai::runtime::RuntimeRequest& request) {
+    const edgekernel::ai::runtime::RuntimeRequest& request) {
   auto engine = pool_.acquireEngine(modelPath, request);
   if (!engine) return nullptr;
   return std::make_shared<LiteRtLmChatSession>(std::move(engine));
@@ -77,31 +77,31 @@ size_t LiteRtLmBackendAdapter::loadedModelCount() const {
   return pool_.loadedEngineCount();
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#else  // !LITEKERNEL_WITH_LITERTLM
+#else  // !EDGEKERNEL_WITH_LITERTLM
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 LiteRtLmBackendAdapter::LiteRtLmBackendAdapter()
     : pool_([](const std::string&,
-               const litekernel::ai::runtime::RuntimeRequest&) {
+               const edgekernel::ai::runtime::RuntimeRequest&) {
         return nullptr;
       }) {}
 
 std::shared_ptr<LiteRtLmEngine> LiteRtLmBackendAdapter::loadEngine(
-    const std::string&, const litekernel::ai::runtime::RuntimeRequest&) {
+    const std::string&, const edgekernel::ai::runtime::RuntimeRequest&) {
   return nullptr;
 }
 
-std::shared_ptr<litekernel::ai::runtime::IBackendSession>
+std::shared_ptr<edgekernel::ai::runtime::IBackendSession>
 LiteRtLmBackendAdapter::createSession(
-    const std::string&, const litekernel::ai::runtime::RuntimeRequest&) {
+    const std::string&, const edgekernel::ai::runtime::RuntimeRequest&) {
   return nullptr;
 }
 
 size_t LiteRtLmBackendAdapter::loadedModelCount() const { return 0; }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

@@ -1,14 +1,14 @@
 #include "LiteRtLmModalityStripping.h"
 
-#include <litekernel/core/ai/ErrorMessages.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
 
 #include "LiteRtLmMultimodalMapping.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 ModalityStripResult stripUnavailableModalities(
     std::vector<ai::ChatMessage> history, bool vision_ok, bool audio_ok) {
@@ -79,4 +79,4 @@ ModalityStripResult stripUnavailableModalities(
   return result;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

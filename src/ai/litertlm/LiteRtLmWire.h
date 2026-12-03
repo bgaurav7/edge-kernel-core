@@ -1,13 +1,13 @@
 #pragma once
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatRole.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatRole.h>
 
 #include <string>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 // LiteRT-LM JSON wire roles. ChatRole::ASSISTANT maps to "model", not "assistant".
 inline constexpr const char* kWireRoleSystem = "system";
@@ -62,4 +62,4 @@ inline std::string wireRoleForChatRole(ai::ChatRole role) {
   return kWireRoleUser;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

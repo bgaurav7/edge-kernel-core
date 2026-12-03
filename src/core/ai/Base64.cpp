@@ -2,7 +2,7 @@
 
 #include <cctype>
 
-namespace litekernel::core::ai {
+namespace edgekernel::core::ai {
 
 namespace {
 
@@ -108,4 +108,4 @@ std::vector<uint8_t> base64Decode(const std::string& encoded) {
   return out;
 }
 
-}  // namespace litekernel::core::ai
+}  // namespace edgekernel::core::ai

@@ -3,7 +3,7 @@
 #include "ResourceGovernor.h"
 #include "ThermalGovernor.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /** Apply platform signals to ResourceGovernor (shared by C++ monitors and iOS C API). */
 void thermal_platform_apply_thermal(int android_or_ios_state, float headroom,
@@ -15,4 +15,4 @@ void thermal_platform_apply_background(bool background);
 void thermal_platform_monitor_ensure_started();
 void thermal_platform_monitor_stop();
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

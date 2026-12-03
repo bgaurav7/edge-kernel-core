@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 #include <optional>
 #include <vector>
@@ -9,7 +9,7 @@
 #include "LiteRtLmModelCapabilities.h"
 #include "runtime/executor/executor_settings_base.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 // Ordered text-backend fallback chain and the resolved vision/audio backends.
 // visionBackend == nullopt means: don't load a vision executor (model has no
@@ -35,6 +35,6 @@ ModelCapabilities detectModelCapabilities(const std::string& modelPath);
 ResolvedBackends resolveBackends(const EngineConfig& config,
                                  const ModelCapabilities& caps);
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

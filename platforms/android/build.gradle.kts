@@ -4,7 +4,7 @@
 //   ./gradlew publishToMavenLocal
 //   make platform a   (from repo root; same task via ANDROID_GRADLE_TASK)
 //
-// Artifacts: io.github.bgaurav7.litekernel:{LiteKernelCore,LiteKernelMemory,LiteKernelAI}:<version>
+// Artifacts: io.github.bgaurav7.edgekernel:{EdgeKernelCore,EdgeKernelMemory,EdgeKernelAI}:<version>
 plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.android) apply false
@@ -13,10 +13,10 @@ plugins {
 tasks.register("publishAllToMavenLocal") {
     group = "publishing"
     description =
-        "Publishes LiteKernelCore, LiteKernelMemory, and LiteKernelAI to Maven Local"
+        "Publishes EdgeKernelCore, EdgeKernelMemory, and EdgeKernelAI to Maven Local"
     dependsOn(
-        ":LiteKernelCore:publishToMavenLocal",
-        ":LiteKernelMemory:publishToMavenLocal",
-        ":LiteKernelAI:publishToMavenLocal",
+        ":EdgeKernelCore:publishToMavenLocal",
+        ":EdgeKernelMemory:publishToMavenLocal",
+        ":EdgeKernelAI:publishToMavenLocal",
     )
 }

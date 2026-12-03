@@ -1,11 +1,11 @@
 #include "LiteRtLmEngineFallback.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include <vector>
 
 #include "absl/log/absl_log.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 namespace {
 
@@ -38,7 +38,7 @@ std::vector<ModalityTier> modalityTiers(const EngineConfig& config,
 std::optional<FallbackOutcome> createWithFallback(
     const EngineConfig& config, const ModelCapabilities& capabilities,
     const ResolvedBackends& resolved,
-    ::litekernel::ai::runtime::GpuHealthState& health,
+    ::edgekernel::ai::runtime::GpuHealthState& health,
     const EngineAttempt& attempt) {
   const auto tiers = modalityTiers(config, resolved);
 
@@ -72,5 +72,5 @@ std::optional<FallbackOutcome> createWithFallback(
   return std::nullopt;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 #endif

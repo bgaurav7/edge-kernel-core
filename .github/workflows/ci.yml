@@ -40,7 +40,7 @@ jobs:
         run: |
           configure() {
             cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
-              -DLITEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+              -DEDGEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           }
           for attempt in 1 2 3; do
             configure && exit 0

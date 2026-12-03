@@ -4,19 +4,19 @@ cmake_minimum_required(VERSION 3.14...3.22)
 # Bump everywhere: make set-version VERSION=x.y.z
 
 project(
-  LiteKernel
+  EdgeKernel
   VERSION 0.0.1
   LANGUAGES CXX)
 
-# Main line: CMake project name is LiteKernel; primary library target is
-# LiteKernelCore (core/, full Gluecodium COMMON).
-# LiteKernelMemory and LiteKernelAI are MAIN_ONLY and link
-# LiteKernelCore. Non-Xcode: three PackageProject installs in that dependency
-# order (find_package / LiteKernel::* imported targets).
+# Main line: CMake project name is EdgeKernel; primary library target is
+# EdgeKernelCore (core/, full Gluecodium COMMON).
+# EdgeKernelMemory and EdgeKernelAI are MAIN_ONLY and link
+# EdgeKernelCore. Non-Xcode: three PackageProject installs in that dependency
+# order (find_package / EdgeKernel::* imported targets).
 
 # macOS-only LiteRT-LM GPU path (Metal-backed through LiteRT-LM/Bazel). Keep OFF
 # by default to preserve CPU-first behavior across all platforms.
-option(LITEKERNEL_LITERTLM_MACOS_METAL_GPU
+option(EDGEKERNEL_LITERTLM_MACOS_METAL_GPU
        "Enable macOS LiteRT-LM GPU acceleration via Metal delegate" OFF)
 
 # ---- Include guards ----
@@ -35,7 +35,7 @@ endif()
 # Only enable Objective-C/Objective-C++ when explicitly opting into macOS
 # LiteRT-LM GPU support. This avoids expanding language/toolchain surfaces on
 # non-macOS and CPU-only builds.
-if(LITEKERNEL_LITERTLM_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+if(EDGEKERNEL_LITERTLM_MACOS_METAL_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
   enable_language(OBJC OBJCXX)
 endif()
 
@@ -61,8 +61,8 @@ cpmaddpackage(
 cpmaddpackage("gh:nlohmann/json@3.11.3")
 
 # Single source of truth (also GLUECODIUM_VERSION on native targets).
-set(LITEKERNEL_GLUECODIUM_VERSION "14.1.1")
-set(LITEKERNEL_CXX_STANDARD 20)
+set(EDGEKERNEL_GLUECODIUM_VERSION "14.1.1")
+set(EDGEKERNEL_CXX_STANDARD 20)
 
 cpmaddpackage(
   NAME
@@ -70,7 +70,7 @@ cpmaddpackage(
   GITHUB_REPOSITORY
   heremaps/gluecodium
   GIT_TAG
-  ${LITEKERNEL_GLUECODIUM_VERSION}
+  ${EDGEKERNEL_GLUECODIUM_VERSION}
   DOWNLOAD_ONLY
   YES)
 
@@ -91,170 +91,170 @@ if(CMAKE_GENERATOR STREQUAL "Xcode")
   list(APPEND _gluecodium_generators swift)
 endif()
 
-# Kernel first: full Gluecodium generation; LiteKernelMemory and LiteRT use
-# MAIN_ONLY and link LiteKernelCore (Android DEX).
+# Kernel first: full Gluecodium generation; EdgeKernelMemory and LiteRT use
+# MAIN_ONLY and link EdgeKernelCore (Android DEX).
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/memory/inmemory")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/runtime")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/src/ai/litertlm")
 
 target_include_directories(
-  LiteKernelCore
+  EdgeKernelCore
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/litekernel-${PROJECT_VERSION}>)
+         $<INSTALL_INTERFACE:include/edgekernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  LiteKernelMemory
+  EdgeKernelMemory
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/litekernel-${PROJECT_VERSION}>)
+         $<INSTALL_INTERFACE:include/edgekernel-${PROJECT_VERSION}>)
 
 target_include_directories(
-  LiteKernelAI
+  EdgeKernelAI
   PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-         $<INSTALL_INTERFACE:include/litekernel-${PROJECT_VERSION}>)
+         $<INSTALL_INTERFACE:include/edgekernel-${PROJECT_VERSION}>)
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  # Framework order: LiteKernelCore → LiteKernelMemory →
-  # LiteKernelAI. Plist + bundle ids align with platforms/android
+  # Framework order: EdgeKernelCore → EdgeKernelMemory →
+  # EdgeKernelAI. Plist + bundle ids align with platforms/android
   # namespaces.
-  set(LITEKERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
+  set(EDGEKERNEL_PROJECT_VERSION "${PROJECT_VERSION}")
 
-  set(_LITEKERNEL_BUNDLE_KERNEL "io.github.bgaurav7.litekernel.core")
-  set(LITEKERNEL_FRAMEWORK_BUNDLE_ID "${_LITEKERNEL_BUNDLE_KERNEL}")
+  set(_EDGEKERNEL_BUNDLE_KERNEL "io.github.bgaurav7.edgekernel.core")
+  set(EDGEKERNEL_FRAMEWORK_BUNDLE_ID "${_EDGEKERNEL_BUNDLE_KERNEL}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LiteKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/LiteKernelFrameworkInfo.plist" @ONLY)
-  # Swift module `LiteKernelCore` (Package.swift); Gluecodium
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EdgeKernelFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/EdgeKernelFrameworkInfo.plist" @ONLY)
+  # Swift module `EdgeKernelCore` (Package.swift); Gluecodium
   # `-import-underlying-module`. MAIN_ONLY frameworks (Memory, AiLiteRtLm) need
   # Core's conversion glue public.
   set_target_properties(
-    LiteKernelCore
-    PROPERTIES OUTPUT_NAME LiteKernelCore
+    EdgeKernelCore
+    PROPERTIES OUTPUT_NAME EdgeKernelCore
                FRAMEWORK TRUE
                GLUECODIUM_SWIFT_EXPOSE_INTERNALS ON
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_LITEKERNEL_BUNDLE_KERNEL}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_EDGEKERNEL_BUNDLE_KERNEL}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/LiteKernelFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/EdgeKernelFrameworkInfo.plist")
 
-  set(_LITEKERNEL_BUNDLE_MEMORY "io.github.bgaurav7.litekernel.memory.inmemory")
-  set(LITEKERNEL_FRAMEWORK_BUNDLE_ID "${_LITEKERNEL_BUNDLE_MEMORY}")
+  set(_EDGEKERNEL_BUNDLE_MEMORY "io.github.bgaurav7.edgekernel.memory.inmemory")
+  set(EDGEKERNEL_FRAMEWORK_BUNDLE_ID "${_EDGEKERNEL_BUNDLE_MEMORY}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LiteKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/LiteKernelMemoryFrameworkInfo.plist" @ONLY)
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EdgeKernelFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/EdgeKernelMemoryFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    LiteKernelMemory
-    PROPERTIES OUTPUT_NAME LiteKernelMemory
+    EdgeKernelMemory
+    PROPERTIES OUTPUT_NAME EdgeKernelMemory
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
-               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_LITEKERNEL_BUNDLE_MEMORY}"
+               XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${_EDGEKERNEL_BUNDLE_MEMORY}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/LiteKernelMemoryFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/EdgeKernelMemoryFrameworkInfo.plist")
 
-  set(_LITEKERNEL_BUNDLE_LITERTLM "io.github.bgaurav7.litekernel.ai.litertlm")
-  set(LITEKERNEL_FRAMEWORK_BUNDLE_ID "${_LITEKERNEL_BUNDLE_LITERTLM}")
+  set(_EDGEKERNEL_BUNDLE_LITERTLM "io.github.bgaurav7.edgekernel.ai.litertlm")
+  set(EDGEKERNEL_FRAMEWORK_BUNDLE_ID "${_EDGEKERNEL_BUNDLE_LITERTLM}")
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LiteKernelFrameworkInfo.plist.in"
-    "${CMAKE_BINARY_DIR}/LiteKernelAIFrameworkInfo.plist" @ONLY)
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EdgeKernelFrameworkInfo.plist.in"
+    "${CMAKE_BINARY_DIR}/EdgeKernelAIFrameworkInfo.plist" @ONLY)
   set_target_properties(
-    LiteKernelAI
-    PROPERTIES OUTPUT_NAME LiteKernelAI
+    EdgeKernelAI
+    PROPERTIES OUTPUT_NAME EdgeKernelAI
                FRAMEWORK TRUE
                XCODE_ATTRIBUTE_DEFINES_MODULE YES
                XCODE_ATTRIBUTE_BUILD_LIBRARY_FOR_DISTRIBUTION YES
                XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
-               "${_LITEKERNEL_BUNDLE_LITERTLM}"
+               "${_EDGEKERNEL_BUNDLE_LITERTLM}"
                MACOSX_FRAMEWORK_INFO_PLIST
-               "${CMAKE_BINARY_DIR}/LiteKernelAIFrameworkInfo.plist")
+               "${CMAKE_BINARY_DIR}/EdgeKernelAIFrameworkInfo.plist")
 endif()
 
 # ---- Install / find_package (non-framework builds only) ----
-# Order: LiteKernelCore → LiteKernelMemory → LiteKernelAI. Each
-# produces <Name>Config.cmake and LiteKernel::<Name> imported targets;
-# satellites declare a dependency on the LiteKernelCore package. Mach-O
+# Order: EdgeKernelCore → EdgeKernelMemory → EdgeKernelAI. Each
+# produces <Name>Config.cmake and EdgeKernel::<Name> imported targets;
+# satellites declare a dependency on the EdgeKernelCore package. Mach-O
 # frameworks use the Xcode branch above instead.
 if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
   include(GNUInstallDirs)
 
   packageproject(
     NAME
-    LiteKernelCore
+    EdgeKernelCore
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    LiteKernel
+    EdgeKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION
-    include/litekernel-${PROJECT_VERSION}
+    include/edgekernel-${PROJECT_VERSION}
     COMPATIBILITY
     SameMajorVersion)
 
   packageproject(
     NAME
-    LiteKernelMemory
+    EdgeKernelMemory
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    LiteKernel
+    EdgeKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION
-    include/litekernel-${PROJECT_VERSION}
+    include/edgekernel-${PROJECT_VERSION}
     VERSION_HEADER
     "memory/version.h"
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
     "fmt 10.2.1"
-    "LiteKernelCore ${PROJECT_VERSION}")
+    "EdgeKernelCore ${PROJECT_VERSION}")
 
 
 
   packageproject(
     NAME
-    LiteKernelAiRuntime
+    EdgeKernelAiRuntime
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    LiteKernel
+    EdgeKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/src/ai/runtime
     INCLUDE_DESTINATION
-    include/litekernel-${PROJECT_VERSION}
+    include/edgekernel-${PROJECT_VERSION}
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "LiteKernelCore ${PROJECT_VERSION}")
+    "EdgeKernelCore ${PROJECT_VERSION}")
 
   packageproject(
     NAME
-    LiteKernelAI
+    EdgeKernelAI
     VERSION
     ${PROJECT_VERSION}
     NAMESPACE
-    LiteKernel
+    EdgeKernel
     BINARY_DIR
     ${PROJECT_BINARY_DIR}
     INCLUDE_DIR
     ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION
-    include/litekernel-${PROJECT_VERSION}
+    include/edgekernel-${PROJECT_VERSION}
     COMPATIBILITY
     SameMajorVersion
     DEPENDENCIES
-    "LiteKernelCore ${PROJECT_VERSION}"
-    "LiteKernelAiRuntime ${PROJECT_VERSION}")
+    "EdgeKernelCore ${PROJECT_VERSION}"
+    "EdgeKernelAiRuntime ${PROJECT_VERSION}")
 endif()
 
-# Unit tests (doctest): primary target LiteKernelCore; Memory and LiteRT
+# Unit tests (doctest): primary target EdgeKernelCore; Memory and LiteRT
 # included in the same test binary. Configure with `cmake -S test -B
 # build/test`.

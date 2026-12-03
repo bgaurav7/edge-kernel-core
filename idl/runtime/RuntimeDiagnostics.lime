@@ -1,4 +1,4 @@
-package litekernel.core.runtime
+package edgekernel.core.runtime
 
 // Tier-3 runtime observability API.
 // Exposes runtime state for platform engineers and performance tooling without

@@ -2,12 +2,12 @@
 // Tests 6.5–6.6: require real model at LITERT_MODEL_PATH.
 // Skipped on CI where no model is present.
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/TokenUsage.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/TokenUsage.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -24,8 +24,8 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 
 // ── Streaming helpers (mirrors StreamingIntegrationTest.cpp pattern) ───────
 

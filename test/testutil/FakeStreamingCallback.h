@@ -1,9 +1,9 @@
 #pragma once
 
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/TokenUsage.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/TokenUsage.h>
 
 #include <atomic>
 #include <chrono>
@@ -15,7 +15,7 @@
 
 namespace TestUtil {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 // Reusable fake for unit and component tests that assert on chunk/terminal counts.
 // Fields are public for direct assertion in test bodies.

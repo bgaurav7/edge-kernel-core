@@ -1,4 +1,4 @@
-#include <litekernel/core/memory/Memory.h>
+#include <edgekernel/core/memory/Memory.h>
 #include <fmt/format.h>
 
 #include <string>
@@ -6,13 +6,13 @@
 
 namespace {
 
-class MemoryImpl final : public litekernel::core::memory::Memory {
+class MemoryImpl final : public edgekernel::core::memory::Memory {
  public:
   explicit MemoryImpl(std::string name) : name_(std::move(name)) {}
 
   std::string greet(
-      const litekernel::core::memory::LanguageCode lang) override {
-    using litekernel::core::memory::LanguageCode;
+      const edgekernel::core::memory::LanguageCode lang) override {
+    using edgekernel::core::memory::LanguageCode;
     // Compare with enumerators (not switch) so invalid LanguageCode values from
     // FFI do not rely on switching on a non-enumerator value.
     if (lang == LanguageCode::DE) {
@@ -34,10 +34,10 @@ class MemoryImpl final : public litekernel::core::memory::Memory {
 
 }  // namespace
 
-namespace litekernel::core::memory {
+namespace edgekernel::core::memory {
 
 std::shared_ptr<Memory> Memory::make(const std::string& name) {
   return std::make_shared<MemoryImpl>(name);
 }
 
-}  // namespace litekernel::core::memory
+}  // namespace edgekernel::core::memory

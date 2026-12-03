@@ -1,13 +1,13 @@
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
-#include <litekernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
-#include <litekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
-#include <litekernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
-#include <litekernel/core/runtime/LiteKernelRuntime.h>
-#include <litekernel/core/runtime/InferenceRuntime.h>
-#include <litekernel/core/runtime/InferenceSession.h>
-#include <litekernel/core/runtime/SessionOptions.h>
-#include <litekernel/core/runtime/ExecutionPriority.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLmChatCompletion.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLmEmbedding.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <edgekernel/core/runtime/EdgeKernelRuntime.h>
+#include <edgekernel/core/runtime/InferenceRuntime.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
+#include <edgekernel/core/runtime/SessionOptions.h>
+#include <edgekernel/core/runtime/ExecutionPriority.h>
 
 #include "LiteRtLmBackendAdapter.h"
 #include "LiteRtLmChatCompletion.h"
@@ -27,10 +27,10 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-namespace runtime = ::litekernel::ai::runtime;
+namespace ai = ::edgekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 
@@ -83,9 +83,9 @@ bool resolveProbeMultimodal(bool requested) {
 #endif
 }
 
-::litekernel::litertlm::EngineConfig toEngineConfig(
+::edgekernel::litertlm::EngineConfig toEngineConfig(
     const ai::AiSettings& settings) {
-  return ::litekernel::litertlm::EngineConfig{
+  return ::edgekernel::litertlm::EngineConfig{
       settings.model_path,
       settings.accelerator,
       settings.allow_fallback,
@@ -128,9 +128,9 @@ void attachBackendSession(const std::string& session_id,
 
 }  // namespace
 
-std::shared_ptr<::litekernel::litertlm::LiteRtLmChatCompletion>
+std::shared_ptr<::edgekernel::litertlm::LiteRtLmChatCompletion>
 LiteRtLmChatCompletion::make_internal(
-    std::shared_ptr<::litekernel::core::runtime::InferenceSession> session,
+    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
     const ai::AiSettings& settings) {
   auto engine_cfg = toEngineConfig(settings);
   ensureBackendRegistered();
@@ -140,11 +140,11 @@ LiteRtLmChatCompletion::make_internal(
   routing.requiresAudio  = settings.enable_audio;
   attachBackendSession(session->get_id(), settings.model_path, routing,
                        serializeEngineConfig(engine_cfg));
-  ::litekernel::litertlm::LiteRtLmChatCompletion::Config config{
+  ::edgekernel::litertlm::LiteRtLmChatCompletion::Config config{
       session->get_id(), engine_cfg, nullptr};
 
-  auto conn = std::shared_ptr<::litekernel::litertlm::LiteRtLmChatCompletion>(
-      new ::litekernel::litertlm::LiteRtLmChatCompletion(config, session));
+  auto conn = std::shared_ptr<::edgekernel::litertlm::LiteRtLmChatCompletion>(
+      new ::edgekernel::litertlm::LiteRtLmChatCompletion(config, session));
   if (!conn->has_backend()) {
     std::cerr << "[LiteRtLmChatCompletion] Session has no backend attached.\n";
     return nullptr;
@@ -152,9 +152,9 @@ LiteRtLmChatCompletion::make_internal(
   return conn;
 }
 
-std::shared_ptr<::litekernel::litertlm::LiteRtLmTextGeneration>
+std::shared_ptr<::edgekernel::litertlm::LiteRtLmTextGeneration>
 LiteRtLmTextGeneration::make_internal(
-    std::shared_ptr<::litekernel::core::runtime::InferenceSession> session,
+    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
     const ai::AiSettings& settings) {
   auto engine_cfg = toEngineConfig(settings);
   ensureBackendRegistered();
@@ -162,11 +162,11 @@ LiteRtLmTextGeneration::make_internal(
   routing.modelPath = settings.model_path;
   attachBackendSession(session->get_id(), settings.model_path, routing,
                        serializeEngineConfig(engine_cfg));
-  ::litekernel::litertlm::LiteRtLmTextGeneration::Config config{
+  ::edgekernel::litertlm::LiteRtLmTextGeneration::Config config{
       session->get_id(), engine_cfg, nullptr};
 
-  auto conn = std::shared_ptr<::litekernel::litertlm::LiteRtLmTextGeneration>(
-      new ::litekernel::litertlm::LiteRtLmTextGeneration(config, session));
+  auto conn = std::shared_ptr<::edgekernel::litertlm::LiteRtLmTextGeneration>(
+      new ::edgekernel::litertlm::LiteRtLmTextGeneration(config, session));
   if (!conn->has_backend()) {
     std::cerr << "[LiteRtLmTextGeneration] Session has no backend attached.\n";
     return nullptr;
@@ -174,9 +174,9 @@ LiteRtLmTextGeneration::make_internal(
   return conn;
 }
 
-std::shared_ptr<::litekernel::litertlm::LiteRtLmEmbedding>
+std::shared_ptr<::edgekernel::litertlm::LiteRtLmEmbedding>
 LiteRtLmEmbedding::make_internal(
-    std::shared_ptr<::litekernel::core::runtime::InferenceSession> session,
+    std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session,
     const ai::AiSettings& settings) {
   EmbeddingSessionConfig esc{settings.model_path, 0,
                              settings.accelerator,
@@ -186,11 +186,11 @@ LiteRtLmEmbedding::make_internal(
   routing.modelPath          = settings.model_path;
   routing.requiresEmbeddings = true;
   attachBackendSession(session->get_id(), settings.model_path, routing, "");
-  ::litekernel::litertlm::LiteRtLmEmbedding::Config config{
+  ::edgekernel::litertlm::LiteRtLmEmbedding::Config config{
       session->get_id(), esc, settings.normalize_embeddings, nullptr};
 
-  auto conn = std::shared_ptr<::litekernel::litertlm::LiteRtLmEmbedding>(
-      new ::litekernel::litertlm::LiteRtLmEmbedding(config, session));
+  auto conn = std::shared_ptr<::edgekernel::litertlm::LiteRtLmEmbedding>(
+      new ::edgekernel::litertlm::LiteRtLmEmbedding(config, session));
   if (!conn->is_backend_available()) {
     std::cerr << "[LiteRtLmEmbedding] Session has no backend attached.\n";
     return nullptr;
@@ -198,18 +198,18 @@ LiteRtLmEmbedding::make_internal(
   return conn;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
 // ---------------------------------------------------------------------------
 // Proxy implementations for Gluecodium-generated LiteRtLm class
 // ---------------------------------------------------------------------------
 
-namespace litekernel::core::ai::litertlm {
+namespace edgekernel::core::ai::litertlm {
 
-namespace impl = ::litekernel::litertlm;
-using CKRuntime = ::litekernel::core::runtime::LiteKernelRuntime;
-using SessionOptions = ::litekernel::core::runtime::SessionOptions;
-using ExecutionPriority = ::litekernel::core::runtime::ExecutionPriority;
+namespace impl = ::edgekernel::litertlm;
+using CKRuntime = ::edgekernel::core::runtime::EdgeKernelRuntime;
+using SessionOptions = ::edgekernel::core::runtime::SessionOptions;
+using ExecutionPriority = ::edgekernel::core::runtime::ExecutionPriority;
 
 // ---------------------------------------------------------------------------
 // Tier-1: session created and owned internally by the connector
@@ -274,19 +274,19 @@ std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
 // ---------------------------------------------------------------------------
 
 std::shared_ptr<ChatCompletionConnector> LiteRtLm::make_chat_completion(
-    const std::shared_ptr<::litekernel::core::runtime::InferenceSession>& session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>& session,
     const AiSettings& settings) {
   return impl::LiteRtLmChatCompletion::make_internal(session, settings);
 }
 
 std::shared_ptr<TextGenerationConnector> LiteRtLm::make_text_generation(
-    const std::shared_ptr<::litekernel::core::runtime::InferenceSession>& session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>& session,
     const AiSettings& settings) {
   return impl::LiteRtLmTextGeneration::make_internal(session, settings);
 }
 
 std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
-    const std::shared_ptr<::litekernel::core::runtime::InferenceSession>& session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>& session,
     const AiSettings& settings) {
   return impl::LiteRtLmEmbedding::make_internal(session, settings);
 }
@@ -296,21 +296,21 @@ std::shared_ptr<EmbeddingGenerationConnector> LiteRtLm::make_embedding(
 // ---------------------------------------------------------------------------
 
 std::shared_ptr<LiteRtLmChatCompletion> LiteRtLmChatCompletion::make(
-    const std::shared_ptr<::litekernel::core::runtime::InferenceSession>& session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>& session,
     const AiSettings& settings) {
   return impl::LiteRtLmChatCompletion::make_internal(session, settings);
 }
 
 std::shared_ptr<LiteRtLmTextGeneration> LiteRtLmTextGeneration::make(
-    const std::shared_ptr<::litekernel::core::runtime::InferenceSession>& session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>& session,
     const AiSettings& settings) {
   return impl::LiteRtLmTextGeneration::make_internal(session, settings);
 }
 
 std::shared_ptr<LiteRtLmEmbedding> LiteRtLmEmbedding::make(
-    const std::shared_ptr<::litekernel::core::runtime::InferenceSession>& session,
+    const std::shared_ptr<::edgekernel::core::runtime::InferenceSession>& session,
     const AiSettings& settings) {
   return impl::LiteRtLmEmbedding::make_internal(session, settings);
 }
 
-}  // namespace litekernel::core::ai::litertlm
+}  // namespace edgekernel::core::ai::litertlm

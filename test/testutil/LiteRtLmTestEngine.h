@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 #include "LiteRtLmBackendAdapter.h"
 #include "LiteRtLmChatSession.h"
@@ -13,9 +13,9 @@
 #include <memory>
 #include <string>
 
-namespace litekernel::litertlm::testutil {
+namespace edgekernel::litertlm::testutil {
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 inline std::string serializeEngineConfigJson(const EngineConfig& cfg) {
   nlohmann::json j;
@@ -51,6 +51,6 @@ inline std::shared_ptr<LiteRtLmEngine> loadTestEngine(const EngineConfig& cfg) {
   return chat_session->engine();
 }
 
-}  // namespace litekernel::litertlm::testutil
+}  // namespace edgekernel::litertlm::testutil
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

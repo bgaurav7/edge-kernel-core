@@ -7,8 +7,8 @@ TEST_BUILD := build/test
 STANDALONE_BUILD := build/standalone
 IOS_BUILD := build/ios
 # Logical CPU count: macOS sysctl, Linux nproc, POSIX getconf; fallback 8.
-_LITEKERNEL_NCPU := $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8)
-PARALLEL_JOBS ?= $(_LITEKERNEL_NCPU)
+_EDGEKERNEL_NCPU := $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8)
+PARALLEL_JOBS ?= $(_EDGEKERNEL_NCPU)
 CMAKE_BUILD_PARALLEL ?= --parallel $(PARALLEL_JOBS)
 # iOS xcframework: incremental inner trees when OFF (default ON = rm sim/device before configure)
 XCFRAMEWORK_CLEAN ?= ON
@@ -88,7 +88,7 @@ PYTHON ?= $(shell command -v python3.13 >/dev/null 2>&1 && echo python3.13 || ec
 
 .PHONY: help
 help:
-	@echo "LiteKernel — run from repo root"
+	@echo "EdgeKernel — run from repo root"
 	@echo "(Running \`make\` with no target prints this help; there is no implicit default build.)"
 	@echo ""
 	@echo "  make dev              build + run standalone CLI ($(DEV_ARGS))"
@@ -97,7 +97,7 @@ help:
 	@echo "  make platform <a|i>   Android publishToMavenLocal or iOS xcframeworks"
 	@echo "  make format           clang-format + cmake-format: check then fix"
 	@echo "  make format <c|f>     check-only or apply-fixes"
-	@echo "  parallel build jobs:  PARALLEL_JOBS defaults to CPU count ($(_LITEKERNEL_NCPU)); cmake build + inner iOS Xcode (override: make PARALLEL_JOBS=12 <target>)"
+	@echo "  parallel build jobs:  PARALLEL_JOBS defaults to CPU count ($(_EDGEKERNEL_NCPU)); cmake build + inner iOS Xcode (override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=gemma-3-1b)"
@@ -194,7 +194,7 @@ check-model:
 # `make test`: CTest prints failed-test output on stdout (fd 2 is only brief summaries). Tee merged
 # 2>&1 so build/log/test/*_err.log matches the full transcript, not just CTest's stderr.
 test: check-model
-	cmake -S test -B $(TEST_BUILD) -DLITEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
+	cmake -S test -B $(TEST_BUILD) -DEDGEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test
 	cmake --build $(TEST_BUILD) $(CMAKE_BUILD_PARALLEL)
 	@mkdir -p build/log/test; \
@@ -220,7 +220,7 @@ test: check-model
 # TSan-instrumented and its internal optionals throw bad_optional_access under TSan.
 # SKIP_IF_NO_MODEL() guards skip all model-dependent tests automatically.
 test-tsan:
-	cmake -S test -B build/test-tsan -DLITEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+	cmake -S test -B build/test-tsan -DEDGEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
 		-DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer -g" \
 		-DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-tsan
@@ -246,8 +246,8 @@ test-android-compile:
 	cmake -S test -B build/test-android \
 		-DCMAKE_TOOLCHAIN_FILE=$(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake \
 		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
-		-DLITEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
-		-DLITEKERNEL_LITERTLM_PLATFORM=ANDROID \
+		-DEDGEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DEDGEKERNEL_LITERTLM_PLATFORM=ANDROID \
 		"-DCMAKE_CXX_FLAGS=-Wno-unused-parameter -Wno-sign-compare"
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-android
 	cmake --build build/test-android $(CMAKE_BUILD_PARALLEL)
@@ -264,8 +264,8 @@ test-ios-sim-compile:
 		-DCMAKE_OSX_SYSROOT=iphonesimulator \
 		-DCMAKE_OSX_ARCHITECTURES=arm64 \
 		-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
-		-DLITEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
-		-DLITEKERNEL_LITERTLM_PLATFORM=IOS_SIM
+		-DEDGEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DEDGEKERNEL_LITERTLM_PLATFORM=IOS_SIM
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-ios-sim
 	cmake --build build/test-ios-sim $(CMAKE_BUILD_PARALLEL)
 
@@ -277,8 +277,8 @@ test-ios-device-compile:
 		-DCMAKE_OSX_SYSROOT=iphoneos \
 		-DCMAKE_OSX_ARCHITECTURES=arm64 \
 		-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
-		-DLITEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
-		-DLITEKERNEL_LITERTLM_PLATFORM=IOS_DEVICE
+		-DEDGEKERNEL_WITH_LITERTLM=ON -DENABLE_SANITIZERS=OFF \
+		-DEDGEKERNEL_LITERTLM_PLATFORM=IOS_DEVICE
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-ios-device
 	cmake --build build/test-ios-device $(CMAKE_BUILD_PARALLEL)
 
@@ -312,10 +312,10 @@ dev:
 _dev-cli:
 	$(MAKE) setup-deps ai litertlm
 	$(MAKE) _warn-model-missing
-	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DLITEKERNEL_WITH_LITERTLM=ON
+	cmake -S platforms/standalone -B $(STANDALONE_BUILD) -DEDGEKERNEL_WITH_LITERTLM=ON
 	$(MAKE) gluecodium-maven-local-standalone
 	cmake --build $(STANDALONE_BUILD) $(CMAKE_BUILD_PARALLEL)
-	"$(STANDALONE_BUILD)/LiteKernel" $(DEV_ARGS)
+	"$(STANDALONE_BUILD)/EdgeKernel" $(DEV_ARGS)
 
 .PHONY: platform _platform-android _platform-ios
 platform:
@@ -331,15 +331,15 @@ _platform-android:
 
 _platform-ios:
 	$(MAKE) setup-deps ai litertlm
-	cmake -S platforms/ios -B $(IOS_BUILD) -DLITEKERNEL_XCFRAMEWORK_JOBS=$(PARALLEL_JOBS) \
-		-DLITEKERNEL_XCFRAMEWORK_CLEAN=$(XCFRAMEWORK_CLEAN) \
-		-DLITEKERNEL_XCFRAMEWORK_VERBOSE=$(XCFRAMEWORK_VERBOSE) \
-		-DLITEKERNEL_XCFRAMEWORK_LTO=$(XCFRAMEWORK_LTO) \
-		-DLITEKERNEL_XCFRAMEWORK_SERIALIZE_INNER_BUILDS=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) \
-		-DLITEKERNEL_XCFRAMEWORK_SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) \
-		-DLITEKERNEL_XCFRAMEWORK_DEVICE_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) \
-		$(if $(strip $(XCFRAMEWORK_VERSION)),-DLITEKERNEL_XCFRAMEWORK_VERSION=$(XCFRAMEWORK_VERSION)) \
-		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DLITEKERNEL_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
+	cmake -S platforms/ios -B $(IOS_BUILD) -DEDGEKERNEL_XCFRAMEWORK_JOBS=$(PARALLEL_JOBS) \
+		-DEDGEKERNEL_XCFRAMEWORK_CLEAN=$(XCFRAMEWORK_CLEAN) \
+		-DEDGEKERNEL_XCFRAMEWORK_VERBOSE=$(XCFRAMEWORK_VERBOSE) \
+		-DEDGEKERNEL_XCFRAMEWORK_LTO=$(XCFRAMEWORK_LTO) \
+		-DEDGEKERNEL_XCFRAMEWORK_SERIALIZE_INNER_BUILDS=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) \
+		-DEDGEKERNEL_XCFRAMEWORK_SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) \
+		-DEDGEKERNEL_XCFRAMEWORK_DEVICE_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) \
+		$(if $(strip $(XCFRAMEWORK_VERSION)),-DEDGEKERNEL_XCFRAMEWORK_VERSION=$(XCFRAMEWORK_VERSION)) \
+		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DEDGEKERNEL_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
 
 .PHONY: setup-deps ai download-model download-dataset _warn-model-missing \
@@ -436,7 +436,7 @@ endif
 # macOS Metal GPU: enable if on Darwin and the prebuilt accelerator dylib exists.
 _LITERT_PREBUILT_DIR := $(abspath third_party/litert_lm/LiteRT-LM-0.11.0/prebuilt/macos_arm64)
 ifeq ($(shell uname),Darwin)
-  _EVAL_METAL_GPU_FLAG := -DLITEKERNEL_LITERTLM_MACOS_METAL_GPU=ON
+  _EVAL_METAL_GPU_FLAG := -DEDGEKERNEL_LITERTLM_MACOS_METAL_GPU=ON
   _EVAL_DYLD_PREFIX    := DYLD_LIBRARY_PATH="$(_LITERT_PREBUILT_DIR):$$DYLD_LIBRARY_PATH"
 else
   _EVAL_METAL_GPU_FLAG :=
@@ -453,7 +453,7 @@ else
 eval: check-model check-edgemmeval
 endif
 	cmake -S test -B build/test-edgemmeval \
-		-DLITEKERNEL_WITH_LITERTLM=ON \
+		-DEDGEKERNEL_WITH_LITERTLM=ON \
 		$(_EVAL_METAL_GPU_FLAG) \
 		-DENABLE_SANITIZERS=$(ENABLE_SANITIZERS)
 	$(MAKE) gluecodium-maven-local-test TEST_BUILD=build/test-edgemmeval
@@ -488,7 +488,7 @@ endif
 	      _rc="$$_mlog.$${mod}.rc"; \
 	      { $(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH="$$_litertlm" \
 	          TF_CPP_MIN_LOG_LEVEL=3 \
-	          build/test-edgemmeval/LiteKernelEdgeMMEvalTests \
+	          build/test-edgemmeval/EdgeKernelEdgeMMEvalTests \
 	          --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
 	        echo $$? > "$$_rc"; \
 	      } 1> >(tee -a "$$_mlog") 2>>"$$_merr"; wait; \
@@ -529,7 +529,7 @@ endif
 	    _rc_file="$$_log.$${mod}.rc"; \
 	    { $(_EVAL_DYLD_PREFIX) LITERT_MODEL_PATH=$(abspath $(_EFF_MODEL_PATH)) \
 	        TF_CPP_MIN_LOG_LEVEL=3 \
-	        build/test-edgemmeval/LiteKernelEdgeMMEvalTests \
+	        build/test-edgemmeval/EdgeKernelEdgeMMEvalTests \
 	        --test-case="*$${mod}*$(_EVAL_ACCEL)*"; \
 	      echo $$? > "$$_rc_file"; \
 	    } 1> >(tee -a "$$_log") 2>>"$$_err"; wait; \

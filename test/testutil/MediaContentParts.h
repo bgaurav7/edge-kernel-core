@@ -1,6 +1,6 @@
 #pragma once
 
-#include <litekernel/core/ai/ContentPartBuilder.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
 
 #include <cstdint>
 #include <fstream>
@@ -9,7 +9,7 @@
 
 namespace TestUtil {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 inline std::vector<int8_t> readFileBytes(const std::string& path) {
   std::ifstream f(path, std::ios::binary);

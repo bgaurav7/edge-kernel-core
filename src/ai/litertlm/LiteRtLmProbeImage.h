@@ -1,6 +1,6 @@
 #pragma once
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 // Minimal 1×1 white JPEG (JFIF 1.01, 72 dpi, 3-component baseline DCT).
 // Used by the vision probe in defaultCreator to detect Fail-mode-B silently:
@@ -17,4 +17,4 @@ inline constexpr const char kDefaultProbeImageBase64[] =
     "AAAAAAAAAAAAAAcH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAA"
     "AAAAAAAAAAP/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AKwAB/9k=";
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

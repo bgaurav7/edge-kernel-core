@@ -7,9 +7,9 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 std::string urlToPath(const std::string& url) {
   constexpr const char* kPrefix = "file://";
@@ -25,7 +25,7 @@ std::size_t getModelFileSize(const std::string& model_path) {
   return ec ? 0 : static_cast<std::size_t>(size);
 }
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 ::litert::lm::Backend toBackend(ai::AiAccelerator accelerator) {
   using ai::AiAccelerator;
   switch (accelerator) {
@@ -63,4 +63,4 @@ std::size_t getModelFileSize(const std::string& model_path) {
 }
 #endif
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

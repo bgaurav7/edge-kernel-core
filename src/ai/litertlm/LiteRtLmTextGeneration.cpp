@@ -3,8 +3,8 @@
 
 #include <iostream>
 
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmWire.h"
@@ -15,17 +15,17 @@
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/connector/InferenceSubmission.h"
 #include "ai/runtime/connector/SyncInferenceJob.h"
-#include <litekernel/core/runtime/InferenceSession.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-namespace runtime = ::litekernel::ai::runtime;
+namespace ai = ::edgekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
 using ai::MetadataKeys;
 using ai::MetadataValues;
 
 LiteRtLmTextGeneration::LiteRtLmTextGeneration(
-    const Config& config, std::shared_ptr<::litekernel::core::runtime::InferenceSession> session)
+    const Config& config, std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(session->get_id(), false /* owns_session */)) {
 }
@@ -43,7 +43,7 @@ LiteRtLmTextGeneration::fetch_attributes() {
 
 ai::InferenceResult LiteRtLmTextGeneration::run_generation(
     const std::string& prompt, const ai::ExecutionSettings& settings) {
-#ifndef LITEKERNEL_WITH_LITERTLM
+#ifndef EDGEKERNEL_WITH_LITERTLM
   (void)prompt;
   (void)settings;
   return errorResult("LiteRT-LM not compiled in");
@@ -96,7 +96,7 @@ void LiteRtLmTextGeneration::run_generation_streaming(
     const std::string& prompt, const ai::ExecutionSettings& settings,
     const std::shared_ptr<ai::StreamingCallback>& listener) {
   if (!listener) return;
-#ifndef LITEKERNEL_WITH_LITERTLM
+#ifndef EDGEKERNEL_WITH_LITERTLM
   (void)prompt;
   (void)settings;
   listener->on_error("LiteRT-LM not compiled in");
@@ -156,4 +156,4 @@ ai::InferenceResult LiteRtLmTextGeneration::errorResult(
   return res;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

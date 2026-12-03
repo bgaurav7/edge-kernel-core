@@ -1,10 +1,10 @@
 #include "HistoryTruncator.h"
 
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 TruncationResult HistoryTruncator::truncateMiddle(
     const std::vector<ai::ChatMessage>& history, int budget) {
@@ -78,4 +78,4 @@ bool HistoryTruncator::containsImage(const ai::ChatMessage& msg) {
   return false;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime
