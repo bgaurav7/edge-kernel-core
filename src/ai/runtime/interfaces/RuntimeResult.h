@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 // Portable result type for internal runtime/backend boundaries (no Abseil).
 template <typename T>
@@ -31,4 +31,4 @@ struct RuntimeResult {
 
 using EmbeddingResult = RuntimeResult<std::vector<float>>;
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

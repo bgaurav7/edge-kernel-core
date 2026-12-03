@@ -1,6 +1,6 @@
-# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 EdgeKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package litekernel.core.ai
+package edgekernel.core.ai
 
 // Tool invocation from the model; caller executes and returns ToolResult on a TOOL message.
 struct ToolCall {

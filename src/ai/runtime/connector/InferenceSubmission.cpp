@@ -8,12 +8,12 @@
 #include "../telemetry/DiagnosticsProvider.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 bool InferenceSubmission::submitStreaming(
     std::shared_ptr<IInferenceJob> job,
     const std::string& session_id,
-    const std::shared_ptr<::litekernel::core::ai::StreamingCallback>& listener) {
+    const std::shared_ptr<::edgekernel::core::ai::StreamingCallback>& listener) {
   
   if (!job) {
     if (listener) listener->on_error("Failed to create inference job");
@@ -49,4 +49,4 @@ bool InferenceSubmission::submitStreaming(
 
   return true;
   }
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

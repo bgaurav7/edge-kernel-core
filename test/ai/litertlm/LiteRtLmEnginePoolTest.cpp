@@ -22,8 +22,8 @@
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
-namespace llm = ::litekernel::litertlm;
-namespace runtime = ::litekernel::ai::runtime;
+namespace llm = ::edgekernel::litertlm;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 
@@ -207,7 +207,7 @@ TEST_SUITE("LiteRtLmEnginePool lifetime") {
 
   TEST_CASE("eviction gives back the memory that loading reported") {
     const auto path =
-        (std::filesystem::temp_directory_path() / "litekernel_pool_test.bin")
+        (std::filesystem::temp_directory_path() / "edgekernel_pool_test.bin")
             .string();
     std::ofstream(path) << std::string(4096, 'x');
     auto& memory = runtime::RuntimeHost::instance().governor().memory();

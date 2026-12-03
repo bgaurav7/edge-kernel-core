@@ -1,6 +1,6 @@
 #pragma once
 
-namespace litekernel::ai::runtime::telemetry {
+namespace edgekernel::ai::runtime::telemetry {
 
 // Canonical TelemetryManager metric names (gauges/counters). C++ only; not Gluecodium.
 namespace metric {
@@ -38,4 +38,4 @@ inline constexpr const char kSubmissionStreamingStart[] = "submission.streaming_
 
 }  // namespace diagnostic
 
-}  // namespace litekernel::ai::runtime::telemetry
+}  // namespace edgekernel::ai::runtime::telemetry

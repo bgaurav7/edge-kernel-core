@@ -3,7 +3,7 @@
 #include "LiteRtLmEngineConfig.h"
 #include "LiteRtLmModelCapabilities.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include <memory>
 #include <mutex>
 #include <string>
@@ -11,9 +11,9 @@
 #include "absl/status/statusor.h"
 #include "runtime/engine/engine.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 /**
  * LiteRtLmEngine: Core inference engine resource for LiteRT-LM.
@@ -68,5 +68,5 @@ class LiteRtLmEngine {
   EngineCreationTier tier_ = EngineCreationTier::REQUESTED;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 #endif

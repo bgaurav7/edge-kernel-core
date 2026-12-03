@@ -15,7 +15,7 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 namespace {
 
@@ -156,4 +156,4 @@ void RuntimeHost::resetForTest() {
   initialized_ = true;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

@@ -1,14 +1,14 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
 #include <string>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 struct ProcessedResponse {
   std::string answer;            // text after all special blocks removed
   std::string thinking_content;  // content inside think block (empty if none)
@@ -23,7 +23,7 @@ struct ProcessedResponse {
 // Single class responsible for all response post-processing across every model
 // family. Two modes:
 //
-//  Mode A — Conversation API path (current LiteKernel path on all platforms).
+//  Mode A — Conversation API path (current EdgeKernel path on all platforms).
 //    The Conversation API handles turn-delimiter stripping and structured tool-
 //    call parsing automatically. Mode A only needs to extract / strip thinking
 //    blocks from the raw text returned in response["content"].
@@ -94,6 +94,6 @@ struct LiteRtLmResponsePostProcessor {
   static std::string trimLeadingNewline(const std::string& text);
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

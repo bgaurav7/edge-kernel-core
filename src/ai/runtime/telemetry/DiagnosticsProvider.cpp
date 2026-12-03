@@ -3,13 +3,13 @@
 #include <chrono>
 #include <cstdlib>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 // Scheduler tick events (queued, dequeue, execute_start, execute_success) are
 // gated behind this flag. They fire on every inference request — disabling them
 // in release builds eliminates the four-mutex + string-alloc tax per request.
-// Define LITEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS at compile time to re-enable.
-#if defined(LITEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS)
+// Define EDGEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS at compile time to re-enable.
+#if defined(EDGEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS)
 static constexpr bool kVerboseDiagnostics = true;
 #elif !defined(NDEBUG)
 static constexpr bool kVerboseDiagnostics = true;
@@ -61,4 +61,4 @@ std::vector<TraceEvent> DiagnosticsProvider::get_recent_events(size_t limit) con
   return result;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

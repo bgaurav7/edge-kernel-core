@@ -1,12 +1,12 @@
 #include "LiteRtLmStreamingContext.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/JsonKeys.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/ToolCallChunk.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/JsonKeys.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/ToolCallChunk.h>
 
 #include "LiteRtLmChatMapping.h"
 #include "ai/runtime/host/RuntimeHost.h"
@@ -17,10 +17,10 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-namespace runtime = ::litekernel::ai::runtime;
+namespace ai = ::edgekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
 
 LiteRtLmStreamingContext::LiteRtLmStreamingContext(
     std::shared_ptr<ai::StreamingCallback> listener)
@@ -225,6 +225,6 @@ void LiteRtLmStreamingContext::fire_error(const std::string& message) {
   }
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

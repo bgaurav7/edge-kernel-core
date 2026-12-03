@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.14...3.22)
 
-project(LiteKernelTestSuite LANGUAGES CXX)
+project(EdgeKernelTestSuite LANGUAGES CXX)
 
 # ---- Options ----
 
@@ -8,10 +8,10 @@ option(ENABLE_TEST_COVERAGE "Enable test coverage" OFF)
 option(ENABLE_SANITIZERS
        "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
-option(LITEKERNEL_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)"
+option(EDGEKERNEL_WITH_LITERTLM "Enable LiteRT-LM engine tests (requires real model)"
        ON)
 
-set(LITEKERNEL_TEST_ROOT_DIR ${CMAKE_CURRENT_LIST_DIR})
+set(EDGEKERNEL_TEST_ROOT_DIR ${CMAKE_CURRENT_LIST_DIR})
 
 include(../cmake/tools.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/CkTestHelpers.cmake)
@@ -21,49 +21,49 @@ cpmaddpackage("gh:doctest/doctest@2.5.2")
 cpmaddpackage("gh:TheLartians/Format.cmake@1.7.3")
 
 if(TEST_INSTALLED_VERSION)
-  find_package(LiteKernelCore REQUIRED)
-  find_package(LiteKernelMemory REQUIRED)
-  find_package(LiteKernelAI REQUIRED)
-  find_package(LiteKernelAiRuntime REQUIRED)
+  find_package(EdgeKernelCore REQUIRED)
+  find_package(EdgeKernelMemory REQUIRED)
+  find_package(EdgeKernelAI REQUIRED)
+  find_package(EdgeKernelAiRuntime REQUIRED)
 else()
-  cpmaddpackage(NAME LiteKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+  cpmaddpackage(NAME EdgeKernel SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
 find_package(absl CONFIG)
 
 file(READ "${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
-     _litekernel_root_cmakelists)
-if(NOT _litekernel_root_cmakelists MATCHES
+     _edgekernel_root_cmakelists)
+if(NOT _edgekernel_root_cmakelists MATCHES
    "VERSION[ \t\r\n]+([0-9]+\\.[0-9]+\\.[0-9]+)")
   message(
     FATAL_ERROR
       "Could not parse semantic VERSION from ${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt"
   )
 endif()
-set(_LITEKERNEL_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
+set(_EDGEKERNEL_EXPECTED_REPO_VERSION "${CMAKE_MATCH_1}")
 
 # Per-module link sets (ADR 002). Do not use one bundle for all test binaries.
-set(_LITEKERNEL_AI_TEST_LIBS LiteKernelCore LiteKernelAI LiteKernelAiRuntime)
-set(_LITEKERNEL_MEMORY_TEST_LIBS LiteKernelCore LiteKernelMemory)
-set(_LITEKERNEL_CORE_TEST_LIBS LiteKernelCore)
-if(LITEKERNEL_WITH_LITERTLM)
-  list(APPEND _LITEKERNEL_CORE_TEST_LIBS LiteKernelAI LiteKernelAiRuntime)
+set(_EDGEKERNEL_AI_TEST_LIBS EdgeKernelCore EdgeKernelAI EdgeKernelAiRuntime)
+set(_EDGEKERNEL_MEMORY_TEST_LIBS EdgeKernelCore EdgeKernelMemory)
+set(_EDGEKERNEL_CORE_TEST_LIBS EdgeKernelCore)
+if(EDGEKERNEL_WITH_LITERTLM)
+  list(APPEND _EDGEKERNEL_CORE_TEST_LIBS EdgeKernelAI EdgeKernelAiRuntime)
 endif()
-set(_LITEKERNEL_CROSS_TEST_LIBS LiteKernelCore LiteKernelMemory
-                      LiteKernelAI LiteKernelAiRuntime)
+set(_EDGEKERNEL_CROSS_TEST_LIBS EdgeKernelCore EdgeKernelMemory
+                      EdgeKernelAI EdgeKernelAiRuntime)
 
-set(_LITEKERNEL_ALL_PRODUCTION_LIBS ${_LITEKERNEL_CROSS_TEST_LIBS})
+set(_EDGEKERNEL_ALL_PRODUCTION_LIBS ${_EDGEKERNEL_CROSS_TEST_LIBS})
 
-litekernel_test_apply_lib_warnings("${_LITEKERNEL_ALL_PRODUCTION_LIBS}")
+edgekernel_test_apply_lib_warnings("${_EDGEKERNEL_ALL_PRODUCTION_LIBS}")
 
 # A test that returns early prints "— skip..."; CTest then reports it as
 # skipped instead of passed.
-set(LITEKERNEL_TEST_SKIP_REGEX "— skip")
+set(EDGEKERNEL_TEST_SKIP_REGEX "— skip")
 
-# ---- LiteKernelAiTests (no Memory) ----
+# ---- EdgeKernelAiTests (no Memory) ----
 
 add_executable(
-  LiteKernelAiTests
+  EdgeKernelAiTests
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/SessionCoordinatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GlobalInferenceSchedulerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/CancellationTest.cpp
@@ -85,29 +85,29 @@ add_executable(
 
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
-    LiteKernelAiTests
-    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
-            LiteKernel::LiteKernelAI
-            LiteKernel::LiteKernelAiRuntime)
+    EdgeKernelAiTests
+    PRIVATE doctest::doctest EdgeKernel::EdgeKernelCore
+            EdgeKernel::EdgeKernelAI
+            EdgeKernel::EdgeKernelAiRuntime)
 else()
-  target_link_libraries(LiteKernelAiTests PRIVATE doctest::doctest
-                                                    ${_LITEKERNEL_AI_TEST_LIBS})
+  target_link_libraries(EdgeKernelAiTests PRIVATE doctest::doctest
+                                                    ${_EDGEKERNEL_AI_TEST_LIBS})
 endif()
 
-set_target_properties(LiteKernelAiTests PROPERTIES CXX_STANDARD 20)
+set_target_properties(EdgeKernelAiTests PROPERTIES CXX_STANDARD 20)
 target_include_directories(
-  LiteKernelAiTests
+  EdgeKernelAiTests
   PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ai/litertlm"
           "${CMAKE_CURRENT_SOURCE_DIR}")
-litekernel_test_standard_definitions(LiteKernelAiTests)
-litekernel_test_common_compile_options(LiteKernelAiTests)
+edgekernel_test_standard_definitions(EdgeKernelAiTests)
+edgekernel_test_common_compile_options(EdgeKernelAiTests)
 
-if(LITEKERNEL_WITH_LITERTLM)
-  target_compile_definitions(LiteKernelAiTests PRIVATE LITEKERNEL_WITH_LITERTLM=1)
-  target_link_libraries(LiteKernelAiTests PRIVATE litert_lm)
-  litekernel_test_apply_litert_lm_compile_options(LiteKernelAiTests)
+if(EDGEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(EdgeKernelAiTests PRIVATE EDGEKERNEL_WITH_LITERTLM=1)
+  target_link_libraries(EdgeKernelAiTests PRIVATE litert_lm)
+  edgekernel_test_apply_litert_lm_compile_options(EdgeKernelAiTests)
   target_sources(
-    LiteKernelAiTests
+    EdgeKernelAiTests
     PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEnginePoolTest.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmStreamCancelTest.cpp
@@ -127,27 +127,27 @@ if(LITEKERNEL_WITH_LITERTLM)
       ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmResponsePostProcessorTest.cpp)
 endif()
 
-# ---- LiteKernelMemoryTests (no AI) ----
+# ---- EdgeKernelMemoryTests (no AI) ----
 
-add_executable(LiteKernelMemoryTests
+add_executable(EdgeKernelMemoryTests
                ${CMAKE_CURRENT_SOURCE_DIR}/memory/inmemory/memory.cpp
                ${CMAKE_CURRENT_SOURCE_DIR}/memory_main.cpp)
 
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
-    LiteKernelMemoryTests
-    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
-            LiteKernel::LiteKernelMemory)
+    EdgeKernelMemoryTests
+    PRIVATE doctest::doctest EdgeKernel::EdgeKernelCore
+            EdgeKernel::EdgeKernelMemory)
 else()
-  target_link_libraries(LiteKernelMemoryTests PRIVATE doctest::doctest
-                                                      ${_LITEKERNEL_MEMORY_TEST_LIBS})
+  target_link_libraries(EdgeKernelMemoryTests PRIVATE doctest::doctest
+                                                      ${_EDGEKERNEL_MEMORY_TEST_LIBS})
 endif()
 
-set_target_properties(LiteKernelMemoryTests PROPERTIES CXX_STANDARD 20)
-target_include_directories(LiteKernelMemoryTests
+set_target_properties(EdgeKernelMemoryTests PROPERTIES CXX_STANDARD 20)
+target_include_directories(EdgeKernelMemoryTests
                          PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-litekernel_test_standard_definitions(LiteKernelMemoryTests)
-litekernel_test_common_compile_options(LiteKernelMemoryTests)
+edgekernel_test_standard_definitions(EdgeKernelMemoryTests)
+edgekernel_test_common_compile_options(EdgeKernelMemoryTests)
 
 # ---- CTest ----
 
@@ -155,46 +155,46 @@ enable_testing()
 
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(LiteKernelAiTests PROPERTIES SKIP_REGULAR_EXPRESSION
-                         "${LITEKERNEL_TEST_SKIP_REGEX}")
-  doctest_discover_tests(LiteKernelMemoryTests PROPERTIES SKIP_REGULAR_EXPRESSION
-                         "${LITEKERNEL_TEST_SKIP_REGEX}")
+  doctest_discover_tests(EdgeKernelAiTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${EDGEKERNEL_TEST_SKIP_REGEX}")
+  doctest_discover_tests(EdgeKernelMemoryTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${EDGEKERNEL_TEST_SKIP_REGEX}")
 endif()
 
-litekernel_test_apply_sanitizers(LiteKernelAiTests "${_LITEKERNEL_AI_TEST_LIBS}")
-litekernel_test_apply_sanitizers(LiteKernelMemoryTests "${_LITEKERNEL_MEMORY_TEST_LIBS}")
+edgekernel_test_apply_sanitizers(EdgeKernelAiTests "${_EDGEKERNEL_AI_TEST_LIBS}")
+edgekernel_test_apply_sanitizers(EdgeKernelMemoryTests "${_EDGEKERNEL_MEMORY_TEST_LIBS}")
 
-litekernel_test_apply_coverage(LiteKernelAiTests "${_LITEKERNEL_AI_TEST_LIBS}")
-litekernel_test_apply_coverage(LiteKernelMemoryTests "${_LITEKERNEL_MEMORY_TEST_LIBS}")
+edgekernel_test_apply_coverage(EdgeKernelAiTests "${_EDGEKERNEL_AI_TEST_LIBS}")
+edgekernel_test_apply_coverage(EdgeKernelMemoryTests "${_EDGEKERNEL_MEMORY_TEST_LIBS}")
 
 add_subdirectory(integration)
 
 # ---- EdgeMMEval (AI stack only) ----
 
-if(LITEKERNEL_WITH_LITERTLM)
-  add_executable(LiteKernelEdgeMMEvalTests edgemmeval/main.cpp
+if(EDGEKERNEL_WITH_LITERTLM)
+  add_executable(EdgeKernelEdgeMMEvalTests edgemmeval/main.cpp
                                              edgemmeval/EdgeMMEvalTest.cpp)
 
   target_include_directories(
-    LiteKernelEdgeMMEvalTests
+    EdgeKernelEdgeMMEvalTests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/testutil
             ${CMAKE_CURRENT_SOURCE_DIR}/edgemmeval
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/ai/litertlm)
 
-  target_link_libraries(LiteKernelEdgeMMEvalTests
-                        PRIVATE doctest::doctest ${_LITEKERNEL_AI_TEST_LIBS} litert_lm)
+  target_link_libraries(EdgeKernelEdgeMMEvalTests
+                        PRIVATE doctest::doctest ${_EDGEKERNEL_AI_TEST_LIBS} litert_lm)
 
-  target_compile_definitions(LiteKernelEdgeMMEvalTests
-                             PRIVATE LITEKERNEL_WITH_LITERTLM=1)
-  set_target_properties(LiteKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
-  litekernel_test_common_compile_options(LiteKernelEdgeMMEvalTests)
-  litekernel_test_apply_litert_lm_compile_options(LiteKernelEdgeMMEvalTests)
-  litekernel_test_apply_sanitizers(LiteKernelEdgeMMEvalTests "${_LITEKERNEL_AI_TEST_LIBS}")
+  target_compile_definitions(EdgeKernelEdgeMMEvalTests
+                             PRIVATE EDGEKERNEL_WITH_LITERTLM=1)
+  set_target_properties(EdgeKernelEdgeMMEvalTests PROPERTIES CXX_STANDARD 20)
+  edgekernel_test_common_compile_options(EdgeKernelEdgeMMEvalTests)
+  edgekernel_test_apply_litert_lm_compile_options(EdgeKernelEdgeMMEvalTests)
+  edgekernel_test_apply_sanitizers(EdgeKernelEdgeMMEvalTests "${_EDGEKERNEL_AI_TEST_LIBS}")
 
   if(NOT CMAKE_CROSSCOMPILING)
     add_test(
       NAME EdgeMMEvalTests
-      COMMAND LiteKernelEdgeMMEvalTests
+      COMMAND EdgeKernelEdgeMMEvalTests
       WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
     set_tests_properties(EdgeMMEvalTests PROPERTIES LABELS "edgemmeval")
   endif()

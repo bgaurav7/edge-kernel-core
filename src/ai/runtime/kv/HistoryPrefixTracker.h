@@ -1,14 +1,14 @@
 #pragma once
 
-#include <litekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ChatMessage.h>
 
 #include <cstddef>
 #include <string>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 enum class PrefixDiffKind { FIRST_CALL, EXTENSION, RECREATION };
 
 struct PrefixDiffResult {
@@ -63,4 +63,4 @@ class HistoryPrefixTracker {
   std::size_t backend_history_boundary_ = 0;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

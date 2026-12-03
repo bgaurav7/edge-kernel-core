@@ -1,6 +1,6 @@
 #include "MemoryBudgetManager.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 void MemoryBudgetManager::trackAllocation(MemoryCategory category, size_t bytes) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -70,4 +70,4 @@ void MemoryBudgetManager::setLimit(size_t limit_bytes) {
   limit_ = limit_bytes;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

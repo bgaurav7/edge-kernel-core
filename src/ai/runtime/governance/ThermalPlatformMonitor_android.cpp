@@ -20,7 +20,7 @@ namespace gluecodium::jni {
 JavaVM* get_java_vm() noexcept;
 }
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 namespace {
 
@@ -396,6 +396,6 @@ void thermal_platform_monitor_stop() {
   release_thermal_manager();
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime
 
 #endif  // __ANDROID__

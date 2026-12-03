@@ -16,7 +16,7 @@
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 TEST_SUITE("ai::runtime::Governance") {
   TEST_CASE("Hierarchical cancellation propagates to children") {

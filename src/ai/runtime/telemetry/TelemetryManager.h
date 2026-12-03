@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * TelemetryManager: Canonical runtime telemetry infrastructure.
@@ -31,4 +31,4 @@ class TelemetryManager {
   std::unordered_map<std::string, double> metrics_;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

@@ -2,7 +2,7 @@
 #include "../telemetry/TelemetryManager.h"
 #include "../telemetry/RuntimeTelemetryIds.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 ThermalGovernor::ThermalGovernor(TelemetryManager* telemetry)
     : telemetry_(telemetry) {}
@@ -37,4 +37,4 @@ bool ThermalGovernor::shouldRejectRequests() const {
          (snapshot_.headroom_valid && snapshot_.headroom > 0.95f);
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

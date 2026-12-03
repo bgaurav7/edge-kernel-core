@@ -7,7 +7,7 @@
 #include <sys/system_properties.h>
 #endif
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 namespace {
 
@@ -96,4 +96,4 @@ void GpuHealthState::recordInferenceGpuFailure(const std::string& message) noexc
   }
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

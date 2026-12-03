@@ -1,20 +1,20 @@
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/TextGenerationConnector.h>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
-#include <litekernel/core/memory/Memory.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/TextGenerationConnector.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmEmbedding.h"
 #endif
 
 #include <vector>
 
-namespace ai = ::litekernel::core::ai;
-namespace memory_ns = litekernel::core::memory;
+namespace ai = ::edgekernel::core::ai;
+namespace memory_ns = edgekernel::core::memory;
 
 TEST_CASE("Memory and AiSettings types coexist") {
   // MAIN_ONLY bindings from two different modules must be simultaneously
@@ -55,7 +55,7 @@ TEST_CASE(
   CHECK_FALSE(text.empty());
 }
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 TEST_CASE("LiteRtLmEmbedding stub is safe alongside Memory") {
   const auto mem = memory_ns::Memory::make("embed-test");
   ai::AiSettings settings;

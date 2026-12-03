@@ -1,15 +1,15 @@
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
 #include "LiteRtLmModelDefaults.h"
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 using MF = ai::AiModelFamily;
 }  // namespace
 
@@ -69,4 +69,4 @@ TEST_SUITE("LiteRtLmModelDefaults") {
   }
 }
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

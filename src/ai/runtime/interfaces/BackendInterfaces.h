@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 // Lifecycle state of an inference request through the runtime.
 enum class RequestState {
@@ -96,4 +96,4 @@ class IBackendAdapter {
   virtual size_t loadedModelCount() const = 0;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

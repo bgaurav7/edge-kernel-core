@@ -21,9 +21,9 @@ tasks.named("preBuild") {
     dependsOn("copySharedFlows", "copySharedDatasets")
 }
 
-fun liteKernelVersion(): String =
-    (rootProject.findProperty("liteKernelVersion") as String?)
-        ?: error("Set liteKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
+fun edgeKernelVersion(): String =
+    (rootProject.findProperty("edgeKernelVersion") as String?)
+        ?: error("Set edgeKernelVersion in gradle.properties (run: make set-version VERSION=x.y.z)")
 
 fun semverToAndroidVersionCode(semver: String): Int {
     val parts = semver.split(".").map { it.toIntOrNull() ?: 0 }
@@ -34,16 +34,16 @@ fun semverToAndroidVersionCode(semver: String): Int {
 }
 
 android {
-    namespace = "io.github.bgaurav7.litekernel.bench"
+    namespace = "io.github.bgaurav7.edgekernel.bench"
     compileSdk = 36
 
     defaultConfig {
-        val liteKernelVersion = liteKernelVersion()
-        applicationId = "io.github.bgaurav7.litekernel.bench"
+        val edgeKernelVersion = edgeKernelVersion()
+        applicationId = "io.github.bgaurav7.edgekernel.bench"
         minSdk = 26
         targetSdk = 36
-        versionCode = semverToAndroidVersionCode(liteKernelVersion)
-        versionName = liteKernelVersion
+        versionCode = semverToAndroidVersionCode(edgeKernelVersion)
+        versionName = edgeKernelVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,7 +70,7 @@ android {
     }
     packaging {
         jniLibs {
-            // LiteKernel AARs use c++_static (no packaged libc++_shared from our JNI).
+            // EdgeKernel AARs use c++_static (no packaged libc++_shared from our JNI).
             // Keep pickFirst for other native SDKs that still ship libc++_shared.so.
             pickFirsts += "**/libc++_shared.so"
         }
@@ -78,11 +78,11 @@ android {
 }
 
 dependencies {
-    val liteKernelVersion = liteKernelVersion()
+    val edgeKernelVersion = edgeKernelVersion()
     // Resolved from mavenLocal() — publish first: make platform a
-    implementation("io.github.bgaurav7.litekernel:litekernel-core:$liteKernelVersion")
-    implementation("io.github.bgaurav7.litekernel:litekernel-memory:$liteKernelVersion")
-    implementation("io.github.bgaurav7.litekernel:litekernel-ai:$liteKernelVersion")
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-core:$edgeKernelVersion")
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-memory:$edgeKernelVersion")
+    implementation("io.github.bgaurav7.edgekernel:edge-kernel-ai:$edgeKernelVersion")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

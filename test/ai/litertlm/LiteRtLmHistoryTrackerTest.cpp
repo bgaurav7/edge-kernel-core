@@ -1,15 +1,15 @@
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/ToolResult.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/ToolResult.h>
 #include <doctest/doctest.h>
 
 #include <string>
 
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
 
-namespace ai = ::litekernel::core::ai;
-namespace runtime = ::litekernel::ai::runtime;
+namespace ai = ::edgekernel::core::ai;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 
@@ -210,15 +210,15 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker") {
 }  // TEST_SUITE
 
 // ---------------------------------------------------------------------------
-// Tests for LITEKERNEL_WITH_LITERTLM-gated APIs: syncFromSerializedHistory,
+// Tests for EDGEKERNEL_WITH_LITERTLM-gated APIs: syncFromSerializedHistory,
 // diffWithSerializedHistory, and backend_history_boundary.
 // ---------------------------------------------------------------------------
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmChatMapping.h"
 #include "runtime/conversation/conversation.h"
 
-namespace litertlm = ::litekernel::litertlm;
+namespace litertlm = ::edgekernel::litertlm;
 
 namespace {
 
@@ -227,7 +227,7 @@ runtime::PrefixDiffResult testDiffWithLiteRtConversion(
     const std::vector<ai::ChatMessage>& incoming) {
   std::vector<std::string> dumpedMsgs;
   for (const auto& msg : incoming) {
-    dumpedMsgs.push_back(::litekernel::litertlm::ToLiteRtLmMessage(msg).dump());
+    dumpedMsgs.push_back(::edgekernel::litertlm::ToLiteRtLmMessage(msg).dump());
   }
   return tracker.diffWithSerializedHistory(incoming, dumpedMsgs);
 }
@@ -509,4 +509,4 @@ TEST_SUITE("core::ai::runtime::HistoryPrefixTracker — Epic 3 edge cases") {
   }
 
 }  // TEST_SUITE
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

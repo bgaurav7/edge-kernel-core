@@ -64,45 +64,45 @@
   int mapped = 0;
   switch (state) {
     case NSProcessInfoThermalStateNominal:
-      mapped = static_cast<int>(litekernel::ai::runtime::ThermalState::NOMINAL);
+      mapped = static_cast<int>(edgekernel::ai::runtime::ThermalState::NOMINAL);
       break;
     case NSProcessInfoThermalStateFair:
-      mapped = static_cast<int>(litekernel::ai::runtime::ThermalState::FAIR);
+      mapped = static_cast<int>(edgekernel::ai::runtime::ThermalState::FAIR);
       break;
     case NSProcessInfoThermalStateSerious:
-      mapped = static_cast<int>(litekernel::ai::runtime::ThermalState::SERIOUS);
+      mapped = static_cast<int>(edgekernel::ai::runtime::ThermalState::SERIOUS);
       break;
     case NSProcessInfoThermalStateCritical:
-      mapped = static_cast<int>(litekernel::ai::runtime::ThermalState::CRITICAL);
+      mapped = static_cast<int>(edgekernel::ai::runtime::ThermalState::CRITICAL);
       break;
     default:
-      mapped = static_cast<int>(litekernel::ai::runtime::ThermalState::NOMINAL);
+      mapped = static_cast<int>(edgekernel::ai::runtime::ThermalState::NOMINAL);
       break;
   }
-  litekernel::ai::runtime::thermal_platform_apply_thermal(mapped, 0.f, false);
+  edgekernel::ai::runtime::thermal_platform_apply_thermal(mapped, 0.f, false);
 }
 
 #if TARGET_OS_IOS
 - (void)batteryStateChanged {
   const float level = [UIDevice currentDevice].batteryLevel;
-  litekernel::ai::runtime::BatteryLevel mapped =
-      litekernel::ai::runtime::BatteryLevel::normal;
+  edgekernel::ai::runtime::BatteryLevel mapped =
+      edgekernel::ai::runtime::BatteryLevel::normal;
   if (level < 0.f) {
-    mapped = litekernel::ai::runtime::BatteryLevel::unknown;
+    mapped = edgekernel::ai::runtime::BatteryLevel::unknown;
   } else if (level <= 0.05f) {
-    mapped = litekernel::ai::runtime::BatteryLevel::critical;
+    mapped = edgekernel::ai::runtime::BatteryLevel::critical;
   } else if (level <= 0.15f) {
-    mapped = litekernel::ai::runtime::BatteryLevel::low;
+    mapped = edgekernel::ai::runtime::BatteryLevel::low;
   }
-  litekernel::ai::runtime::thermal_platform_apply_battery(mapped);
+  edgekernel::ai::runtime::thermal_platform_apply_battery(mapped);
 }
 
 - (void)appDidEnterBackground {
-  litekernel::ai::runtime::thermal_platform_apply_background(true);
+  edgekernel::ai::runtime::thermal_platform_apply_background(true);
 }
 
 - (void)appWillEnterForeground {
-  litekernel::ai::runtime::thermal_platform_apply_background(false);
+  edgekernel::ai::runtime::thermal_platform_apply_background(false);
 }
 #endif
 
@@ -110,7 +110,7 @@
 
 #endif  // TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_WATCH
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 namespace {
 
 #if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_WATCH
@@ -166,6 +166,6 @@ void thermal_platform_monitor_stop() {
 #endif
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime
 
 #endif  // __APPLE__

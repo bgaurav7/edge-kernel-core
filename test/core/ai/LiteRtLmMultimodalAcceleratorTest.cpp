@@ -1,16 +1,16 @@
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPartBuilder.h>
-#include <litekernel/core/ai/EmbeddingGenerationConnector.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/TextGenerationConnector.h>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
+#include <edgekernel/core/ai/EmbeddingGenerationConnector.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/TextGenerationConnector.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 
 #include <filesystem>
 #include <string>
@@ -25,7 +25,7 @@
 // Fixture files are committed to the repo under
 //   samples/shared/datasets/fixtures/
 // (samples/shared/datasets/sample/) resolved at build time via
-// LITEKERNEL_TEST_FIXTURES_DIR (cmake-injected). No additional env vars needed.
+// EDGEKERNEL_TEST_FIXTURES_DIR (cmake-injected). No additional env vars needed.
 //
 // Samples: images/sample_image.jpg ("What shape is in this image?")
 //          audio/sample_audio.wav  ("Transcribe this audio clip.", 16 kHz,
@@ -42,7 +42,7 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 // EdgeMMEval sample IDs used for this test suite.
 static constexpr const char* kImageSample = "images/sample_image.jpg";
@@ -53,8 +53,8 @@ static constexpr const char* kAudioSample = "audio/sample_audio.wav";
 std::string fixturesRoot() {
   const char* env = getEdgeMMEvalDatasetDir();
   if (env && std::filesystem::is_directory(env)) return env;
-#ifdef LITEKERNEL_TEST_FIXTURES_DIR
-  return LITEKERNEL_TEST_FIXTURES_DIR;
+#ifdef EDGEKERNEL_TEST_FIXTURES_DIR
+  return EDGEKERNEL_TEST_FIXTURES_DIR;
 #else
   return {};
 #endif
@@ -501,4 +501,4 @@ TEST_SUITE("Multi-image conversation — KV cache smoke") {
   }
 }
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

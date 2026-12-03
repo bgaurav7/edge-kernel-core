@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Install/run the Android sample (requires litekernel-core AARs in Maven Local: make platform a).
+# Install/run the Android sample (requires edge-kernel-core AARs in Maven Local: make platform a).
 # Starts an emulator if none is connected, launches the app, then foreground adb logcat.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-APP_ID="io.github.bgaurav7.litekernel.bench"
+APP_ID="io.github.bgaurav7.edgekernel.bench"
 MAIN_ACTIVITY="${APP_ID}/.MainActivity"
 SAMPLE_ANDROID="${ROOT}/samples/android"
 
@@ -145,13 +145,13 @@ start_emulator_if_needed() {
 
 # After Gradle, adb may briefly omit "device" for a still-running AVD — wait before spawning another emulator.
 ensure_adb_target() {
-  local max_reconnect="${LITEKERNEL_SAMPLE_ADB_RECONNECT_SEC:-25}"
+  local max_reconnect="${EDGEKERNEL_SAMPLE_ADB_RECONNECT_SEC:-25}"
   local avd
   avd="$(first_avd_name)"
   export_android_serial && return 0
   # If emulator process exists (or adb still lists emulator rows), wait for adb to recover first.
   if has_any_emulator_entry || is_avd_running "$avd"; then
-    printf '%s\n' "No adb device after build; waiting up to ${max_reconnect}s for reconnect (LITEKERNEL_SAMPLE_ADB_RECONNECT_SEC overrides)..." >&2
+    printf '%s\n' "No adb device after build; waiting up to ${max_reconnect}s for reconnect (EDGEKERNEL_SAMPLE_ADB_RECONNECT_SEC overrides)..." >&2
     if wait_for_android_serial "${max_reconnect}"; then
       return 0
     fi
@@ -171,7 +171,7 @@ stage_model() {
   local model_name
   model_name="$(basename "${model_src}")"
   local device_dest="/data/data/${APP_ID}/files/${MODEL_DEST_SUBDIR}/${model_name}"
-  local tmp="/data/local/tmp/litekernel_${model_name}"
+  local tmp="/data/local/tmp/edgekernel_${model_name}"
 
   if [[ ! -f "${model_src}" ]]; then
     printf '%s\n' "WARNING: model not found at ${model_src}; skipping staging (run: make download-model)." >&2
@@ -266,26 +266,26 @@ wait_for_android_serial 60 || {
 
 wait_for_boot_completed || exit 1
 
-require_litekernel_maven_local() {
+require_edgekernel_maven_local() {
   local version
-  version="$(grep -E '^liteKernelVersion=' "${SAMPLE_ANDROID}/gradle.properties" | cut -d= -f2- | tr -d '[:space:]')"
+  version="$(grep -E '^edgeKernelVersion=' "${SAMPLE_ANDROID}/gradle.properties" | cut -d= -f2- | tr -d '[:space:]')"
   if [[ -z "${version}" ]]; then
-    printf '%s\n' "liteKernelVersion missing in ${SAMPLE_ANDROID}/gradle.properties" >&2
+    printf '%s\n' "edgeKernelVersion missing in ${SAMPLE_ANDROID}/gradle.properties" >&2
     exit 1
   fi
-  local m2_root="${M2_REPO:-${HOME}/.m2/repository}/io/github/bgaurav7/litekernel"
+  local m2_root="${M2_REPO:-${HOME}/.m2/repository}/io/github/bgaurav7/edgekernel"
   local artifact aar
-  for artifact in litekernel-core litekernel-memory litekernel-ai; do
+  for artifact in edge-kernel-core edge-kernel-memory edge-kernel-ai; do
     aar="${m2_root}/${artifact}/${version}/${artifact}-${version}.aar"
     if [[ ! -f "${aar}" ]]; then
       printf '%s\n' "Missing Maven Local artifact: ${aar}" >&2
-      printf '%s\n' "Publish litekernel-core AARs first: make platform a" >&2
+      printf '%s\n' "Publish edge-kernel-core AARs first: make platform a" >&2
       exit 1
     fi
   done
 }
 
-require_litekernel_maven_local
+require_edgekernel_maven_local
 
 cd "${SAMPLE_ANDROID}" || exit 1
 # --no-daemon: do not leave a Gradle JVM running after the build.

@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include <functional>
 #include <optional>
 
@@ -10,7 +10,7 @@
 #include "absl/status/status.h"
 #include "ai/runtime/governance/GpuHealthState.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 // Creates a vendor engine for one combination of backends. The caller keeps the
 // engine; only the status comes back here.
@@ -32,8 +32,8 @@ struct FallbackOutcome {
 std::optional<FallbackOutcome> createWithFallback(
     const EngineConfig& config, const ModelCapabilities& capabilities,
     const ResolvedBackends& resolved,
-    ::litekernel::ai::runtime::GpuHealthState& health,
+    ::edgekernel::ai::runtime::GpuHealthState& health,
     const EngineAttempt& attempt);
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 #endif

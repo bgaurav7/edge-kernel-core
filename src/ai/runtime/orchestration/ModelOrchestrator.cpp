@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 void ModelOrchestrator::registerAdapter(std::shared_ptr<IBackendAdapter> adapter,
                                         BackendCapabilities caps) {
@@ -97,4 +97,4 @@ bool ModelOrchestrator::hasAdapters() const {
   return !adapters_.empty();
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

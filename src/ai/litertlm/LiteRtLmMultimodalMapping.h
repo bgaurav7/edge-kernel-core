@@ -1,9 +1,9 @@
 #pragma once
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include <nlohmann/json.hpp>
 #endif
 
@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
-#ifdef LITEKERNEL_WITH_LITERTLM
+namespace ai = ::edgekernel::core::ai;
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 // IMAGE/AUDIO ContentPart → LiteRT-LM content array items (type + blob/path).
 class LiteRtLmMultimodalMapping {
@@ -48,6 +48,6 @@ class LiteRtLmMultimodalMapping {
       const std::vector<ai::ChatMessage>& history);
 };
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

@@ -1,11 +1,11 @@
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPartBuilder.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/ErrorMessages.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
-#include <litekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -24,12 +24,12 @@
 #include "testutil/MediaContentParts.h"
 #include "testutil/ModelGuard.h"
 
-namespace litertlm = ::litekernel::litertlm;
-namespace lm_idl = ::litekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
+namespace lm_idl = ::edgekernel::core::ai;
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 static std::string envOrEmpty(const char* name) {
   const char* p = std::getenv(name);

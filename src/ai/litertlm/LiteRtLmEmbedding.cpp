@@ -3,24 +3,24 @@
 #include <cmath>
 #include <iostream>
 
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
 
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
-#include <litekernel/core/runtime/InferenceSession.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 using ai::MetadataKeys;
 using ai::MetadataValues;
 
 LiteRtLmEmbedding::LiteRtLmEmbedding(
-    const Config& config, std::shared_ptr<::litekernel::core::runtime::InferenceSession> session)
+    const Config& config, std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session)
     : config_(config),
       session_ctx_(std::make_unique<runtime::ConnectorRuntimeSession>(session->get_id(), false /* owns_session */)) {
   auto logical = session_ctx_->logical();
@@ -132,4 +132,4 @@ std::vector<float> LiteRtLmEmbedding::embedSingle(const std::string& text) {
   return std::move(*result.value);
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

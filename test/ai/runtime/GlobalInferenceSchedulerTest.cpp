@@ -11,7 +11,7 @@
 #include "ai/runtime/governance/ResourceGovernor.h"
 #include "ai/runtime/host/RuntimeHost.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 class FakeJob : public runtime::IInferenceJob {
  public:

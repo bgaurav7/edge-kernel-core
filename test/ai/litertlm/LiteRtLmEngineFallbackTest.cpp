@@ -9,8 +9,8 @@
 
 #include "LiteRtLmEngineFallback.h"
 
-namespace llm = ::litekernel::litertlm;
-namespace runtime = ::litekernel::ai::runtime;
+namespace llm = ::edgekernel::litertlm;
+namespace runtime = ::edgekernel::ai::runtime;
 using ::litert::lm::Backend;
 using Tier = llm::EngineCreationTier;
 

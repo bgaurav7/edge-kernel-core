@@ -1,4 +1,4 @@
-set(_LITEKERNEL_RUNTIME_SOURCES
+set(_EDGEKERNEL_RUNTIME_SOURCES
     facade/RuntimeFacade.cpp
     host/RuntimeHost.cpp
     sessions/SessionCoordinator.cpp
@@ -18,56 +18,56 @@ set(_LITEKERNEL_RUNTIME_SOURCES
     telemetry/DiagnosticsProvider.cpp
     connector/InferenceSubmission.cpp)
 
-set(_LITEKERNEL_RUNTIME_MOBILE OFF)
+set(_EDGEKERNEL_RUNTIME_MOBILE OFF)
 if(ANDROID)
-  set(_LITEKERNEL_RUNTIME_MOBILE ON)
+  set(_EDGEKERNEL_RUNTIME_MOBILE ON)
 elseif(CMAKE_GENERATOR STREQUAL "Xcode" AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
-  set(_LITEKERNEL_RUNTIME_MOBILE ON)
+  set(_EDGEKERNEL_RUNTIME_MOBILE ON)
 endif()
 
-if(_LITEKERNEL_RUNTIME_MOBILE)
-  add_library(LiteKernelAiRuntime OBJECT ${_LITEKERNEL_RUNTIME_SOURCES})
-  set_target_properties(LiteKernelAiRuntime PROPERTIES POSITION_INDEPENDENT_CODE
+if(_EDGEKERNEL_RUNTIME_MOBILE)
+  add_library(EdgeKernelAiRuntime OBJECT ${_EDGEKERNEL_RUNTIME_SOURCES})
+  set_target_properties(EdgeKernelAiRuntime PROPERTIES POSITION_INDEPENDENT_CODE
                                                                   ON)
 else()
-  add_library(LiteKernelAiRuntime STATIC ${_LITEKERNEL_RUNTIME_SOURCES})
+  add_library(EdgeKernelAiRuntime STATIC ${_EDGEKERNEL_RUNTIME_SOURCES})
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  target_sources(LiteKernelAiRuntime PRIVATE
+  target_sources(EdgeKernelAiRuntime PRIVATE
                  governance/ThermalPlatformMonitor_ios.mm)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-  target_compile_definitions(LiteKernelAiRuntime PRIVATE
-                             LITEKERNEL_THERMAL_NO_PLATFORM=1)
+  target_compile_definitions(EdgeKernelAiRuntime PRIVATE
+                             EDGEKERNEL_THERMAL_NO_PLATFORM=1)
 endif()
 
-set_target_properties(LiteKernelAiRuntime PROPERTIES CXX_STANDARD ${LITEKERNEL_CXX_STANDARD})
+set_target_properties(EdgeKernelAiRuntime PROPERTIES CXX_STANDARD ${EDGEKERNEL_CXX_STANDARD})
 
-target_include_directories(LiteKernelAiRuntime PUBLIC
+target_include_directories(EdgeKernelAiRuntime PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../..>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/..>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>)
 
-if(_LITEKERNEL_RUNTIME_MOBILE)
+if(_EDGEKERNEL_RUNTIME_MOBILE)
   # Compile against Core + Gluecodium headers without a CMake link cycle.
   target_include_directories(
-    LiteKernelAiRuntime
-    PUBLIC $<TARGET_PROPERTY:LiteKernelCore,INTERFACE_INCLUDE_DIRECTORIES>
-           $<TARGET_PROPERTY:LiteKernelCore,INCLUDE_DIRECTORIES>)
-  add_dependencies(LiteKernelAiRuntime LiteKernelCore.gluecodium.generate)
+    EdgeKernelAiRuntime
+    PUBLIC $<TARGET_PROPERTY:EdgeKernelCore,INTERFACE_INCLUDE_DIRECTORIES>
+           $<TARGET_PROPERTY:EdgeKernelCore,INCLUDE_DIRECTORIES>)
+  add_dependencies(EdgeKernelAiRuntime EdgeKernelCore.gluecodium.generate)
 else()
-  target_link_libraries(LiteKernelAiRuntime PUBLIC LiteKernelCore)
+  target_link_libraries(EdgeKernelAiRuntime PUBLIC EdgeKernelCore)
 endif()
 
 if(ANDROID)
-  target_link_libraries(LiteKernelAiRuntime PUBLIC log android)
+  target_link_libraries(EdgeKernelAiRuntime PUBLIC log android)
 endif()
 
 if(CMAKE_GENERATOR STREQUAL "Xcode")
-  target_link_libraries(LiteKernelAiRuntime PUBLIC "-framework Foundation")
+  target_link_libraries(EdgeKernelAiRuntime PUBLIC "-framework Foundation")
   if(CMAKE_SYSTEM_NAME STREQUAL "iOS" OR CMAKE_OSX_SYSROOT MATCHES "iphoneos")
-    target_link_libraries(LiteKernelAiRuntime PUBLIC "-framework UIKit")
+    target_link_libraries(EdgeKernelAiRuntime PUBLIC "-framework UIKit")
   endif()
 endif()
 
-set(LITEKERNEL_RUNTIME_IS_MOBILE ${_LITEKERNEL_RUNTIME_MOBILE} PARENT_SCOPE)
+set(EDGEKERNEL_RUNTIME_IS_MOBILE ${_EDGEKERNEL_RUNTIME_MOBILE} PARENT_SCOPE)

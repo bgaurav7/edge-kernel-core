@@ -5,7 +5,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/CkTestHelpers.cmake)
 # ---- Cross-module (Core + Memory + optional AI) ----
 
 add_executable(
-  LiteKernelCrossModuleIntegrationTests
+  EdgeKernelCrossModuleIntegrationTests
   main.cpp
   core_memory_flow.cpp
   memory_ai_flow.cpp
@@ -14,75 +14,75 @@ add_executable(
 
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
-    LiteKernelCrossModuleIntegrationTests
-    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
-            LiteKernel::LiteKernelMemory
-            LiteKernel::LiteKernelAI
-            LiteKernel::LiteKernelAiRuntime)
+    EdgeKernelCrossModuleIntegrationTests
+    PRIVATE doctest::doctest EdgeKernel::EdgeKernelCore
+            EdgeKernel::EdgeKernelMemory
+            EdgeKernel::EdgeKernelAI
+            EdgeKernel::EdgeKernelAiRuntime)
 else()
-  target_link_libraries(LiteKernelCrossModuleIntegrationTests
-                        PRIVATE doctest::doctest ${_LITEKERNEL_CROSS_TEST_LIBS})
+  target_link_libraries(EdgeKernelCrossModuleIntegrationTests
+                        PRIVATE doctest::doctest ${_EDGEKERNEL_CROSS_TEST_LIBS})
 endif()
 
-set_target_properties(LiteKernelCrossModuleIntegrationTests
+set_target_properties(EdgeKernelCrossModuleIntegrationTests
                       PROPERTIES CXX_STANDARD 17)
 
 target_include_directories(
-  LiteKernelCrossModuleIntegrationTests
+  EdgeKernelCrossModuleIntegrationTests
   PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
           "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
-litekernel_test_standard_definitions(LiteKernelCrossModuleIntegrationTests)
-litekernel_test_common_compile_options(LiteKernelCrossModuleIntegrationTests)
+edgekernel_test_standard_definitions(EdgeKernelCrossModuleIntegrationTests)
+edgekernel_test_common_compile_options(EdgeKernelCrossModuleIntegrationTests)
 
-if(LITEKERNEL_WITH_LITERTLM)
-  target_compile_definitions(LiteKernelCrossModuleIntegrationTests
-                             PRIVATE LITEKERNEL_WITH_LITERTLM=1)
-  target_link_libraries(LiteKernelCrossModuleIntegrationTests PRIVATE litert_lm)
-  litekernel_test_apply_litert_lm_compile_options(LiteKernelCrossModuleIntegrationTests)
+if(EDGEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(EdgeKernelCrossModuleIntegrationTests
+                             PRIVATE EDGEKERNEL_WITH_LITERTLM=1)
+  target_link_libraries(EdgeKernelCrossModuleIntegrationTests PRIVATE litert_lm)
+  edgekernel_test_apply_litert_lm_compile_options(EdgeKernelCrossModuleIntegrationTests)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(LiteKernelCrossModuleIntegrationTests PROPERTIES SKIP_REGULAR_EXPRESSION
-                         "${LITEKERNEL_TEST_SKIP_REGEX}")
+  doctest_discover_tests(EdgeKernelCrossModuleIntegrationTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${EDGEKERNEL_TEST_SKIP_REGEX}")
 endif()
 
-litekernel_test_apply_sanitizers(LiteKernelCrossModuleIntegrationTests
-                         "${_LITEKERNEL_CROSS_TEST_LIBS}")
-litekernel_test_apply_coverage(LiteKernelCrossModuleIntegrationTests
-                       "${_LITEKERNEL_CROSS_TEST_LIBS}")
+edgekernel_test_apply_sanitizers(EdgeKernelCrossModuleIntegrationTests
+                         "${_EDGEKERNEL_CROSS_TEST_LIBS}")
+edgekernel_test_apply_coverage(EdgeKernelCrossModuleIntegrationTests
+                       "${_EDGEKERNEL_CROSS_TEST_LIBS}")
 
 # ---- AI-only LiteRT integration ----
 
-add_executable(LiteKernelAiIntegrationTests integration_ai_main.cpp)
+add_executable(EdgeKernelAiIntegrationTests integration_ai_main.cpp)
 
 if(TEST_INSTALLED_VERSION)
   target_link_libraries(
-    LiteKernelAiIntegrationTests
-    PRIVATE doctest::doctest LiteKernel::LiteKernelCore
-            LiteKernel::LiteKernelAI
-            LiteKernel::LiteKernelAiRuntime)
+    EdgeKernelAiIntegrationTests
+    PRIVATE doctest::doctest EdgeKernel::EdgeKernelCore
+            EdgeKernel::EdgeKernelAI
+            EdgeKernel::EdgeKernelAiRuntime)
 else()
-  target_link_libraries(LiteKernelAiIntegrationTests
-                        PRIVATE doctest::doctest ${_LITEKERNEL_AI_TEST_LIBS})
+  target_link_libraries(EdgeKernelAiIntegrationTests
+                        PRIVATE doctest::doctest ${_EDGEKERNEL_AI_TEST_LIBS})
 endif()
 
-set_target_properties(LiteKernelAiIntegrationTests PROPERTIES CXX_STANDARD 17)
+set_target_properties(EdgeKernelAiIntegrationTests PROPERTIES CXX_STANDARD 17)
 
 target_include_directories(
-  LiteKernelAiIntegrationTests
+  EdgeKernelAiIntegrationTests
   PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../src/ai/litertlm"
           "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
-litekernel_test_standard_definitions(LiteKernelAiIntegrationTests)
-litekernel_test_common_compile_options(LiteKernelAiIntegrationTests)
+edgekernel_test_standard_definitions(EdgeKernelAiIntegrationTests)
+edgekernel_test_common_compile_options(EdgeKernelAiIntegrationTests)
 
-if(LITEKERNEL_WITH_LITERTLM)
-  target_compile_definitions(LiteKernelAiIntegrationTests PRIVATE LITEKERNEL_WITH_LITERTLM=1)
-  target_link_libraries(LiteKernelAiIntegrationTests PRIVATE litert_lm)
-  litekernel_test_apply_litert_lm_compile_options(LiteKernelAiIntegrationTests)
+if(EDGEKERNEL_WITH_LITERTLM)
+  target_compile_definitions(EdgeKernelAiIntegrationTests PRIVATE EDGEKERNEL_WITH_LITERTLM=1)
+  target_link_libraries(EdgeKernelAiIntegrationTests PRIVATE litert_lm)
+  edgekernel_test_apply_litert_lm_compile_options(EdgeKernelAiIntegrationTests)
   target_sources(
-    LiteKernelAiIntegrationTests
+    EdgeKernelAiIntegrationTests
     PRIVATE
       litertlm/ChatCompletionIntegrationTest.cpp
       litertlm/StreamingIntegrationTest.cpp
@@ -95,9 +95,9 @@ if(LITEKERNEL_WITH_LITERTLM)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  doctest_discover_tests(LiteKernelAiIntegrationTests PROPERTIES SKIP_REGULAR_EXPRESSION
-                         "${LITEKERNEL_TEST_SKIP_REGEX}")
+  doctest_discover_tests(EdgeKernelAiIntegrationTests PROPERTIES SKIP_REGULAR_EXPRESSION
+                         "${EDGEKERNEL_TEST_SKIP_REGEX}")
 endif()
 
-litekernel_test_apply_sanitizers(LiteKernelAiIntegrationTests "${_LITEKERNEL_AI_TEST_LIBS}")
-litekernel_test_apply_coverage(LiteKernelAiIntegrationTests "${_LITEKERNEL_AI_TEST_LIBS}")
+edgekernel_test_apply_sanitizers(EdgeKernelAiIntegrationTests "${_EDGEKERNEL_AI_TEST_LIBS}")
+edgekernel_test_apply_coverage(EdgeKernelAiIntegrationTests "${_EDGEKERNEL_AI_TEST_LIBS}")

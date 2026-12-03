@@ -1,14 +1,14 @@
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatCompletionConnector.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/litertlm/LiteRtLm.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatCompletionConnector.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLm.h>
 
 #include <string>
 
@@ -20,8 +20,8 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 using Accel = ai::AiAccelerator;
 
 static ai::ChatMessage makeTextMsg(const std::string& text) {
@@ -264,4 +264,4 @@ TEST_SUITE("LiteRtLmBackendCompatibility") {
   }
 }
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

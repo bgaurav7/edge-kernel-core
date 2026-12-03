@@ -1,19 +1,19 @@
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ContentPartBuilder.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ContentPartBuilder.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
 
 #include "LiteRtLmModalityStripping.h"
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 
 ai::ChatMessage makeMsg(ai::ChatRole role, std::vector<ai::ContentPart> parts) {
   ai::ChatMessage m;

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
 #include <string>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 enum class EngineCreationTier {
   REQUESTED,
@@ -72,4 +72,4 @@ struct EmbeddingSessionConfig {
   bool allowFallback = true;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

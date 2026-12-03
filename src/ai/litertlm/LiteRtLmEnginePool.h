@@ -9,11 +9,11 @@
 #include <string>
 #include <unordered_map>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 struct RuntimeRequest;
 }
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 class LiteRtLmEngine;
 
@@ -27,7 +27,7 @@ class LiteRtLmEnginePool {
  public:
   using EngineLoader = std::function<std::shared_ptr<LiteRtLmEngine>(
       const std::string& modelPath,
-      const litekernel::ai::runtime::RuntimeRequest& request)>;
+      const edgekernel::ai::runtime::RuntimeRequest& request)>;
 
   explicit LiteRtLmEnginePool(EngineLoader loader,
                               LiteRtLmEnginePoolConfig config = {});
@@ -38,7 +38,7 @@ class LiteRtLmEnginePool {
   // when loading fails, or when the limit is reached and every engine is in use.
   std::shared_ptr<LiteRtLmEngine> acquireEngine(
       const std::string& modelPath,
-      const litekernel::ai::runtime::RuntimeRequest& request);
+      const edgekernel::ai::runtime::RuntimeRequest& request);
 
   size_t loadedEngineCount() const;
 
@@ -61,4 +61,4 @@ class LiteRtLmEnginePool {
   std::unordered_map<std::string, EngineEntry> entries_;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

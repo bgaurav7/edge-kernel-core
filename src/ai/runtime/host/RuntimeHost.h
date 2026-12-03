@@ -9,7 +9,7 @@
 #include "ai/runtime/orchestration/ModelOrchestrator.h"
 #include "ai/runtime/orchestration/IBackendRegistrationPolicy.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 class SessionCoordinator;
 class GlobalInferenceScheduler;
@@ -89,4 +89,4 @@ class RuntimeHost {
   std::unique_ptr<IBackendRegistrationPolicy> registration_policy_;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

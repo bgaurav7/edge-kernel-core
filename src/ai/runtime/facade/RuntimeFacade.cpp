@@ -1,18 +1,18 @@
-#include <litekernel/core/runtime/LiteKernelRuntime.h>
+#include <edgekernel/core/runtime/EdgeKernelRuntime.h>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
-#include <litekernel/core/runtime/InferenceRuntime.h>
-#include <litekernel/core/runtime/InferenceSession.h>
-#include <litekernel/core/runtime/RuntimeDiagnostics.h>
-#include <litekernel/core/runtime/SessionOptions.h>
-#include <litekernel/core/runtime/SessionMetadata.h>
-#include <litekernel/core/runtime/RuntimeSnapshot.h>
-#include <litekernel/core/runtime/RuntimeMetrics.h>
-#include <litekernel/core/runtime/ExecutionPriority.h>
-#include <litekernel/core/runtime/MemoryPressureLevel.h>
-#include <litekernel/core/runtime/RuntimeEventRecord.h>
+#include <edgekernel/core/runtime/InferenceRuntime.h>
+#include <edgekernel/core/runtime/InferenceSession.h>
+#include <edgekernel/core/runtime/RuntimeDiagnostics.h>
+#include <edgekernel/core/runtime/SessionOptions.h>
+#include <edgekernel/core/runtime/SessionMetadata.h>
+#include <edgekernel/core/runtime/RuntimeSnapshot.h>
+#include <edgekernel/core/runtime/RuntimeMetrics.h>
+#include <edgekernel/core/runtime/ExecutionPriority.h>
+#include <edgekernel/core/runtime/MemoryPressureLevel.h>
+#include <edgekernel/core/runtime/RuntimeEventRecord.h>
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 #include "ai/runtime/scheduler/GlobalInferenceScheduler.h"
@@ -27,7 +27,7 @@
 #include <algorithm>
 #include <unordered_map>
 
-namespace litekernel::core::runtime {
+namespace edgekernel::core::runtime {
 
 namespace {
 
@@ -35,8 +35,8 @@ namespace {
 // REALTIME → REALTIME (highest; was mistakenly named INTERACTIVE in old code)
 // INTERACTIVE → NORMAL (standard chat/UI; was NORMAL internally but INTERACTIVE publicly)
 // BACKGROUND → BACKGROUND (same semantics both sides)
-::litekernel::ai::runtime::SchedulerPriorityTier toSchedulerPriority(ExecutionPriority priority) {
-    namespace sched = ::litekernel::ai::runtime;
+::edgekernel::ai::runtime::SchedulerPriorityTier toSchedulerPriority(ExecutionPriority priority) {
+    namespace sched = ::edgekernel::ai::runtime;
     switch (priority) {
         case ExecutionPriority::REALTIME:    return sched::SchedulerPriorityTier::REALTIME;
         case ExecutionPriority::INTERACTIVE: return sched::SchedulerPriorityTier::NORMAL;
@@ -45,12 +45,12 @@ namespace {
     return sched::SchedulerPriorityTier::NORMAL;
 }
 
-MemoryPressureLevel toPublicPressureLevel(::litekernel::ai::runtime::MemoryPressure p) {
+MemoryPressureLevel toPublicPressureLevel(::edgekernel::ai::runtime::MemoryPressure p) {
     switch (p) {
-        case ::litekernel::ai::runtime::MemoryPressure::NORMAL:   return MemoryPressureLevel::NORMAL;
-        case ::litekernel::ai::runtime::MemoryPressure::MODERATE: return MemoryPressureLevel::MODERATE;
-        case ::litekernel::ai::runtime::MemoryPressure::HIGH:     return MemoryPressureLevel::HIGH;
-        case ::litekernel::ai::runtime::MemoryPressure::CRITICAL: return MemoryPressureLevel::CRITICAL;
+        case ::edgekernel::ai::runtime::MemoryPressure::NORMAL:   return MemoryPressureLevel::NORMAL;
+        case ::edgekernel::ai::runtime::MemoryPressure::MODERATE: return MemoryPressureLevel::MODERATE;
+        case ::edgekernel::ai::runtime::MemoryPressure::HIGH:     return MemoryPressureLevel::HIGH;
+        case ::edgekernel::ai::runtime::MemoryPressure::CRITICAL: return MemoryPressureLevel::CRITICAL;
     }
     return MemoryPressureLevel::NORMAL;
 }
@@ -64,7 +64,7 @@ MemoryPressureLevel toPublicPressureLevel(::litekernel::ai::runtime::MemoryPress
 class RuntimeDiagnosticsImpl : public RuntimeDiagnostics {
 public:
     RuntimeMetrics buildMetrics() const {
-        auto& host = ::litekernel::ai::runtime::RuntimeHost::instance();
+        auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
         RuntimeMetrics metrics;
         metrics.active_logical_sessions =
             static_cast<int32_t>(host.sessions().activeSessionCount());
@@ -77,32 +77,32 @@ public:
 
         auto telemetry_snapshot = host.telemetry().get_snapshot();
         auto ttft_it = telemetry_snapshot.find(
-            ::litekernel::ai::runtime::telemetry::metric::kInferenceTtftMs);
+            ::edgekernel::ai::runtime::telemetry::metric::kInferenceTtftMs);
         if (ttft_it != telemetry_snapshot.end())
             metrics.ttft_ms = ttft_it->second;
         auto tps_it = telemetry_snapshot.find(
-            ::litekernel::ai::runtime::telemetry::metric::kInferenceTps);
+            ::edgekernel::ai::runtime::telemetry::metric::kInferenceTps);
         if (tps_it != telemetry_snapshot.end())
             metrics.tokens_per_second = tps_it->second;
         return metrics;
     }
 
     RuntimeSnapshot get_snapshot() override {
-        auto& host = ::litekernel::ai::runtime::RuntimeHost::instance();
+        auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
         auto metrics = buildMetrics();
         bool throttling = host.governor().thermal().shouldSlowdown() ||
                           host.governor().thermal().shouldRejectRequests();
         auto pressure = toPublicPressureLevel(host.governor().memory().getPressureState());
         auto gov_pressure = host.governor().get_pressure_state();
         bool battery_constrained =
-            (gov_pressure == ::litekernel::ai::runtime::RuntimePressure::high ||
-             gov_pressure == ::litekernel::ai::runtime::RuntimePressure::critical);
+            (gov_pressure == ::edgekernel::ai::runtime::RuntimePressure::high ||
+             gov_pressure == ::edgekernel::ai::runtime::RuntimePressure::critical);
         bool bg_suppressed = host.governor().is_background_suppressed();
         return RuntimeSnapshot(metrics, throttling, pressure, battery_constrained, bg_suppressed);
     }
 
     std::vector<RuntimeEventRecord> get_recent_events(const int32_t limit) override {
-        auto& host = ::litekernel::ai::runtime::RuntimeHost::instance();
+        auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
         size_t safe_limit = static_cast<size_t>(std::max(0, std::min(limit, 100)));
         auto trace_events = host.diagnostics().get_recent_events(safe_limit);
 
@@ -143,7 +143,7 @@ public:
     std::string get_id() const override { return id_; }
 
     SessionMetadata get_metadata() const override {
-        auto& host = ::litekernel::ai::runtime::RuntimeHost::instance();
+        auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
         auto logical = host.sessions().getSession(id_);
 
         SessionMetadata meta;
@@ -159,9 +159,9 @@ public:
             // budget since MODEL_WEIGHTS is shared across all sessions on
             // the same model.
             auto kv = host.governor().memory().getUsage(
-                ::litekernel::ai::runtime::MemoryCategory::KV_CACHE);
+                ::edgekernel::ai::runtime::MemoryCategory::KV_CACHE);
             auto weights = host.governor().memory().getUsage(
-                ::litekernel::ai::runtime::MemoryCategory::MODEL_WEIGHTS);
+                ::edgekernel::ai::runtime::MemoryCategory::MODEL_WEIGHTS);
             const size_t active = std::max(1UL,
                 static_cast<unsigned long>(host.sessions().activeSessionCount()));
             meta.estimated_memory_usage_bytes =
@@ -172,13 +172,13 @@ public:
 
     void cancel() override {
         if (closed_) return;
-        ::litekernel::ai::runtime::RuntimeHost::instance()
+        ::edgekernel::ai::runtime::RuntimeHost::instance()
             .sessions().cancelSession(id_);
     }
 
     void close() override {
         if (!closed_) {
-            auto& host = ::litekernel::ai::runtime::RuntimeHost::instance();
+            auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
             if (background_) {
                 host.governor().clearBackgroundSuppressionIfNeeded(
                     host.sessions().decrementBackgroundCount());
@@ -206,13 +206,13 @@ public:
         const ::std::string& model_path,
         const SessionOptions& options) override
     {
-        auto& host = ::litekernel::ai::runtime::RuntimeHost::instance();
+        auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
         host.initialize();
 
         auto qos = toSchedulerPriority(options.priority);
 
         // Resolve agent-level cancellation scope if a tag was provided.
-        std::shared_ptr<::litekernel::ai::runtime::CancellationScope> agent_scope;
+        std::shared_ptr<::edgekernel::ai::runtime::CancellationScope> agent_scope;
         if (options.agent_scope_tag.has_value() && !options.agent_scope_tag->empty()) {
             agent_scope = host.sessions().getOrCreateAgentScope(*options.agent_scope_tag);
         }
@@ -235,18 +235,18 @@ public:
     }
 
     void cancel_agent_scope(const ::std::string& scope_tag) override {
-        ::litekernel::ai::runtime::RuntimeHost::instance()
+        ::edgekernel::ai::runtime::RuntimeHost::instance()
             .sessions().cancelAgentScope(scope_tag);
     }
 
     int32_t get_active_session_count() override {
         return static_cast<int32_t>(
-            ::litekernel::ai::runtime::RuntimeHost::instance()
+            ::edgekernel::ai::runtime::RuntimeHost::instance()
                 .sessions().activeSessionCount());
     }
 
     bool is_initialized() const override {
-        return ::litekernel::ai::runtime::RuntimeHost::instance().isInitialized();
+        return ::edgekernel::ai::runtime::RuntimeHost::instance().isInitialized();
     }
 
     ::std::shared_ptr<RuntimeDiagnostics> get_diagnostics() const override {
@@ -256,12 +256,12 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// LiteKernelRuntime static accessor
+// EdgeKernelRuntime static accessor
 // ---------------------------------------------------------------------------
 
-std::shared_ptr<InferenceRuntime> LiteKernelRuntime::get_runtime() {
+std::shared_ptr<InferenceRuntime> EdgeKernelRuntime::get_runtime() {
     static auto runtime = std::make_shared<InferenceRuntimeImpl>();
     return runtime;
 }
 
-} // namespace litekernel::core::runtime
+} // namespace edgekernel::core::runtime

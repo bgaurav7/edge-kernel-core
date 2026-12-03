@@ -2,16 +2,16 @@
 
 #include "LiteRtLmModelFamily.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ErrorMessages.h>
-#include <litekernel/core/ai/JsonKeys.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
-#include <litekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/JsonKeys.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
 
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
@@ -26,7 +26,7 @@
 #include "LiteRtLmMultimodalMapping.h"
 #include <thread>
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 #include "LiteRtLmChatMapping.h"
 #include "LiteRtLmConstraintMapping.h"
@@ -41,7 +41,7 @@ namespace runtime = ::litekernel::ai::runtime;
 #include "absl/log/log.h"
 #include "absl/time/time.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 namespace {
 using ai::MetadataKeys;
@@ -209,7 +209,7 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     ai::AiModelFamily family = cfg_engine.modelFamily;
     if (family == ai::AiModelFamily::AUTO) {
       family =
-          ::litekernel::litertlm::detectModelFamily(cfg_engine.modelPath);
+          ::edgekernel::litertlm::detectModelFamily(cfg_engine.modelPath);
     }
     cached_family_ = family;
   }
@@ -219,10 +219,10 @@ absl::Status LiteRtLmChatSession::recreateConversation(
   auto preface_obj = BuildLiteRtLmPreface(preface, settings, preface.size());
 
   const bool supportsThinking =
-      ::litekernel::litertlm::familySupportsThinking(family);
+      ::edgekernel::litertlm::familySupportsThinking(family);
   const bool thinkingEnabled = settings.enable_thinking && supportsThinking;
 
-  if (::litekernel::litertlm::familyUsesThinkingTemplateVar(family)) {
+  if (::edgekernel::litertlm::familyUsesThinkingTemplateVar(family)) {
     auto* jp = std::get_if<::litert::lm::JsonPreface>(&preface_obj);
     if (jp) {
       jp->extra_context[kExtraEnableThinking] =
@@ -240,9 +240,9 @@ absl::Status LiteRtLmChatSession::recreateConversation(
     builder.SetEnableConstrainedDecoding(true).SetConstraintProviderConfig(
         ::litert::lm::LlGuidanceConfig{});
   }
-  if (::litekernel::litertlm::familySupportsThinking(family)) {
+  if (::edgekernel::litertlm::familySupportsThinking(family)) {
     std::string startToken, endToken;
-    ::litekernel::litertlm::thinkingTokens(family, startToken, endToken);
+    ::edgekernel::litertlm::thinkingTokens(family, startToken, endToken);
     if (!startToken.empty()) {
       builder.SetChannels({::litert::lm::Channel{
           .channel_name = ai::JsonKeys::THOUGHT,
@@ -439,7 +439,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
 
     auto result = MessageToInferenceResult(*response);
     if (cached_family_.has_value() &&
-        ::litekernel::litertlm::familySupportsThinking(*cached_family_) &&
+        ::edgekernel::litertlm::familySupportsThinking(*cached_family_) &&
         result.metadata.find(MetadataKeys::THINKING) == result.metadata.end()) {
       auto processed =
           LiteRtLmResponsePostProcessor::process(result.text, *cached_family_);
@@ -550,7 +550,7 @@ ai::InferenceResult LiteRtLmChatSession::run_completion(
   auto result = MessageToInferenceResult(*response);
 
   if (cached_family_.has_value() &&
-      ::litekernel::litertlm::familySupportsThinking(*cached_family_) &&
+      ::edgekernel::litertlm::familySupportsThinking(*cached_family_) &&
       result.metadata.find(MetadataKeys::THINKING) == result.metadata.end()) {
     auto processed =
         LiteRtLmResponsePostProcessor::process(result.text, *cached_family_);
@@ -918,6 +918,6 @@ void LiteRtLmChatSession::cancel_stream(
   }
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

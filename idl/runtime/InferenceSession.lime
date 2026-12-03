@@ -1,4 +1,4 @@
-package litekernel.core.runtime
+package edgekernel.core.runtime
 
 // Represents a logical conversation or execution context owned by the caller.
 // Sessions are backend-agnostic — they work across LiteRT, llama.cpp, ONNX,

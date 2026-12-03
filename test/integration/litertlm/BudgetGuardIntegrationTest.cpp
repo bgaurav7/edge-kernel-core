@@ -1,11 +1,11 @@
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ErrorMessages.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/MetadataValues.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/MetadataValues.h>
 #include <doctest/doctest.h>
 
 #include <memory>
@@ -17,12 +17,12 @@
 #include "testutil/ConnectorTestFixture.h"
 #include "testutil/ModelGuard.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 
 static ai::ChatMessage makeUser(const std::string& text) {
   ai::ContentPart part;

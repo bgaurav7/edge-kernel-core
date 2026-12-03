@@ -6,7 +6,7 @@
 #include "../host/RuntimeHost.h"
 #include "../sessions/SessionCoordinator.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * RAII wrapper for connector-to-runtime session association.
@@ -47,4 +47,4 @@ class ConnectorRuntimeSession {
   bool owns_session_ = false;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

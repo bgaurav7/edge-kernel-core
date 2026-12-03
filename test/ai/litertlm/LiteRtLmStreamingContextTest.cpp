@@ -1,12 +1,12 @@
-#include <litekernel/core/ai/JsonKeys.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/StreamingChunk.h>
-#include <litekernel/core/ai/TokenUsage.h>
+#include <edgekernel/core/ai/JsonKeys.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/TokenUsage.h>
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
+#ifdef EDGEKERNEL_WITH_LITERTLM
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
 #include "LiteRtLmChatMapping.h"
 #include "runtime/conversation/conversation.h"
@@ -21,11 +21,11 @@
 #include "LiteRtLmWire.h"
 #include "testutil/FakeStreamingCallback.h"
 
-namespace litertlm = ::litekernel::litertlm;
+namespace litertlm = ::edgekernel::litertlm;
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 using JsonKeys = ai::JsonKeys;
 
 std::string textChunkJson(const std::string& text) {
@@ -365,4 +365,4 @@ TEST_SUITE("LiteRtLmStreamingContext — offline unit tests") {
     CHECK(listener->chunks.size() == 0);
   }
 }
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

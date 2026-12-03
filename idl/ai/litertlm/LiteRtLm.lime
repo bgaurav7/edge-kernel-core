@@ -1,12 +1,12 @@
-# Copyright (C) 2026 LiteKernel contributors. SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 EdgeKernel contributors. SPDX-License-Identifier: Apache-2.0
 
-package litekernel.core.ai.litertlm
+package edgekernel.core.ai.litertlm
 
-import litekernel.core.ai.ChatCompletionConnector
-import litekernel.core.ai.TextGenerationConnector
-import litekernel.core.ai.EmbeddingGenerationConnector
-import litekernel.core.ai.AiSettings
-import litekernel.core.runtime.InferenceSession
+import edgekernel.core.ai.ChatCompletionConnector
+import edgekernel.core.ai.TextGenerationConnector
+import edgekernel.core.ai.EmbeddingGenerationConnector
+import edgekernel.core.ai.AiSettings
+import edgekernel.core.runtime.InferenceSession
 
 // Factory entry points for LiteRT-LM specific connectors.
 //

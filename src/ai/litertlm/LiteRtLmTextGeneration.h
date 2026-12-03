@@ -1,7 +1,7 @@
 #pragma once
 
-#include <litekernel/core/ai/TextGenerationConnector.h>
-#include <litekernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
+#include <edgekernel/core/ai/TextGenerationConnector.h>
+#include <edgekernel/core/ai/litertlm/LiteRtLmTextGeneration.h>
 
 #include <memory>
 #include <mutex>
@@ -12,18 +12,18 @@
 #include "LiteRtLmEngine.h"
 #include "ai/runtime/cancellation/CancellationScope.h"
 #include "ai/runtime/connector/ConnectorRuntimeSession.h"
-#include "litekernel/core/runtime/InferenceSession.h"
+#include "edgekernel/core/runtime/InferenceSession.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "LiteRtLmStreamingContext.h"
 #include "runtime/engine/engine.h"
 #endif
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 class LiteRtLmTextGeneration final
     : public ai::litertlm::LiteRtLmTextGeneration,
       public std::enable_shared_from_this<LiteRtLmTextGeneration> {
@@ -35,7 +35,7 @@ class LiteRtLmTextGeneration final
   };
 
   static std::shared_ptr<LiteRtLmTextGeneration> make_internal(
-      std::shared_ptr<::litekernel::core::runtime::InferenceSession> session, 
+      std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session, 
       const ai::AiSettings& settings);
 
   ~LiteRtLmTextGeneration() override;
@@ -62,7 +62,7 @@ class LiteRtLmTextGeneration final
 
  private:
   LiteRtLmTextGeneration(const Config& config,
-                         std::shared_ptr<::litekernel::core::runtime::InferenceSession> session);
+                         std::shared_ptr<::edgekernel::core::runtime::InferenceSession> session);
 
   static ai::InferenceResult errorResult(const std::string& message);
 
@@ -70,4 +70,4 @@ class LiteRtLmTextGeneration final
   std::unique_ptr<runtime::ConnectorRuntimeSession> session_ctx_;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

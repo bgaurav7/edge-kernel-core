@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 #include "ai/runtime/governance/GpuHealthState.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 TEST_SUITE("ai::runtime::GpuHealthState") {
   TEST_CASE("isGpuPoisoned includes androidGpuPoisoned") {

@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include <memory>
 #include <mutex>
 #include <string>
@@ -17,11 +17,11 @@
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/kv/HistoryPrefixTracker.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 class LiteRtLmStreamingContext;
 
@@ -166,5 +166,5 @@ class LiteRtLmChatSession
   std::shared_ptr<::litert::lm::Conversation> sync_conv_;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 #endif

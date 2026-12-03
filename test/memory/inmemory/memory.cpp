@@ -1,17 +1,17 @@
-#include <litekernel/core/memory/Memory.h>
+#include <edgekernel/core/memory/Memory.h>
 #include <doctest/doctest.h>
 #include <memory/version.h>
 
 #include <string>
 #include <string_view>
 
-#ifndef LITEKERNEL_EXPECTED_VERSION
-#error LITEKERNEL_EXPECTED_VERSION must be defined by test/CMakeLists.txt
+#ifndef EDGEKERNEL_EXPECTED_VERSION
+#error EDGEKERNEL_EXPECTED_VERSION must be defined by test/CMakeLists.txt
 #endif
 
-TEST_CASE("LiteKernelMemory greet") {
-  using litekernel::core::memory::LanguageCode;
-  using litekernel::core::memory::Memory;
+TEST_CASE("EdgeKernelMemory greet") {
+  using edgekernel::core::memory::LanguageCode;
+  using edgekernel::core::memory::Memory;
 
   const auto memory = Memory::make("Tests");
 
@@ -21,10 +21,10 @@ TEST_CASE("LiteKernelMemory greet") {
   CHECK(memory->greet(LanguageCode::FR) == "Bonjour Tests!");
 }
 
-TEST_CASE("LiteKernelMemory version") {
-  // memory/version.h: macros from PackageProject (NAME LiteKernelMemory).
-  static_assert(std::string_view(LITEKERNELMEMORY_VERSION) ==
-                std::string_view(LITEKERNEL_EXPECTED_VERSION));
-  CHECK(std::string(LITEKERNELMEMORY_VERSION) ==
-        std::string(LITEKERNEL_EXPECTED_VERSION));
+TEST_CASE("EdgeKernelMemory version") {
+  // memory/version.h: macros from PackageProject (NAME EdgeKernelMemory).
+  static_assert(std::string_view(EDGEKERNELMEMORY_VERSION) ==
+                std::string_view(EDGEKERNEL_EXPECTED_VERSION));
+  CHECK(std::string(EDGEKERNELMEMORY_VERSION) ==
+        std::string(EDGEKERNEL_EXPECTED_VERSION));
 }

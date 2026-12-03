@@ -7,15 +7,15 @@
 //     → LiteRtLmChatSession::cancel_active_stream()
 //     → LiteRtLmStreamingContext::cancel()  (emits CANCELLED chunk + on_error)
 
-#include <litekernel/core/ai/AiSettings.h>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
-#include <litekernel/core/ai/ExecutionSettings.h>
-#include <litekernel/core/ai/FinishReason.h>
-#include <litekernel/core/ai/InferenceResult.h>
-#include <litekernel/core/ai/MetadataKeys.h>
-#include <litekernel/core/ai/StreamingCallback.h>
-#include <litekernel/core/ai/StreamingChunk.h>
+#include <edgekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ExecutionSettings.h>
+#include <edgekernel/core/ai/FinishReason.h>
+#include <edgekernel/core/ai/InferenceResult.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingChunk.h>
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -35,8 +35,8 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 
 ai::ChatMessage makeUserMsg(const std::string& text) {
   ai::ChatMessage msg;

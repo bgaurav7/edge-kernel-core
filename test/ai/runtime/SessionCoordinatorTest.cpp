@@ -3,7 +3,7 @@
 #include "ai/runtime/host/RuntimeHost.h"
 #include "ai/runtime/sessions/SessionCoordinator.h"
 
-namespace runtime = ::litekernel::ai::runtime;
+namespace runtime = ::edgekernel::ai::runtime;
 
 TEST_SUITE("ai::runtime::SessionCoordinator") {
   TEST_CASE("createSession returns unique ids") {

@@ -6,7 +6,7 @@
 #include <mutex>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * Represents a node in the hierarchical cancellation tree.
@@ -45,4 +45,4 @@ class CancellationScope : public std::enable_shared_from_this<CancellationScope>
   std::atomic<bool> cancelled_{false};
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

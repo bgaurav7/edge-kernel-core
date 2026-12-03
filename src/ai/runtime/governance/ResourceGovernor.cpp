@@ -8,7 +8,7 @@
 #include "MemoryBudgetManager.h"
 #include "ThermalGovernor.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 ResourceGovernor::ResourceGovernor(
     std::unique_ptr<MemoryBudgetManager> memory_manager,
@@ -125,4 +125,4 @@ int ResourceGovernor::activeCount() const {
   return active_count_;
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

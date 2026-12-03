@@ -1,13 +1,13 @@
 #include "HistoryPrefixTracker.h"
 
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ContentPart.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ContentPart.h>
 
 #include <functional>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 
 namespace {
 inline void mixHash(std::size_t& h, std::size_t v) noexcept {
@@ -114,4 +114,4 @@ PrefixDiffResult HistoryPrefixTracker::diffWithSerializedHistory(
   return {PrefixDiffKind::EXTENSION, std::move(newMsgs)};
 }
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

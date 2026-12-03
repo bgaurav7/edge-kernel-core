@@ -1,12 +1,12 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 // Per-family sampler defaults applied when the caller passes zero (meaning
 // "no preference"). A value of 0.0 means "don't override" — the model
 // metadata defaults remain active. Non-zero values are applied only when the
@@ -21,6 +21,6 @@ struct ModelDefaults {
 ModelDefaults defaultsForFamily(ai::AiModelFamily family,
                                 bool thinkingEnabled = false);
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

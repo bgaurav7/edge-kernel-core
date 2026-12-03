@@ -2,10 +2,10 @@
 
 #include <memory>
 #include <string>
-#include <litekernel/core/ai/StreamingCallback.h>
+#include <edgekernel/core/ai/StreamingCallback.h>
 #include "../interfaces/BackendInterfaces.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * Unified submission helper for connectors.
@@ -16,7 +16,7 @@ class InferenceSubmission {
   static bool submitStreaming(
       std::shared_ptr<IInferenceJob> job,
       const std::string& session_id,
-      const std::shared_ptr<::litekernel::core::ai::StreamingCallback>& listener);
+      const std::shared_ptr<::edgekernel::core::ai::StreamingCallback>& listener);
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

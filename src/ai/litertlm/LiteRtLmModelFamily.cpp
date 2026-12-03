@@ -1,16 +1,16 @@
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/ThinkingTokens.h>
+#include <edgekernel/core/ai/ThinkingTokens.h>
 
 #include <algorithm>
 #include <cctype>
 #include <string>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 using ai::ThinkingTokens;
 namespace {
 
@@ -176,6 +176,6 @@ bool familyUsesThinkingTemplateVar(ai::AiModelFamily family) {
   return family == ai::AiModelFamily::QWEN3;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

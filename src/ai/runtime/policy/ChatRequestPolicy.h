@@ -3,14 +3,14 @@
 #include <string>
 #include <vector>
 #include <optional>
-#include <litekernel/core/ai/ChatMessage.h>
-#include <litekernel/core/ai/ErrorMessages.h>
-#include <litekernel/core/ai/InferenceResult.h>
-#include <litekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/ChatMessage.h>
+#include <edgekernel/core/ai/ErrorMessages.h>
+#include <edgekernel/core/ai/InferenceResult.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
-namespace ai_core = ::litekernel::core::ai;
+namespace ai_core = ::edgekernel::core::ai;
 
 /**
  * ChatRequestPolicy: Shared validation logic for chat completion requests.
@@ -40,4 +40,4 @@ class ChatRequestPolicy {
   }
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

@@ -1,8 +1,8 @@
 #include <doctest/doctest.h>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-#include <litekernel/core/ai/AiSettings.h>
+#include <edgekernel/core/ai/AiSettings.h>
 
 #include "LiteRtLmBackendResolver.h"
 #include "LiteRtLmEngineConfig.h"
@@ -10,8 +10,8 @@
 
 namespace {
 
-namespace ai = ::litekernel::core::ai;
-namespace litertlm = ::litekernel::litertlm;
+namespace ai = ::edgekernel::core::ai;
+namespace litertlm = ::edgekernel::litertlm;
 using Accel = ai::AiAccelerator;
 using Backend = ::litert::lm::Backend;
 
@@ -258,4 +258,4 @@ TEST_SUITE("LiteRtLmBackendResolver — resolveBackends") {
   }
 }
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

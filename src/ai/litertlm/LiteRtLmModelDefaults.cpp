@@ -1,10 +1,10 @@
 #include "LiteRtLmModelDefaults.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 ModelDefaults defaultsForFamily(ai::AiModelFamily family,
                                 bool thinkingEnabled) {
   using MF = ai::AiModelFamily;
@@ -50,6 +50,6 @@ ModelDefaults defaultsForFamily(ai::AiModelFamily family,
   }
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 // Structured trace event. Metadata is a key-value map to avoid parse-on-read.
 struct TraceEvent {
@@ -21,14 +21,14 @@ struct TraceEvent {
  * Uses a fixed-size circular buffer (O(1) insert, no heap realloc on overflow).
  * Hot-path tracing is guarded by a compile-time flag: in release builds
  * (NDEBUG), only important events (errors, session lifecycle) are recorded.
- * Enable verbose tracing explicitly with LITEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS=1.
+ * Enable verbose tracing explicitly with EDGEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS=1.
  */
 class DiagnosticsProvider {
  public:
   DiagnosticsProvider() = default;
 
   // Record an event. In release builds, scheduler tick events are no-ops unless
-  // LITEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS is defined.
+  // EDGEKERNEL_RUNTIME_VERBOSE_DIAGNOSTICS is defined.
   void log_event(const std::string& name,
                  std::unordered_map<std::string, std::string> metadata = {});
 
@@ -47,4 +47,4 @@ class DiagnosticsProvider {
   size_t count_ = 0;       // number of valid entries (≤ kMaxBufferSize)
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

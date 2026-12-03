@@ -1,7 +1,7 @@
-package litekernel.core.runtime
+package edgekernel.core.runtime
 
 // Public entry point for Tier-2 advanced runtime capabilities.
-// Obtain via LiteKernelRuntime.getRuntime().
+// Obtain via EdgeKernelRuntime.getRuntime().
 //
 // This is NOT RuntimeHost. Internal runtime infrastructure is never exposed
 // through this interface. InferenceRuntime expresses logical runtime semantics.
@@ -30,6 +30,6 @@ interface InferenceRuntime {
 }
 
 // Static accessor for the process-global InferenceRuntime instance.
-class LiteKernelRuntime {
+class EdgeKernelRuntime {
     static fun getRuntime(): InferenceRuntime
 }

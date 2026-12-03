@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">LiteKernel Bench</string>
+    <string name="app_name">EdgeKernel Bench</string>
 
     <string name="chat_input_hint">Message</string>
     <string name="chat_send">Send</string>

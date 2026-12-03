@@ -1,12 +1,12 @@
-#ifndef LITEKERNEL_TEST_TESTUTIL_MODELGUARD_H_
-#define LITEKERNEL_TEST_TESTUTIL_MODELGUARD_H_
+#ifndef EDGEKERNEL_TEST_TESTUTIL_MODELGUARD_H_
+#define EDGEKERNEL_TEST_TESTUTIL_MODELGUARD_H_
 
 #include <doctest/doctest.h>
 
 #include <cstdlib>
 #include <filesystem>
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 #include "testutil/RuntimeTestBootstrap.h"
 #endif
 
@@ -35,8 +35,8 @@ inline const char* getEdgeMMEvalDatasetDir() {
 // NOLINTBEGIN(cppcoreguidelines-macro-usage)
 #define SKIP_IF_NO_MODEL()                                             \
   do {                                                                 \
-    const char* _litekernel_model_path = std::getenv("LITERT_MODEL_PATH");     \
-    if (!_litekernel_model_path || !std::filesystem::exists(_litekernel_model_path)) { \
+    const char* _edgekernel_model_path = std::getenv("LITERT_MODEL_PATH");     \
+    if (!_edgekernel_model_path || !std::filesystem::exists(_edgekernel_model_path)) { \
       MESSAGE("LITERT_MODEL_PATH unset or file absent — skipping");    \
       return;                                                          \
     }                                                                  \
@@ -45,8 +45,8 @@ inline const char* getEdgeMMEvalDatasetDir() {
 
 #define SKIP_IF_NO_MODEL_B()                                           \
   do {                                                                 \
-    const char* _litekernel_model_path = std::getenv("LITERT_MODEL_B_PATH");   \
-    if (!_litekernel_model_path || !std::filesystem::exists(_litekernel_model_path)) { \
+    const char* _edgekernel_model_path = std::getenv("LITERT_MODEL_B_PATH");   \
+    if (!_edgekernel_model_path || !std::filesystem::exists(_edgekernel_model_path)) { \
       MESSAGE("LITERT_MODEL_B_PATH unset or file absent — skipping");  \
       return;                                                          \
     }                                                                  \
@@ -54,8 +54,8 @@ inline const char* getEdgeMMEvalDatasetDir() {
 
 #define SKIP_IF_NO_IMAGE()                                          \
   do {                                                              \
-    const char* _litekernel_img_path = std::getenv("LITERT_IMAGE_PATH");    \
-    if (!_litekernel_img_path || !std::filesystem::exists(_litekernel_img_path)) {  \
+    const char* _edgekernel_img_path = std::getenv("LITERT_IMAGE_PATH");    \
+    if (!_edgekernel_img_path || !std::filesystem::exists(_edgekernel_img_path)) {  \
       MESSAGE("LITERT_IMAGE_PATH unset or file absent — skipping"); \
       return;                                                       \
     }                                                               \
@@ -63,8 +63,8 @@ inline const char* getEdgeMMEvalDatasetDir() {
 
 #define SKIP_IF_NO_AUDIO()                                             \
   do {                                                                 \
-    const char* _litekernel_audio_path = std::getenv("LITERT_AUDIO_PATH");     \
-    if (!_litekernel_audio_path || !std::filesystem::exists(_litekernel_audio_path)) { \
+    const char* _edgekernel_audio_path = std::getenv("LITERT_AUDIO_PATH");     \
+    if (!_edgekernel_audio_path || !std::filesystem::exists(_edgekernel_audio_path)) { \
       MESSAGE("LITERT_AUDIO_PATH unset or file absent — skipping");    \
       return;                                                          \
     }                                                                  \
@@ -72,8 +72,8 @@ inline const char* getEdgeMMEvalDatasetDir() {
 
 #define SKIP_IF_NO_LLAMA_MODEL()                                       \
   do {                                                                 \
-    const char* _litekernel_llama_path = std::getenv("LLAMA_MODEL_PATH");      \
-    if (!_litekernel_llama_path || !std::filesystem::exists(_litekernel_llama_path)) { \
+    const char* _edgekernel_llama_path = std::getenv("LLAMA_MODEL_PATH");      \
+    if (!_edgekernel_llama_path || !std::filesystem::exists(_edgekernel_llama_path)) { \
       MESSAGE("LLAMA_MODEL_PATH unset or file absent — skipping");     \
       return;                                                          \
     }                                                                  \
@@ -84,12 +84,12 @@ inline const char* getEdgeMMEvalDatasetDir() {
 // subdirs).
 #define SKIP_IF_NO_EDGEMMEVAL_DATASET()                                      \
   do {                                                                       \
-    const char* _litekernel_ds = std::getenv("EDGEMMEVAL_DATASET_DIR");              \
-    if (!_litekernel_ds || !std::filesystem::is_directory(_litekernel_ds)) {                 \
+    const char* _edgekernel_ds = std::getenv("EDGEMMEVAL_DATASET_DIR");              \
+    if (!_edgekernel_ds || !std::filesystem::is_directory(_edgekernel_ds)) {                 \
       MESSAGE("EDGEMMEVAL_DATASET_DIR unset or not a directory — skipping"); \
       return;                                                                \
     }                                                                        \
   } while (false)
 // NOLINTEND(cppcoreguidelines-macro-usage)
 
-#endif  // LITEKERNEL_TEST_TESTUTIL_MODELGUARD_H_
+#endif  // EDGEKERNEL_TEST_TESTUTIL_MODELGUARD_H_

@@ -11,7 +11,7 @@
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 #include "ai/runtime/interfaces/RuntimeRequestResponse.h"
 
-namespace litekernel::ai::runtime {
+namespace edgekernel::ai::runtime {
 
 /**
  * GlobalInferenceScheduler: QoS-aware, priority-bucketed mobile inference scheduler.
@@ -65,4 +65,4 @@ class GlobalInferenceScheduler {
   std::thread worker_thread_;
 };
 
-}  // namespace litekernel::ai::runtime
+}  // namespace edgekernel::ai::runtime

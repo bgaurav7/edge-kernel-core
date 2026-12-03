@@ -1,8 +1,8 @@
 #pragma once
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 // Static capabilities read from the model file before the engine is created.
 // Populated by detectModelCapabilities() in LiteRtLmBackendResolver.
@@ -22,6 +22,6 @@ struct ModelCapabilities {
   int contextWindowTokens = 0;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

@@ -6,13 +6,13 @@
 #include "LiteRtLmEnginePool.h"
 #include "ai/runtime/interfaces/BackendInterfaces.h"
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 class LiteRtLmEngine;
 
 // Single-backend adapter for LiteRT-LM.
 // Owns the engine pool; all model loading and session creation goes through here.
-class LiteRtLmBackendAdapter : public litekernel::ai::runtime::IBackendAdapter {
+class LiteRtLmBackendAdapter : public edgekernel::ai::runtime::IBackendAdapter {
  public:
   LiteRtLmBackendAdapter();
   ~LiteRtLmBackendAdapter() override = default;
@@ -20,9 +20,9 @@ class LiteRtLmBackendAdapter : public litekernel::ai::runtime::IBackendAdapter {
   std::string backendId() const override { return "litertlm"; }
 
   // Acquires a cached engine (or loads one) and returns an IBackendSession.
-  std::shared_ptr<litekernel::ai::runtime::IBackendSession> createSession(
+  std::shared_ptr<edgekernel::ai::runtime::IBackendSession> createSession(
       const std::string& modelPath,
-      const litekernel::ai::runtime::RuntimeRequest& request) override;
+      const edgekernel::ai::runtime::RuntimeRequest& request) override;
 
   size_t loadedModelCount() const override;
 
@@ -30,9 +30,9 @@ class LiteRtLmBackendAdapter : public litekernel::ai::runtime::IBackendAdapter {
  private:
   static std::shared_ptr<LiteRtLmEngine> loadEngine(
       const std::string& modelPath,
-      const litekernel::ai::runtime::RuntimeRequest& request);
+      const edgekernel::ai::runtime::RuntimeRequest& request);
 
   LiteRtLmEnginePool pool_;
 };
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm

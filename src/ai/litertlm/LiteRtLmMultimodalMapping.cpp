@@ -1,17 +1,17 @@
 #include "LiteRtLmMultimodalMapping.h"
 
-#ifdef LITEKERNEL_WITH_LITERTLM
+#ifdef EDGEKERNEL_WITH_LITERTLM
 
 #include <ai/Base64.h>
-#include <litekernel/core/ai/JsonKeys.h>
-#include <litekernel/core/ai/MetadataKeys.h>
+#include <edgekernel/core/ai/JsonKeys.h>
+#include <edgekernel/core/ai/MetadataKeys.h>
 
 #include <algorithm>
 #include <cstring>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
-namespace ai = ::litekernel::core::ai;
+namespace ai = ::edgekernel::core::ai;
 namespace {
 
 using ai::ContentPart;
@@ -135,6 +135,6 @@ bool LiteRtLmMultimodalMapping::finalTurnHasProcessableContent(
   return false;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
 
-#endif  // LITEKERNEL_WITH_LITERTLM
+#endif  // EDGEKERNEL_WITH_LITERTLM

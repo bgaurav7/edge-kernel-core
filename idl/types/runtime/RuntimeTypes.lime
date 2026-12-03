@@ -1,4 +1,4 @@
-package litekernel.core.runtime
+package edgekernel.core.runtime
 
 // Quality of Service intent for a session or request.
 // Maps internally to scheduler priority buckets. Express intent, not mechanics.

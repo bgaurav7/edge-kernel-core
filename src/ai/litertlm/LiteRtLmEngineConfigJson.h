@@ -4,7 +4,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-namespace litekernel::litertlm {
+namespace edgekernel::litertlm {
 
 using json = nlohmann::json;
 
@@ -73,4 +73,4 @@ inline EmbeddingSessionConfig deserializeEmbeddingConfig(const std::string& json
   return cfg;
 }
 
-}  // namespace litekernel::litertlm
+}  // namespace edgekernel::litertlm
