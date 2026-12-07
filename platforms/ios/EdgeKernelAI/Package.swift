@@ -15,6 +15,7 @@ let package = Package(
             name: "EdgeKernelAIKit",
             dependencies: [
                 "EdgeKernelAIXC",
+                "GemmaModelConstraintProviderXC",
                 .product(name: "EdgeKernelCoreKit", package: "EdgeKernelCore"),
             ],
             path: "Sources/EdgeKernelAIKit"
@@ -22,6 +23,11 @@ let package = Package(
         .binaryTarget(
             name: "EdgeKernelAIXC",
             path: "../XCFrameworks/EdgeKernelAI.xcframework"
+        ),
+        // Google's prebuilt library that EdgeKernelAI loads. Requires iOS 26.2.
+        .binaryTarget(
+            name: "GemmaModelConstraintProviderXC",
+            path: "../XCFrameworks/GemmaModelConstraintProvider.xcframework"
         ),
     ]
 )

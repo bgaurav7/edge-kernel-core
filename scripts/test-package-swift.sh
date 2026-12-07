@@ -14,6 +14,10 @@ check() { # check <pass|fail> <name> <command...>
 }
 
 fw="$tmp/fw"
+gemma=GemmaModelConstraintProvider
+mkdir -p "$fw/$gemma.xcframework/ios-arm64"
+printf '<plist><dict/></plist>\n' > "$fw/$gemma.xcframework/Info.plist"
+printf 'fake binary %s\n' "$gemma" > "$fw/$gemma.xcframework/ios-arm64/$gemma"
 for m in Core Memory AI; do
   mkdir -p "$fw/EdgeKernel$m.xcframework/ios-arm64"
   printf '<plist><dict><key>Name</key><string>%s</string></dict></plist>\n' "$m" > "$fw/EdgeKernel$m.xcframework/Info.plist"
@@ -21,7 +25,7 @@ for m in Core Memory AI; do
 done
 
 out="$tmp/out-zips"
-check pass "zip builds three zips and checksums.txt" "$tool" zip --frameworks "$fw" --out "$out"
+check pass "zip builds four zips and checksums.txt" "$tool" zip --frameworks "$fw" --out "$out"
 for m in Core Memory AI; do
   z="$out/EdgeKernel$m.xcframework.zip"
   [[ -f "$z" ]] && ok "zip exists: EdgeKernel$m.xcframework.zip" || bad "missing $z"
@@ -53,6 +57,9 @@ for m in Core Memory AI; do
 done
 for p in EdgeKernelCoreKit EdgeKernelMemoryKit EdgeKernelAIKit; do grep -q "\"$p\"" "$man" && ok "product $p" || bad "product $p"; done
 grep -q 'path: "platforms/ios/EdgeKernelCore/Sources/EdgeKernelCoreKit"' "$man" && ok "Kit sources path" || bad "Kit sources path"
+# EdgeKernelAI.framework loads the Gemma constraint library, so the AI product must ship it.
+grep -q "releases/download/v0.1.0/$gemma.xcframework.zip" "$man" && ok "manifest url for $gemma" || bad "manifest url for $gemma"
+grep -A2 'name: "EdgeKernelAIKit",' "$man" | grep -q "\"${gemma}XC\"" && ok "AI depends on the Gemma library" || bad "AI depends on the Gemma library"
 # EdgeKernelMemory.framework links EdgeKernelCore, so the Memory product must bring Core with it.
 grep -A2 'name: "EdgeKernelMemoryKit",' "$man" | grep -q '"EdgeKernelCoreKit"' && ok "Memory depends on Core" || bad "Memory depends on Core"
 grep -q '\.iOS(\.v15)' "$man" && ok "iOS 15" || bad "iOS 15"
