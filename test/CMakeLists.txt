@@ -71,6 +71,7 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GovernanceTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ChatRequestPolicyTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/BootstrapIntegrationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/SessionCloseTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GpuHealthStateTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp

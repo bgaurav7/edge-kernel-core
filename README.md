@@ -65,8 +65,8 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
   command exists (native Bazel install or Bazelisk shim/symlink)
 - `rustc` on `PATH` — required when `EDGEKERNEL_WITH_LITERTLM=ON` (default)
 - `curl` or `wget` + `unzip` — required by `scripts/setup-deps.sh` / `scripts/download-model.sh`
-- Doxygen (for `make docs`) and clang-tidy (for `make tidy`) must be installed
-  and available on `PATH` (macOS/Homebrew example: `brew install doxygen llvm`)
+- Doxygen (for `make docs`) must be installed and available on `PATH` (macOS/Homebrew example: `brew install doxygen`)
+- `make lint` uses the clang-format and clang-tidy versions pinned in `requirements.txt` (`make install-deps` installs them into `.venv/`); `make tidy` uses whatever clang-tidy is on `PATH`
 
 ### Android
 - Android SDK with NDK
@@ -186,7 +186,8 @@ make install-deps   # create .venv/ and install Python tooling (one-time)
 make format         # check then fix (clang-format + cmake-format via CMake)
 make format c       # check only (no writes)
 make format f       # apply fixes
-make tidy           # run clang-tidy via CMake static analyzer integration
+make lint           # the CI gate: clang-format then clang-tidy with the pinned tools (see requirements.txt)
+make tidy           # run clang-tidy via CMake static analyzer integration (not the CI gate)
 ```
 
 (`make check-format` and `make fix-format` invoke the same CMake targets as `make format c` and `make format f`.)
