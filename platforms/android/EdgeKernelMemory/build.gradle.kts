@@ -6,6 +6,8 @@ plugins {
     `maven-publish`
 }
 
+apply(from = rootProject.file("gradle/central-publishing.gradle.kts"))
+
 group = "io.github.bgaurav7.edgekernel"
 version =
     (rootProject.findProperty("edgeKernelVersion") as String?)
@@ -68,7 +70,10 @@ android {
     }
 
     publishing {
-        singleVariant("release")
+        singleVariant("release") {
+            withSourcesJar()
+            withJavadocJar()
+        }
     }
 
     packaging {
