@@ -12,7 +12,7 @@ expect() { # expect <pass|fail> <name> <command...>
   if [[ "$got" == "$want" ]]; then echo "ok   $name"; else echo "FAIL $name (wanted $want, got $got)"; sed 's/^/     /' "$tmp/out"; fail=1; fi
 }
 fresh() { # fresh <version>: temp tree with every file at <version>
-  rm -rf "$tmp/t"; mkdir -p "$tmp/t"
+  local f; rm -rf "$tmp/t"; mkdir -p "$tmp/t"
   for f in CMakeLists.txt platforms/android/gradle.properties samples/android/gradle.properties \
            samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj scripts/set-version.py; do
     mkdir -p "$tmp/t/$(dirname "$f")"; cp "$root/$f" "$tmp/t/$f"
