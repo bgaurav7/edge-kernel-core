@@ -28,6 +28,10 @@ paths = {os.path.relpath(entry["file"], root) for entry in json.load(open(sys.ar
 wanted = ("src/", "test/", "platforms/standalone/")
 print("\n".join(sorted(p for p in paths if p.startswith(wanted))))
 ' "$db" "$root")"
+[[ -n "$files" ]] || {
+  echo "no translation units under src/, test/ or platforms/standalone/ in $db" >&2
+  exit 2
+}
 extra=()
 if [[ "$(uname)" == Darwin ]]; then
   extra=(--extra-arg=-isysroot --extra-arg="$(xcrun --show-sdk-path)")
