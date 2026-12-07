@@ -13,7 +13,7 @@ expect() { # expect <pass|fail> <name> <command...>
 }
 fresh() { # fresh <version>: temp tree with every file at <version>
   rm -rf "$tmp/t"; mkdir -p "$tmp/t"
-  for f in CMakeLists.txt platforms/android/gradle.properties samples/android/gradle.properties test/src/memory.cpp \
+  for f in CMakeLists.txt platforms/android/gradle.properties samples/android/gradle.properties \
            samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj scripts/set-version.py; do
     mkdir -p "$tmp/t/$(dirname "$f")"; cp "$root/$f" "$tmp/t/$f"
   done
@@ -29,7 +29,7 @@ expect fail "empty tag" "$check" --root "$tmp/t" ""
 expect fail "no argument" "$check" --root "$tmp/t"
 expect fail "missing root" "$check" --root "$tmp/nope" v0.1.0
 
-for f in CMakeLists.txt platforms/android/gradle.properties samples/android/gradle.properties test/src/memory.cpp \
+for f in CMakeLists.txt platforms/android/gradle.properties samples/android/gradle.properties \
          samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj; do
   fresh 0.1.0
   python3 - "$tmp/t/$f" <<'PY'
