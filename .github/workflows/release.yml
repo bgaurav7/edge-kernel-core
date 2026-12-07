@@ -1,8 +1,10 @@
 name: Release
 
-# Skeleton M1 release: tag builds upload artifacts, then `publish` waits on
-# the protected `release` environment (owner approval) before doing anything.
-# The publish job is a placeholder and publishes nothing.
+# Tag release. A `vX.Y.Z` tag checks the version files and smoke-builds the Android AARs; the
+# `publish` job then waits on the protected `release` environment (owner approval) before it
+# signs and uploads the Maven Central bundle and publishes the prepared Swift draft release.
+# The iOS zips are NOT rebuilt here: they come from the draft made by the "Release prepare"
+# workflow, and are checked against the Package.swift committed at the tag.
 on:
   push:
     tags:
@@ -112,7 +114,10 @@ jobs:
           path: platforms/android/*/build/outputs/aar/*-release.aar
           if-no-files-found: error
 
+  # Dry run only (pull requests): proves the iOS build still works. A tag release uses the zips
+  # prepared earlier, so this job does not run on tags.
   ios:
+    if: github.event_name == 'pull_request'
     runs-on: macos-latest
     needs: version
     steps:
@@ -144,23 +149,130 @@ jobs:
 
   publish:
     runs-on: ubuntu-latest
-    needs: [android, ios]
+    needs: android
     # Never runs on pull_request: PR events have no refs/tags/v ref.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    # Owner-created protected environment: required reviewers approve here
-    # before any future publish step runs. Placeholder declares no extra
-    # permissions and reads no credentials of any kind.
+    # Owner-created protected environment with required reviewers: nothing below runs until the
+    # owner approves. Secrets live in this environment and are passed only to the steps that need
+    # them, never to the whole job.
     environment: release
+    permissions:
+      contents: write # publish the draft GitHub release
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      CPM_SOURCE_CACHE: /home/runner/.cache/CPM
     steps:
-      # Plumbing so the placeholder step below can list the built artifacts.
-      - uses: actions/download-artifact@v4
-        with:
-          path: release-artifacts
+      - uses: actions/checkout@v4
 
-      # Placeholder: echoes and lists; publishes nothing (no gradle upload
-      # tasks, no release creation, no pushes). Real publishing lands in later tasks.
-      - name: Placeholder publish (not implemented)
+      # 1. The Swift side first, read-only: the prepared draft must match the Package.swift at this tag.
+      - name: Download the draft release zips
         run: |
-          echo "Publishing is not implemented yet; this skeleton stops at the release environment approval gate."
-          echo "Downloaded release artifacts:"
-          find release-artifacts -type f | sort
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+                 -q ".[] | select(.tag_name==\"$TAG\" and .draft) | .id" | head -1)
+          test -n "$id" || { echo "No draft release for $TAG: run 'Release prepare' first." >&2; exit 1; }
+          echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
+          mkdir zips
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" -q '.[] | select(.name|endswith(".zip")) | "\(.id) \(.name)"' |
+            while read -r aid name; do
+              gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "zips/$name"
+            done
+          ls -l zips
+
+      - name: Verify the zips against Package.swift
+        run: |
+          test -f Package.swift || { echo "Package.swift is not committed at $TAG." >&2; exit 1; }
+          grep -q "/releases/download/$TAG/" Package.swift || { echo "Package.swift does not point at $TAG." >&2; exit 1; }
+          scripts/package-swift.sh verify --manifest Package.swift --zips zips
+
+      # 2. Maven Central: build the signed bundle and upload it. USER_MANAGED means Central validates
+      # it and then waits: the owner presses Publish in the Central portal (the final gate).
+      - name: Require the signing key and portal token
+        env:
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.ORG_GRADLE_PROJECT_signingKey }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingPassword }}
+          CENTRAL_PORTAL_TOKEN: ${{ secrets.CENTRAL_PORTAL_TOKEN }}
+        run: |
+          test -n "$ORG_GRADLE_PROJECT_signingKey" || { echo "secret ORG_GRADLE_PROJECT_signingKey is not set" >&2; exit 1; }
+          test -n "$CENTRAL_PORTAL_TOKEN" || { echo "secret CENTRAL_PORTAL_TOKEN is not set" >&2; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/CPM
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: deps-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', 'cmake/**') }}
+          restore-keys: deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+
+      - name: Configure
+        run: |
+          configure() {
+            cmake -S test -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DEDGEKERNEL_WITH_LITERTLM=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          }
+          for attempt in 1 2 3; do
+            configure && exit 0
+            rm -rf build/test
+            sleep $((attempt * 30))
+          done
+          exit 1
+
+      - name: Publish Gluecodium to Maven Local
+        run: |
+          cd "$(find "$CPM_SOURCE_CACHE/gluecodium" -mindepth 1 -maxdepth 1 -type d | head -1)"
+          for attempt in 1 2 3; do
+            ./gradlew publishToMavenLocal && exit 0
+            sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: Build the signed Central bundle
+        env:
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.ORG_GRADLE_PROJECT_signingKey }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingPassword }}
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;28.1.13356709"
+          export ANDROID_NDK_HOME="$sdk/ndk/28.1.13356709"
+          make setup-deps ai litertlm
+          cd platforms/android && ./gradlew centralBundle -PedgeKernelVersion="${TAG#v}"
+          ls -l build/*-central-bundle.zip
+
+      - name: Upload the bundle to Maven Central and wait for validation
+        env:
+          CENTRAL_PORTAL_TOKEN: ${{ secrets.CENTRAL_PORTAL_TOKEN }}
+        run: |
+          bundle=$(ls platforms/android/build/*-central-bundle.zip)
+          id=$(curl -sS --fail-with-body -X POST \
+                 -H "Authorization: Bearer $CENTRAL_PORTAL_TOKEN" \
+                 -F "bundle=@$bundle" \
+                 "https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED&name=edge-kernel-core-${TAG#v}")
+          echo "Central deployment id: $id"
+          for i in $(seq 1 40); do
+            state=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $CENTRAL_PORTAL_TOKEN" \
+                      "https://central.sonatype.com/api/v1/publisher/status?id=$id" | python3 -c 'import json,sys; print(json.load(sys.stdin)["deploymentState"])')
+            echo "state: $state"
+            case "$state" in
+              VALIDATED) break ;;
+              FAILED) echo "Central validation FAILED; see the deployment in the portal." >&2; exit 1 ;;
+            esac
+            sleep 15
+          done
+          test "$state" = VALIDATED || { echo "Timed out waiting for validation." >&2; exit 1; }
+          echo "Validated. The owner must now press Publish for this deployment in the Central portal."
+
+      # 3. Only after Central accepted the bundle: make the Swift release public.
+      - name: Publish the GitHub release
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false
