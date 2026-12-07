@@ -93,8 +93,13 @@ jobs:
 
       # Deliberately not `make platform a`: the Makefile's ANDROID_GRADLE_TASK
       # defaults to publishToMavenLocal, while a release needs assembleRelease.
+      # LiteRT-LM reads ANDROID_NDK_HOME and needs r28b or newer; the runner's
+      # default is r27. Point it at the NDK revision Gradle pins in libs.versions.toml.
       - name: Build release AARs
         run: |
+          ndk="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/ndk/28.1.13356709"
+          test -d "$ndk" || { echo "NDK not found: $ndk" >&2; exit 1; }
+          export ANDROID_NDK_HOME="$ndk"
           make setup-deps ai litertlm
           cd platforms/android && ./gradlew assembleRelease
 
@@ -105,7 +110,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-14
+    runs-on: macos-latest
     needs: version
     steps:
       - uses: actions/checkout@v4
