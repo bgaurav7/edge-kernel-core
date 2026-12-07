@@ -296,7 +296,7 @@ let package = Package(
         ),
         .target(
             name: "EdgeKernelMemoryKit",
-            dependencies: ["EdgeKernelMemoryXC"],
+            dependencies: ["EdgeKernelMemoryXC", "EdgeKernelCoreKit"],
             path: "platforms/ios/EdgeKernelMemory/Sources/EdgeKernelMemoryKit"
         ),
         .target(
