@@ -59,6 +59,7 @@ Run these in a terminal you trust. Do not paste secrets into chat or files.
 
 1. **Signing key.** Make it, publish the public half, keep a revocation certificate:
    ```bash
+   mkdir -m 700 "$HOME/.gnupg-ek"        # gpg does not create a custom home itself
    export GNUPGHOME="$HOME/.gnupg-ek"   # keep the path short: gpg-agent sockets have a length limit
    gpg --full-generate-key               # RSA 4096, no expiry or 2y; the primary key signs
    gpg --list-secret-keys --keyid-format long
