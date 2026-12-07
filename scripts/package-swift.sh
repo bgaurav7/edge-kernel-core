@@ -280,7 +280,7 @@ import PackageDescription
 
 let package = Package(
     name: "EdgeKernel",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS("26.2")],
     products: [
         .library(name: "EdgeKernelCoreKit", targets: ["EdgeKernelCoreKit"]),
         .library(name: "EdgeKernelMemoryKit", targets: ["EdgeKernelMemoryKit"]),
@@ -319,7 +319,7 @@ let package = Package(
         ),
         .target(
             name: "EdgeKernelAIKit",
-            // EdgeKernelAI needs the Gemma library, which requires iOS 26.2.
+            // The Gemma library requires iOS 26.2, hence the package minimum.
             dependencies: ["EdgeKernelAIXC", "GemmaModelConstraintProviderXC", "EdgeKernelCoreKit"],
             path: "platforms/ios/EdgeKernelAI/Sources/EdgeKernelAIKit"
         ),

@@ -41,6 +41,7 @@ grep -rq "edgeKernelVersion" "$a" && ok "android fixture takes its version from 
 i="$root/release-check/ios"
 [[ -d "$i" ]] && ok "ios fixture exists" || bad "missing $i"
 grep -q "https://github.com/bgaurav7/edge-kernel-core" "$i/Package.swift.in" 2>/dev/null && ok "ios fixture depends by URL" || bad "ios fixture lacks the URL dependency"
+grep -q '\.iOS("26\.2")' "$i/Package.swift.in" 2>/dev/null && ok "ios fixture targets iOS 26.2" || bad "ios fixture must target iOS 26.2"
 grep -q "@VERSION@" "$i/Package.swift.in" 2>/dev/null && ok "ios fixture version is a placeholder" || bad "ios fixture lacks @VERSION@"
 ! grep -rqE 'path:|\.package\(path' "$i" && ok "ios fixture has no local path dependency" || bad "ios fixture has a local path dependency"
 for p in EdgeKernelCoreKit EdgeKernelMemoryKit EdgeKernelAIKit; do

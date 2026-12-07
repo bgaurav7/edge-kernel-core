@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "EdgeKernelAI",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS("26.2")],
     products: [
         .library(name: "EdgeKernelAIKit", targets: ["EdgeKernelAIKit"]),
     ],

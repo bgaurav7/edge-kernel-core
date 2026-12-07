@@ -62,7 +62,7 @@ grep -q "releases/download/v0.1.0/$gemma.xcframework.zip" "$man" && ok "manifest
 grep -A2 'name: "EdgeKernelAIKit",' "$man" | grep -q "\"${gemma}XC\"" && ok "AI depends on the Gemma library" || bad "AI depends on the Gemma library"
 # EdgeKernelMemory.framework links EdgeKernelCore, so the Memory product must bring Core with it.
 grep -A2 'name: "EdgeKernelMemoryKit",' "$man" | grep -q '"EdgeKernelCoreKit"' && ok "Memory depends on Core" || bad "Memory depends on Core"
-grep -q '\.iOS(\.v15)' "$man" && ok "iOS 15" || bad "iOS 15"
+grep -q '\.iOS("26\.2")' "$man" && ok "package requires iOS 26.2" || bad "package requires iOS 26.2"
 if command -v swift >/dev/null; then
   mkdir -p "$tmp/pkg/platforms/ios"; cp -R "$root/platforms/ios/EdgeKernelCore" "$root/platforms/ios/EdgeKernelMemory" "$root/platforms/ios/EdgeKernelAI" "$tmp/pkg/platforms/ios/"
   cp "$man" "$tmp/pkg/Package.swift"

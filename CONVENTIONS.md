@@ -11,7 +11,7 @@ This document defines how code is written and built in this repository. It align
 | C++ | **C++17** (`EDGEKERNEL_CXX_STANDARD = 17`) | `target_properties(CXX_STANDARD 17)` on every CMake target |
 | Kotlin | **Kotlin 2.0.21** | `libs.versions.toml` in `platforms/android/gradle/` |
 | Swift | **Swift 6.0 toolchain minimum** (Swift tools version in `Package.swift`) | `swift-tools-version: 6.0` |
-| iOS deployment target | **iOS 15** | `platforms/ios/EdgeKernel*/Package.swift` |
+| iOS deployment target | **iOS 26.2** (package minimum; the Gemma library needs it) | `platforms/ios/EdgeKernel*/Package.swift` |
 
 Do not use C++20-only features unless `EDGEKERNEL_CXX_STANDARD` is bumped project-wide.
 
