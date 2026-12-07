@@ -81,7 +81,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 
 - Style: **Google**, `ColumnLimit: 80`, `Standard: c++17` (see `.clang-format`).
 - Enforced by CI: `scripts/lint.sh` fails on any `clang-format` difference under `src/`, `test/`, `platforms/standalone/src/`.
-- Run `make lint` before pushing (the same gate as CI); `make format f` applies formatting. Tool versions are pinned in `requirements.txt`.
+- Run `make lint` before pushing (the same gate as CI); `make format f` applies formatting. Tool versions are pinned in `requirements.txt`; CI installs the same versions from `requirements-lint.txt`, which also pins file hashes.
 
 ---
 
