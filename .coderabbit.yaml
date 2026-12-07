@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://docs.coderabbit.ai/schema/schema.v3.json
+version: 3
+
+reviews:
+  behavior:
+    # assertive: the most feedback, including nitpicks.
+    profile: assertive
+    path_filters:
+      - "!**/build/**"
+      - "!third_party/**"
+      - "!external/**"
+    merge_risk_instructions: |
+      High risk: the public API in idl/, session and engine lifetime and threading in src/ai/,
+      release workflows, signing, publishing, version files, and dependency pins.
+      Low risk: documentation-only and test-only changes.
+    status:
+      progress_updates: true
+      fail_on_error: true
+
+  auto_review:
+    enabled: true
+    incremental_review: true
+    # Never pause on busy pull requests.
+    pause_after_reviewed_commits: 0
+    drafts: true
+    # Also review stacked pull requests that target a branch other than main.
+    base_branches:
+      - ".*"
+
+  output:
+    review_info: true
+    review_details: true
+
+# auto_approvals is left off on purpose: a bot approval must not stand in for a person.
