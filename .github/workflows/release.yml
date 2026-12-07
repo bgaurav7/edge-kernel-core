@@ -97,7 +97,10 @@ jobs:
       # default is r27. Point it at the NDK revision Gradle pins in libs.versions.toml.
       - name: Build release AARs
         run: |
-          ndk="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/ndk/28.1.13356709"
+          sdk="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          ndk="$sdk/ndk/28.1.13356709"
+          # The runner image ships r27 only; install the pinned revision first.
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;28.1.13356709"
           test -d "$ndk" || { echo "NDK not found: $ndk" >&2; exit 1; }
           export ANDROID_NDK_HOME="$ndk"
           make setup-deps ai litertlm
