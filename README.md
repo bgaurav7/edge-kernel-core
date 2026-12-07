@@ -321,6 +321,8 @@ Semantic version lives in `project(VERSION x.y.z)` in root `CMakeLists.txt`. It 
 make set-version VERSION=x.y.z
 ```
 
+Releases (Maven Central AARs, a Swift package on GitHub releases): see [docs/RELEASING.md](docs/RELEASING.md).
+
 ---
 
 ## Additional Tools
