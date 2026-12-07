@@ -11,6 +11,7 @@
 #include <edgekernel/core/runtime/SessionOptions.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -165,7 +166,7 @@ class InferenceSessionImpl : public InferenceSession {
     meta.priority = priority_;
     meta.estimated_memory_usage_bytes = 0;
     meta.backend_id = host.hasBackend() ? host.backend().backendId() : "";
-    meta.is_active = !closed_;
+    meta.is_active = !closed_.load();
 
     if (logical && logical->getBackendSession()) {
       // Per-session estimate: KV cache allocation (proportional) +
@@ -186,7 +187,7 @@ class InferenceSessionImpl : public InferenceSession {
   }
 
   void cancel() override {
-    if (closed_) return;
+    if (closed_.load()) return;
     ::edgekernel::ai::runtime::RuntimeHost::instance().sessions().cancelSession(
         id_);
   }
@@ -196,22 +197,21 @@ class InferenceSessionImpl : public InferenceSession {
  private:
   // Not virtual, so the destructor can call it.
   void release() {
-    if (!closed_) {
-      auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
-      if (background_) {
-        host.governor().clearBackgroundSuppressionIfNeeded(
-            host.sessions().decrementBackgroundCount());
-      }
-      host.sessions().destroySession(id_);
-      closed_ = true;
+    // exchange() makes concurrent close() calls tear down exactly once.
+    if (closed_.exchange(true)) return;
+    auto& host = ::edgekernel::ai::runtime::RuntimeHost::instance();
+    if (background_) {
+      host.governor().clearBackgroundSuppressionIfNeeded(
+          host.sessions().decrementBackgroundCount());
     }
+    host.sessions().destroySession(id_);
   }
 
   std::string id_;
   std::string model_path_;
   ExecutionPriority priority_;
   bool background_ = false;
-  bool closed_ = false;
+  std::atomic<bool> closed_{false};
 };
 
 // ---------------------------------------------------------------------------
