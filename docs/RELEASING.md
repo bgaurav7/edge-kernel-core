@@ -14,14 +14,17 @@ and the Publish click in step 7.
    temporary public repository if it does not).
 2. **Portal token.** Generate a user token at https://central.sonatype.com/usertoken. The portal shows
    a username and a password; store the Base64 of `username:password` as the secret in step 4.
-3. **Signing key.** `gpg --full-generate-key`, signing with the primary key (no separate signing
-   subkey), then send the public key to keyserver.ubuntu.com or keys.openpgp.org.
+3. **Signing key.** Make a key used only for releases, not your personal identity key, so a leak
+   costs one revocable key: `gpg --full-generate-key`, signing with the primary key (Central's docs
+   say a separate signing subkey cannot be verified), then send the public key to
+   keyserver.ubuntu.com or keys.openpgp.org. Keep a revocation certificate somewhere safe.
 4. **GitHub environment `release`.** Settings, Environments, New: add the owner as required reviewer.
    Add these environment secrets (never put them in a file or a chat):
    - `ORG_GRADLE_PROJECT_signingKey`: `gpg --armor --export-secret-keys <KEYID>`
    - `ORG_GRADLE_PROJECT_signingPassword`: the key passphrase
    - `CENTRAL_PORTAL_TOKEN`: the Base64 value from step 2
-   Without the environment, GitHub creates one with no approval step.
+   Without required reviewers there is no approval step and the Swift release goes public on a tag
+   push, so check them before every tag (Settings, Environments, release).
 
 ## Each release
 
@@ -34,12 +37,16 @@ and the Publish click in step 7.
    open a PR, merge. It points at `releases/download/vX.Y.Z/...` with the zips' checksums, so SwiftPM
    can resolve the package by URL (a root manifest for this is **Unverified** until the first
    release is consumed).
-4. **Tag (owner).** `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`.
+4. **Tag (owner).** First check whether the draft already created the tag:
+   `git ls-remote --tags origin vX.Y.Z`. Whether a draft creates it is **Unverified**. If it exists
+   it points at the pre-manifest commit and must be deleted (an owner decision: it is a deletion
+   on the remote) before `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`. The tag must
+   be on the commit that contains `Package.swift`.
 5. **The workflow runs.** "Release" checks the version files, smoke-builds the Android AARs and stops
    at the `release` environment.
 6. **Approve (owner).** Review and approve the `publish` job. It then verifies the draft's zips
    against `Package.swift`, builds the signed Central bundle, uploads it to Central (validation only,
-   `USER_MANAGED`) and waits for `VALIDATED`, then makes the GitHub release public.
+   `USER_MANAGED`) and waits for `VALIDATED`, then re-downloads and re-verifies the draft zips and makes the GitHub release public.
 7. **Publish on Central (owner).** In the Central portal, check the validated deployment and press
    Publish. This cannot be undone.
 8. **Check.** Actions, "Release check", Run workflow with `X.Y.Z`: a fresh Android project and a fresh
@@ -53,7 +60,7 @@ and the Publish click in step 7.
 | `scripts/test-package-swift.sh` | zips, checksums, manifest, verify |
 | `scripts/test-check-release-package.sh` | the package check and its fixtures (dry run) |
 | `cd platforms/android && ./gradlew centralBundle -PedgeKernelVersion=X.Y.Z` | the signed bundle, with `ORG_GRADLE_PROJECT_signingKey` and `..._signingPassword` set; refuses to run unsigned or for a SNAPSHOT |
-| `scripts/check-release-package.sh X.Y.Z` | the package check against a real release |
+| `scripts/check-release-package.sh X.Y.Z android` (Linux or macOS) and `... ios` (macOS only) | the package check against a real release; with no platform it runs both and fails on Linux |
 
 ## Not covered yet
 

@@ -29,7 +29,7 @@ for m in Core Memory AI; do
   got=$(grep "EdgeKernel$m.xcframework.zip" "$out/checksums.txt" 2>/dev/null | awk '{print $1}')
   [[ -n "$want" && "$want" == "$got" ]] && ok "checksum recorded for $m" || bad "checksum for $m (want '$want', got '$got')"
   # the xcframework directory must sit at the zip root
-  unzip -l "$z" 2>/dev/null | grep -q " EdgeKernel$m.xcframework/Info.plist" && ok "layout: $m xcframework at zip root" || bad "layout of $z"
+  listing=$(unzip -l "$z" 2>/dev/null); grep -q " EdgeKernel$m.xcframework/Info.plist" <<<"$listing" && ok "layout: $m xcframework at zip root" || bad "layout of $z"
 done
 if command -v swift >/dev/null; then
   want=$(swift package compute-checksum "$out/EdgeKernelCore.xcframework.zip" 2>/dev/null)
@@ -67,4 +67,15 @@ cp -R "$out" "$tmp/tampered"; printf 'x' >> "$tmp/tampered/EdgeKernelAI.xcframew
 check fail "verify fails on a tampered zip" "$tool" verify --manifest "$man" --zips "$tmp/tampered"
 rm "$tmp/tampered/EdgeKernelMemory.xcframework.zip"
 check fail "verify fails on a missing zip" "$tool" verify --manifest "$man" --zips "$tmp/tampered"
+
+# a manifest with an extra binary target must not verify
+extra="$tmp/extra.swift"
+sed 's|^    targets: \[|    targets: [\n        .binaryTarget(name: "Evil", url: "https://example.com/Evil.xcframework.zip", checksum: "00"),|' "$man" > "$extra"
+grep -q Evil "$extra" && ok "extra-target fixture built" || bad "extra-target fixture"
+check fail "verify rejects an extra binary target" "$tool" verify --manifest "$extra" --zips "$out"
+# a manifest whose url names a non-canonical zip must not verify
+odd="$tmp/odd.swift"
+sed 's|EdgeKernelAI.xcframework.zip"|Other.zip"|' "$man" > "$odd"
+cp "$out/EdgeKernelAI.xcframework.zip" "$tmp/Other.zip"; cp -R "$out" "$tmp/odd-zips"; cp "$tmp/Other.zip" "$tmp/odd-zips/Other.zip"
+check fail "verify rejects a non-canonical zip name" "$tool" verify --manifest "$odd" --zips "$tmp/odd-zips"
 exit $fail

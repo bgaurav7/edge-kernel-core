@@ -39,7 +39,14 @@ checksum_for() { # <file>: print the sha256 digest of <file>
       return 0
     fi
   fi
-  shasum -a 256 "$file" | awk '{print $1}'
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$file" | awk '{print $1}'
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$file" | awk '{print $1}'
+  else
+    echo "error: no sha256 tool found (need swift, shasum or sha256sum)" >&2
+    return 1
+  fi
 }
 
 make_tmpdir() {
@@ -390,6 +397,13 @@ cmd_verify() {
   parsed="$(parse_binary_targets "$manifest")"
   local status=0
   local m
+  local target_count
+  # Count the declarations in the text itself, not the parsed list: a one-line target must not slip past.
+  target_count="$(grep -c '\.binaryTarget(' "$manifest" || true)"
+  if [[ "$target_count" != "${#MODULES[@]}" ]]; then
+    echo "MISMATCH manifest declares $target_count binary targets, expected ${#MODULES[@]}"
+    status=1
+  fi
   for m in "${MODULES[@]}"; do
     local xc="EdgeKernel${m}XC"
     local want_zip="EdgeKernel${m}.xcframework.zip"
@@ -402,6 +416,11 @@ cmd_verify() {
       continue
     fi
     local zipname="${url##*/}"
+    if [[ "$zipname" != "$want_zip" ]]; then
+      echo "MISMATCH $xc url names $zipname, expected $want_zip"
+      status=1
+      continue
+    fi
     if [[ ! -f "$zips/$zipname" ]]; then
       echo "MISSING $zipname"
       status=1
