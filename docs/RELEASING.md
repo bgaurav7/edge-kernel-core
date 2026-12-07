@@ -35,8 +35,9 @@ and the Publish click in step 7.
    `checksums.txt` and a generated `Package.swift`. Nothing is public.
 3. **Commit the manifest.** Download `Package.swift` from the draft, put it at the repository root,
    open a PR, merge. It points at `releases/download/vX.Y.Z/...` with the zips' checksums, so SwiftPM
-   can resolve the package by URL (a root manifest for this is **Unverified** until the first
-   release is consumed).
+   can resolve the package by URL. A local rehearsal (root manifest beside CMake, tag `vX.Y.Z`
+   matching `exact: "X.Y.Z"`) worked; the download of the zips from GitHub is **Unverified**
+   until the first release is consumed.
 4. **Tag (owner).** First check whether the draft already created the tag:
    `git ls-remote --tags origin vX.Y.Z`. Whether a draft creates it is **Unverified**. If it exists
    it points at the pre-manifest commit and must be deleted (an owner decision: it is a deletion
@@ -51,6 +52,33 @@ and the Publish click in step 7.
    Publish. This cannot be undone.
 8. **Check.** Actions, "Release check", Run workflow with `X.Y.Z`: a fresh Android project and a fresh
    Swift package build against the published artifacts. The release is done when both pass.
+
+## First release, in order (owner)
+
+Run these in a terminal you trust. Do not paste secrets into chat or files.
+
+1. **Signing key.** Make it, publish the public half, keep a revocation certificate:
+   ```bash
+   export GNUPGHOME="$HOME/.gnupg-ek"   # keep the path short: gpg-agent sockets have a length limit
+   gpg --full-generate-key               # RSA 4096, no expiry or 2y; the primary key signs
+   gpg --list-secret-keys --keyid-format long
+   gpg --keyserver keyserver.ubuntu.com --send-keys <KEYID>
+   gpg --output revoke.asc --gen-revoke <KEYID>
+   ```
+2. **Environment `release`.** Settings, Environments, New environment, add yourself as required reviewer.
+3. **Secrets.** `gh secret set` reads the value from stdin, so it stays out of shell history:
+   ```bash
+   gpg --armor --export-secret-keys <KEYID> | gh secret set ORG_GRADLE_PROJECT_signingKey --env release -R bgaurav7/edge-kernel-core
+   gh secret set ORG_GRADLE_PROJECT_signingPassword --env release -R bgaurav7/edge-kernel-core   # type the passphrase, Ctrl-D
+   printf '%s' "$(printf '%s' 'USERNAME:PASSWORD' | base64)" | gh secret set CENTRAL_PORTAL_TOKEN --env release -R bgaurav7/edge-kernel-core
+   ```
+   Replace `USERNAME:PASSWORD` with the portal token pair, typed in your terminal only.
+4. **Merge order.** The workflows must be on `main` before you can run them:
+   the independent fixes first (session close, engine config, lint hashes), then the release
+   workflow PR, then retarget the version-bump PR to `main` and merge it.
+5. **Prepare dry run.** Actions, "Release prepare", Run workflow with `0.1.0`. Check the draft
+   release holds three zips, `checksums.txt` and `Package.swift`.
+6. Continue with "Each release" from step 3.
 
 ## Local checks (no secrets, no publishing)
 
