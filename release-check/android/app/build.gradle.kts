@@ -19,6 +19,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = edgeKernelVersion()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -40,4 +41,7 @@ dependencies {
     implementation("io.github.bgaurav7.edgekernel:edge-kernel-core:$edgeKernelVersion")
     implementation("io.github.bgaurav7.edgekernel:edge-kernel-memory:$edgeKernelVersion")
     implementation("io.github.bgaurav7.edgekernel:edge-kernel-ai:$edgeKernelVersion")
+    // Needs a model, so only scripts/smoke-test.sh runs it.
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }

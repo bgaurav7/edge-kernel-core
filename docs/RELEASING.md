@@ -67,6 +67,15 @@ before the first one. The steps below are for stable releases.
    Publish. This cannot be undone.
 8. **Check.** Actions, "Release check", Run workflow with `X.Y.Z`: a fresh Android project and a fresh
    Swift package build against the published artifacts. The release is done when both pass.
+9. **Smoke test.** With a model on disk and a booted simulator or emulator (an emulator needs about 7 GB
+   free storage for a 2.6 GB model):
+
+   ```bash
+   scripts/smoke-test.sh X.Y.Z ios path/to/model.litertlm
+   scripts/smoke-test.sh X.Y.Z android path/to/model.litertlm
+   ```
+
+   It loads the model, generates, cancels a stream and closes the session. CI does not run it.
 
 ## First release, in order (owner)
 
