@@ -57,14 +57,20 @@ class SmokeTest {
 
         val firstChunk = CountDownLatch(1)
         val finished = CountDownLatch(1)
+        var failure: String? = null
         chat.runCompletionStreaming(user("Count from 1 to 500, one number per line."), execution(1024), object : StreamingCallback {
             override fun onChunk(chunk: StreamingChunk) = firstChunk.countDown()
             override fun onComplete(usage: TokenUsage?) = finished.countDown()
-            override fun onError(message: String) = finished.countDown()
+            override fun onError(message: String) {
+                failure = message
+                finished.countDown()
+            }
         })
         assertTrue("no chunk", firstChunk.await(300, TimeUnit.SECONDS))
         session.cancel()
         assertTrue("stream did not end after cancel", finished.await(60, TimeUnit.SECONDS))
+        // A stream that completed or failed on its own would prove nothing about cancel.
+        assertEquals("streaming cancelled", failure)
 
         session.close()
         assertEquals(baseline, runtime.getActiveSessionCount())

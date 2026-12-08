@@ -9,14 +9,20 @@ private final class Collector: StreamingCallback, @unchecked Sendable {
     let finished = DispatchSemaphore(value: 0)
     private let lock = NSLock()
     private var received = 0
+    private var failure: String?
     var chunks: Int { lock.withLock { received } }
+    /// The error that ended the stream; nil when it completed normally.
+    var error: String? { lock.withLock { failure } }
 
     func onChunk(chunk: StreamingChunk) {
         let first = lock.withLock { received += 1; return received == 1 }
         if first { firstChunk.signal() }
     }
     func onComplete(usage: TokenUsage?) { finished.signal() }
-    func onError(message: String) { finished.signal() }
+    func onError(message: String) {
+        lock.withLock { failure = message }
+        finished.signal()
+    }
 }
 
 private func user(_ text: String) -> [ChatMessage] {
@@ -53,6 +59,8 @@ func smoke() throws {
     #expect(collector.firstChunk.wait(timeout: .now() + 300) == .success)
     session.cancel()
     #expect(collector.finished.wait(timeout: .now() + 60) == .success)
+    // A stream that completed or failed on its own would prove nothing about cancel.
+    #expect(collector.error == "streaming cancelled")
     print("SMOKE chunks before the stream ended: \(collector.chunks)")
 
     session.close()
