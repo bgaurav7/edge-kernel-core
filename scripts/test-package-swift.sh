@@ -53,6 +53,8 @@ for m in Core Memory AI; do
 done
 for p in EdgeKernelCoreKit EdgeKernelMemoryKit EdgeKernelAIKit; do grep -q "\"$p\"" "$man" && ok "product $p" || bad "product $p"; done
 grep -q 'path: "platforms/ios/EdgeKernelCore/Sources/EdgeKernelCoreKit"' "$man" && ok "Kit sources path" || bad "Kit sources path"
+# EdgeKernelMemory.framework links EdgeKernelCore, so the Memory product must bring Core with it.
+grep -A2 'name: "EdgeKernelMemoryKit",' "$man" | grep -q '"EdgeKernelCoreKit"' && ok "Memory depends on Core" || bad "Memory depends on Core"
 grep -q '\.iOS(\.v15)' "$man" && ok "iOS 15" || bad "iOS 15"
 if command -v swift >/dev/null; then
   mkdir -p "$tmp/pkg/platforms/ios"; cp -R "$root/platforms/ios/EdgeKernelCore" "$root/platforms/ios/EdgeKernelMemory" "$root/platforms/ios/EdgeKernelAI" "$tmp/pkg/platforms/ios/"
