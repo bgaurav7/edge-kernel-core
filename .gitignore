@@ -63,3 +63,6 @@ samples/shared/datasets/edgemmeval/
 
 # Environment
 .env
+
+# SwiftPM
+.build/
