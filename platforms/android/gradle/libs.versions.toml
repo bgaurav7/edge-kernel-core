@@ -1,7 +1,7 @@
 [versions]
 # LiteRT-LM / cmake/LiteRtLmBazel.cmake require NDK major >= 28 (r28b+). See android/ndk r28b release.
 ndk = "28.1.13356709"
-agp = "8.12.1"
+agp = "8.13.2"
 kotlin = "2.0.21"
 coreKtx = "1.17.0"
 annotation = "1.9.1"
