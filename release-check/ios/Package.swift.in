@@ -21,5 +21,10 @@ let package = Package(
                 .product(name: "EdgeKernelAIKit", package: "edge-kernel-core"),
             ]
         ),
+        // Needs a model, so only scripts/smoke-test.sh runs it.
+        .testTarget(
+            name: "SmokeTests",
+            dependencies: [.product(name: "EdgeKernelAIKit", package: "edge-kernel-core")]
+        ),
     ]
 )
