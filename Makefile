@@ -337,8 +337,6 @@ _platform-android:
 	$(MAKE) setup-deps ai litertlm
 	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_GRADLE_TASK)
 
-# A Gradle daemon started by the binding generator keeps make waiting until its 3 h idle timeout.
-_platform-ios: export GRADLE_OPTS += -Dorg.gradle.daemon=false
 _platform-ios:
 	$(MAKE) setup-deps ai litertlm
 	cmake -S platforms/ios -B $(IOS_BUILD) -DEDGEKERNEL_XCFRAMEWORK_JOBS=$(PARALLEL_JOBS) \

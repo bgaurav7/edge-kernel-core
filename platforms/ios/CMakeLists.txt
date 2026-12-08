@@ -31,6 +31,8 @@ add_custom_target(
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
   COMMAND bazel build --compilation_mode=opt --strip=always ${_edgekernel_exec_rust_flag} --config=ios_arm64
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
+  # A running Bazel server keeps the outer make waiting until its 3 h idle timeout.
+  COMMAND bazel shutdown
   WORKING_DIRECTORY "${EDGEKERNEL_LITERTLM_SRC_DIR}")
 
 if(EDGEKERNEL_LITERTLM_IOS_METAL_GPU)
