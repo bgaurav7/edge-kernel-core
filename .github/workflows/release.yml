@@ -140,10 +140,12 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      # `make platform i` runs `setup-deps ai litertlm` itself, and Gluecodium
-      # arrives via CPM at inner-cmake configure time, so unlike Android this
-      # job needs no publishToMavenLocal step. XCODE_DEVELOPER_DIR, when set
-      # on the runner, pins Xcode via the Makefile (left unset here).
+      # Not on Maven Central; the binding generator loads it from ~/.m2.
+      - name: Publish Gluecodium to Maven Local
+        run: scripts/publish-gluecodium.sh
+
+      # `make platform i` runs `setup-deps ai litertlm` itself. XCODE_DEVELOPER_DIR,
+      # when set on the runner, pins Xcode via the Makefile (left unset here).
       - name: Build xcframeworks
         run: make platform i
 

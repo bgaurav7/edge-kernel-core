@@ -43,6 +43,10 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # Not on Maven Central; the binding generator loads it from ~/.m2.
+      - name: Publish Gluecodium to Maven Local
+        run: scripts/publish-gluecodium.sh
+
       - name: Build xcframeworks
         run: make platform i
 

@@ -99,7 +99,7 @@ dry_run_plan() {
     echo "would run: [ios] cp -R \"$ios_fixture\" \"<tmpdir>/ios\""
     echo "would run: [ios] (cd \"<tmpdir>/ios\" && sed \"s/@VERSION@/$version/g\" Package.swift.in > Package.swift)"
     echo "would run: [ios] (cd \"<tmpdir>/ios\" && swift package resolve)"
-    echo "would run: [ios] (cd \"<tmpdir>/ios\" && xcodebuild -scheme ReleaseCheck -destination 'generic/platform=iOS Simulator' build)"
+    echo "would run: [ios] (cd \"<tmpdir>/ios\" && xcodebuild -scheme ReleaseCheck -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build)"
   fi
 }
 
@@ -131,9 +131,10 @@ run_ios() {
   cp -R "$ios_fixture" "$workdir/ios" || { fail "cannot stage ios fixture"; return 1; }
   sed "s/@VERSION@/$version/g" "$workdir/ios/Package.swift.in" > "$workdir/ios/Package.swift" \
     || { fail "cannot substitute version into ios manifest"; return 1; }
+  # arm64 only: the simulator slice has no x86_64 (spec decision 6).
   rm -f "$workdir/ios/Package.swift.in"
   if (cd "$workdir/ios" && swift package resolve >"$log" 2>&1 \
-      && xcodebuild -scheme ReleaseCheck -destination 'generic/platform=iOS Simulator' build >>"$log" 2>&1); then
+      && xcodebuild -scheme ReleaseCheck -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build >>"$log" 2>&1); then
     echo "release check ok: ios $version"
     return 0
   fi
