@@ -152,9 +152,16 @@ add_custom_target(
     "${EDGEKERNEL_XCFRAMEWORK_OUT_DIR}/EdgeKernelAI.xcframework"
   DEPENDS build_ai_sim build_ai_device)
 
+# Part of build_xcframeworks, not only of `make platform i`: EdgeKernelAI's package needs it.
 add_custom_target(
-  build_xcframeworks)
+  bundle_gemma_xcframework
+  COMMAND "${EDGEKERNEL_XCFRAMEWORK_ROOT_DIR}/scripts/bundle-ios-gemma.sh" --frameworks
+          "${EDGEKERNEL_XCFRAMEWORK_OUT_DIR}" --prebuilt "${EDGEKERNEL_LITERTLM_SRC_DIR}/prebuilt")
 add_dependencies(
-  build_xcframeworks package_edgekernel_core_xcframework
+  bundle_gemma_xcframework package_edgekernel_core_xcframework
   package_edgekernel_memory_xcframework
   package_edgekernel_ai_litertlm_xcframework)
+
+add_custom_target(
+  build_xcframeworks)
+add_dependencies(build_xcframeworks bundle_gemma_xcframework)
