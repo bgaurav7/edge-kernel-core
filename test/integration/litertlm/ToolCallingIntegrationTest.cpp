@@ -155,9 +155,9 @@ TEST_SUITE("ToolCalling [integration]") {
 
   TEST_CASE("two tools — the model picks get_weather for a weather question") {
     SKIP_IF_NO_MODEL();
-    const auto called = runToolConversation(
-        "What is the weather in London in celsius?",
-        {makeWeatherTool(), makeTimeTool()});
+    const auto called =
+        runToolConversation("What is the weather in London in celsius?",
+                            {makeWeatherTool(), makeTimeTool()});
     REQUIRE(!called.empty());
     CHECK(called[0] == "get_weather");
   }
