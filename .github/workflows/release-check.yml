@@ -1,0 +1,40 @@
+name: Release check
+
+# After a release is public: build two tiny consumer projects against ONLY the published
+# artifacts (Maven Central, the Swift package URL). Run it by hand with the released version.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version, X.Y.Z"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build the Android fixture against Maven Central
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/check-release-package.sh "$VERSION" android
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build the iOS fixture against the Swift package
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/check-release-package.sh "$VERSION" ios

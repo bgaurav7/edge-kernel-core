@@ -1,0 +1,70 @@
+name: Release prepare
+
+# Step 1 of a release (run by the owner, manually): build the iOS xcframeworks once, zip them,
+# and attach the zips, their checksums and a generated Package.swift to a DRAFT GitHub release.
+# Nothing is public: a draft is visible only to people with write access. The owner then commits
+# the generated Package.swift in a release PR, merges it, and pushes the tag (see docs/RELEASING.md).
+# The tag workflow later verifies the draft's zips against that committed Package.swift instead of
+# rebuilding them, because a rebuild would not give the same checksum.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, X.Y.Z (must equal the version in the version files)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-prepare
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: macos-latest
+    permissions:
+      contents: write # create the draft release and upload its assets
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check the version files
+        run: scripts/check-version.sh "v$VERSION"
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      # Not on Maven Central; the binding generator loads it from ~/.m2.
+      - name: Publish Gluecodium to Maven Local
+        run: scripts/publish-gluecodium.sh
+
+      - name: Build xcframeworks
+        run: make platform i
+
+      - name: Zip, checksum and generate the manifest
+        run: |
+          scripts/package-swift.sh zip --frameworks platforms/ios/XCFrameworks --out release-assets
+          scripts/package-swift.sh manifest --version "$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --checksums release-assets/checksums.txt --out release-assets/Package.swift
+          cat release-assets/checksums.txt
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate -q '.[].tag_name' | grep -qx "v$VERSION"; then
+            echo "A release for v$VERSION already exists; delete it first (owner decision)." >&2
+            exit 1
+          fi
+          gh release create "v$VERSION" --draft --title "v$VERSION" --target "$GITHUB_SHA" \
+            --notes "EdgeKernel core $VERSION" \
+            release-assets/*.zip release-assets/checksums.txt release-assets/Package.swift

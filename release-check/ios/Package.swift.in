@@ -1,0 +1,25 @@
+// swift-tools-version: 6.0
+// Template for the release-check consumer fixture. The checker copies this
+// fixture to a temp dir and substitutes @VERSION@ with the release version.
+import PackageDescription
+
+let package = Package(
+    name: "ReleaseCheck",
+    platforms: [.iOS(.v15)],
+    products: [
+        .library(name: "ReleaseCheck", targets: ["ReleaseCheck"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/bgaurav7/edge-kernel-core", exact: "@VERSION@"),
+    ],
+    targets: [
+        .target(
+            name: "ReleaseCheck",
+            dependencies: [
+                .product(name: "EdgeKernelCoreKit", package: "edge-kernel-core"),
+                .product(name: "EdgeKernelMemoryKit", package: "edge-kernel-core"),
+                .product(name: "EdgeKernelAIKit", package: "edge-kernel-core"),
+            ]
+        ),
+    ]
+)

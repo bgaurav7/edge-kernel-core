@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Version files agree
+        run: |
+          scripts/test-check-version.sh
+          scripts/check-version.sh --no-tag
+
       # Gluecodium builds with Gradle 8.9, which cannot run on the newest JDKs.
       - uses: actions/setup-java@v4
         with:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bump the EdgeKernel semver in CMake, Android gradle.properties, the Memory version test, and the iOS sample pbxproj.
+"""Bump the EdgeKernel semver in CMake, Android gradle.properties (library and sample), and the iOS sample pbxproj.
 
 No runtime file reads — values are edited in place. Usage:
 
@@ -62,33 +62,6 @@ def patch_gradle_props(project_root: pathlib.Path, semver: str) -> None:
         print(f"Updated {path}: {key}={semver}")
 
 
-def patch_test_memory_version(project_root: pathlib.Path, semver: str) -> None:
-    """Keep test/src/memory.cpp in sync with root CMake project(VERSION …)."""
-    path = project_root / "test/src/memory.cpp"
-    text = path.read_text(encoding="utf-8")
-    text, n_view = re.subn(
-        r'std::string_view\("[0-9]+\.[0-9]+\.[0-9]+"\)',
-        f'std::string_view("{semver}")',
-        text,
-        count=1,
-    )
-    text, n_str = re.subn(
-        r'std::string\("[0-9]+\.[0-9]+\.[0-9]+"\)',
-        f'std::string("{semver}")',
-        text,
-        count=1,
-    )
-    if n_view != 1 or n_str != 1:
-        print(
-            f"test/src/memory.cpp: expected one std::string_view and one std::string "
-            f"version literal (got {n_view}, {n_str})",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-    path.write_text(text, encoding="utf-8")
-    print(f"Updated {path}: Memory version test literals -> {semver!r}")
-
-
 def patch_ios_pbxproj(project_root: pathlib.Path, semver: str) -> None:
     build_num = semver_to_build_number(semver)
     pbx = project_root / "samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj"
@@ -130,7 +103,6 @@ def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[1]
     patch_cmake(root, semver)
     patch_gradle_props(root, semver)
-    patch_test_memory_version(root, semver)
     patch_ios_pbxproj(root, semver)
     return 0
 

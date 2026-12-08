@@ -299,6 +299,10 @@ make format f       # apply fixes
 
 ---
 
+## Releases
+
+A release is tag-driven and owner-gated: see `docs/RELEASING.md`. Agents never push a release tag, create the `release` environment or secrets, press Publish on Central, or reuse a version number. `scripts/check-version.sh`, `package-swift.sh` and `check-release-package.sh` are safe to run; each has a `scripts/test-*.sh`.
+
 ## Platform Boundaries
 
 **Core C++ (`src/core/`, `src/memory/`, `src/ai/`, `idl/`)** — business logic only. No platform SDK calls, no JNI, no Objective-C, no Swift interop. If a capability requires platform access (file I/O, networking, hardware), define a Lime `interface` so the platform layer can inject an implementation.
