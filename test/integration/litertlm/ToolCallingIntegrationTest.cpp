@@ -87,10 +87,13 @@ static std::vector<std::string> runToolConversation(
        round < 3 && result.finish_reason == ai::FinishReason::TOOL_CALL;
        ++round) {
     REQUIRE(!result.tool_calls.empty());
+    for (const auto& each : result.tool_calls) {
+      INFO("tool call: ", each.name);
+      CHECK(each.arguments.count("location") == 1);
+      called.push_back(each.name);
+    }
+    // submit_tool_result takes one result, so only the first call is answered.
     const auto call = result.tool_calls[0];
-    INFO("tool call: ", call.name);
-    CHECK(call.arguments.count("location") == 1);
-    called.push_back(call.name);
 
     ai::ToolResult reply;
     reply.name = call.name;
