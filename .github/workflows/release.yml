@@ -149,8 +149,8 @@ jobs:
         run: scripts/publish-gluecodium.sh
 
       # `make platform i` runs `setup-deps ai litertlm` itself. XCODE_DEVELOPER_DIR,
-      # when set on the runner, pins Xcode via the Makefile (left unset here). The Makefile also
-      # turns the Gradle daemon off, so the step ends when the build does.
+      # when set on the runner, pins Xcode via the Makefile (left unset here). The build
+      # shuts the Bazel server down, so the step ends when the build does.
       - name: Build xcframeworks
         run: make platform i
 
