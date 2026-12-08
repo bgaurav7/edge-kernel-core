@@ -26,6 +26,21 @@ and the Publish click in step 7.
    Without required reviewers there is no approval step and the Swift release goes public on a tag
    push, so check them before every tag (Settings, Environments, release).
 
+## Where releases go
+
+| Kind | iOS | Android | Maven Central |
+|---|---|---|---|
+| Pre-release `X.Y.Z-rc.N`, for testing | GitHub prerelease | AARs attached to it, or the SDK's local core override | no |
+| Stable `X.Y.Z` | GitHub release | Maven Central | yes |
+
+Maven Central has monthly limits on size, file count and release count (see the Usage Center at
+https://central.sonatype.com/publishing/usage). `0.1.0` used about 36 MB of an 80 MB size limit, so
+send only stable versions there, ideally at most one a month.
+
+Pre-releases are **not supported by the workflows yet**: `scripts/check-version.sh` and the release
+workflow accept `X.Y.Z` only, and a stable tag always uploads to Central. Add the pre-release path
+before the first one. The steps below are for stable releases.
+
 ## Each release
 
 1. **Bump.** `make set-version VERSION=X.Y.Z`, open a PR, merge. `scripts/check-version.sh vX.Y.Z`
