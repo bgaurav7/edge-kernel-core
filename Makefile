@@ -99,6 +99,7 @@ help:
 	@echo "  make format <c|f>     check-only or apply-fixes"
 	@echo "  parallel build jobs:  PARALLEL_JOBS defaults to CPU count ($(_EDGEKERNEL_NCPU)); cmake build + inner iOS Xcode (override: make PARALLEL_JOBS=12 <target>)"
 	@echo "  iOS xcframework opts: CLEAN=$(XCFRAMEWORK_CLEAN) VERBOSE=$(XCFRAMEWORK_VERBOSE) LTO=$(XCFRAMEWORK_LTO) SERIAL=$(XCFRAMEWORK_SERIALIZE_INNER_BUILDS) SIM_ARCHS=$(XCFRAMEWORK_SIM_ARCHS) DEV_ARCHS=$(XCFRAMEWORK_DEVICE_ARCHS) VERSION=$(XCFRAMEWORK_VERSION) DEVELOPER_DIR=<path>"
+	@echo "  make lint             the CI gate: clang-format and clang-tidy (pinned tools, see requirements.txt)"
 	@echo "  make tidy             run clang-tidy via CMake static analyzer integration"
 	@echo "  make test             test/ + CTest (default model: $(MODEL_ID); override: make test m=gemma-3-1b)"
 	@echo "  make docs               Doxygen + m.css (venv in $(VENV_DIR)/)"

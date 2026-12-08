@@ -71,10 +71,12 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GovernanceTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/ChatRequestPolicyTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/BootstrapIntegrationTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/SessionCloseTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/runtime/GpuHealthStateTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTrackerTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmTokenEstimatorTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmHistoryTruncatorTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ai/litertlm/LiteRtLmEngineConfigJsonTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ConnectorFactoryTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ContentPartBuilderTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/core/ai/ErrorMessagesTest.cpp
@@ -90,8 +92,9 @@ if(TEST_INSTALLED_VERSION)
             EdgeKernel::EdgeKernelAI
             EdgeKernel::EdgeKernelAiRuntime)
 else()
-  target_link_libraries(EdgeKernelAiTests PRIVATE doctest::doctest
-                                                    ${_EDGEKERNEL_AI_TEST_LIBS})
+  target_link_libraries(
+    EdgeKernelAiTests PRIVATE doctest::doctest nlohmann_json::nlohmann_json
+                              ${_EDGEKERNEL_AI_TEST_LIBS})
 endif()
 
 set_target_properties(EdgeKernelAiTests PROPERTIES CXX_STANDARD 20)

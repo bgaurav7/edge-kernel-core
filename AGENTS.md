@@ -280,7 +280,7 @@ make format f       # apply fixes
 - Keep C++ implementation classes `final` and in an anonymous namespace
 - Use `if`-chain (not `switch`) for `enum class` values that cross FFI boundaries (see `MemoryImpl.cpp` for the pattern)
 - Run `cmake -S test -B build/test && cmake --build build/test && ctest --test-dir build/test` before declaring any C++ change complete
-- Verify formatting: `make format c` or `clang-format --dry-run --Werror` on changed files
+- Before pushing run `make lint` (format and static analysis, the same gate as CI); `make format c` alone checks formatting only
 - When bumping the project version use `make set-version VERSION=x.y.z` — it updates all four locations atomically
 - In `src/ai/litertlm/` use the `ai` namespace alias (`namespace ai = ::edgekernel::core::ai;`) and `ai::` qualified types — see `CONVENTIONS.md` §3
 - Use `MetadataKeys` / `MetadataValues` / `JsonKeys` (and `LiteRtLmWire.h` in C++ litertlm) for contract strings — never raw `"tool_calls"`, `"error"`, `"requested"`, etc. in paths that define the public contract (see `CONVENTIONS.md` §13)

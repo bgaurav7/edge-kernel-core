@@ -39,7 +39,9 @@ LiteRtLmBackendAdapter::LiteRtLmBackendAdapter()
 std::shared_ptr<LiteRtLmEngine> LiteRtLmBackendAdapter::loadEngine(
     const std::string& modelPath,
     const edgekernel::ai::runtime::RuntimeRequest& request) {
-  EngineConfig config = deserializeEngineConfig(request.backend_config_json);
+  auto parsed = deserializeEngineConfig(request.backend_config_json);
+  if (!parsed) return nullptr;
+  EngineConfig config = std::move(*parsed);
   if (config.modelPath.empty()) config.modelPath = modelPath;
 
   auto model_caps = detectModelCapabilities(modelPath);
