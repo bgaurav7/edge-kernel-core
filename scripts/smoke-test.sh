@@ -22,6 +22,13 @@ if [[ "$platform" == android ]]; then
   [[ -z "${4:-}" ]] || export ANDROID_SERIAL="$4"
   app=io.github.bgaurav7.edgekernel.releasecheck
   cp -R "$root/release-check/android" "$work/android"
+  # Runs on every exit: a leftover model copy takes gigabytes on the device.
+  cleanup_device() {
+    "$adb" shell rm -f /data/local/tmp/smoke.litertlm >/dev/null 2>&1 || true
+    "$adb" uninstall "$app.test" >/dev/null 2>&1 || true
+    "$adb" uninstall "$app" >/dev/null 2>&1 || true
+  }
+  trap 'cleanup_device; rm -rf "$work"' EXIT
   (cd "$work/android" && ./gradlew -q -PedgeKernelVersion="$version" :app:assembleDebug :app:assembleDebugAndroidTest)
   "$adb" install -r "$work/android/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
   "$adb" install -r "$work/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" >/dev/null
@@ -30,8 +37,6 @@ if [[ "$platform" == android ]]; then
   "$adb" shell rm /data/local/tmp/smoke.litertlm
   # am instrument exits 0 even when a test fails.
   "$adb" shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/instrument.log"
-  "$adb" uninstall "$app.test" >/dev/null
-  "$adb" uninstall "$app" >/dev/null
   grep -q '^OK (1 test)' "$work/instrument.log" || { echo "error: smoke test failed" >&2; exit 1; }
   exit 0
 fi
