@@ -140,6 +140,10 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # Fails in seconds, before the long build.
+      - name: Self-test the iOS bundling
+        run: scripts/test-bundle-ios-gemma.sh
+
       # Not on Maven Central; the binding generator loads it from ~/.m2.
       - name: Publish Gluecodium to Maven Local
         run: scripts/publish-gluecodium.sh

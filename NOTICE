@@ -1,2 +1,6 @@
 litert-lm-kernel-core
 Copyright 2026 Gaurav Bansal
+
+The iOS release includes GemmaModelConstraintProvider, a prebuilt binary by Google taken from
+the LiteRT-LM 0.11.0 sources (https://github.com/google-ai-edge/LiteRT-LM,
+Apache License 2.0) and repackaged as a framework (install name and signature changed).

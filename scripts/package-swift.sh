@@ -9,7 +9,9 @@
 # and 2 on usage errors (unknown command, missing or malformed option).
 set -uo pipefail
 
-MODULES=(Core Memory AI)
+# GemmaModelConstraintProvider is Google's prebuilt library that EdgeKernelAI loads
+# (see scripts/bundle-ios-gemma.sh). Each name is <name>.xcframework and binary target <name>XC.
+FRAMEWORKS=(EdgeKernelCore EdgeKernelMemory EdgeKernelAI GemmaModelConstraintProvider)
 
 usage() {
   echo "usage: package-swift.sh zip --frameworks DIR --out DIR" >&2
@@ -51,6 +53,12 @@ checksum_for() { # <file>: print the sha256 digest of <file>
 
 make_tmpdir() {
   tmpdir="$(mktemp -d)" || { fail "cannot create temporary directory"; exit 1; }
+}
+
+remove_outputs() { # <dir>: delete a partial set of release files
+  local m
+  for m in "${FRAMEWORKS[@]}"; do rm -f "$1/${m}.xcframework.zip"; done
+  rm -f "$1/checksums.txt"
 }
 
 cmd_zip() {
@@ -104,11 +112,11 @@ cmd_zip() {
   [[ -n "$frameworks" ]] || { fail "missing --frameworks"; usage; exit 2; }
   [[ -n "$out" ]] || { fail "missing --out"; usage; exit 2; }
 
-  # All three frameworks are required; check before creating anything.
+  # Every framework is required; check before creating anything.
   local m
-  for m in "${MODULES[@]}"; do
-    if [[ ! -d "$frameworks/EdgeKernel${m}.xcframework" ]]; then
-      fail "missing framework: $frameworks/EdgeKernel${m}.xcframework"
+  for m in "${FRAMEWORKS[@]}"; do
+    if [[ ! -d "$frameworks/${m}.xcframework" ]]; then
+      fail "missing framework: $frameworks/${m}.xcframework"
       exit 1
     fi
   done
@@ -117,8 +125,8 @@ cmd_zip() {
 
   local sums=""
   local sum
-  for m in "${MODULES[@]}"; do
-    local name="EdgeKernel${m}.xcframework"
+  for m in "${FRAMEWORKS[@]}"; do
+    local name="${m}.xcframework"
     local stage="$tmpdir/stage"
     rm -rf "$stage"
     mkdir -p "$stage" || { fail "cannot create staging directory"; exit 1; }
@@ -132,17 +140,17 @@ cmd_zip() {
   done
 
   mkdir -p "$out" || { fail "cannot create output directory: $out"; exit 1; }
-  for m in "${MODULES[@]}"; do
-    local name="EdgeKernel${m}.xcframework"
+  for m in "${FRAMEWORKS[@]}"; do
+    local name="${m}.xcframework"
     mv "$tmpdir/$name.zip" "$out/$name.zip" || {
-      rm -f "$out/EdgeKernelCore.xcframework.zip" "$out/EdgeKernelMemory.xcframework.zip" "$out/EdgeKernelAI.xcframework.zip" "$out/checksums.txt"
+      remove_outputs "$out"
       fail "cannot write $out/$name.zip"
       exit 1
     }
   done
   printf '%s' "$sums" > "$tmpdir/checksums.txt" || { fail "cannot write checksums"; exit 1; }
   mv "$tmpdir/checksums.txt" "$out/checksums.txt" || {
-    rm -f "$out/EdgeKernelCore.xcframework.zip" "$out/EdgeKernelMemory.xcframework.zip" "$out/EdgeKernelAI.xcframework.zip" "$out/checksums.txt"
+    remove_outputs "$out"
     fail "cannot write $out/checksums.txt"
     exit 1
   }
@@ -236,10 +244,15 @@ cmd_manifest() {
     exit 1
   fi
 
-  local core_sum memory_sum ai_sum
+  local core_sum memory_sum ai_sum gemma_sum
   core_sum="$(awk '$2 == "EdgeKernelCore.xcframework.zip" {print $1; exit}' "$checksums")"
   memory_sum="$(awk '$2 == "EdgeKernelMemory.xcframework.zip" {print $1; exit}' "$checksums")"
   ai_sum="$(awk '$2 == "EdgeKernelAI.xcframework.zip" {print $1; exit}' "$checksums")"
+  gemma_sum="$(awk '$2 == "GemmaModelConstraintProvider.xcframework.zip" {print $1; exit}' "$checksums")"
+  if [[ -z "$gemma_sum" ]]; then
+    fail "checksums file is missing GemmaModelConstraintProvider.xcframework.zip"
+    exit 1
+  fi
   if [[ -z "$core_sum" ]]; then
     fail "checksums file is missing EdgeKernelCore.xcframework.zip"
     exit 1
@@ -267,7 +280,7 @@ import PackageDescription
 
 let package = Package(
     name: "EdgeKernel",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS("26.2")],
     products: [
         .library(name: "EdgeKernelCoreKit", targets: ["EdgeKernelCoreKit"]),
         .library(name: "EdgeKernelMemoryKit", targets: ["EdgeKernelMemoryKit"]),
@@ -289,6 +302,11 @@ let package = Package(
             url: "https://github.com/${repo}/releases/download/v${version}/EdgeKernelAI.xcframework.zip",
             checksum: "${ai_sum}"
         ),
+        .binaryTarget(
+            name: "GemmaModelConstraintProviderXC",
+            url: "https://github.com/${repo}/releases/download/v${version}/GemmaModelConstraintProvider.xcframework.zip",
+            checksum: "${gemma_sum}"
+        ),
         .target(
             name: "EdgeKernelCoreKit",
             dependencies: ["EdgeKernelCoreXC"],
@@ -301,7 +319,8 @@ let package = Package(
         ),
         .target(
             name: "EdgeKernelAIKit",
-            dependencies: ["EdgeKernelAIXC", "EdgeKernelCoreKit"],
+            // The Gemma library requires iOS 26.2, hence the package minimum.
+            dependencies: ["EdgeKernelAIXC", "GemmaModelConstraintProviderXC", "EdgeKernelCoreKit"],
             path: "platforms/ios/EdgeKernelAI/Sources/EdgeKernelAIKit"
         ),
     ]
@@ -400,13 +419,13 @@ cmd_verify() {
   local target_count
   # Count the declarations in the text itself, not the parsed list: a one-line target must not slip past.
   target_count="$(grep -c '\.binaryTarget(' "$manifest" || true)"
-  if [[ "$target_count" != "${#MODULES[@]}" ]]; then
-    echo "MISMATCH manifest declares $target_count binary targets, expected ${#MODULES[@]}"
+  if [[ "$target_count" != "${#FRAMEWORKS[@]}" ]]; then
+    echo "MISMATCH manifest declares $target_count binary targets, expected ${#FRAMEWORKS[@]}"
     status=1
   fi
-  for m in "${MODULES[@]}"; do
-    local xc="EdgeKernel${m}XC"
-    local want_zip="EdgeKernel${m}.xcframework.zip"
+  for m in "${FRAMEWORKS[@]}"; do
+    local xc="${m}XC"
+    local want_zip="${m}.xcframework.zip"
     local url expected
     url="$(printf '%s\n' "$parsed" | awk -v xc="$xc" '$1 == xc {print $2; exit}')"
     expected="$(printf '%s\n' "$parsed" | awk -v xc="$xc" '$1 == xc {print $3; exit}')"

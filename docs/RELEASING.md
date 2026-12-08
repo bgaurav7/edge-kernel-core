@@ -1,6 +1,6 @@
 # Releasing EdgeKernel core
 
-A release publishes three Android libraries to Maven Central and one Swift package (three
+A release publishes three Android libraries to Maven Central and one Swift package (four
 xcframeworks) to a GitHub release. There is no CocoaPods. Versions are never reused: a bad
 release is replaced by the next version, not republished.
 
@@ -78,7 +78,7 @@ Run these in a terminal you trust. Do not paste secrets into chat or files.
    the independent fixes first (session close, engine config, lint hashes), then the release
    workflow PR, then retarget the version-bump PR to `main` and merge it.
 5. **Prepare dry run.** Actions, "Release prepare", Run workflow with `0.1.0`. Check the draft
-   release holds three zips, `checksums.txt` and `Package.swift`.
+   release holds four zips, `checksums.txt` and `Package.swift`.
 6. Continue with "Each release" from step 3.
 
 ## Local checks (no secrets, no publishing)
@@ -87,6 +87,7 @@ Run these in a terminal you trust. Do not paste secrets into chat or files.
 |---|---|
 | `scripts/test-check-version.sh` | the tag and version-file check |
 | `scripts/test-package-swift.sh` | zips, checksums, manifest, verify |
+| `scripts/test-bundle-ios-gemma.sh` (macOS) | the Gemma library is packaged, linked and signed, and no build-machine path stays in the frameworks |
 | `scripts/test-check-release-package.sh` | the package check and its fixtures (dry run) |
 | `cd platforms/android && ./gradlew centralBundle -PedgeKernelVersion=X.Y.Z` | the signed bundle, with `ORG_GRADLE_PROJECT_signingKey` and `..._signingPassword` set; refuses to run unsigned or for a SNAPSHOT |
 | `scripts/check-release-package.sh X.Y.Z android` (Linux or macOS) and `... ios` (macOS only) | the package check against a real release; with no platform it runs both and fails on Linux |

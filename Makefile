@@ -349,6 +349,8 @@ _platform-ios:
 		$(if $(strip $(XCFRAMEWORK_VERSION)),-DEDGEKERNEL_XCFRAMEWORK_VERSION=$(XCFRAMEWORK_VERSION)) \
 		$(if $(strip $(XCODE_DEVELOPER_DIR)),-DEDGEKERNEL_XCODE_DEVELOPER_DIR=$(XCODE_DEVELOPER_DIR))
 	cmake --build $(IOS_BUILD) $(CMAKE_BUILD_PARALLEL) --target build_xcframeworks
+	scripts/bundle-ios-gemma.sh --frameworks platforms/ios/XCFrameworks \
+		--prebuilt third_party/litert_lm/LiteRT-LM-0.11.0/prebuilt
 
 .PHONY: setup-deps ai download-model download-dataset _warn-model-missing \
         gemma-4-e2b gemma-4-e4b gemma-3n-e2b gemma-3n-e4b gemma-3-1b gemma-3-270m \

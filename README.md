@@ -49,8 +49,12 @@ Generated C++ headers, Kotlin sources, and Swift modules (Gluecodium output) liv
 | Platform | Language Bridge | Build System | Min OS / SDK |
 |---|---|---|---|
 | Android | C++ core + Gluecodium JNI + Kotlin | Gradle 8.12.1 + CMake | minSdk 24 |
-| iOS / macOS | C++ core + Gluecodium Swift modules + xcframeworks | CMake (Xcode generator) + SPM | iOS 15 |
+| iOS / macOS | C++ core + Gluecodium Swift modules + xcframeworks | CMake (Xcode generator) + SPM | iOS 26.2 |
 | Standalone | C++ only | CMake | macOS / Linux / Windows (C++17 toolchain) |
+
+The Swift package requires iOS 26.2 for every product. `EdgeKernelAIKit` loads Google's prebuilt
+`GemmaModelConstraintProvider` library, which is built for 26.2, and Swift packages set one minimum
+OS for all products.
 
 ---
 

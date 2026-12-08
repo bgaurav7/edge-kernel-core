@@ -4,7 +4,7 @@ import PackageDescription
 // Product uses a `Kit` suffix so it never shadows the xcframework Swift module `EdgeKernelCore`.
 let package = Package(
     name: "EdgeKernelCore",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS("26.2")],
     products: [
         .library(name: "EdgeKernelCoreKit", targets: ["EdgeKernelCoreKit"]),
     ],
