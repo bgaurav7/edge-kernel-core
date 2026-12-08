@@ -81,7 +81,7 @@ Do not use `try`/`catch` in hand-written core code. This codebase does not use e
 
 - Style: **Google**, `ColumnLimit: 80`, `Standard: c++17` (see `.clang-format`).
 - Enforced by CI: `scripts/lint.sh` fails on any `clang-format` difference under `src/`, `test/`, `platforms/standalone/src/`.
-- Run `make lint` before pushing (the same gate as CI); `make format f` applies formatting. Tool versions are pinned in `requirements.txt`.
+- Run `make lint` before pushing (the same gate as CI); `make format f` applies formatting. Tool versions are pinned in `requirements.txt`; CI installs the same versions from `requirements-lint.txt`, which also pins file hashes.
 
 ---
 
@@ -199,7 +199,7 @@ Every push to `main`/`master` and every PR must pass:
 
 1. Configure and build the `test` subproject with Ninja on Ubuntu.
 2. Run CTest — all tests must pass.
-3. `scripts/lint.sh build/test`: formatting, then `clang-tidy` on every translation unit of this build (LiteRT-LM off). Every `bugprone`, `clang-analyzer` and `performance` finding fails (see `.clang-tidy` for the few exclusions). Code compiled only with LiteRT-LM on is formatted but not analysed in CI.
+3. `scripts/lint.sh build/test`: formatting, then `clang-tidy` on every translation unit of this build (LiteRT-LM off). Every `bugprone`, `clang-analyzer` and `performance` finding fails (see `.clang-tidy` for the few exclusions). Code compiled only with LiteRT-LM on is formatted but not analysed in CI (a known gap; closing it needs a LiteRT-LM build in CI). Run it locally with `make lint`, or `scripts/lint.sh <build dir>` on a build configured with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`; without that flag the script stops with an error.
 
 Changes that fail format, tidy, or tests must not merge.
 

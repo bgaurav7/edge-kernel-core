@@ -1,0 +1,30 @@
+# Lint tools for CI, pinned by version and by file hash.
+# Install: pip install --require-hashes -r requirements-lint.txt
+# To bump a tool, change the version and replace its hashes with the sha256 of
+# every file listed at https://pypi.org/pypi/<name>/<version>/json (urls[].digests.sha256).
+# Hashes were taken from PyPI over HTTPS on 2026-12-07 (trust on first use).
+# requirements.txt keeps the same versions for local use and must be kept in step.
+clang-format==14.0.6 \
+    --hash=sha256:13f2d6d4a2af004a783c65f0921afa8f0384bffcdaf500b6c2cb542edeb0b4a5 \
+    --hash=sha256:810c649ab97d208cd418c897d50ab6e958eb8d96854527edd80d0dd21a75e914 \
+    --hash=sha256:aaf4edecc46a24f0b572b82cf5827e292ad1c137903427627c4d5f671668cc2b \
+    --hash=sha256:bd400c47665dd19afc03f98e747f78ed828abab99c6a1b07e137b35c1cd3cc26 \
+    --hash=sha256:c93580945f75de7e01996f1fb3cf67e4dc424f1c864e237c85614fb99a48c7a4 \
+    --hash=sha256:d5c96b500d7f8b5d2db5b75ac035be387512850ad589cdc3019666b861382136 \
+    --hash=sha256:d780c04334bca80f2b60d25bf53c37bd0618520ee295a7888a11f25bde114ac4 \
+    --hash=sha256:d7c1c5e404c58e55f0170f01b3c5611dce6c119e62b5d1020347e0ad97d5a047 \
+    --hash=sha256:dbfd60528eb3bb7d7cfe8576faa70845fbf93601f815ef75163d36606e87f388
+
+clang-tidy==23.1.4 \
+    --hash=sha256:08e977575e9f800c1c806f2001a3cdfd01323491aec05e86dd24be9a5c2585f4 \
+    --hash=sha256:16be65b3396d096826cda8b94e7734913b4e2ffe0053fac6b8ccb2efc8d68cb1 \
+    --hash=sha256:6bb31e4f319ecbe14acb75f23c3050d0f1d4b1d92ea1c66091bc76e4eac2c1ac \
+    --hash=sha256:71ec19e17c485cdb1d80f9c631f525b0b0e5f8a0429f164df75b3869ae61ab44 \
+    --hash=sha256:7c34a8ec573e747412a15a4fea3cd65221b03b2da9a6462f17cbc8bfd47dc7fb \
+    --hash=sha256:8107e05930f53dc477dbb5fb8108d7c10464176fc95d3e58f4ee7317887aed59 \
+    --hash=sha256:84b9021905a851948c7f0735baea4d00a7fffd87437bdd106a339e76f6cd7b13 \
+    --hash=sha256:87596cd77dedfdea23ced1d13e57e869dcaee99745bfe942796196da3c197671 \
+    --hash=sha256:8d20ac0cf4dbed1526493e02316796bffc075e05e393519e953261909ba2c8e6 \
+    --hash=sha256:900276dcb577ed8cb411958efc64feb1ba7334e3c9e70ea5d2e6b5c29aa5335f \
+    --hash=sha256:c25f8689d48e6f7909f12a17f6019e572970836e1a6570f8a1f70d84008e5db7 \
+    --hash=sha256:f428092411271394559c70f7bed218e20409bbd2ee16d0c4cc93f7c6361a595a
