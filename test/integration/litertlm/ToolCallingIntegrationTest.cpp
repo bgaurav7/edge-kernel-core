@@ -59,6 +59,52 @@ static std::shared_ptr<litertlm::LiteRtLmChatCompletion> makeConnector() {
   return TestUtil::makeChatConnector();
 }
 
+static ai::ToolDefinition makeTimeTool() {
+  ai::ToolParameter locParam;
+  locParam.name = "location";
+  locParam.description = "City name, e.g. London";
+  locParam.type = ai::ToolParameterType::STRING;
+  locParam.required = true;
+
+  ai::ToolDefinition tool;
+  tool.name = "get_time";
+  tool.description = "Returns the current local time for a city.";
+  tool.parameters = {locParam};
+  return tool;
+}
+
+// Asks with the given tools, answers every tool call, and checks the model ends
+// with text. Returns the names it called.
+static std::vector<std::string> runToolConversation(
+    const std::string& prompt, const std::vector<ai::ToolDefinition>& tools) {
+  auto connector = makeConnector();
+  ai::ExecutionSettings settings;
+  settings.tools = tools;
+
+  std::vector<std::string> called;
+  auto result = connector->run_completion({makeUserMsg(prompt)}, settings);
+  for (int round = 0;
+       round < 3 && result.finish_reason == ai::FinishReason::TOOL_CALL;
+       ++round) {
+    REQUIRE(!result.tool_calls.empty());
+    const auto call = result.tool_calls[0];
+    INFO("tool call: ", call.name);
+    CHECK(call.arguments.count("location") == 1);
+    called.push_back(call.name);
+
+    ai::ToolResult reply;
+    reply.name = call.name;
+    reply.result = call.name == "get_time"
+                       ? R"({"time":"14:00"})"
+                       : R"({"temperature":"15","unit":"C"})";
+    result = connector->submit_tool_result(reply, settings);
+  }
+  INFO("final text: '", result.text, "'");
+  CHECK(result.finish_reason == ai::FinishReason::STOP);
+  CHECK(!result.text.empty());
+  return called;
+}
+
 }  // namespace
 
 TEST_SUITE("ToolCalling [integration]") {
@@ -94,6 +140,26 @@ TEST_SUITE("ToolCalling [integration]") {
     INFO("turn2 output: '", result2.text, "'");
     CHECK(result2.finish_reason == ai::FinishReason::STOP);
     CHECK(!result2.text.empty());
+  }
+
+  TEST_CASE("two tools — one question needing both, every call answered") {
+    SKIP_IF_NO_MODEL();
+    const auto called = runToolConversation(
+        "What is the current weather in Tokyo and what time is it there?",
+        {makeWeatherTool(), makeTimeTool()});
+    REQUIRE(!called.empty());
+    for (const auto& name : called) {
+      CHECK((name == "get_weather" || name == "get_time"));
+    }
+  }
+
+  TEST_CASE("two tools — the model picks get_weather for a weather question") {
+    SKIP_IF_NO_MODEL();
+    const auto called = runToolConversation(
+        "What is the weather in London in celsius?",
+        {makeWeatherTool(), makeTimeTool()});
+    REQUIRE(!called.empty());
+    CHECK(called[0] == "get_weather");
   }
 
   TEST_CASE("tool result is_error — model gracefully handles error response") {

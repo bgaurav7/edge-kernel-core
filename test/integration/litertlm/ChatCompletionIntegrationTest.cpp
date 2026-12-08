@@ -66,6 +66,23 @@ TEST_SUITE("LiteRtLmChatCompletion [integration]") {
     CHECK(result.finish_reason == ai::FinishReason::STOP);
   }
 
+  TEST_CASE("reload — CPU, release, then AUTO both answer") {
+    SKIP_IF_NO_MODEL();
+    for (const auto accelerator :
+         {ai::AiAccelerator::CPU, ai::AiAccelerator::AUTO}) {
+      ai::AiSettings settings;
+      settings.model_path = std::getenv("LITERT_MODEL_PATH");
+      settings.accelerator = accelerator;
+      // The connector is released at the end of each pass.
+      auto connector = TestUtil::makeChatConnector(
+          "test-model", settings.model_path, settings);
+      auto result = connector->run_completion({makeUserMsg("Hi")},
+                                              ai::ExecutionSettings{});
+      INFO("output: '", result.text, "'");
+      CHECK(!result.text.empty());
+    }
+  }
+
   TEST_CASE("multi-turn — 3 turns, response references prior context") {
     SKIP_IF_NO_MODEL();
     auto connector = makeConnector();
