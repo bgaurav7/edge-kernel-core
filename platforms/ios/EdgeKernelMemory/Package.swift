@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "EdgeKernelMemory",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS("26.2")],
     products: [
         .library(name: "EdgeKernelMemoryKit", targets: ["EdgeKernelMemoryKit"]),
     ],

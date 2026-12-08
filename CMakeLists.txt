@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.14...3.22)
 
 project(
   EdgeKernel
-  VERSION 0.0.1
+  VERSION 0.1.0
   LANGUAGES CXX)
 
 # Main line: CMake project name is EdgeKernel; primary library target is
