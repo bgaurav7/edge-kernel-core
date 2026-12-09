@@ -154,7 +154,7 @@ int main(int argc, char* argv[]) {
   std::string mode = "chat";
   std::string modelPath =
       "third_party/models/gemma-4-e2b/gemma-4-E2B-it.litertlm";
-  std::string fixturesDir = "samples/shared/datasets/fixtures";
+  std::string fixturesDir = "test/fixtures";
   std::string prompt = "What is 2 + 2? Answer in one word.";
   std::string accelerator = "auto";
   std::string constraintType = "json-schema";

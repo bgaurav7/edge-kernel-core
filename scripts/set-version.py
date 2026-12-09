@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bump the EdgeKernel semver in CMake, Android gradle.properties (library and sample), and the iOS sample pbxproj.
+"""Bump the EdgeKernel semver in CMake and the Android library gradle.properties.
 
 No runtime file reads — values are edited in place. Usage:
 
@@ -12,17 +12,6 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
-
-
-def semver_to_build_number(semver: str) -> int:
-    parts = [int(p) if p.isdigit() else 0 for p in semver.split(".")]
-    while len(parts) < 3:
-        parts.append(0)
-    major, minor, patch = (parts[0], parts[1], parts[2])
-    major = min(max(major, 0), 999)
-    minor = min(max(minor, 0), 999)
-    patch = min(max(patch, 0), 999)
-    return major * 1_000_000 + minor * 1_000 + patch
 
 
 def upsert_gradle_property(text: str, key: str, value: str) -> str:
@@ -54,38 +43,11 @@ def patch_gradle_props(project_root: pathlib.Path, semver: str) -> None:
     key = "edgeKernelVersion"
     for rel in (
         "platforms/android/gradle.properties",
-        "samples/android/gradle.properties",
     ):
         path = project_root / rel
         text = path.read_text(encoding="utf-8")
         path.write_text(upsert_gradle_property(text, key, semver), encoding="utf-8")
         print(f"Updated {path}: {key}={semver}")
-
-
-def patch_ios_pbxproj(project_root: pathlib.Path, semver: str) -> None:
-    build_num = semver_to_build_number(semver)
-    pbx = project_root / "samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj"
-    text = pbx.read_text(encoding="utf-8")
-    text, n_mark = re.subn(
-        r'MARKETING_VERSION = "[^"]*";',
-        f'MARKETING_VERSION = "{semver}";',
-        text,
-    )
-    text, n_cur = re.subn(
-        r"CURRENT_PROJECT_VERSION = [^;]+;",
-        f"CURRENT_PROJECT_VERSION = {build_num};",
-        text,
-    )
-    if n_mark == 0 or n_cur == 0:
-        print(
-            f"pbxproj: expected MARKETING_VERSION and CURRENT_PROJECT_VERSION replacements (got {n_mark}, {n_cur})",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-    pbx.write_text(text, encoding="utf-8")
-    print(
-        f"Updated {pbx}: MARKETING_VERSION={semver!r}, CURRENT_PROJECT_VERSION={build_num}"
-    )
 
 
 def main() -> int:
@@ -103,7 +65,6 @@ def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[1]
     patch_cmake(root, semver)
     patch_gradle_props(root, semver)
-    patch_ios_pbxproj(root, semver)
     return 0
 
 

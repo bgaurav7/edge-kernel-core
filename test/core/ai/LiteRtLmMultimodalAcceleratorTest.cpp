@@ -23,8 +23,8 @@
 //   LITERT_MODEL_PATH  — path to a vision+audio capable .task model
 //
 // Fixture files are committed to the repo under
-//   samples/shared/datasets/fixtures/
-// (samples/shared/datasets/sample/) resolved at build time via
+//   test/fixtures/
+// (test/fixtures) resolved at build time via
 // EDGEKERNEL_TEST_FIXTURES_DIR (cmake-injected). No additional env vars needed.
 //
 // Samples: images/sample_image.jpg ("What shape is in this image?")

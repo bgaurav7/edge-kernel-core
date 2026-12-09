@@ -80,7 +80,7 @@ function(edgekernel_test_standard_definitions target)
     ${target}
     PRIVATE
       "EDGEKERNEL_EXPECTED_VERSION=\"${_EDGEKERNEL_EXPECTED_REPO_VERSION}\""
-      "EDGEKERNEL_TEST_FIXTURES_DIR=\"${EDGEKERNEL_TEST_ROOT_DIR}/../samples/shared/datasets/fixtures\""
+      "EDGEKERNEL_TEST_FIXTURES_DIR=\"${EDGEKERNEL_TEST_ROOT_DIR}/fixtures\""
   )
 endfunction()
 

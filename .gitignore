@@ -59,7 +59,7 @@ external/
 third_party/
 
 # Downloaded datasets
-samples/shared/datasets/edgemmeval/
+test/data/edgemmeval/
 
 # Environment
 .env
