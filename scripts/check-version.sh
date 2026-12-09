@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Release version check: the tag must equal the version in every file
-# `make set-version` patches (CMake, both Android gradle.properties,
-# and every MARKETING_VERSION in the iOS sample pbxproj).
+# `make set-version` patches (CMake and the Android library gradle.properties).
 #
 # usage: scripts/check-version.sh [--root DIR] [--no-tag] [TAG]
 #
@@ -94,16 +93,10 @@ gradle_version_for() { # <file>: edgeKernelVersion value
     | sed 's/^edgeKernelVersion=//; s/\r//g; s/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
-pbx_versions_for() { # <file>: one MARKETING_VERSION value per line
-  sed -n 's/.*MARKETING_VERSION = "\([^"]*\)".*/\1/p' "$1"
-}
-
 status=0
 
 cmake_rel="CMakeLists.txt"
 android_rel="platforms/android/gradle.properties"
-sample_rel="samples/android/gradle.properties"
-pbx_rel="samples/ios/EdgeKernelBench.xcodeproj/project.pbxproj"
 
 compare_to_expected() { # <rel> <version> <expected>
   local rel="$1" version="$2" expected="$3"
@@ -139,7 +132,7 @@ if [[ -n "$cmake_version" ]]; then
   compare_to_expected "$cmake_rel" "$cmake_version" "$expected"
 fi
 
-# 2+3. Android gradle.properties files.
+# 2. Android gradle.properties.
 check_gradle() { # <rel>
   local rel="$1" path="$root/$1" version=""
   if [[ ! -f "$path" ]]; then
@@ -157,41 +150,6 @@ check_gradle() { # <rel>
 }
 
 check_gradle "$android_rel"
-check_gradle "$sample_rel"
-
-# 4. iOS sample pbxproj: every MARKETING_VERSION must be equal.
-check_pbx() {
-  local path="$root/$pbx_rel" versions="" count="" first="" value=""
-  if [[ ! -f "$path" ]]; then
-    echo "MISSING $pbx_rel"
-    status=1
-    return
-  fi
-  versions="$(pbx_versions_for "$path")"
-  if [[ -z "$versions" ]]; then
-    echo "UNPARSABLE $pbx_rel"
-    status=1
-    return
-  fi
-  while IFS= read -r value; do
-    if ! is_semver "$value"; then
-      echo "UNPARSABLE $pbx_rel"
-      status=1
-      return
-    fi
-  done <<< "$versions"
-  count="$(printf '%s\n' "$versions" | sort -u | wc -l | tr -d ' ')"
-  if [[ "$count" != "1" ]]; then
-    first="$(printf '%s\n' "$versions" | sort -u | paste -sd ',' -)"
-    echo "MISMATCH $pbx_rel has $first, expected $expected"
-    status=1
-    return
-  fi
-  first="$(printf '%s\n' "$versions" | head -n 1)"
-  compare_to_expected "$pbx_rel" "$first" "$expected"
-}
-
-check_pbx
 
 if [[ "$status" -eq 0 ]]; then
   echo "version ok: $expected"

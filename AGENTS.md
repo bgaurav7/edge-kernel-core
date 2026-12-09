@@ -28,13 +28,7 @@ edge-kernel-core/
 ├── cmake/                      # CPM.cmake bootstrap, tools.cmake (sanitizers/ccache), plist template
 ├── docs/                       # Doxygen + m.css docs; GenerateDocs CMake target
 ├── external/                   # Reference only — gluecodium-calculator example + Xcode stub. NOT built.
-├── samples/
-│   ├── android/                # Kotlin demo app; Maven Local AARs (make platform a)
-│   ├── ios/                    # SwiftUI demo; depends on platforms/ios/EdgeKernel*/Package.swift
-│   └── shared/                 # Cross-platform harness data: flow JSON configs, EdgeMMEval fixtures
-├── scripts/set-version.py      # Bumps semver in all four locations atomically
-├── scripts/run-sample-android.sh
-├── scripts/run-sample-ios.sh   # Invoked by make dev i (after make platform i)
+├── scripts/set-version.py      # Bumps semver in CMake and the Android gradle.properties
 ├── CMakeLists.txt              # Root: defines all three C++ library targets + CPM dependencies
 ├── Makefile                    # dev, platform (short a/i), format (short c/f), test, docs, …
 └── requirements.txt            # Python tooling: clang-format 14.0.6, cmake-format, jinja2, Pygments
@@ -102,12 +96,6 @@ At the start of `namespace edgekernel::litertlm {` (or the test’s namespace bl
 | Runtime facade (Gluecodium bridge) | `src/ai/runtime/facade/RuntimeFacade.cpp` |
 | LiteRT-LM connector C++ impl | `src/ai/litertlm/LiteRtLmChatCompletion.cpp` |
 | Standalone CLI | `platforms/standalone/src/main.cpp` |
-| iOS SwiftUI demo | `samples/ios/EdgeKernelBench/EdgeKernelApp.swift` |
-| Android app | `samples/android/app/src/main/kotlin/io/github/bgaurav7/edgekernel/bench/MainActivity.kt` |
-| Android library usage example | `samples/android/.../ui/home/HomeViewModel.kt` |
-| Android test registry | `samples/android/.../ui/TestRegistry.kt` |
-| iOS test registry | `samples/ios/EdgeKernelBench/UI/TestRegistry.swift` |
-| Model path resolution (both platforms) | `samples/android/.../harness/ModelPathResolver.kt`, `samples/ios/.../Harness/ModelPathResolver.swift` |
 | C++ unit tests | `test/memory/inmemory/memory.cpp`, `test/ai/litertlm/LiteRtLmConnectorTest.cpp`, `test/main.cpp` |
 
 ### Key Abstractions
@@ -232,18 +220,9 @@ make platform a
 Or `cd platforms/android && ./gradlew publishToMavenLocal` (publishes all three AARs to `~/.m2/repository`). Requires Android SDK with NDK and `JAVA_HOME`.
 Also set `ANDROID_NDK_HOME` for LiteRT-LM Bazel Android builds.
 
-### Mobile samples (Simulator / emulator)
+### Mobile samples
 
-```bash
-make dev i              # iOS: platform i, then xcodebuild + Simulator + foreground logs
-make dev a              # Android: platform a, then APK install + foreground logcat
-make dev i m=gemma-3n-e2b   # push a specific model then launch iOS
-make dev a m=gemma-3-1b     # push a specific model then launch Android
-```
-
-All sample screens (Chat, Vision, Audio, Structured Output, and test configuration screens)
-scan `filesDir/litertlm/` (Android) or `Documents/litertlm/` (iOS) at startup and populate
-a **Model** dropdown automatically — any model pushed via `m=` appears without a rebuild.
+Moved to the `edge-kernel` SDK repo (`make platform a|i` here builds the AARs and xcframeworks it consumes).
 
 ### Running tests
 
@@ -309,7 +288,7 @@ A release is tag-driven and owner-gated: see `docs/RELEASING.md`. Agents never p
 
 **Platform layer (`platforms/android/`, `platforms/ios/`)** — build configuration that packages C++ shared libraries as AARs or xcframeworks. Gluecodium generates all JNI+Kotlin and Swift binding code. No hand-written business logic here.
 
-**Samples (`samples/`)** — consume the libraries via platform-idiomatic APIs. May contain platform UI code. Not shipped as library artifacts.
+**Samples** — live in the `edge-kernel` SDK repo (Examples and Lab apps). This repo has no app code; test data is under `test/fixtures` and `test/data`.
 
 ---
 
@@ -327,7 +306,7 @@ A release is tag-driven and owner-gated: see `docs/RELEASING.md`. Agents never p
 
 6. **Android 16 KB page size** — all `.so` targets set `-z,max-page-size=16384`. Required for Android 15+. Do not remove this linker flag.
 
-7. **Version lives in four places** — `CMakeLists.txt`, `platforms/android/gradle.properties`, `samples/android/gradle.properties`, iOS `project.pbxproj`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the test suite will catch at configure time.
+7. **Version lives in two places** — `CMakeLists.txt` and `platforms/android/gradle.properties`. Use `make set-version` to keep them in sync; editing one manually will cause a version mismatch that the release check (`scripts/check-version.sh`) rejects.
 
 8. **`enum class` values crossing FFI** — Kotlin/Swift can pass an integer that does not map to a valid enumerator. Use explicit `if` comparisons with documented defaults, not exhaustive `switch`. See `MemoryImpl.cpp`.
 

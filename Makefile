@@ -21,7 +21,6 @@ XCFRAMEWORK_DEVICE_ARCHS ?= arm64
 XCFRAMEWORK_VERSION ?=
 XCODE_DEVELOPER_DIR ?=
 ANDROID_DIR := platforms/android
-SAMPLE_ANDROID_DIR := samples/android
 ANDROID_GRADLE_TASK ?= publishToMavenLocal
 # Model selection — used by `make test` and `make dev`.
 # Override with MODEL_ID=<id>, m=<id> (short form), or use: make download-model <id>
@@ -92,7 +91,6 @@ help:
 	@echo "(Running \`make\` with no target prints this help; there is no implicit default build.)"
 	@echo ""
 	@echo "  make dev              build + run standalone CLI ($(DEV_ARGS))"
-	@echo "  make dev <a|i>        Android sample or iOS sample (platform + install/logs; iOS uses device if available else Simulator)"
 	@echo "  make platform         iOS xcframeworks + Android AARs (Maven Local)"
 	@echo "  make platform <a|i>   Android publishToMavenLocal or iOS xcframeworks"
 	@echo "  make format           clang-format + cmake-format: check then fix"
@@ -293,14 +291,14 @@ test-ios-device-compile:
 test-ios-compile: test-ios-sim-compile test-ios-device-compile
 
 .PHONY: dev a i litert litertlm _dev-cli
-# Short goals a / i: use with `make dev a` or `make dev i` (or `make platform a` / `make platform i`)
+# Short goals a / i: use with `make platform a` / `make platform i`
 a:
 	@if [ "$(MAKECMDGOALS)" = "a" ]; then \
-	  printf '%s\n' "Use: make dev a or make platform a" >&2; exit 1; fi
+	  printf '%s\n' "Use: make platform a" >&2; exit 1; fi
 
 i:
 	@if [ "$(MAKECMDGOALS)" = "i" ]; then \
-	  printf '%s\n' "Use: make dev i or make platform i" >&2; exit 1; fi
+	  printf '%s\n' "Use: make platform i" >&2; exit 1; fi
 
 s:
 	@if [ "$(MAKECMDGOALS)" = "s" ]; then \
@@ -311,11 +309,7 @@ full:
 	  printf '%s\n' "Use: make clean (full cleanup)" >&2; exit 1; fi
 
 dev:
-	@_a="$(filter a,$(MAKECMDGOALS))"; _i="$(filter i,$(MAKECMDGOALS))"; \
-	if [ -n "$$_a" ] && [ -n "$$_i" ]; then printf '%s\n' "Specify only one of a or i" >&2; exit 1; fi; \
-	if [ -n "$$_a" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) _warn-model-missing && $(MAKE) platform a && MODEL_ID=$(_EFF_MODEL_ID) MODEL_FILES=$(_EFF_MODEL_FILES) bash "$(CURDIR)/scripts/run-sample-android.sh"; \
-	elif [ -n "$$_i" ]; then $(MAKE) setup-deps ai litertlm && $(MAKE) _warn-model-missing && $(MAKE) platform i && MODEL_ID=$(_EFF_MODEL_ID) MODEL_FILES=$(_EFF_MODEL_FILES) bash "$(CURDIR)/scripts/run-sample-ios.sh"; \
-	else $(MAKE) _dev-cli; fi
+	@$(MAKE) _dev-cli
 
 _dev-cli:
 	$(MAKE) setup-deps ai litertlm
@@ -417,7 +411,7 @@ _warn-model-missing:
 	fi
 
 # ── EdgeMMEval quality benchmark ─────────────────────────────────────────────
-EDGEMMEVAL_DIR := samples/shared/datasets/edgemmeval
+EDGEMMEVAL_DIR := test/data/edgemmeval
 
 .PHONY: check-edgemmeval
 check-edgemmeval:
@@ -594,7 +588,6 @@ _clean-android:
 	  -exec sh -c 'rm -rf "$$1"/bazel-out "$$1"/bazel-bin "$$1"/bazel-testlogs; rm -f "$$1"/bazel-LiteRT-LM-*' _ {} \; 2>/dev/null || true
 	@find "$(CURDIR)/$(ANDROID_DIR)" -mindepth 2 -maxdepth 2 -type d -name '.cxx' -exec rm -rf {} + 2>/dev/null || true
 	cd $(ANDROID_DIR) && ./gradlew clean
-	cd $(SAMPLE_ANDROID_DIR) && ./gradlew clean
 
 _clean-ios:
 	rm -rf "$(CURDIR)/$(IOS_BUILD)" "$(CURDIR)/build/xcframework"

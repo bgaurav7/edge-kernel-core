@@ -3,7 +3,7 @@
 //
 // SKIP conditions:
 //   - LITERT_MODEL_PATH not set or file not found → SKIP
-//   - samples/shared/datasets/edgemmeval/metadata.jsonl not found → SKIP
+//   - test/data/edgemmeval/metadata.jsonl not found → SKIP
 //   - Requested accelerator not available on host → SKIP
 //
 // PASS condition:
@@ -11,7 +11,7 @@
 //   - Zero safety failures
 //
 // RUN UNDER: make test-edgemmeval
-// Dataset:   samples/shared/datasets/edgemmeval/
+// Dataset:   test/data/edgemmeval/
 
 #include <doctest/doctest.h>
 
@@ -21,7 +21,7 @@
 #include "EdgeMMEvalRunner.h"
 #include "testutil/ModelGuard.h"
 
-static const std::string kDatasetDir = "samples/shared/datasets/edgemmeval";
+static const std::string kDatasetDir = "test/data/edgemmeval";
 
 // Helper: check dataset exists, SKIP if not
 // NOLINTBEGIN(cppcoreguidelines-macro-usage)

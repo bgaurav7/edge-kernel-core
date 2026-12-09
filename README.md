@@ -26,15 +26,10 @@ edge-kernel-core/
 │   ├── ios/                   # CMake builds xcframeworks; EdgeKernel*/Package.swift SPM wrappers
 │   └── standalone/            # CMake CLI: src/main.cpp (cxxopts)
 ├── test/                      # doctest suite — CMake subproject
-├── samples/
-│   ├── android/               # Kotlin demo app (Maven Local AARs from make platform a)
-│   └── ios/                   # SwiftUI demo app
 ├── cmake/                     # CPM.cmake, tools.cmake (sanitizers/ccache), plist template
 ├── docs/                      # Doxygen + m.css docs
 ├── external/                  # Reference only — not built
-├── scripts/set-version.py     # Bumps semver in all four locations
-├── scripts/run-sample-android.sh
-├── scripts/run-sample-ios.sh  # Used by make dev i
+├── scripts/set-version.py     # Bumps semver in CMake and the Android gradle.properties
 ├── CMakeLists.txt             # Root: all three C++ library targets + CPM deps
 ├── Makefile                   # dev, platform, format (short a/i/c/f goals), test, docs, …
 └── requirements.txt           # Python tooling (clang-format, cmake-format, jinja2)
@@ -207,35 +202,13 @@ make dev
 # optional: make dev DEV_ARGS='--name World --lang en'
 ```
 
-### iOS Sample (device or Simulator, CLI)
+### Sample apps
 
-1. Publish Gluecodium to Maven Local (see Prerequisites) and ensure Xcode is installed.
-2. From repo root:
-   ```bash
-   make dev i
-   # or with a different model:
-   make dev i m=gemma-3n-e2b
-   ```
-   This runs `make platform i`, builds the sample with `xcodebuild`, then installs on a **connected iPhone/iPad** if `xcodebuild -showdestinations` lists one **and** a development team is available (`DEVELOPMENT_TEAM` / `IOS_DEVELOPMENT_TEAM`, or Team set in Xcode and saved into the project); otherwise it uses the **Simulator**. It launches the app and streams **logs in the same terminal** (stop with Ctrl+C). Use `IOS_USE_SIMULATOR=1` to force the Simulator, or `IOS_DEVICE_UDID=…` to pick a specific device.
-
-3. Alternatively, open `samples/ios/EdgeKernelBench.xcodeproj` in Xcode, build and run (xcframeworks must exist under `platforms/ios/XCFrameworks/`).
-
-### Android Sample (emulator/device, CLI)
-
-1. Publish Gluecodium to Maven Local (see Prerequisites). Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`).
-2. From repo root:
-   ```bash
-   make dev a
-   # or with a different model:
-   make dev a m=gemma-3n-e2b
-   ```
-   This runs `make platform a`, builds the debug APK and installs it with **`adb install`** on the chosen device (`ANDROID_SERIAL`), starts an emulator if none is connected, launches the app, then streams **foreground `adb logcat` in the same terminal** (stop with Ctrl+C).
-
-3. Alternatively, use Android Studio or `cd samples/android && ./gradlew :app:assembleDebug` and install manually. Publish core AARs to Maven Local first (`make platform a`); the sample resolves them via `mavenLocal()` like `edge-kernel`.
+The sample apps (Examples and Lab, Android and iOS) live in the [`edge-kernel`](https://github.com/bgaurav7/edge-kernel) SDK repository. This repo holds the library, the standalone CLI and the tests.
 
 ### Working with Models
 
-The `m=<model-id>` short form selects which model is downloaded and pushed to the device. Supported IDs:
+The `m=<model-id>` short form selects which model `make download-model` and `make dev` use. Supported IDs:
 
 | ID | Description | Modalities | Size |
 |---|---|---|---|
@@ -245,18 +218,16 @@ The `m=<model-id>` short form selects which model is downloaded and pushed to th
 | `gemma-3-1b` | Gemma 3 1B IT | text only | ~850 MB |
 
 ```bash
-# Download a model without running the sample
+# Download a model
 make download-model gemma-3n-e2b
 
 # List all available model IDs
 make download-model
 
-# Push a model to the running device/simulator and relaunch the app
-make dev a m=gemma-3n-e2b
-make dev i m=gemma-3-1b
+# Run the standalone CLI with a model
+make dev m=gemma-3n-e2b
 ```
 
-**Dynamic model discovery** — all sample screens (Chat, Vision, Audio, Structured Output, and every test configuration screen) scan the device's model directory at startup and populate a **Model** dropdown automatically. Any model pushed via `make dev a m=...` / `make dev i m=...` appears in the dropdown on the next screen open — no rebuild required. The app falls back to `gemma-4-E2B-it.litertlm` when no models are found.
 
 ---
 

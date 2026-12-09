@@ -13,7 +13,7 @@ from pathlib import Path
 
 BASE = "https://huggingface.co/datasets/bgaurav7/edge-mmeval/resolve/main/data/test"
 API  = "https://huggingface.co/api/datasets/bgaurav7/edge-mmeval/tree/main/data/test"
-DEST = Path("samples/shared/datasets/edgemmeval")
+DEST = Path("test/data/edgemmeval")
 
 
 def download(url: str, dest: Path) -> None:
