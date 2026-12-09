@@ -31,8 +31,6 @@ add_custom_target(
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
   COMMAND bazel build --compilation_mode=opt --strip=always ${_edgekernel_exec_rust_flag} --config=ios_arm64
           //runtime/engine:litert_lm_lib //runtime/engine:litert_lm_main
-  # A running Bazel server keeps the outer make waiting until its 3 h idle timeout.
-  COMMAND bazel shutdown
   WORKING_DIRECTORY "${EDGEKERNEL_LITERTLM_SRC_DIR}")
 
 if(EDGEKERNEL_LITERTLM_IOS_METAL_GPU)
@@ -162,6 +160,10 @@ add_dependencies(
   package_edgekernel_memory_xcframework
   package_edgekernel_ai_litertlm_xcframework)
 
+# A running Bazel server keeps the outer make waiting until its 3 h idle timeout.
+# Shut it down last: earlier, it kills the Bazel query of a configure step running in parallel.
 add_custom_target(
-  build_xcframeworks)
+  build_xcframeworks
+  COMMAND bazel shutdown
+  WORKING_DIRECTORY "${EDGEKERNEL_LITERTLM_SRC_DIR}")
 add_dependencies(build_xcframeworks bundle_gemma_xcframework)
